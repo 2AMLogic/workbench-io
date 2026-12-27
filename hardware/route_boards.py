@@ -30,6 +30,10 @@ def rules_for_router(dsn, name):
                           "(boundary (path pcb 0  160 -160  119840 -160  119840 -79840  160 -79840  160 -160))", text)
     if count != 1:
         raise SystemExit("expected one board outline")
+    # The ground fill on the outer layers joins vias only. Leave it out, or the router counts every ground pad as connected.
+    text, count = re.subn(r"\(plane GND \(polygon [FB]\.Cu 0[^)]*\)\)", "", text)
+    if count != 2:
+        raise SystemExit(f"expected ground fill on two outer layers, found {count}")
     # VT and +3V3 share layer 3. Give the router areas that do not overlap, 0.3 mm inside each zone.
     x0, y0, x1, y1 = (round(v * 1000) for v in VT_STRIP)
     m = 300
@@ -60,15 +64,19 @@ def route(name, dsn, jar, passes, seed):
     with open(log, "w", encoding="utf-8") as out:
         subprocess.run(["java", "-Djava.awt.headless=true", "-jar", jar, "--gui.enabled=false",
                         "--usage_and_diagnostic_data.disable_analytics=true", "--router.optimizer.enabled=false", "--router.fanout.enabled=false",
-                        "--router.automatic_neckdown=false", "--router.autorouter.via_in_pad=false",
+                        "--router.automatic_neckdown=true", "--router.neck_width_um=150", "--router.autorouter.via_in_pad=false",
                         "--router.autorouter.via_touching_pad=false",
                         f"--router.autorouter.max_passes={passes}", f"--router.autorouter.item_order_seed={seed}", "-de", dsn.name, "-do", ses.name],
                        cwd=dsn.parent, stdout=out, stderr=subprocess.STDOUT, check=True)
-    done = re.findall(r"final score: \S+ \((\d+) unrouted and (\d+) violations\)", log.read_text(encoding="utf-8"))
+    text = log.read_text(encoding="utf-8")
+    done = re.findall(r"final score: \S+ \((\d+) unrouted and (\d+) violations\)", text)
     if not done or not ses.is_file():
-        raise SystemExit(f"{name}: Freerouting gave no result; log:\n{log.read_text(encoding='utf-8')[-2000:]}")
-    print(f"{name}: {done[-1][0]} unrouted, {done[-1][1]} violations", flush=True)
-    return ses if done[-1] == ("0", "0") else None
+        raise SystemExit(f"{name}: Freerouting gave no result; log:\n{text[-2000:]}")
+    # It counts the vias in the controller's thermal pad as violations. They are there before routing starts.
+    before = re.search(r"Board has (\d+) pre-existing clearance violation", text)
+    unrouted, added = int(done[-1][0]), int(done[-1][1]) - (int(before.group(1)) if before else 0)
+    print(f"{name}: {unrouted} unrouted, {added} violations added", flush=True)
+    return ses if unrouted == 0 and added <= 0 else None
 
 
 def main():

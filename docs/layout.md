@@ -45,9 +45,9 @@ The maker is [JLCPCB](https://jlcpcb.com/capabilities/pcb-capabilities); its fig
 | Rule | This design | JLCPCB's minimum |
 |---|---|---|
 | Signal track and clearance | 0.15 mm, 0.15 mm | 0.15 mm / 0.15 mm, 1 oz copper, under solder mask |
-| Power tracks | 0.3 mm (3.3 V core, DAC), 0.4 mm (`VT`), 0.5 mm (USB `VBUS`, +5 V) | as above |
+| Supply tracks | 0.3 mm, and 0.5 mm for USB `VBUS`; down to 0.15 mm where one enters a fine-pitch pad | as above |
 | Plated hole to track | 0.28 mm, by a custom rule in `*.kicad_dru` | 0.28 mm, 0.35 mm advised |
-| Via | 0.3 mm hole, 0.6 mm pad | 0.15 mm / 0.25 mm; 0.2 mm hole preferred |
+| Via | main board 0.2 mm hole, 0.45 mm pad; adapter 0.3 mm, 0.6 mm | 0.15 mm / 0.25 mm; 0.2 mm hole preferred; a 0.2 mm hole costs more only with a pad under 0.45 mm |
 | Hole to hole | 0.45 mm for pads; 0.25 mm between vias, by a custom rule | 0.2 mm between vias, 0.45 mm between pad holes |
 | Copper to board edge | 0.3 mm | 0.2 mm |
 | Non-plated hole to copper | 0.19 mm | 0.2 mm, see the note below |

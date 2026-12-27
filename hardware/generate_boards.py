@@ -23,7 +23,7 @@ MM = pcbnew.ToMM
 PLANES = {"GND": 2, "+3V3": 3, "VT": 3}             # main board: net -> layer of its zone
 VT_STRIP = (72.0, 16.0, 84.0, 78.0)                 # x0, y0, x1, y1 of the VT zone on layer 3
 POWER_NETS = ["+5V", "VBUS", "VT", "T_VT", "DVDD", "VREG_LX", "VREG_AVDD"]
-WIDTH = {"+5V": 0.5, "VBUS": 0.5, "VT": 0.4, "T_VT": 0.4}
+WIDTH = {"VBUS": 0.5}                               # the other supply tracks use the Power class, 0.3 mm
 FAST = [f"UO{n}" for n in range(3)] + [f"UI{n}" for n in range(8)] + ["CLK"] + [f"UIO{n}" for n in range(8)] + [f"T_UIO{n}" for n in range(8)] \
        + ["T_UO0", "T_UO1", "T_UO2", "T_UI1", "T_UI2", "T_UI4"]
 CONTROLLER_LINES = {"CLK", *(f"UI{i}" for i in range(8))}
@@ -95,7 +95,7 @@ class Placer:
 
 
 def main_board(nl):
-    rules = Rules(layers=4, pth=PTH, hole_to_hole=0.45, hole=0.19)
+    rules = Rules(layers=4, pth=PTH, hole_to_hole=0.45, hole=0.19, via_drill=0.2, via_dia=0.45)
     b = Board("main-board", nl, rules, {"emulator_daughterboard": f"{HERE}/daughterboard/emulator_daughterboard.pretty"})
     b.outline(120, 80, radius=3)
     p = Placer(b)
@@ -115,8 +115,8 @@ def main_board(nl):
     # --- controller: select lines on the right, USB, flash and core supply towards the top left
     p.ic("U1", 44.5, 24, 90)
     for k, ref in enumerate(("C15", "C16", "C17", "C18", "C19")):
-        p.two(ref, 39.6 + 1.1 * k, 13.0, "B"); p.two(f"C{20 + k}", 39.6 + 1.1 * k, 14.9, "B")
-    p.two("C14", 46.5, 13.0, "B"); p.two("C25", 50.6, 13.0, "B")
+        p.two(ref, 38.5 + 1.8 * k, 13.2, "B"); p.two(f"C{20 + k}", 38.5 + 1.8 * k, 15.8, "B")
+    p.two("C14", 48.2, 13.4, "B"); p.two("C25", 50.6, 13.0, "B")
     p.ic("U4", 41.5, 5.0, 270); p.two("R7", 46.8, 1.5, "R"); p.two("R8", 47.5, 5.5, "L"); p.two("C26", 50.0, 6.0, "B"); p.ic("SW1", 51.0, 2.5, 0); p.ref("SW1", 52.5, 5.0); p.ref("U1", 44.5, 17.4)
     p.two("L1", 47.8, 8.5, "L"); p.two("C9", 51.0, 8.5, "L"); p.two("C10", 51.0, 10.5, "L"); p.two("C12", 45.8, 11.3, "L"); p.two("C13", 48.0, 11.3, "L")
     p.two("C11", 40.8, 11.3, "R"); p.two("R6", 43.5, 11.3, "R")

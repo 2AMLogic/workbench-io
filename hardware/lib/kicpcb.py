@@ -86,7 +86,7 @@ class Rules:
                           "min_hole_clearance": self.hole, "min_hole_to_hole": self.hole_to_hole, "min_microvia_diameter": 0.2,
                           "min_microvia_drill": 0.1, "min_resolved_spokes": 2, "min_silk_clearance": 0.0, "min_text_height": 0.8,
                           "min_text_thickness": 0.08, "min_through_hole_diameter": self.via_drill, "min_track_width": self.track,
-                          "min_via_annular_width": 0.13, "min_via_diameter": self.via_dia, "use_height_for_length_calcs": True},
+                          "min_via_annular_width": 0.12, "min_via_diameter": self.via_dia, "use_height_for_length_calcs": True},
                 "track_widths": [0.0, self.track, self.power], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": self.via_dia, "drill": self.via_drill}],
                 "zones_allow_external_fillets": False}, "layer_presets": [], "viewports": []},
             "boards": [], "cvpcb": {"equivalence_files": []}, "libraries": {"pinned_footprint_libs": [], "pinned_symbol_libs": []},
@@ -114,7 +114,7 @@ class Board:
             self.pcb.SetLayerName(pcbnew.In2_Cu, "In2.PWR")
         self.parts, self.stitch_nets = {}, []
         ds = self.pcb.GetDesignSettings()
-        ds.m_TrackMinWidth, ds.m_ViasMinSize, ds.m_ViasMinAnnularWidth = (pcbnew.FromMM(v) for v in (rules.track, rules.via_dia, 0.13))
+        ds.m_TrackMinWidth, ds.m_ViasMinSize, ds.m_ViasMinAnnularWidth = (pcbnew.FromMM(v) for v in (rules.track, rules.via_dia, 0.12))
         ds.m_MinClearance, ds.m_CopperEdgeClearance, ds.m_MinThroughDrill = (pcbnew.FromMM(v) for v in (rules.clearance, rules.edge, rules.via_drill))
         ds.m_HoleClearance, ds.m_HoleToHoleMin = pcbnew.FromMM(rules.hole), pcbnew.FromMM(rules.hole_to_hole)
         nc = ds.m_NetSettings.GetDefaultNetclass()
@@ -386,7 +386,9 @@ class Board:
             for pad in fp.Pads():
                 if pad.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or (fp.GetReference(), pad.GetNumber()) in allowed:
                     continue
-                layer = pcbnew.F_Cu if pad.IsOnLayer(pcbnew.F_Cu) else pcbnew.B_Cu
+                layer = next((n for n in (pcbnew.F_Cu, pcbnew.B_Cu) if pad.IsOnLayer(n)), None)
+                if layer is None:                             # a solder paste opening, not copper
+                    continue
                 box, shape = pad.GetBoundingBox(), pad.GetEffectiveShape(layer)
                 radius = pcbnew.FromMM(self.rules.via_dia / 2)
                 box.Inflate(radius)

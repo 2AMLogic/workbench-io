@@ -74,16 +74,17 @@ class ViaInPadTest(unittest.TestCase):
 
 
 class RouterInputTest(unittest.TestCase):
-    DSN = ('(boundary\n (path pcb 0  1 -1\n 2 -2)\n )\n(layer In1.GND\n      (type signal)\n(plane VT (polygon In2.PWR 0  1 -1  2 -2))\n(plane +3V3 (polygon In2.PWR 0  1 -1\n 2 -2))\n'
+    DSN = ('(boundary\n (path pcb 0  1 -1\n 2 -2)\n )\n(layer In1.GND\n      (type signal)\n(plane GND (polygon F.Cu 0  1 -1\n 2 -2))\n(plane GND (polygon B.Cu 0  1 -1  2 -2))\n(plane GND (polygon In1.GND 0  1 -1  2 -2))\n(plane VT (polygon In2.PWR 0  1 -1  2 -2))\n(plane +3V3 (polygon In2.PWR 0  1 -1\n 2 -2))\n'
            '(via "V")\n(rule (clearance 37.5 (type smd_smd)))\n'
-           '    (class Power +5V DVDD VT\n      (circuit\n        (use_via "V")\n      )\n      (rule\n        (width 300)\n      )\n    )\n')
+           '    (class Power +5V DVDD VBUS VT\n      (circuit\n        (use_via "V")\n      )\n      (rule\n        (width 300)\n      )\n    )\n')
 
     def test_router_gets_the_rules_kicad_leaves_out(self):
         text = rules_for_router(self.DSN, "main-board")
         self.assertIn("(type power)", text)
         self.assertIn("(clearance 290 (type pin_wire))", text)
         self.assertIn("(clearance 290 (type pin_via))", text)
-        for width, net in ((500, "+5V"), (400, "VT"), (300, "DVDD")):
+        self.assertEqual(re.findall(r"plane GND \(polygon (\S+)", text), ["In1.GND"])
+        for width, net in ((500, "VBUS"), (300, "+5V DVDD VT")):
             self.assertRegex(text, rf"\(class Power{width} {re.escape(net)}\n")
             self.assertIn(f"(width {width})", text)
 

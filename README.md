@@ -3,9 +3,8 @@
 An open-hardware instrument that talks to a circuit board: I2C, SPI, SWD, JTAG and UART at the board's own voltage, plus
 slow analog output.
 
-**Status: schematics done, layouts in progress, nothing built.** The schematics pass KiCad's checks. The boards are placed but
-not fully routed, so **there are no boards to order yet and no board has been built or tested**. Every result here is a
-calculation, a simulation or a design check.
+**Status: schematics and layouts done, nothing built.** Both designs pass KiCad's checks. **No board has been ordered, built
+or tested.** Every result here is a calculation, a simulation or a design check.
 
 It is built around our [protocol emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), a chip with no
 fixed peripherals. Four small CPUs drive the pins with exact timing, and every protocol is a program. Loading another
@@ -17,7 +16,7 @@ runs the same design on an FPGA.
 - [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
 - [docs/parts.md](docs/parts.md): main board parts, safety lock-out and calculated speeds
 - [docs/schematics.md](docs/schematics.md): schematics, how each safety rule is met, and the checks
-- [docs/layout.md](docs/layout.md): board placement, design rules, ground returns, and what is still missing
+- [docs/layout.md](docs/layout.md): board placement, design rules, ground returns and rule-check results
 
 It is meant to sit beside a logic analyzer on the [Agent Workbench](https://workbench.2amlogic.com). This tool drives
 the board, and the analyzer independently records what happened.
