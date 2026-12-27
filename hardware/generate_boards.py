@@ -23,6 +23,7 @@ PLANES = {"GND": 2, "+3V3": 3, "VT": 3}             # main board: net -> layer o
 VT_STRIP = (72.0, 16.0, 84.0, 78.0)                 # x0, y0, x1, y1 of the VT zone on layer 3
 POWER_NETS = ["+5V", "VBUS", "VT", "T_VT", "DVDD", "VREG_LX", "VREG_AVDD"]
 WIDTH = {"+5V": 0.5, "VBUS": 0.5, "VT": 0.4, "T_VT": 0.4}
+FANOUT = ("U1", "U10", "U15", "U20", "U25", "U26", "U27", "U28")   # fine-pitch parts: a via beside each pad first
 FAST = [f"UO{n}" for n in range(3)] + [f"UI{n}" for n in range(8)] + ["CLK"] + [f"UIO{n}" for n in range(8)] + [f"T_UIO{n}" for n in range(8)] \
        + ["T_UO0", "T_UO1", "T_UO2", "T_UI1", "T_UI2", "T_UI4"]
 CONTROLLER_LINES = {"CLK", *(f"UI{i}" for i in range(8))}
@@ -242,7 +243,7 @@ def route(b):
             r.via_array(pad, "GND", 1.0, 3)
     for net in b.plane_nets:
         r.stubs(net)
-    print(f"   plane vias: {r.vias}")
+    print(f"   plane vias: {r.vias}; fan-out vias: {r.fanout([f for f in FANOUT if f in b.parts])}", flush=True)
 
     order = [n for n, pins in b.nl.nets.items() if len(pins) > 1 and n not in b.plane_nets and n not in last]
     order.sort(key=lambda n: (span(b, n), n))

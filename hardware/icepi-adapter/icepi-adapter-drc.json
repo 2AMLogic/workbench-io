@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-27T21:22:50",
+    "date": "2026-12-27T21:35:55",
     "ignored_checks": [
         {
             "description": "Footprint doesn't match symbol's footprint filters",
@@ -29,7 +29,7 @@
         "warning",
         "exclusion"
     ],
-    "kicad_version": "10.0.9",
+    "kicad_version": "10.0.8",
     "schematic_parity": [
         {
             "description": "Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ",
@@ -99,12 +99,12 @@
                     "uuid": "de5ca9b1-425c-562e-afbb-636dc5818f3a"
                 },
                 {
-                    "description": "Zone 'GND top' [GND] on F.Cu, priority 0",
+                    "description": "Zone 'GND bottom' [GND] on B.Cu, priority 0",
                     "pos": {
                         "x": 0.5,
                         "y": 0.5
                     },
-                    "uuid": "383c6746-1f00-567c-a322-968d8a96668c"
+                    "uuid": "30715d29-40a9-5423-b1b2-26193a3e04ec"
                 }
             ],
             "severity": "error",
@@ -153,6 +153,29 @@
                         "y": 0.5
                     },
                     "uuid": "30715d29-40a9-5423-b1b2-26193a3e04ec"
+                }
+            ],
+            "severity": "error",
+            "type": "starved_thermal"
+        },
+        {
+            "description": "Thermal relief connection to zone incomplete (layer F.Cu; 3 spokes connected to isolated island)",
+            "items": [
+                {
+                    "description": "PTH pad 32 [GND] of J2",
+                    "pos": {
+                        "x": 24.43,
+                        "y": 23.19
+                    },
+                    "uuid": "35d7fa1f-9805-50d2-8371-68ba63e39e5d"
+                },
+                {
+                    "description": "Zone 'GND top' [GND] on F.Cu, priority 0",
+                    "pos": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "uuid": "383c6746-1f00-567c-a322-968d8a96668c"
                 }
             ],
             "severity": "error",

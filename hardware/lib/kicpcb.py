@@ -317,7 +317,7 @@ class Router:
     Every map holds one value per 0.1 mm cell: FREE, BLOCKED, or the net that owns the copper near the cell.
     """
     G = 0.1
-    MARGIN = 0.04                # covers the drift of a diagonal step, no more: 0.4 mm pitch pads must escape
+    MARGIN = 0.02                # a diagonal step drifts 0.035 mm; more margin blocks the 0.4 mm pitch pads of U1
     POUR = 0.25                # extra room kept around pads that a pour must reach
 
     def __init__(self, board):
@@ -708,7 +708,8 @@ class Router:
 
     def over_zone(self, netname, x, y, margin=0.45):
         """True where a via of netname would land in one of its zones."""
-        return any(x0 + margin <= x <= x1 - margin and y0 + margin <= y <= y1 - margin for x0, y0, x1, y1 in self.b.plane_boxes.get(netname, []))
+        boxes = self.b.plane_boxes.get(netname)
+        return not boxes or any(x0 + margin <= x <= x1 - margin and y0 + margin <= y <= y1 - margin for x0, y0, x1, y1 in boxes)
 
     def stub(self, pad, netname, width=None, max_r=2.5):
         """Track from an SMD pad to a new via into a plane, for a net with a zone under it."""
@@ -718,6 +719,8 @@ class Router:
         L = 0
         ok, vh, pn, N, nx = self._passable(net, SIGNAL), self.vh, self.padnet, self.N, self.nx
         cx, cy = self.center(pad)
+        if any((0, i) in self.tree.get(netname, []) for i in self.pad_cells(pad, 0)):
+            return True                                           # already has its via
         q, seen, prev = deque(), array('b', [0]) * N, array('i', [-1]) * N
         for i in self.pad_cells(pad, L):
             if ok(L, i):
@@ -752,8 +755,20 @@ class Router:
         runs = self._runs([(L, c) for c in run])
         self._draw(netname, runs, width)
         self._via(netname, *self.xy(best))
-        self.tree.setdefault(netname, []).extend([(L, c) for _, r in runs for c in r])
+        self.tree.setdefault(netname, []).extend([(L, c) for _, r in runs for c in r] + [(1 - L, best)])
         return True
+
+    def fanout(self, refs, max_r=2.6):
+        """A via beside every pad of fine-pitch parts before any net is routed, so later routes cannot wall them in."""
+        n = 0
+        for ref in refs:
+            for pad in self.b.parts[ref].Pads():
+                if pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH or pad.GetNetCode() <= 0 or \
+                        pad.GetNetname().startswith("unconnected") or pad.GetNumber() == "81":
+                    continue
+                if self.stub(pad, pad.GetNetname(), max_r=max_r):
+                    n += 1
+        return n
 
     def via_array(self, pad, netname, pitch, n):
         """A grid of vias inside a large pad, such as a QFN's exposed pad."""
@@ -761,6 +776,7 @@ class Router:
         for a in range(n):
             for b in range(n):
                 self._via(netname, cx + (a - (n - 1) / 2) * pitch, cy + (b - (n - 1) / 2) * pitch)
+        self.tree.setdefault(netname, []).extend((L, i) for L in self.layers(pad) for i in self.pad_cells(pad, L))
 
     def connect(self, netname, width=None, cls=SIGNAL, via_cost=100):
         """Route one net: join every pad that is not yet in the tree to it."""
@@ -796,7 +812,7 @@ class Router:
             tgt = bytearray(2 * self.N)
             for L, i in tree:
                 tgt[L * self.N + i] = 1
-            ax, ay = min((self.xy(i) for L, i in anchors), key=lambda a: (a[0] - cx) ** 2 + (a[1] - cy) ** 2)
+            ax, ay = min((self.xy(i) for L, i in anchors or tree), key=lambda a: (a[0] - cx) ** 2 + (a[1] - cy) ** 2)
             anchor = (int(ax / self.G), int(ay / self.G))
             path = self._search(net, cls, cells, tgt, anchor, via_cost)
             for fallback in (via_cost // 3, 10):                  # prefer few layer changes, but connect first
