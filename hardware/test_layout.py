@@ -6,79 +6,90 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import json
+import re
 import unittest
-from unittest.mock import patch
 
 import pcbnew
 
 from export_fab import fabrication_content
-from generate_boards import Board, Router, Rules, board_matches
-from kicpcb import BLOCKED, POWER
+from generate_boards import Board, Rules, board_matches
+from route_boards import rules_for_router
 
 
-class RouterTest(unittest.TestCase):
+class GroundViaTest(unittest.TestCase):
     def make_board(self):
         board = Board("test-board", SimpleNamespace(nets={}), Rules(hole_to_hole=0.45))
-        board.outline(8, 8)
+        board.outline(12, 12)
+        board.net("GND")
+        board.stitch_nets = ["CLK"]
         return board
 
-    def test_plane_stub_places_via_at_end_of_track(self):
+    def ground_vias(self, board):
+        return [v.GetPosition() for v in board.pcb.GetTracks() if v.Type() == pcbnew.PCB_VIA_T and v.GetNetname() == "GND"]
+
+    def test_layer_change_gets_a_ground_via_clear_of_other_copper(self):
         board = self.make_board()
-        board.zone("GND", 2)
+        board.via("CLK", 6, 6)
+        wall = board.track("OTHER", 6.7, 2, 6.7, 10, 2, 0.15)     # on an inner layer: a via must clear every layer
+        self.assertEqual(board.stitch(), 1)
+        spot = self.ground_vias(board)[0]
+        self.assertLessEqual((spot - pcbnew.VECTOR2I_MM(6, 6)).EuclideanNorm(), pcbnew.FromMM(2.0))
+        self.assertGreaterEqual((spot - pcbnew.VECTOR2I_MM(6, 6)).EuclideanNorm(), pcbnew.FromMM(0.75))
+        self.assertFalse(wall.GetEffectiveShape(pcbnew.In1_Cu).Collide(spot, pcbnew.FromMM(0.3 + 0.15)))
+
+    def test_existing_ground_via_is_enough(self):
+        board = self.make_board()
+        board.via("CLK", 6, 6)
+        board.via("GND", 7, 6)
+        self.assertEqual(board.stitch(), 0)
+
+    def test_no_via_where_none_fits(self):
+        board = self.make_board()
+        board.via("CLK", 6, 6)
+        for k in range(17):
+            board.track("OTHER", 2, 2 + k * 0.5, 10, 2 + k * 0.5, 0, 0.15)
+        self.assertEqual(board.stitch(), 0)
+
+
+class ViaInPadTest(unittest.TestCase):
+    def test_via_touching_a_solder_pad_is_reported(self):
+        board = Board("test-board", SimpleNamespace(nets={}), Rules())
+        board.outline(12, 12)
         footprint = pcbnew.FOOTPRINT(board.pcb)
+        footprint.SetReference("C1")
         pad = pcbnew.PAD(footprint)
+        pad.SetNumber("1")
         pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
         pad.SetLayerSet(pcbnew.LSET.AllCuMask(1))
         pad.SetShape(pcbnew.PAD_SHAPE_RECT)
         pad.SetSize(pcbnew.VECTOR2I_MM(0.5, 0.5))
-        pad.SetPosition(pcbnew.VECTOR2I_MM(3, 3))
+        pad.SetPosition(pcbnew.VECTOR2I_MM(6, 6))
         footprint.Add(pad)
         board.pcb.Add(footprint)
-        pad.SetNet(board.pcb.FindNet("GND"))
-        board.parts["C1"] = footprint
+        board.via("GND", 6.6, 6)                              # 0.05 mm clear of the pad
+        self.assertEqual(board.vias_in_pads(), [])
+        board.via("GND", 5.5, 6)                              # its ring overlaps the pad
+        self.assertEqual(board.vias_in_pads(), ["GND via in C1.1"])
+        self.assertEqual(board.vias_in_pads(allowed=[("C1", "1")]), [])
 
-        router = Router(board)
-        self.assertTrue(router.stub(pad, "GND"))
-        vias = [item for item in board.pcb.GetTracks() if isinstance(item, pcbnew.PCB_VIA)]
-        tracks = [item for item in board.pcb.GetTracks() if not isinstance(item, pcbnew.PCB_VIA)]
-        self.assertEqual(len(vias), 1)
-        self.assertTrue(any(track.GetEnd() == vias[0].GetPosition() for track in tracks))
-        self.assertTrue(any(pad.HitTest(track.GetStart()) for track in tracks))
 
-    def test_hole_clearance_reserves_same_net_via_sites(self):
-        board = self.make_board()
-        board.net("+5V")
-        router = Router(board)
-        router._via("+5V", 3.05, 3.05)
-        self.assertEqual(router.vh[router.cell(3.55, 3.55)], BLOCKED)
+class RouterInputTest(unittest.TestCase):
+    DSN = ('(boundary\n (path pcb 0  1 -1\n 2 -2)\n )\n(layer In1.GND\n      (type signal)\n(plane VT (polygon In2.PWR 0  1 -1  2 -2))\n(plane +3V3 (polygon In2.PWR 0  1 -1\n 2 -2))\n'
+           '(via "V")\n(rule (clearance 37.5 (type smd_smd)))\n'
+           '    (class Power +5V DVDD VT\n      (circuit\n        (use_via "V")\n      )\n      (rule\n        (width 300)\n      )\n    )\n')
 
-    def test_pad_centre_does_not_override_clearance_halo(self):
-        router = Router(self.make_board())
-        start = router.cell(3.05, 3.05)
-        end = router.cell(4.05, 3.05)
-        net = 1
-        router.padnet[0][start] = net
-        router.ph_p[0][start] = BLOCKED
-        targets = bytearray(2 * router.N)
-        targets[end] = 1
-        self.assertIsNone(router._search(net, POWER, [(0, start)], targets, (40, 30), 100))
+    def test_router_gets_the_rules_kicad_leaves_out(self):
+        text = rules_for_router(self.DSN, "main-board")
+        self.assertIn("(type power)", text)
+        self.assertIn("(clearance 290 (type pin_wire))", text)
+        self.assertIn("(clearance 290 (type pin_via))", text)
+        for width, net in ((500, "+5V"), (400, "VT"), (300, "DVDD")):
+            self.assertRegex(text, rf"\(class Power{width} {re.escape(net)}\n")
+            self.assertIn(f"(width {width})", text)
 
-    def test_retries_path_with_two_new_vias_too_close_together(self):
-        router = Router(self.make_board())
-        first = router.cell(3.05, 3.05)
-        too_close = router.cell(3.55, 3.55)
-        clear = router.cell(4.05, 4.05)
-        bad = [(0, first), (1, first), (1, too_close), (0, too_close)]
-        good = [(0, first), (1, first), (1, clear), (0, clear)]
-        banned = []
-
-        def find_path(_net, _cls, _starts, _targets, _anchor, _via_cost, blocked):
-            banned.append(set(blocked))
-            return good if blocked else bad
-
-        with patch.object(router, "_find_path", side_effect=find_path):
-            self.assertEqual(router._search(1, POWER, [], [], (0, 0), 100), good)
-        self.assertEqual(banned, [set(), {too_close}])
+    def test_missing_rule_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            rules_for_router("(rule)", "icepi-adapter")
 
 
 class FabricationTest(unittest.TestCase):

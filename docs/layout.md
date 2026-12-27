@@ -1,9 +1,9 @@
 # Layout
 
-**In progress, design only, 2026-12-27. Do not order these boards.** The layout script places both boards and attempts to
-route them. Both still have open connections, and the adapter also has an incomplete ground thermal relief. See
-[Checks](#checks-2026-12-27). **No hardware has been built or tested.** Schematics: [schematics.md](schematics.md). Parts:
-[parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
+**Design only, 2026-12-27. No board has been ordered, built or tested.** Both boards are placed and every net is routed.
+KiCad's design-rule checks report no errors and no open connections; see [Checks](#checks-2026-12-27). The two questions
+for the maker under [Design rules](#design-rules) come before any order. Schematics: [schematics.md](schematics.md).
+Parts: [parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
 
 | Board | Size | Layers | KiCad project | Views |
 |---|---|---|---|---|
@@ -18,22 +18,21 @@ The views are renders of the board files without 3D models, so parts do not show
 
 | Script | Writes |
 |---|---|
-| `hardware/generate_boards.py` | Places all footprints, attempts routing, refills the zones and runs KiCad DRC with schematic parity |
-| `hardware/lib/kicpcb.py` | Routes on the two outer layers using a 0.1 mm grid and adds vias where pads can reach their planes |
+| `hardware/route_boards.py` | Exports the placed boards, routes them with [Freerouting](https://github.com/freerouting/freerouting) 2.6.0 and saves `hardware/<board>/<board>.ses` |
+| `hardware/generate_boards.py` | Places all footprints, adds the saved routing and extra ground vias, refills the zones and runs KiCad DRC with schematic parity |
+| `hardware/lib/kicpcb.py` | Board writer: footprints, zones, session import, ground vias and a check for vias in solder pads |
 | `hardware/export_fab.py` | Gerbers, drill files, placement files, bills of materials, renders and fabrication checksums |
 
-Edit the scripts to update the generated layout. `python3 hardware/generate_boards.py --check` regenerates both boards in a
+Edit the scripts to update the generated layout. After a change to the placement, the netlist or a design rule, run
+`route_boards.py` first (it needs Java and the Freerouting jar, and takes several minutes). Its result is committed, so
+`generate_boards.py` needs only KiCad and gives the same board each time. `python3 hardware/generate_boards.py --check` regenerates both boards in a
 temporary directory and compares their KiCad files, DRC results and these layout notes. Use `--only=icepi-adapter` or
 `--only=main-board` to check one board. The generator assigns stable KiCad item IDs. Use the same footprint libraries and
 KiCad 10.0.x for reproducible output. The report check compares open connections by net because KiCad may select different
 tracks or vias to illustrate the same open connection. The committed reports keep the original item details.
 
-**What is missing.** The router takes the nets shortest first and never rips one up. Before any net is routed it gives
-every pad of the controller and the buffers a via, which took the main board from about 350 to 95 open connections, but the
-long nets (`OUT_EN`, `RXOE_UI`, `DVDD`, the `UIO` and `T_` lines) and the pads with no room for a via stay open.
-Finishing the layout needs either a
-proper autorouter (KiCad exports Specctra DSN and imports SES for Free Routing) or hand routing in KiCad on top of this
-placement. The placement, the design rules, the planes and the documentation below are ready to build on.
+KiCad does not report vias in surface-mount pads, where solder would drain into the hole. `generate_boards.py` stops if it
+finds one. The exception is the controller's thermal pad, which needs its nine vias.
 
 ## Design rules
 
@@ -45,7 +44,7 @@ The maker is [JLCPCB](https://jlcpcb.com/capabilities/pcb-capabilities); its fig
 | Power tracks | 0.3 mm (3.3 V core, DAC), 0.4 mm (`VT`), 0.5 mm (USB `VBUS`, +5 V) | as above |
 | Plated hole to track | 0.28 mm, by a custom rule in `*.kicad_dru` | 0.28 mm, 0.35 mm advised |
 | Via | 0.3 mm hole, 0.6 mm pad | 0.15 mm / 0.25 mm; 0.2 mm hole preferred |
-| Hole to hole | 0.45 mm | 0.2 mm between vias, 0.45 mm between pad holes |
+| Hole to hole | 0.45 mm for pads; 0.25 mm between vias, by a custom rule | 0.2 mm between vias, 0.45 mm between pad holes |
 | Copper to board edge | 0.3 mm | 0.2 mm |
 | Non-plated hole to copper | 0.19 mm | 0.2 mm, see the note below |
 | Layer count, thickness | 4 and 2; 1.6 mm | 1 to 32; 0.4 to 4.5 mm |
@@ -94,14 +93,15 @@ Fast lines are `CLK`, `UO0`-`UO7` and `UIO0`-`UIO7`, as daughterboard.md defines
 `UO1` and `UO2` are used and `UO3` to `UO7` are left unconnected at the slot.
 
 - **At the connectors** — The slot places each fast line within two contacts of ground, and the even pins of `J3`
-  provide adjacent ground contacts. DRC tracks open ground connections in the current layout.
-- **Along the route** — Layer 2 is the intended reference for top-layer traces. On the bottom layer the adjacent copper
-  includes both 3.3 V and `VT`. The table lists the closest 3.3 V decoupling capacitor by position at each signal via.
-  Verify return paths after completing the routing and reviewing the filled planes.
+  provide adjacent ground contacts.
+- **Along the route** — Layer 2 is an unbroken ground plane apart from the holes through it, next to the top layer in
+  the maker's standard build. The bottom layer faces the 3.3 V and `VT` plane, so its ground return is the ground copper
+  that fills the free space on the bottom layer beside the tracks. The top layer has the same fill.
+- **At a layer change** — The script adds a ground via beside each via of a fast line where one fits within 2 mm and none
+  is there already. The last column gives the distance for the worst via of the line.
 
-Rows marked **Incomplete** have open connections in the KiCad DRC report. Their lengths and via counts describe partial
-copper. Lengths sum all existing track segments on each layer, including branches. The `C_` rows show the
-controller side of the clock and `UI` series resistors. DRC connectivity applies to each net individually.
+`Incomplete` in the table marks a net that the rule check reports as open. Lengths add up every track of the net, branches
+included, so they are longer than the path of one signal. The `C_` rows are the controller side of the series resistors.
 
 <!-- fast:begin -->
 | Line | Intended endpoints | DRC connectivity | Top / bottom copper | Layer changes | Nearest 3.3 V decoupling capacitor |
@@ -183,7 +183,7 @@ timestamps.
 | Bill of materials | `kicad-cli sch export bom --group-by Value,Footprint` |
 | Renders | `kicad-cli pcb render --side top` and `--side bottom` |
 
-These files are for review only until the boards route completely. The slot `J2` has no part to buy: solder the
+These files are for review until Robb approves an order. The slot `J2` has no part to buy: solder the
 daughterboard flat on its lands, or fit two 20-way 2.54 mm sockets with position 40 of each socket plugged.
 
 ## Checks, 2026-12-27

@@ -1,21 +1,22 @@
 """Write the KiCad boards of the main board and the Icepi Zero adapter from the schematic netlists.
 
-  generate_boards.py                   place and route both boards, then refill zones and run the rule check
+  generate_boards.py                   place both boards, add the saved routing, refill zones and run the rule check
   generate_boards.py --check           check the committed boards, projects, DRC results and layout notes
   generate_boards.py --no-route        place only (fast, for working on the floorplan)
 
-Needs kicad-cli 10 and its Python module pcbnew. Placement is in this file; the router is in lib/kicpcb.py.
+Needs kicad-cli 10 and its Python module pcbnew. Placement is in this file. The routing comes from the Specctra session
+files that route_boards.py writes; run that first after changing the placement or the netlist.
 Design rules and the floorplan: docs/layout.md.
 """
 import argparse
-import json, os, re, shutil, subprocess, sys, tempfile, time
+import json, os, re, shutil, subprocess, sys, tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = str(ROOT / "hardware")
 sys.path.insert(0, os.path.join(HERE, "lib"))
-from kicpcb import Board, Netlist, Router, Rules, SIGNAL, POWER  # noqa: E402
+from kicpcb import Board, Netlist, Rules  # noqa: E402
 import pcbnew  # noqa: E402
 
 MM = pcbnew.ToMM
@@ -23,16 +24,21 @@ PLANES = {"GND": 2, "+3V3": 3, "VT": 3}             # main board: net -> layer o
 VT_STRIP = (72.0, 16.0, 84.0, 78.0)                 # x0, y0, x1, y1 of the VT zone on layer 3
 POWER_NETS = ["+5V", "VBUS", "VT", "T_VT", "DVDD", "VREG_LX", "VREG_AVDD"]
 WIDTH = {"+5V": 0.5, "VBUS": 0.5, "VT": 0.4, "T_VT": 0.4}
-FANOUT = ("U1", "U10", "U15", "U20", "U25", "U26", "U27", "U28")   # fine-pitch parts: a via beside each pad first
 FAST = [f"UO{n}" for n in range(3)] + [f"UI{n}" for n in range(8)] + ["CLK"] + [f"UIO{n}" for n in range(8)] + [f"T_UIO{n}" for n in range(8)] \
        + ["T_UO0", "T_UO1", "T_UO2", "T_UI1", "T_UI2", "T_UI4"]
 CONTROLLER_LINES = {"CLK", *(f"UI{i}" for i in range(8))}
 PTH = 0.28                      # JLCPCB: plated hole to track, 0.28 mm minimum (0.35 advised)
+VIA_HOLES = 0.25                # JLCPCB: 0.2 mm between via holes
 CUSTOM_RULES = f"""(version 1)
 	# JLCPCB capabilities, read 2026-12-27: a plated through hole needs 0.28 mm to a track, more than the 0.15 mm default
 	(rule "Plated hole to track"
 		(condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'")
 		(constraint clearance (min {PTH}mm))
+	)
+	# JLCPCB asks for 0.2 mm between via holes. The 0.45 mm default is for the holes of pads
+	(rule "Via hole to via hole"
+		(condition "A.Type == 'Via' && B.Type == 'Via'")
+		(constraint hole_to_hole (min {VIA_HOLES}mm))
 	)
 """
 ROT = {"L": 0, "R": 180, "B": 90, "T": 270}         # where pad 1 of a two-pad part points
@@ -89,10 +95,9 @@ class Placer:
 
 
 def main_board(nl):
-    rules = Rules(layers=4, pth=PTH, hole_to_hole=0.45, halo_power=0.5, hole=0.19)
+    rules = Rules(layers=4, pth=PTH, hole_to_hole=0.45, hole=0.19)
     b = Board("main-board", nl, rules, {"emulator_daughterboard": f"{HERE}/daughterboard/emulator_daughterboard.pretty"})
     b.outline(120, 80, radius=3)
-    b.plane_nets = PLANES
     p = Placer(b)
     for i, (x, y) in enumerate(((4, 4), (116, 4), (4, 76), (116, 76)), 1):
         b.add(f"H{i}", "MountingHole:MountingHole_3.2mm_M3", x, y).Reference().SetVisible(False)
@@ -135,8 +140,8 @@ def main_board(nl):
         p.two(ref, 55.0 + 2.1 * k, 13.5, "L")
     p.two("R52", 76.1, 13.5, "L"); p.two("R53", 78.2, 13.5, "L"); p.two("R54", 80.3, 13.5, "L")
     p.ic("J6", 77.5, 3.0, 0); p.ic("JP1", 74.3, 16.0, 0); p.ic("JP2", 78.3, 16.0, 0)
-    p.ref("J6", 81.5, 5.5); p.ref("JP1", 71.5, 19.0); p.ref("JP2", 80.5, 19.5)
-    p.ref("U6", 58.0, 3.0); p.ref("U39", 70.5, 3.0); p.ref("U7", 56.5, 9.1); p.ref("U8", 61.0, 9.1); p.ref("U9", 65.5, 9.1)
+    p.ref("J6", 81.5, 5.5); p.ref("JP1", 71.1, 16.0); p.ref("JP2", 80.9, 16.0)
+    p.ref("U6", 58.0, 6.0); p.ref("U39", 70.5, 6.0); p.ref("U7", 56.5, 9.1); p.ref("U8", 61.0, 9.1); p.ref("U9", 65.5, 9.1)
 
     # --- lanes: gate, receiver, sender, then the resistors towards the target. Lane order follows the controller's
     # select pins (top to bottom: UO2 .. UO0, UIO7, UIO6, UIO5 .. UIO0), so the select lines never cross.
@@ -146,7 +151,7 @@ def main_board(nl):
         p.ic(ref, 67.5, y, 0); p.ref(ref, 67.5, y - (3.75 if ref != "U28" else 3.4))
     for ref, y in (("U20", centre("UO2", "UO1", "UO0", "PU2")), ("U15", centre("UIO7", "UIO6", "UIO5", "UIO4")),
                    ("U10", centre("UIO3", "UIO2", "UIO1", "UIO0")), ("U25", ylane["UI1"])):
-        p.ic(ref, 76, y, 0); p.ref(ref, 76, y - 3.75)
+        p.ic(ref, 76, y, 0); p.ref(ref, 76, y)
     p.ic("D1", 85.0, 12.5, 270, hide=True); p.two("R13", 85.0, 15.3, "B"); p.ic("D2", 87.0, 12.5, 270, hide=True); p.two("R14", 87.0, 15.3, "B")
     for sig, y in ylane.items():
         parts = PARTS.get(sig, ())
@@ -176,7 +181,7 @@ def main_board(nl):
     p.two("R123", 91.0, ylane["UIO2"] + 1.6, "R"); p.two("R124", 91.0, ylane["UIO3"] + 1.6, "R")
     p.ic("U29", 96.5, ylane["UIO2"] + 0.6, 0); p.ic("U30", 96.0, ylane["UIO2"] + 5.1, 0)
     p.ic("U40", 101.8, ylane["UIO2"] + 0.1, 0, hide=True); p.ic("D3", 102.0, ylane["UIO2"] + 5.1, 0, hide=True)
-    p.ref("U29", 96.5, ylane["UIO2"] - 1.65); p.ref("U30", 96.0, ylane["UIO2"] + 10.0)
+    p.ref("U29", 96.5, ylane["UIO2"] - 1.65); p.ref("U30", 96.0, ylane["UIO2"] + 5.1)
     for k, ref in enumerate(("R122", "C50", "C51", "R126")):
         p.two(ref, 93.0 + 2.1 * k, ylane["UIO2"] - 2.9, "L")
     for k, ref in enumerate(("C48", "C49", "C52", "R127")):
@@ -198,8 +203,13 @@ def main_board(nl):
     if missing:
         raise SystemExit(f"not placed: {missing}")
     p.finish()
+    b.via_grid("U1", "81", 1.0, 3)
     for net, layer in PLANES.items():
-        b.zone(net, layer, box=VT_STRIP if net == "VT" else None, name=f"{net} plane" if net != "VT" else "VT strip")
+        b.zone(net, layer, box=VT_STRIP if net == "VT" else None, name=f"{net} plane" if net != "VT" else "VT strip",
+               priority=1 if net == "VT" else 0)
+    for layer, side in ((0, "top"), (1, "bottom")):       # joins vias only: the pads already reach the plane
+        b.zone("GND", layer, name=f"GND {side}", connection=pcbnew.ZONE_CONNECTION_NONE)
+    b.stitch_nets = [n for n in FAST if n != "CLK"] + ["CLK", "C_CLK"] + [f"C_UI{n}" for n in range(8)]
     b.text("workbench-io main board  -  design only, not built or tested", 40, 77.5, size=1.2)
     return b, rules
 
@@ -208,7 +218,6 @@ def adapter(nl):
     rules = Rules(layers=2, pth=PTH, hole_to_hole=0.45, hole=0.19)
     b = Board("icepi-adapter", nl, rules, {"emulator_daughterboard": f"{HERE}/daughterboard/emulator_daughterboard.pretty"})
     b.polygon([(1.4, 0), (26, 0), (26, 54), (0, 54), (0, 1.4)])
-    b.plane_nets, b.zone_nets, b.route_last = {}, ["GND"], ["GND"]   # pours join GND; tracks back them up, routed last
     p = Placer(b)
     p.ic("J2", 13, 27, 0, False)
     p.ic("J1", 11.73, 51.13, 180)                              # pin 1 at the bottom right: the UI pins face the resistors
@@ -219,41 +228,12 @@ def adapter(nl):
     missing = [ref for ref in nl.comps if ref not in b.parts]
     if missing:
         raise SystemExit(f"not placed: {missing}")
+    p.finish()
     b.zone("GND", 0, name="GND top")
     b.zone("GND", 1, name="GND bottom")
     b.text("KEY", 22.0, 2.87, size=1.0)
     b.text("workbench-io Icepi Zero adapter - design only, not built", 20.0, 30.0, size=0.8, angle=90)
     return b, rules
-
-
-def span(b, name):
-    """Longest Manhattan distance between two pads of a net, in mm."""
-    pts = [(pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)) for ref, pin in b.nl.nets[name] if ref in b.parts
-           for p in b.parts[ref].Pads() if p.GetNumber() == pin]
-    return max(abs(a[0] - c[0]) + abs(a[1] - c[1]) for a in pts for c in pts) if len(pts) > 1 else 0.0
-
-
-def route(b):
-    """Place plane vias, then make one routing pass in shortest-span order."""
-    t0 = time.time()
-    last = getattr(b, "route_last", [])
-    r = Router(b)
-    for fp, pad in r.pads("GND"):
-        if fp.GetReference() == "U1" and pad.GetNumber() == "81":
-            r.via_array(pad, "GND", 1.0, 3)
-    for net in b.plane_nets:
-        r.stubs(net)
-    print(f"   plane vias: {r.vias}; fan-out vias: {r.fanout([f for f in FANOUT if f in b.parts])}", flush=True)
-
-    order = [n for n, pins in b.nl.nets.items() if len(pins) > 1 and n not in b.plane_nets and n not in last]
-    order.sort(key=lambda n: (span(b, n), n))
-    order += list(last) + list(b.plane_nets)
-    for k, name in enumerate(order):
-        if k % 25 == 0:
-            print(f"   {k}/{len(order)} nets, {len(r.failed)} failed, {time.time() - t0:.0f} s", flush=True)
-        via_cost = 60 if name in b.plane_nets else 300 if name in FAST else 100
-        r.connect(name, width=WIDTH.get(name), cls=POWER if name in POWER_NETS else SIGNAL, via_cost=via_cost)
-    return r
 
 
 BOARDS = {"main-board": main_board, "icepi-adapter": adapter}
@@ -318,6 +298,14 @@ def write_footprint_table(path, libraries):
     path.write_text("\n".join(rows + [")", ""]), encoding="utf-8")
 
 
+def place_board(name, scratch):
+    """The unrouted board, built from a netlist exported into scratch."""
+    net = scratch / f"{name}.net"
+    subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", net,
+                    ROOT / "hardware" / name / f"{name}.kicad_sch"], check=True, stdout=subprocess.DEVNULL)
+    return BOARDS[name](Netlist(net))
+
+
 def write(out, names, drc=True, route_it=True):
     """Generate into a scratch tree. Return the paths of files to check or publish."""
     if drc:
@@ -326,18 +314,14 @@ def write(out, names, drc=True, route_it=True):
     for name in names:
         board_dir = out / "hardware" / name
         board_dir.mkdir(parents=True, exist_ok=True)
-        net = board_dir / f"{name}.net"
-        subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", net,
-                        ROOT / "hardware" / name / f"{name}.kicad_sch"], check=True, stdout=subprocess.DEVNULL)
-        nl = Netlist(net)
-        b, rules = BOARDS[name](nl)
+        b, rules = place_board(name, board_dir)
         if route_it:
-            start = time.time()
-            r = route(b)
-            print(f"{name}: {len(r.failed)} failed connections, {r.vias} vias, "
-                  f"{r.expanded} cells expanded, {time.time() - start:.0f} s", flush=True)
-            for failure in r.failed[:40]:
-                print("   ", failure)
+            tracks, vias = b.import_session(ROOT / "hardware" / name / f"{name}.ses", board_dir)
+            print(f"{name}: {tracks} tracks and {vias} vias from the saved session, "
+                  f"{b.stitch()} ground vias added beside layer changes", flush=True)
+            in_pads = b.vias_in_pads(allowed=[("U1", "81")])          # the controller's thermal pad needs its vias
+            if in_pads:
+                raise SystemExit(f"{name}: {len(in_pads)} vias in solder pads: {', '.join(in_pads[:10])}")
         pcb = board_dir / f"{name}.kicad_pcb"
         project = pcb.with_suffix(".kicad_pro")
         custom_rules = pcb.with_suffix(".kicad_dru")
@@ -371,11 +355,9 @@ def nets_in(violation):
 
 
 def fast_line_table(board, disconnected):
-    decoupling = []
-    for fp in board.GetFootprints():
-        if fp.GetReference().startswith("C") and {"GND", "+3V3"} <= {p.GetNetname() for p in fp.Pads()}:
-            decoupling.append((fp.GetReference(), fp.GetPosition()))
-    decoupling.sort(key=lambda c: c[0])
+    ground = [t.GetPosition() for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "GND"]
+    ground += [p.GetPosition() for fp in board.GetFootprints() for p in fp.Pads()
+               if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and p.GetNetname() == "GND"]
 
     lengths = defaultdict(lambda: [0, 0])
     vias = defaultdict(list)
@@ -389,17 +371,13 @@ def fast_line_table(board, disconnected):
 
     def cells(net):
         top, bottom = (MM(length) for length in lengths[net])
-        refs = []
-        for v in sorted(vias[net], key=lambda p: (p.x, p.y)):
-            if decoupling:
-                ref, pos = min(decoupling, key=lambda c: (c[1] - v).EuclideanNorm())
-                refs.append(f"{ref} ({MM((pos - v).EuclideanNorm()):.1f} mm)")
-        status = "Incomplete" if net in disconnected else "No open items reported"
-        return f"{status} | {top:.0f} / {bottom:.0f} mm | {len(vias[net])} | {', '.join(refs) or '—'}"
+        gaps = [min(MM((g - v).EuclideanNorm()) for g in ground) for v in vias[net]]
+        status = "Incomplete" if net in disconnected else "Connected"
+        return f"{status} | {top:.0f} / {bottom:.0f} mm | {len(gaps)} | {f'{max(gaps):.1f} mm' if gaps else '—'}"
 
     nets = sorted(net.GetNetname() for net in board.GetNetsByName().values())
-    rows = ["| Line | Intended endpoints | DRC connectivity | Top / bottom copper | Layer changes | Nearest 3.3 V decoupling capacitor |",
-            "|---|---|---|---:|---:|---|"]
+    rows = ["| Line | Between | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |",
+            "|---|---|---|---:|---:|---:|"]
     for net in sorted(nets, key=lambda n: (n.removeprefix("C_"), n.startswith("C_"))):
         if net in CONTROLLER_LINES:
             span = "slot J2 to series resistor"
@@ -412,9 +390,9 @@ def fast_line_table(board, disconnected):
         else:
             span = "slot J2 to buffers U10, U15 and U26, U27"
         rows.append(f"| `{net}` | {span} | {cells(net)} |")
-    rows += ["", "The target-side (`T_`) nets are intended to run from the series resistor through the ESD protection to the target connector.",
-             "", "| Line | DRC connectivity | Top / bottom copper | Layer changes | Nearest 3.3 V decoupling capacitor |",
-             "|---|---|---:|---:|---|"]
+    rows += ["", "The target-side (`T_`) nets run from the series resistor through the ESD protection to the target connector.",
+             "", "| Line | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |",
+             "|---|---|---:|---:|---:|"]
     for net in nets:
         if net.startswith("T_") and net != "T_VT":
             rows.append(f"| `{net}` | {cells(net)} |")
@@ -430,8 +408,8 @@ def update_doc(doc, name, pcb, report):
         section = "fast"
     else:
         rows = ["The adapter routes the same lines from the Icepi Zero socket to the edge contacts, with 1 kΩ in each",
-                "`UI` line. The 2-layer board has ground pours on both sides. Through-hole ground contacts are intended",
-                "to tie the two pours together."]
+                "`UI` line. The 2-layer board has ground pours on both sides. The through-hole ground contacts and the",
+                "ground vias join the two pours."]
         thermal = any(v["type"] == "starved_thermal" and "GND" in nets_in(v) for v in report["violations"])
         if "GND" in disconnected or thermal:
             rows += ["", "The DRC reports incomplete ground connections or thermal reliefs. See the adapter checks below",
