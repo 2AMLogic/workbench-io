@@ -259,6 +259,16 @@ def route(b):
 BOARDS = {"main-board": main_board, "icepi-adapter": adapter}
 LAYOUT_DOC = Path("docs/layout.md")
 DIAGNOSTICS = ("violations", "schematic_parity", "unconnected_items")
+IGNORED_REASONS = {     # checks KiCad switches off by default; the project leaves them off
+    "footprint_filters_mismatch": "compares a footprint's name with the symbol's suggested patterns, a library hint and not a "
+                                  "board rule",
+    "footprint_type_mismatch": "compares a footprint's SMD or through-hole attribute with its pads, not copper; check the "
+                               "placement files before any assembly",
+    "missing_courtyard": "reports footprints with no courtyard outline; overlaps of the courtyards that exist are still "
+                         "checked",
+    "track_not_centered_on_via": "reports a track that meets a via off centre; open connections are still checked",
+    "tuning_profile_track_geometries": "the project defines no tuning profile or controlled impedance",
+}
 
 
 def canonicalize_report(report):
@@ -294,6 +304,22 @@ def board_matches(generated, committed):
 
         return diagnostics(generated) == diagnostics(committed)
     return generated.read_bytes() == committed.read_bytes()
+
+
+def kicad_version():
+    return subprocess.run(["kicad-cli", "version"], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def version_mismatches(names, current, root=ROOT):
+    """Boards whose committed files another KiCad wrote. Even a patch release can serialize a board differently."""
+    mismatches = []
+    for name in names:
+        report = root / "hardware" / name / f"{name}-drc.json"
+        if report.is_file():
+            committed = json.loads(report.read_text(encoding="utf-8")).get("kicad_version")
+            if committed != current:
+                mismatches.append(f"{name} was written with KiCad {committed}, this host has {current}")
+    return mismatches
 
 
 def stage_drc_inputs(out, names):
@@ -441,9 +467,14 @@ def update_doc(doc, name, pcb, report):
 
     findings = [v for key in DIAGNOSTICS for v in report[key]]
     counts = Counter((v["severity"], v["type"]) for v in findings)
-    rows = [f"### {name}", "", "| Result | Count |", "|---|---:|"]
+    rows = [f"### {name}", "", f"Written with KiCad {report['kicad_version']}.", "", "| Result | Count |", "|---|---:|"]
     rows += [f"| {sev} {typ} | {n} |" for (sev, typ), n in sorted(counts.items())]
-    rows += ["", "Checks the project switches off include " + ", ".join(c["key"] for c in report["ignored_checks"]) + ".", ""]
+    rows += ["", "Checks switched off, and why:", ""]
+    rows += [f"- `{c['key']}` — {IGNORED_REASONS[c['key']]}." for c in report["ignored_checks"]]
+    rows += [""]
+    if counts[("warning", "via_dangling")]:
+        rows += [f"The {counts[('warning', 'via_dangling')]} `via_dangling` warnings are fan-out vias drilled before routing whose "
+                 "net was never routed from them. They are not routing progress.", ""]
     if disconnected:
         by_net = sorted(disconnected.items(), key=lambda entry: (-entry[1], entry[0]))
         rows += ["Unconnected items by net — " + ", ".join(f"`{n}` ({k})" for n, k in by_net) + ".", ""]
@@ -476,6 +507,9 @@ def main():
     parser.add_argument("--no-drc", action="store_true")
     args = parser.parse_args()
     names = [args.only] if args.only else BOARDS
+    if args.check and (mismatches := version_mismatches(names, kicad_version())):
+        print("Cannot check: " + "; ".join(mismatches) + ". Check with that version, or regenerate with this one and commit.")
+        return 2
     with tempfile.TemporaryDirectory() as scratch:
         out = Path(scratch)
         files = write(out, names, drc=not args.no_drc, route_it=not args.no_route)

@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pcbnew
 
 from export_fab import fabrication_content
-from generate_boards import Board, Router, Rules, board_matches
+from generate_boards import Board, Router, Rules, board_matches, version_mismatches
 from kicpcb import BLOCKED, POWER
 
 
@@ -94,6 +94,15 @@ class FabricationTest(unittest.TestCase):
 
 
 class BoardCheckTest(unittest.TestCase):
+    def test_another_kicad_patch_release_is_reported_as_such(self):
+        with TemporaryDirectory() as tmp:
+            board = Path(tmp) / "hardware" / "b"
+            board.mkdir(parents=True)
+            (board / "b-drc.json").write_text(json.dumps({"kicad_version": "10.0.8"}), encoding="utf-8")
+            self.assertEqual(version_mismatches(["b"], "10.0.8", Path(tmp)), [])
+            self.assertEqual(version_mismatches(["b"], "10.0.9", Path(tmp)),
+                             ["b was written with KiCad 10.0.8, this host has 10.0.9"])
+
     def test_open_connection_matches_by_net_without_ignoring_a_changed_net(self):
         def report(path, net, item):
             path.write_text(json.dumps({

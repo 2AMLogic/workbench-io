@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-27T21:35:47",
+    "date": "2026-12-27T22:37:09",
     "ignored_checks": [
         {
             "description": "Footprint doesn't match symbol's footprint filters",
@@ -29,7 +29,7 @@
         "warning",
         "exclusion"
     ],
-    "kicad_version": "10.0.8",
+    "kicad_version": "10.0.9",
     "schematic_parity": [],
     "source": "main-board.kicad_pcb",
     "unconnected_items": [
@@ -45,12 +45,12 @@
                     "uuid": "3fc871db-855d-5daf-9c5c-4a655a98c7a2"
                 },
                 {
-                    "description": "Pad 1 [UIO0] of R33 on F.Cu",
+                    "description": "Track [UIO0] on B.Cu, length 3.8184 mm",
                     "pos": {
-                        "x": 58.49,
-                        "y": 62.4
+                        "x": 58.25,
+                        "y": 57.25
                     },
-                    "uuid": "2e4a0c05-3f69-5cc5-8f20-0f3f77e24cb4"
+                    "uuid": "08d1dcd1-8b78-5e9d-a2b7-9431dffe2c24"
                 }
             ],
             "severity": "error",
@@ -83,32 +83,9 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 1 [+5V] of U3 on F.Cu",
-                    "pos": {
-                        "x": 26.35,
-                        "y": 3.7
-                    },
-                    "uuid": "845ac809-b3dd-549c-94c3-9e4ac42a97b6"
-                },
-                {
-                    "description": "Track [+5V] on F.Cu, length 0.2828 mm",
-                    "pos": {
-                        "x": 89.75,
-                        "y": 50.75
-                    },
-                    "uuid": "1113279b-e28e-5306-962b-98deb59af09f"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
                     "description": "Pad 1 [ARM] of U6 on F.Cu",
                     "pos": {
-                        "x": 55.1375,
+                        "x": 55.125,
                         "y": 4.05
                     },
                     "uuid": "df75d0e8-0af7-58ac-870d-96cd9518d6ab"
@@ -247,7 +224,7 @@
                     "description": "Pad 1 [OUT_EN] of U33 on F.Cu",
                     "pos": {
                         "x": 103.55,
-                        "y": 71.8625
+                        "y": 71.875
                     },
                     "uuid": "5cb65d64-9ec7-5cba-9b49-84345abb6a0c"
                 },
@@ -255,7 +232,7 @@
                     "description": "Pad 4 [OUT_EN] of U33 on F.Cu",
                     "pos": {
                         "x": 105.5,
-                        "y": 71.8625
+                        "y": 71.875
                     },
                     "uuid": "af71748c-bb14-59d3-8206-1332dc8c5c4a"
                 }
@@ -338,7 +315,7 @@
                 {
                     "description": "Pad 1 [RXOE_UI] of U28 on F.Cu",
                     "pos": {
-                        "x": 64.6375,
+                        "x": 64.625,
                         "y": 67.249999
                     },
                     "uuid": "0af70b24-d06c-50a7-a8f9-cc1a7df499cd"
@@ -346,7 +323,7 @@
                 {
                     "description": "Pad 4 [RXOE_UI] of U28 on F.Cu",
                     "pos": {
-                        "x": 64.6375,
+                        "x": 64.625,
                         "y": 69.199999
                     },
                     "uuid": "be4e6112-e3f8-5b15-bb33-651035e2e3d6"
@@ -474,43 +451,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 1 [UIO0] of R33 on F.Cu",
+                    "description": "Pad 1 [UIO4] of R35 on F.Cu",
                     "pos": {
                         "x": 58.49,
-                        "y": 62.4
+                        "y": 46.8
                     },
-                    "uuid": "2e4a0c05-3f69-5cc5-8f20-0f3f77e24cb4"
+                    "uuid": "1ce6572d-6551-5f05-8d0a-f18f56e73dfb"
                 },
                 {
-                    "description": "Pad 3 [UIO0] of U26 on F.Cu",
-                    "pos": {
-                        "x": 64.6375,
-                        "y": 54.9
-                    },
-                    "uuid": "73c5c7f7-afe4-5d9c-ae85-0bb29ba3fa9d"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 1 [UIO5] of R36 on F.Cu",
-                    "pos": {
-                        "x": 58.49,
-                        "y": 42.9
-                    },
-                    "uuid": "ab14aa76-068f-5cf3-acbe-30aa7aea4395"
-                },
-                {
-                    "description": "Track [UIO5] on F.Cu, length 0.4000 mm",
+                    "description": "Track [UIO4] on F.Cu, length 0.4000 mm",
                     "pos": {
                         "x": 63.95,
-                        "y": 41.15
+                        "y": 39.25
                     },
-                    "uuid": "3af4cc7c-ca37-59c7-9d82-6285a37b6a9f"
+                    "uuid": "d5cd3413-86e5-558f-997f-123868ec95ce"
                 }
             ],
             "severity": "error",
@@ -520,20 +474,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 1 [UIO7] of R38 on F.Cu",
+                    "description": "Pad 1 [UIO6] of R37 on F.Cu",
                     "pos": {
                         "x": 58.49,
-                        "y": 35.1
+                        "y": 39.0
                     },
-                    "uuid": "6c97a7b9-d05c-5791-a14f-c652a1610baf"
+                    "uuid": "286230c9-37b8-5ff3-9669-a4217c5ebbfc"
                 },
                 {
-                    "description": "Pad 11 [UIO7] of U27 on F.Cu",
+                    "description": "Track [UIO6] on F.Cu, length 0.1000 mm",
                     "pos": {
-                        "x": 70.3625,
-                        "y": 39.95
+                        "x": 69.65,
+                        "y": 41.95
                     },
-                    "uuid": "affd20bb-866a-5f4e-a3a4-0589f122589e"
+                    "uuid": "3047a3bd-4f3c-55e5-8430-6e18125ab3e9"
                 }
             ],
             "severity": "error",
@@ -957,9 +911,55 @@
             "description": "Missing connection between items",
             "items": [
                 {
+                    "description": "Pad 10 [OE_UIO6] of U15 on F.Cu",
+                    "pos": {
+                        "x": 78.875,
+                        "y": 40.6
+                    },
+                    "uuid": "9e6dd9c7-76d2-5fc0-a88b-2881c9b98dfe"
+                },
+                {
+                    "description": "Track [OE_UIO6] on F.Cu, length 0.1000 mm",
+                    "pos": {
+                        "x": 80.75,
+                        "y": 37.25
+                    },
+                    "uuid": "81cc59fd-b14d-57ff-aa7c-aa54660391bb"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 10 [RXOE_UI] of U28 on F.Cu",
+                    "pos": {
+                        "x": 70.375,
+                        "y": 69.849999
+                    },
+                    "uuid": "da9fd515-49d2-5120-99a0-401eb85f5826"
+                },
+                {
+                    "description": "Track [RXOE_UI] on F.Cu, length 0.3000 mm",
+                    "pos": {
+                        "x": 65.35,
+                        "y": 69.15
+                    },
+                    "uuid": "fbfac899-afcc-5aff-bd3f-4b2355d2c834"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
                     "description": "Pad 10 [VT] of U25 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 65.95
                     },
                     "uuid": "57a6f99f-d884-55ec-b363-765adb440a45"
@@ -967,7 +967,7 @@
                 {
                     "description": "Pad 13 [VT] of U25 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 64.0
                     },
                     "uuid": "6d6b4296-11fe-501a-b658-7cb62083bfd4"
@@ -982,7 +982,7 @@
                 {
                     "description": "Pad 11 [OUT_EN] of U6 on F.Cu",
                     "pos": {
-                        "x": 60.8625,
+                        "x": 60.875,
                         "y": 6.0
                     },
                     "uuid": "f5888a78-3af5-574a-bea0-2dc9350d333c"
@@ -994,6 +994,29 @@
                         "y": 11.75
                     },
                     "uuid": "807d1e2d-05a3-5711-ab41-927a8dda45e8"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 11 [UIO7] of U27 on F.Cu",
+                    "pos": {
+                        "x": 70.375,
+                        "y": 39.95
+                    },
+                    "uuid": "affd20bb-866a-5f4e-a3a4-0589f122589e"
+                },
+                {
+                    "description": "Track [UIO7] on F.Cu, length 0.2828 mm",
+                    "pos": {
+                        "x": 60.05,
+                        "y": 39.55
+                    },
+                    "uuid": "1b22c68b-ea71-548c-ad83-5d5c760807cf"
                 }
             ],
             "severity": "error",
@@ -1028,7 +1051,7 @@
                 {
                     "description": "Pad 12 [VT] of U20 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 23.7
                     },
                     "uuid": "6079c1ec-3dc7-51cc-9327-067ac5c2a473"
@@ -1036,7 +1059,7 @@
                 {
                     "description": "Pad 14 [VT] of U20 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 22.4
                     },
                     "uuid": "12373b27-3b5f-53d6-80ff-6bb4b6e39aa0"
@@ -1051,7 +1074,7 @@
                 {
                     "description": "Pad 12 [VT] of U20 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 23.7
                     },
                     "uuid": "6079c1ec-3dc7-51cc-9327-067ac5c2a473"
@@ -1072,20 +1095,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 13 [RXOE_UIO7] of U27 on F.Cu",
+                    "description": "Pad 13 [RXOE_UIO3] of U26 on F.Cu",
                     "pos": {
-                        "x": 70.3625,
-                        "y": 38.65
+                        "x": 70.375,
+                        "y": 54.25
                     },
-                    "uuid": "59084453-ecb9-597e-8a3d-416341c18b38"
+                    "uuid": "71075e56-529d-5af7-be3f-5ff4ab550129"
                 },
                 {
-                    "description": "Pad 2 [RXOE_UIO7] of R114 on F.Cu",
+                    "description": "Pad 2 [RXOE_UIO3] of R102 on F.Cu",
                     "pos": {
                         "x": 61.81,
-                        "y": 34.1
+                        "y": 49.7
                     },
-                    "uuid": "9a90934b-d275-5375-b9cf-30b02af87b32"
+                    "uuid": "ed3e0b0e-d9d4-564e-ae03-9c0613b20600"
                 }
             ],
             "severity": "error",
@@ -1120,7 +1143,7 @@
                 {
                     "description": "Pad 14 [VT] of U10 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 53.6
                     },
                     "uuid": "7cc21049-0971-5bf4-9f8b-b9d7bb0b815e"
@@ -1143,18 +1166,18 @@
                 {
                     "description": "Pad 14 [VT] of U15 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 38.0
                     },
                     "uuid": "366c1ac1-068f-553c-84df-472d408d84d1"
                 },
                 {
-                    "description": "Via [VT] on F.Cu - B.Cu",
+                    "description": "Track [VT] on F.Cu, length 0.1000 mm",
                     "pos": {
-                        "x": 81.75,
+                        "x": 81.85,
                         "y": 36.75
                     },
-                    "uuid": "5f1ebe6d-2ba1-5c52-8f9f-0f2eab70f7df"
+                    "uuid": "cf2a098f-6424-53a0-a0be-e6fc19570c89"
                 }
             ],
             "severity": "error",
@@ -1166,18 +1189,18 @@
                 {
                     "description": "Pad 14 [VT] of U20 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 22.4
                     },
                     "uuid": "12373b27-3b5f-53d6-80ff-6bb4b6e39aa0"
                 },
                 {
-                    "description": "Via [VT] on F.Cu - B.Cu",
+                    "description": "Track [VT] on F.Cu, length 0.1000 mm",
                     "pos": {
-                        "x": 81.75,
+                        "x": 81.85,
                         "y": 21.15
                     },
-                    "uuid": "e0d069f3-8b94-57f9-be98-3b6d0f9d1a10"
+                    "uuid": "245333e9-c6bf-5de5-adc6-80e35feb7240"
                 }
             ],
             "severity": "error",
@@ -1189,18 +1212,18 @@
                 {
                     "description": "Pad 14 [VT] of U25 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 63.35
                     },
                     "uuid": "e59fe654-14c8-5deb-b52b-b0fc06846576"
                 },
                 {
-                    "description": "Track [VT] on F.Cu, length 0.1414 mm",
+                    "description": "Track [VT] on F.Cu, length 0.1000 mm",
                     "pos": {
-                        "x": 81.95,
-                        "y": 62.75
+                        "x": 81.85,
+                        "y": 62.65
                     },
-                    "uuid": "2b6ec032-aa02-5bcf-82a1-0de5facc9051"
+                    "uuid": "c4588431-4d26-5310-9bca-69a5189a7b52"
                 }
             ],
             "severity": "error",
@@ -1256,6 +1279,52 @@
             "description": "Missing connection between items",
             "items": [
                 {
+                    "description": "Pad 2 [RXOE_UIO2] of R99 on F.Cu",
+                    "pos": {
+                        "x": 61.81,
+                        "y": 53.6
+                    },
+                    "uuid": "943a1f95-f482-51b3-971b-b5012c09aad7"
+                },
+                {
+                    "description": "Pad 44 [RXOE_UIO2] of U1 on F.Cu",
+                    "pos": {
+                        "x": 47.1,
+                        "y": 19.05
+                    },
+                    "uuid": "833a74d2-740b-5036-a0ce-cd88d4f12861"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 2 [RXOE_UIO2] of R99 on F.Cu",
+                    "pos": {
+                        "x": 61.81,
+                        "y": 53.6
+                    },
+                    "uuid": "943a1f95-f482-51b3-971b-b5012c09aad7"
+                },
+                {
+                    "description": "Track [RXOE_UIO2] on F.Cu, length 0.3000 mm",
+                    "pos": {
+                        "x": 69.65,
+                        "y": 56.15
+                    },
+                    "uuid": "d5c39c67-3608-56d2-8a12-f360684abf33"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
                     "description": "Pad 2 [RXOE_UIO3] of R102 on F.Cu",
                     "pos": {
                         "x": 61.81,
@@ -1302,6 +1371,29 @@
             "description": "Missing connection between items",
             "items": [
                 {
+                    "description": "Pad 2 [RXOE_UIO6] of R111 on F.Cu",
+                    "pos": {
+                        "x": 61.81,
+                        "y": 38.0
+                    },
+                    "uuid": "b82ae449-bb43-50e9-9922-98c017135039"
+                },
+                {
+                    "description": "Track [RXOE_UIO6] on F.Cu, length 0.3000 mm",
+                    "pos": {
+                        "x": 69.65,
+                        "y": 40.55
+                    },
+                    "uuid": "55fc8b77-bc59-56d4-a37a-0958c7030e6b"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
                     "description": "Pad 2 [RXOE_UIO7] of R114 on F.Cu",
                     "pos": {
                         "x": 61.81,
@@ -1310,12 +1402,12 @@
                     "uuid": "9a90934b-d275-5375-b9cf-30b02af87b32"
                 },
                 {
-                    "description": "Track [RXOE_UIO7] on F.Cu, length 0.5000 mm",
+                    "description": "Via [RXOE_UIO7] on F.Cu - B.Cu",
                     "pos": {
                         "x": 45.05,
-                        "y": 19.35
+                        "y": 19.85
                     },
-                    "uuid": "7e36fbca-5a35-53c5-a51c-e30226873b25"
+                    "uuid": "7052443c-fe67-5bfb-94f4-a1aa81f9e5ee"
                 }
             ],
             "severity": "error",
@@ -1463,6 +1555,52 @@
             "description": "Missing connection between items",
             "items": [
                 {
+                    "description": "Pad 2 [UIO0] of U10 on F.Cu",
+                    "pos": {
+                        "x": 73.125,
+                        "y": 54.25
+                    },
+                    "uuid": "dadf9336-aff6-5b95-aa88-cf4b055679b0"
+                },
+                {
+                    "description": "Pad 3 [UIO0] of U26 on F.Cu",
+                    "pos": {
+                        "x": 64.625,
+                        "y": 54.9
+                    },
+                    "uuid": "73c5c7f7-afe4-5d9c-ae85-0bb29ba3fa9d"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 2 [UIO4] of U15 on F.Cu",
+                    "pos": {
+                        "x": 73.125,
+                        "y": 38.65
+                    },
+                    "uuid": "3d23c21b-6e01-5cf6-b1e2-52b2b0c292a3"
+                },
+                {
+                    "description": "Pad 3 [UIO4] of U27 on F.Cu",
+                    "pos": {
+                        "x": 64.625,
+                        "y": 39.3
+                    },
+                    "uuid": "7febb2b8-d41d-5e45-8152-26fee1d06f75"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
                     "description": "Pad 20 [SEL_INC] of J2 on F.Cu",
                     "pos": {
                         "x": 30.4,
@@ -1494,12 +1632,12 @@
                     "uuid": "b38ce9d3-35f9-50d6-a6db-18f7d51f9334"
                 },
                 {
-                    "description": "Track [SEL_UIO0] on F.Cu, length 0.4243 mm",
+                    "description": "Track [SEL_UIO0] on F.Cu, length 0.7000 mm",
                     "pos": {
-                        "x": 51.55,
+                        "x": 52.25,
                         "y": 61.45
                     },
-                    "uuid": "a586b024-8fcc-5b07-ae2a-645707703c77"
+                    "uuid": "2ac0be1f-51eb-5fd1-b476-a7538a045da2"
                 }
             ],
             "severity": "error",
@@ -1517,12 +1655,12 @@
                     "uuid": "ca979c63-3f7b-5fec-ba7d-c2583ae70293"
                 },
                 {
-                    "description": "Track [SEL_UIO2] on F.Cu, length 0.7000 mm",
+                    "description": "Track [SEL_UIO2] on F.Cu, length 0.4243 mm",
                     "pos": {
-                        "x": 52.25,
+                        "x": 51.55,
                         "y": 53.65
                     },
-                    "uuid": "8fdc2599-844e-5a6f-b7de-061dbca67eb7"
+                    "uuid": "0ce46117-f157-51a8-a454-295e863f7944"
                 }
             ],
             "severity": "error",
@@ -1563,12 +1701,12 @@
                     "uuid": "1c101169-37cf-5c29-ba73-903860ce2d44"
                 },
                 {
-                    "description": "Track [SEL_UIO5] on F.Cu, length 0.7000 mm",
+                    "description": "Track [SEL_UIO5] on F.Cu, length 0.8485 mm",
                     "pos": {
-                        "x": 52.25,
+                        "x": 51.55,
                         "y": 41.95
                     },
-                    "uuid": "5d47255d-3521-5772-8001-544d347a8561"
+                    "uuid": "c484db32-ccf6-5908-b835-195b5bc2d1b8"
                 }
             ],
             "severity": "error",
@@ -1586,12 +1724,12 @@
                     "uuid": "43ea68bd-3b30-580d-a6d8-d06132d5e08d"
                 },
                 {
-                    "description": "Track [UIO2] on F.Cu, length 0.3000 mm",
+                    "description": "Via [UIO2] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 79.45,
+                        "x": 79.85,
                         "y": 56.85
                     },
-                    "uuid": "5a19050e-5453-56c1-9771-88510f96e05c"
+                    "uuid": "29a8ec71-cbf5-564f-89e8-a756dc83a0b1"
                 }
             ],
             "severity": "error",
@@ -1624,20 +1762,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 4 [RXOE_UI] of U28 on F.Cu",
+                    "description": "Pad 4 [OE_UIO1] of U10 on F.Cu",
                     "pos": {
-                        "x": 64.6375,
-                        "y": 69.199999
+                        "x": 73.125,
+                        "y": 55.55
                     },
-                    "uuid": "be4e6112-e3f8-5b15-bb33-651035e2e3d6"
+                    "uuid": "02a84580-a4f1-5da6-9589-456974275070"
                 },
                 {
-                    "description": "Track [RXOE_UI] on F.Cu, length 0.3000 mm",
+                    "description": "Track [OE_UIO1] on B.Cu, length 1.2728 mm",
                     "pos": {
-                        "x": 69.75,
-                        "y": 69.85
+                        "x": 69.95,
+                        "y": 60.35
                     },
-                    "uuid": "776329fe-7760-5704-8374-0fa69bb36a43"
+                    "uuid": "6b57c6b2-35f5-5f3d-be94-1a48cdb23d59"
                 }
             ],
             "severity": "error",
@@ -1678,35 +1816,12 @@
                     "uuid": "a4a2c6c7-11f0-5c8f-b162-1f48e969d57e"
                 },
                 {
-                    "description": "Track [RXOE_UIO0] on B.Cu, length 2.5000 mm",
+                    "description": "Track [RXOE_UIO0] on B.Cu, length 1.8385 mm",
                     "pos": {
-                        "x": 61.25,
-                        "y": 53.55
+                        "x": 62.15,
+                        "y": 54.85
                     },
-                    "uuid": "4e7f4947-f652-5fb2-bdc6-435eb518675b"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 44 [RXOE_UIO2] of U1 on F.Cu",
-                    "pos": {
-                        "x": 47.1,
-                        "y": 19.05
-                    },
-                    "uuid": "833a74d2-740b-5036-a0ce-cd88d4f12861"
-                },
-                {
-                    "description": "Track [RXOE_UIO2] on F.Cu, length 0.5657 mm",
-                    "pos": {
-                        "x": 58.35,
-                        "y": 53.35
-                    },
-                    "uuid": "e2419063-5d03-5da1-b8ab-ba9d5fd72607"
+                    "uuid": "26d6de15-26ca-5d2e-91df-49c47c54f202"
                 }
             ],
             "severity": "error",
@@ -1724,12 +1839,12 @@
                     "uuid": "4aa9d5ec-63a5-5e92-bd6a-569daebf8117"
                 },
                 {
-                    "description": "Track [RXOE_UIO4] on B.Cu, length 1.6971 mm",
+                    "description": "Via [RXOE_UIO4] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 62.15,
-                        "y": 39.15
+                        "x": 63.85,
+                        "y": 37.85
                     },
-                    "uuid": "9ff8813e-947c-524f-8170-ba2fe1dcdba1"
+                    "uuid": "e2017931-5b9c-544d-8920-e98f9b6d1cb9"
                 }
             ],
             "severity": "error",
@@ -1753,52 +1868,6 @@
                         "y": 62.75
                     },
                     "uuid": "dfdac7c9-edb2-57d8-b1ba-f4798a439037"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 5 [UIO1] of U10 on F.Cu",
-                    "pos": {
-                        "x": 73.1375,
-                        "y": 56.2
-                    },
-                    "uuid": "e3d5e5f7-ee71-5748-a877-238c69c3d6b1"
-                },
-                {
-                    "description": "Pad 6 [UIO1] of U26 on F.Cu",
-                    "pos": {
-                        "x": 64.6375,
-                        "y": 56.85
-                    },
-                    "uuid": "ad7477d6-674e-5099-8e7f-4c6d140bd941"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 5 [UIO5] of U15 on F.Cu",
-                    "pos": {
-                        "x": 73.1375,
-                        "y": 40.6
-                    },
-                    "uuid": "05ec2160-40b4-5624-a47f-fdd4547f05f7"
-                },
-                {
-                    "description": "Pad 6 [UIO5] of U27 on F.Cu",
-                    "pos": {
-                        "x": 64.6375,
-                        "y": 41.25
-                    },
-                    "uuid": "a94b8bd1-2a00-5265-9665-53c9af6e702a"
                 }
             ],
             "severity": "error",
@@ -1856,7 +1925,7 @@
                 {
                     "description": "Pad 8 [UIO2] of U26 on F.Cu",
                     "pos": {
-                        "x": 70.3625,
+                        "x": 70.375,
                         "y": 57.5
                     },
                     "uuid": "6ea8e96c-d53b-5b2d-80c7-16898d9ecf9e"
@@ -1864,7 +1933,7 @@
                 {
                     "description": "Pad 9 [UIO2] of U10 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 56.85
                     },
                     "uuid": "27b84e12-6e67-50ac-b5b8-7a6f1638ec23"
@@ -1879,7 +1948,7 @@
                 {
                     "description": "Pad 8 [UIO6] of U27 on F.Cu",
                     "pos": {
-                        "x": 70.3625,
+                        "x": 70.375,
                         "y": 41.9
                     },
                     "uuid": "6dc09fb2-be3b-5b1f-b39d-9598ae40620d"
@@ -1887,7 +1956,7 @@
                 {
                     "description": "Pad 9 [UIO6] of U15 on F.Cu",
                     "pos": {
-                        "x": 78.8625,
+                        "x": 78.875,
                         "y": 41.25
                     },
                     "uuid": "f4721234-41f5-5764-aeba-9cad4ea9a7c9"
@@ -1908,12 +1977,12 @@
                     "uuid": "a82fd68c-acef-560a-87a3-17aa78563f3e"
                 },
                 {
-                    "description": "Track [VBUS] on B.Cu, length 2.4000 mm",
+                    "description": "Track [VBUS] on B.Cu, length 0.5657 mm",
                     "pos": {
                         "x": 15.55,
-                        "y": 10.35
+                        "y": 7.95
                     },
-                    "uuid": "87cb234a-dd1d-5c9c-a50e-937c60d8112b"
+                    "uuid": "a5d6397b-0474-5581-9d77-44fb77b3d8b4"
                 }
             ],
             "severity": "error",
@@ -1954,12 +2023,58 @@
                     "uuid": "f90878c9-5c02-519a-8e3f-3520a525708f"
                 },
                 {
-                    "description": "Track [OE_PU] on F.Cu, length 12.9000 mm",
+                    "description": "Track [OE_PU] on F.Cu, length 1.1314 mm",
                     "pos": {
-                        "x": 58.55,
+                        "x": 71.35,
                         "y": 29.75
                     },
-                    "uuid": "749261a8-4edd-5c17-b4d0-e4013189e78d"
+                    "uuid": "164a5c2c-035f-5332-a47a-28287e493dea"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [OE_PU] on F.Cu, length 0.3000 mm",
+                    "pos": {
+                        "x": 79.55,
+                        "y": 23.05
+                    },
+                    "uuid": "853eb371-4e61-5c54-b7e2-383ee0955009"
+                },
+                {
+                    "description": "Track [OE_PU] on F.Cu, length 8.7000 mm",
+                    "pos": {
+                        "x": 72.15,
+                        "y": 28.95
+                    },
+                    "uuid": "76499df8-e247-5761-8833-34ce4d4e46a9"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [OE_UIO5] on B.Cu, length 0.7000 mm",
+                    "pos": {
+                        "x": 76.15,
+                        "y": 43.25
+                    },
+                    "uuid": "4211341d-7c2c-5713-91ba-cbb832866270"
+                },
+                {
+                    "description": "Track [OE_UIO5] on F.Cu, length 0.2000 mm",
+                    "pos": {
+                        "x": 73.85,
+                        "y": 39.95
+                    },
+                    "uuid": "fa5c6a17-7ec9-543f-a227-50c64b60f531"
                 }
             ],
             "severity": "error",
@@ -1979,10 +2094,10 @@
                 {
                     "description": "Via [RXOE_UIO1] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 60.25,
-                        "y": 55.35
+                        "x": 62.75,
+                        "y": 55.15
                     },
-                    "uuid": "b3339d9b-b743-5a50-b1d6-c1d6f085adcf"
+                    "uuid": "7a99e6ec-f9da-5af3-bc00-7b0d033f1bc9"
                 }
             ],
             "severity": "error",
@@ -1992,20 +2107,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
+                    "description": "Track [RXOE_UIO5] on F.Cu, length 0.4243 mm",
+                    "pos": {
+                        "x": 62.95,
+                        "y": 40.25
+                    },
+                    "uuid": "cac32120-cb14-5ab4-af57-c221637c53cf"
+                },
+                {
                     "description": "Track [RXOE_UIO5] on F.Cu, length 0.5000 mm",
                     "pos": {
                         "x": 45.85,
                         "y": 19.35
                     },
                     "uuid": "fc339324-5b02-503c-a094-e102021069b7"
-                },
-                {
-                    "description": "Track [RXOE_UIO5] on F.Cu, length 2.2627 mm",
-                    "pos": {
-                        "x": 61.95,
-                        "y": 41.65
-                    },
-                    "uuid": "089ed7a3-d5ec-5016-ade2-4ca99ad4fc33"
                 }
             ],
             "severity": "error",
@@ -2038,20 +2153,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [UIO0] on F.Cu, length 0.2000 mm",
+                    "description": "Track [UIO1] on F.Cu, length 0.1000 mm",
+                    "pos": {
+                        "x": 67.95,
+                        "y": 60.05
+                    },
+                    "uuid": "a47abe73-4677-56aa-9837-348014c03ff5"
+                },
+                {
+                    "description": "Track [UIO1] on F.Cu, length 0.4000 mm",
                     "pos": {
                         "x": 72.45,
-                        "y": 54.25
+                        "y": 56.15
                     },
-                    "uuid": "85c51f78-a9a7-50a6-966b-39e8a5363e09"
-                },
-                {
-                    "description": "Track [UIO0] on F.Cu, length 0.4000 mm",
-                    "pos": {
-                        "x": 65.25,
-                        "y": 54.85
-                    },
-                    "uuid": "1066d6d6-5255-5cda-b8ec-0050bab6e7fe"
+                    "uuid": "570ab845-d939-592d-af6b-c5ceab8fee82"
                 }
             ],
             "severity": "error",
@@ -2061,20 +2176,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [UIO3] on B.Cu, length 3.7000 mm",
+                    "description": "Track [UIO3] on F.Cu, length 7.6000 mm",
                     "pos": {
-                        "x": 70.95,
-                        "y": 64.25
+                        "x": 79.65,
+                        "y": 62.55
                     },
-                    "uuid": "c70d251b-5930-5bc8-85fd-036d8ac22e7b"
+                    "uuid": "61a15a1d-e0d8-5d83-8227-6ecf87c2db64"
                 },
                 {
-                    "description": "Track [UIO3] on F.Cu, length 0.2000 mm",
+                    "description": "Via [UIO3] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 71.05,
+                        "x": 71.35,
                         "y": 55.55
                     },
-                    "uuid": "a67fac07-4249-5a18-8e1d-f3cba7f993a2"
+                    "uuid": "7f55c01e-5947-5ed7-b479-11128a3e3ab4"
                 }
             ],
             "severity": "error",
@@ -2084,43 +2199,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [UIO3] on F.Cu, length 0.2000 mm",
+                    "description": "Track [UIO5] on B.Cu, length 0.1414 mm",
                     "pos": {
-                        "x": 71.05,
-                        "y": 55.55
+                        "x": 65.45,
+                        "y": 41.35
                     },
-                    "uuid": "a67fac07-4249-5a18-8e1d-f3cba7f993a2"
+                    "uuid": "b7b548c2-492a-5de0-8b4d-5fbc01b8066f"
                 },
                 {
-                    "description": "Track [UIO3] on F.Cu, length 0.4000 mm",
-                    "pos": {
-                        "x": 78.25,
-                        "y": 54.85
-                    },
-                    "uuid": "0355a92c-302f-510d-a47a-f90a55a2da70"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [UIO4] on F.Cu, length 0.2000 mm",
+                    "description": "Track [UIO5] on F.Cu, length 0.4000 mm",
                     "pos": {
                         "x": 72.45,
-                        "y": 38.65
+                        "y": 40.55
                     },
-                    "uuid": "3457353f-7694-5a74-ad86-acbf7504bf91"
-                },
-                {
-                    "description": "Track [UIO4] on F.Cu, length 0.6000 mm",
-                    "pos": {
-                        "x": 66.25,
-                        "y": 40.85
-                    },
-                    "uuid": "5c87ea27-a7bb-5407-a308-f68c5fe8affc"
+                    "uuid": "0cdb3c0b-e540-5085-aea2-55c96a853110"
                 }
             ],
             "severity": "error",
@@ -2130,89 +2222,112 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [UIO7] on F.Cu, length 0.4000 mm",
+                    "description": "Track [VT] on F.Cu, length 0.1000 mm",
                     "pos": {
-                        "x": 78.25,
-                        "y": 39.25
+                        "x": 81.35,
+                        "y": 66.55
                     },
-                    "uuid": "b23fe094-f243-55bc-84fd-ba7d5c0be140"
+                    "uuid": "d57217f0-1dee-5886-8f3b-a4ebfefd9100"
+                },
+                {
+                    "description": "Track [VT] on F.Cu, length 0.5000 mm",
+                    "pos": {
+                        "x": 79.55,
+                        "y": 65.85
+                    },
+                    "uuid": "9d5d9fb4-6793-5953-8d56-21f6361f9a6d"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [VT] on F.Cu, length 0.3000 mm",
+                    "pos": {
+                        "x": 73.85,
+                        "y": 63.95
+                    },
+                    "uuid": "c87f86e4-6fae-5580-b871-10cfbc812817"
+                },
+                {
+                    "description": "Track [VT] on F.Cu, length 0.5000 mm",
+                    "pos": {
+                        "x": 73.85,
+                        "y": 65.15
+                    },
+                    "uuid": "ad3b19fc-21e9-5a77-8ab4-d94025a6fe75"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [VT] on F.Cu, length 0.3000 mm",
+                    "pos": {
+                        "x": 73.85,
+                        "y": 63.95
+                    },
+                    "uuid": "c87f86e4-6fae-5580-b871-10cfbc812817"
+                },
+                {
+                    "description": "Via [VT] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 78.05,
+                        "y": 63.85
+                    },
+                    "uuid": "096f60f9-5967-5cbd-b413-f44ae07be4c9"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Via [UIO3] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 71.35,
+                        "y": 55.55
+                    },
+                    "uuid": "7f55c01e-5947-5ed7-b479-11128a3e3ab4"
+                },
+                {
+                    "description": "Via [UIO3] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 77.85,
+                        "y": 54.85
+                    },
+                    "uuid": "28ba33b1-c031-5da4-8672-34fecf4a4969"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Via [UIO7] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 71.35,
+                        "y": 39.95
+                    },
+                    "uuid": "7bffc4fe-7cc0-583b-93f8-b318cb0ae9fd"
                 },
                 {
                     "description": "Via [UIO7] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 71.25,
-                        "y": 39.95
+                        "x": 77.85,
+                        "y": 39.25
                     },
-                    "uuid": "792092ea-7b93-52d9-972a-147a45bf904a"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [VT] on F.Cu, length 0.4000 mm",
-                    "pos": {
-                        "x": 73.75,
-                        "y": 63.95
-                    },
-                    "uuid": "fc40ba9b-eac1-55d4-be84-c81c3937bc8c"
-                },
-                {
-                    "description": "Track [VT] on F.Cu, length 0.4000 mm",
-                    "pos": {
-                        "x": 73.75,
-                        "y": 65.25
-                    },
-                    "uuid": "05ae9c5d-c3c4-5840-a069-55dbfb37586a"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Zone 'VT strip' [VT] on In2.PWR, priority 0",
-                    "pos": {
-                        "x": 72.0,
-                        "y": 16.0
-                    },
-                    "uuid": "03db8703-d717-55f5-bad8-3b6429b457dc"
-                },
-                {
-                    "description": "Zone 'VT strip' [VT] on In2.PWR, priority 0",
-                    "pos": {
-                        "x": 72.0,
-                        "y": 16.0
-                    },
-                    "uuid": "03db8703-d717-55f5-bad8-3b6429b457dc"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Zone 'VT strip' [VT] on In2.PWR, priority 0",
-                    "pos": {
-                        "x": 72.0,
-                        "y": 16.0
-                    },
-                    "uuid": "03db8703-d717-55f5-bad8-3b6429b457dc"
-                },
-                {
-                    "description": "Zone 'VT strip' [VT] on In2.PWR, priority 0",
-                    "pos": {
-                        "x": 72.0,
-                        "y": 16.0
-                    },
-                    "uuid": "03db8703-d717-55f5-bad8-3b6429b457dc"
+                    "uuid": "55ed19b9-f990-525b-a35c-dad2a2e7f221"
                 }
             ],
             "severity": "error",
@@ -2704,10 +2819,10 @@
                 {
                     "description": "Via [OE_PU] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 79.75,
+                        "x": 79.85,
                         "y": 23.05
                     },
-                    "uuid": "f4ce8af7-28a0-5822-b030-9f65fc965b25"
+                    "uuid": "d8c50940-25d5-5ae0-9c95-505ac243e6c4"
                 }
             ],
             "severity": "warning",
@@ -2734,10 +2849,10 @@
                 {
                     "description": "Via [OE_UIO1] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 72.25,
+                        "x": 74.05,
                         "y": 55.55
                     },
-                    "uuid": "966be89f-e870-5ea1-b215-226f3a42147a"
+                    "uuid": "1aab9735-fed8-5d38-ae5e-29d06c755535"
                 }
             ],
             "severity": "warning",
@@ -2764,10 +2879,25 @@
                 {
                     "description": "Via [OE_UIO5] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 72.25,
+                        "x": 74.05,
                         "y": 39.95
                     },
-                    "uuid": "9e28e8d4-299d-5ac5-af8b-1cefb29e0358"
+                    "uuid": "2d0e5c7d-38f2-5826-90dd-f273b8783ecb"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [OE_UIO6] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 77.85,
+                        "y": 40.55
+                    },
+                    "uuid": "5449ddc3-2714-56b5-a174-56878163e55a"
                 }
             ],
             "severity": "warning",
@@ -2779,10 +2909,10 @@
                 {
                     "description": "Via [OE_UIO7] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 79.75,
+                        "x": 79.85,
                         "y": 38.65
                     },
-                    "uuid": "67f69ba7-cbdc-5f2b-9edd-fd6c5fac22c8"
+                    "uuid": "add93040-6db8-574a-9762-2389a3c3d3c5"
                 }
             ],
             "severity": "warning",
@@ -3004,10 +3134,10 @@
                 {
                     "description": "Via [RXOE_UIO1] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 63.75,
+                        "x": 65.55,
                         "y": 55.55
                     },
-                    "uuid": "8f46d54a-8b14-5a41-8c6a-1f4d6e730de6"
+                    "uuid": "de7d704c-fd41-5cea-b67f-ff6764ddc6a2"
                 }
             ],
             "severity": "warning",
@@ -3064,10 +3194,10 @@
                 {
                     "description": "Via [RXOE_UIO3] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 71.25,
+                        "x": 71.35,
                         "y": 54.25
                     },
-                    "uuid": "32e8750b-b738-5154-b94f-a532107f8172"
+                    "uuid": "18d18654-7370-5804-ab1d-28bed054ba7a"
                 }
             ],
             "severity": "warning",
@@ -3083,6 +3213,21 @@
                         "y": 18.25
                     },
                     "uuid": "86e75f40-e336-53a5-97f0-d90634f570fb"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [RXOE_UIO4] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 63.85,
+                        "y": 37.85
+                    },
+                    "uuid": "e2017931-5b9c-544d-8920-e98f9b6d1cb9"
                 }
             ],
             "severity": "warning",
@@ -3109,10 +3254,10 @@
                 {
                     "description": "Via [RXOE_UIO5] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 63.75,
+                        "x": 65.55,
                         "y": 39.95
                     },
-                    "uuid": "77a83d52-7f40-5cc6-ab73-78435732d92e"
+                    "uuid": "e9d7d2a5-5716-569b-9f5e-1755c09e3dfa"
                 }
             ],
             "severity": "warning",
@@ -3128,6 +3273,21 @@
                         "y": 18.25
                     },
                     "uuid": "cb0fc08b-1d88-523e-8d9e-7fc396c6dcae"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [RXOE_UIO6] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 69.35,
+                        "y": 40.55
+                    },
+                    "uuid": "abaea428-f750-5fae-82d4-434b79d8321c"
                 }
             ],
             "severity": "warning",
@@ -3154,10 +3314,10 @@
                 {
                     "description": "Via [RXOE_UIO7] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 71.25,
+                        "x": 71.35,
                         "y": 38.65
                     },
-                    "uuid": "1d7cfe1a-7215-5d9a-9db0-9d7498318c79"
+                    "uuid": "84161d9f-5532-57a3-b023-980a33150e63"
                 }
             ],
             "severity": "warning",
@@ -3184,21 +3344,6 @@
                 {
                     "description": "Via [RXOE_UI] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 63.65,
-                        "y": 69.15
-                    },
-                    "uuid": "0d9cce02-addc-5be9-a3e4-4fa8214ac667"
-                }
-            ],
-            "severity": "warning",
-            "type": "via_dangling"
-        },
-        {
-            "description": "Via is not connected or connected on only one layer",
-            "items": [
-                {
-                    "description": "Via [RXOE_UI] on F.Cu - B.Cu",
-                    "pos": {
                         "x": 63.85,
                         "y": 67.15
                     },
@@ -3214,10 +3359,40 @@
                 {
                     "description": "Via [RXOE_UI] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 69.45,
+                        "x": 65.65,
+                        "y": 69.15
+                    },
+                    "uuid": "38e43cf2-ad42-5759-bf90-799e65b51488"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [RXOE_UI] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 71.35,
                         "y": 69.85
                     },
-                    "uuid": "18f632d6-ee49-5d5a-893f-e4d801d1680d"
+                    "uuid": "c58aa296-a6c7-50e0-82c6-89267562ab3d"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [RX_UI1] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 65.65,
+                        "y": 67.85
+                    },
+                    "uuid": "8a845b22-82e3-548b-8c51-d37aa938d1d1"
                 }
             ],
             "severity": "warning",
@@ -3229,10 +3404,10 @@
                 {
                     "description": "Via [RX_UI4] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 71.35,
+                        "x": 69.35,
                         "y": 70.45
                     },
-                    "uuid": "4c256b30-e9eb-5214-ad2c-076bbaaffdd6"
+                    "uuid": "13f0335e-eeb4-5652-bbc6-36d775cab9a9"
                 }
             ],
             "severity": "warning",
@@ -3244,10 +3419,10 @@
                 {
                     "description": "Via [RX_UIO0] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 63.75,
+                        "x": 65.55,
                         "y": 54.25
                     },
-                    "uuid": "0c3ed5c2-37bb-581d-ae79-5da01e88a5d8"
+                    "uuid": "e2b7c6c9-123c-504e-9b57-9a62e5480ca5"
                 }
             ],
             "severity": "warning",
@@ -3259,10 +3434,10 @@
                 {
                     "description": "Via [RX_UIO4] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 63.75,
+                        "x": 65.55,
                         "y": 38.65
                     },
-                    "uuid": "ee3ed9b3-785a-5e54-a0c9-f316d6c32c74"
+                    "uuid": "829e9252-2a6c-5110-a445-8cd9c9634c0e"
                 }
             ],
             "severity": "warning",
@@ -3454,10 +3629,10 @@
                 {
                     "description": "Via [TX_UIO1] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 72.05,
-                        "y": 56.75
+                        "x": 74.05,
+                        "y": 56.85
                     },
-                    "uuid": "24fabacd-6dd2-5077-8c75-78138f11835c"
+                    "uuid": "b2330976-d44d-5de2-8b60-25e15c5f2a0b"
                 }
             ],
             "severity": "warning",
@@ -3469,10 +3644,10 @@
                 {
                     "description": "Via [TX_UIO2] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 78.15,
+                        "x": 78.05,
                         "y": 57.55
                     },
-                    "uuid": "744af9d9-6210-5a03-acd2-a35007ab49d1"
+                    "uuid": "a918b3ff-17c9-5a6f-9373-eccf12916911"
                 }
             ],
             "severity": "warning",
@@ -3484,10 +3659,10 @@
                 {
                     "description": "Via [TX_UIO3] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 79.75,
+                        "x": 79.85,
                         "y": 55.55
                     },
-                    "uuid": "318cb0ac-0c6a-5495-b43e-54cc025e00df"
+                    "uuid": "51614c6d-0041-50d3-9352-5f6671392839"
                 }
             ],
             "severity": "warning",
@@ -3499,10 +3674,10 @@
                 {
                     "description": "Via [TX_UIO5] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 72.05,
-                        "y": 41.15
+                        "x": 74.05,
+                        "y": 41.25
                     },
-                    "uuid": "47ca14aa-8471-5279-b00f-007f3528e05f"
+                    "uuid": "292a700c-3ac3-5a84-a75e-b08dfe2070e6"
                 }
             ],
             "severity": "warning",
@@ -3514,10 +3689,10 @@
                 {
                     "description": "Via [TX_UIO6] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 78.15,
+                        "x": 78.05,
                         "y": 41.95
                     },
-                    "uuid": "4a11be58-46d8-5268-93d7-a266a4bad67a"
+                    "uuid": "0ea4d1d5-8871-5c84-803e-0dd85eb6ba76"
                 }
             ],
             "severity": "warning",
@@ -3529,10 +3704,25 @@
                 {
                     "description": "Via [TX_UIO7] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 79.75,
+                        "x": 79.85,
                         "y": 39.95
                     },
-                    "uuid": "adca4821-da0b-5ca1-9406-cd8ad73f79cc"
+                    "uuid": "58d1f31c-35fc-5d92-91b7-ce7a43386dda"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [TX_UO1] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 74.05,
+                        "y": 25.65
+                    },
+                    "uuid": "173ee377-27e1-5030-9656-307572d21568"
                 }
             ],
             "severity": "warning",
@@ -3544,25 +3734,10 @@
                 {
                     "description": "Via [UI2] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 63.65,
+                        "x": 65.65,
                         "y": 70.45
                     },
-                    "uuid": "b4ec52d4-8235-5704-bf3d-4345d4d793b3"
-                }
-            ],
-            "severity": "warning",
-            "type": "via_dangling"
-        },
-        {
-            "description": "Via is not connected or connected on only one layer",
-            "items": [
-                {
-                    "description": "Via [UI4] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 69.65,
-                        "y": 71.25
-                    },
-                    "uuid": "5c2fc91b-59b9-5283-b0dd-ffe61f6618ca"
+                    "uuid": "10ff7c42-c317-5c2c-a335-0aec62e48b94"
                 }
             ],
             "severity": "warning",
@@ -3574,10 +3749,10 @@
                 {
                     "description": "Via [UIO0] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 65.65,
+                        "x": 63.55,
                         "y": 54.85
                     },
-                    "uuid": "97f5db1e-eecb-57d7-bfc7-c91b00a2c31a"
+                    "uuid": "c8b3fddb-f252-5dd2-a3e9-d398b91c2a2d"
                 }
             ],
             "severity": "warning",
@@ -3589,10 +3764,10 @@
                 {
                     "description": "Via [UIO0] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 72.25,
+                        "x": 74.05,
                         "y": 54.25
                     },
-                    "uuid": "721f1e4b-5661-5ecf-b69f-e4aaffaa426d"
+                    "uuid": "ad26633b-43b5-55c8-a714-0eb3ddfc4b69"
                 }
             ],
             "severity": "warning",
@@ -3604,10 +3779,10 @@
                 {
                     "description": "Via [UIO1] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 74.15,
+                        "x": 72.05,
                         "y": 56.15
                     },
-                    "uuid": "3883e1e9-052c-519f-9806-563f6be0087d"
+                    "uuid": "fa056970-b9bb-5977-a7a8-f3eb8a2d29cc"
                 }
             ],
             "severity": "warning",
@@ -3619,10 +3794,10 @@
                 {
                     "description": "Via [UIO2] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 79.75,
+                        "x": 79.85,
                         "y": 56.85
                     },
-                    "uuid": "078c504e-bfba-59d8-9355-b116bc238faf"
+                    "uuid": "29a8ec71-cbf5-564f-89e8-a756dc83a0b1"
                 }
             ],
             "severity": "warning",
@@ -3634,10 +3809,10 @@
                 {
                     "description": "Via [UIO3] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 71.25,
+                        "x": 71.35,
                         "y": 55.55
                     },
-                    "uuid": "c782ae4d-856d-5cb0-a60b-a08f66beb8a9"
+                    "uuid": "7f55c01e-5947-5ed7-b479-11128a3e3ab4"
                 }
             ],
             "severity": "warning",
@@ -3664,10 +3839,10 @@
                 {
                     "description": "Via [UIO4] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 65.65,
+                        "x": 63.55,
                         "y": 39.25
                     },
-                    "uuid": "eacc9f18-b757-530d-9e5c-d8ef0dffe014"
+                    "uuid": "d1a5a439-e83e-58ac-baa0-f8a90e651397"
                 }
             ],
             "severity": "warning",
@@ -3679,10 +3854,10 @@
                 {
                     "description": "Via [UIO4] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 72.25,
+                        "x": 74.05,
                         "y": 38.65
                     },
-                    "uuid": "d3e7b4a0-90b0-5448-a837-9c8cecaa0933"
+                    "uuid": "bcd3a901-8f2d-5fd5-a1e3-6b3a2c97cf78"
                 }
             ],
             "severity": "warning",
@@ -3694,25 +3869,10 @@
                 {
                     "description": "Via [UIO5] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 63.55,
-                        "y": 41.15
-                    },
-                    "uuid": "1e336e45-738b-5440-b643-2e19ae267fe7"
-                }
-            ],
-            "severity": "warning",
-            "type": "via_dangling"
-        },
-        {
-            "description": "Via is not connected or connected on only one layer",
-            "items": [
-                {
-                    "description": "Via [UIO5] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 74.15,
+                        "x": 72.05,
                         "y": 40.55
                     },
-                    "uuid": "b6cf3101-a57a-56fb-9a73-81b79596f33d"
+                    "uuid": "7cdcd92e-65dd-5d37-85c0-f1c7eff45d43"
                 }
             ],
             "severity": "warning",
@@ -3724,10 +3884,25 @@
                 {
                     "description": "Via [UIO6] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 79.75,
+                        "x": 69.55,
+                        "y": 41.95
+                    },
+                    "uuid": "14eab1dc-62bb-58b7-98ca-c7449024c3e4"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [UIO6] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 79.85,
                         "y": 41.25
                     },
-                    "uuid": "43bcf406-c545-5e17-825f-0a1deb71eaca"
+                    "uuid": "d735d7bc-a6ff-5f41-98c9-22630dba053e"
                 }
             ],
             "severity": "warning",
@@ -3739,10 +3914,10 @@
                 {
                     "description": "Via [UIO7] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 71.25,
+                        "x": 71.35,
                         "y": 39.95
                     },
-                    "uuid": "792092ea-7b93-52d9-972a-147a45bf904a"
+                    "uuid": "7bffc4fe-7cc0-583b-93f8-b318cb0ae9fd"
                 }
             ],
             "severity": "warning",
@@ -3769,10 +3944,10 @@
                 {
                     "description": "Via [UO1] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 74.15,
+                        "x": 72.05,
                         "y": 24.95
                     },
-                    "uuid": "35f79d30-ffe0-57ff-9d3b-b379356ac84a"
+                    "uuid": "ba377684-8090-59c9-8599-524edcf9850f"
                 }
             ],
             "severity": "warning",
