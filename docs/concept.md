@@ -77,16 +77,9 @@ Driving a board can damage it, so these are requirements:
 ## Open questions
 
 1. **Daughterboard contacts.** Answered in [daughterboard.md](daughterboard.md).
-2. **Direction control.** Most good level shifters need a direction signal for each two-way line. An FPGA can provide it,
-   but a chip on a Tiny Tapeout board does not bring that signal out, so the main board must not rely on it. Options: use
-   some of the emulator's spare outputs as direction signals set by the program, use pass-FET shifters for open-drain
-   buses (such as PCA9306), or use automatic ones. Compare them at the speeds needed.
+2. **Direction control, controller, target connector and DAC range.** Answered in [parts.md](parts.md).
 3. **Which FPGA for daughterboard A,** and whether designing it is worth it for the first version, or the Icepi Zero
    adapter is enough.
-4. **Controller.** Choose the part that loads programs and links to the computer. The Tiny Tapeout demo board uses an
-   RP2350.
-5. **Target connector.** Choose one that carries every bus, a ground beside each fast line and the target's voltage.
-6. **DAC range.** Decide the voltage range, resolution and output current.
 
 ## Build order
 
