@@ -1,0 +1,5 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "workbench_io")(type "KiCad")(uri "${KIPRJMOD}/../lib/workbench_io.kicad_sym")(options "")(descr ""))
+  (lib (name "emulator_daughterboard")(type "KiCad")(uri "${KIPRJMOD}/../daughterboard/emulator_daughterboard.kicad_sym")(options "")(descr ""))
+)

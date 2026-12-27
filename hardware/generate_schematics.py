@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""Write the KiCad schematics of the main board and the Icepi Zero adapter.
+
+  generate_schematics.py           write the files
+  generate_schematics.py --check   fail if a committed file is out of date
+
+Parts and limits: docs/parts.md. Contacts: hardware/daughterboard/contacts.csv. check_safety.py tests the result.
+"""
+import csv, os, sys, tempfile, filecmp
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from kisch import Library, Sheet, box_symbol, uid  # noqa: E402
+
+TI = "https://www.ti.com/lit/ds/symlink/"
+R0402, R1206 = "Resistor_SMD:R_0402_1005Metric", "Resistor_SMD:R_1206_3216Metric"
+C0402, C0603, C0805 = ("Capacitor_SMD:C_0402_1005Metric",
+                              "Capacitor_SMD:C_0603_1608Metric", "Capacitor_SMD:C_0805_2012Metric")
+CONTACTS = list(csv.DictReader(open(f"{HERE}/daughterboard/contacts.csv")))
+
+
+def symbols():
+    """Symbols KiCad does not ship, or ships with pin types that hide open-drain outputs."""
+    I, O, OC, P, B, X = "input", "output", "open_collector", "power_in", "bidirectional", "passive"
+    s = [
+        box_symbol("SN74LVC1G38", "U", [("1", "A", I), ("2", "B", I), None, ("5", "VCC", P)], [("4", "Y", OC), None, None, ("3", "GND", P)],
+                   footprint="Package_TO_SOT_SMD:SOT-23-5", datasheet=TI + "sn74lvc1g38.pdf", desc="NAND gate, open-drain output"),
+        box_symbol("SN74LVC07A", "U", [("1", "1A", I), ("3", "2A", I), ("5", "3A", I), ("9", "4A", I), ("11", "5A", I), ("13", "6A", I), None, ("14", "VCC", P)],
+                   [("2", "1Y", OC), ("4", "2Y", OC), ("6", "3Y", OC), ("8", "4Y", OC), ("10", "5Y", OC), ("12", "6Y", OC), None, ("7", "GND", P)],
+                   footprint="Package_SO:TSSOP-14_4.4x5mm_P0.65mm", datasheet=TI + "sn74lvc07a.pdf", desc="Six buffers, open-drain outputs"),
+        box_symbol("SN74LVC1G74", "U", [("1", "CLK", I), ("2", "D", I), ("7", "~{PRE}", I), ("6", "~{CLR}", I), None, ("8", "VCC", P)],
+                   [("5", "Q", O), ("3", "~{Q}", O), None, None, None, ("4", "GND", P)],
+                   footprint="Package_SO:VSSOP-8_2.3x2mm_P0.5mm", datasheet=TI + "sn74lvc1g74.pdf", desc="D flip-flop with clear and preset"),
+        box_symbol("TLV6700", "U", [("3", "INA+", I), ("4", "INB-", I), None, ("5", "VDD", P)], [("1", "OUTA", OC), ("6", "OUTB", OC), None, ("2", "GND", P)],
+                   footprint="Package_TO_SOT_SMD:SOT-23-6", datasheet=TI + "tlv6700.pdf", desc="Window comparator, 0.4 V reference, open-drain outputs"),
+        box_symbol("TMUX1511", "U", [("2", "S1", X), ("5", "S2", X), ("9", "S3", X), ("12", "S4", X), ("1", "SEL1", I), ("4", "SEL2", I), ("10", "SEL3", I),
+                                     ("13", "SEL4", I), None, ("14", "VDD", P)],
+                   [("3", "D1", X), ("6", "D2", X), ("8", "D3", X), ("11", "D4", X), None, None, None, None, None, ("7", "GND", P)],
+                   footprint="Package_SO:TSSOP-14_4.4x5mm_P0.65mm", datasheet=TI + "tmux1511.pdf", desc="Four switches, off when SEL is low"),
+        box_symbol("TPS3808", "U", [("5", "SENSE", I), ("3", "~{MR}", I), ("4", "CT", X), None, ("6", "VDD", P)], [("1", "~{RESET}", OC), None, None, ("2", "GND", P)],
+                   footprint="Package_TO_SOT_SMD:SOT-23-6", datasheet=TI + "tps3808.pdf", desc="Supply supervisor, open-drain reset"),
+        box_symbol("PCA9306", "U", [("3", "SCL1", B), ("4", "SDA1", B), None, ("2", "VREF1", X)], [("6", "SCL2", B), ("5", "SDA2", B), ("8", "EN", I), ("7", "VREF2", X), None, ("1", "GND", P)],
+                   footprint="Package_SO:VSSOP-8_2.3x2mm_P0.5mm", datasheet=TI + "pca9306.pdf", desc="Two-line pass switch for open-drain buses. Reference pins drawn as passive"),
+    ]
+    half = [(c["contact"], c["signal"], "no_connect" if c["signal"] == "KEY" else "passive") for c in CONTACTS]
+    s.append(box_symbol("Emulator_Daughterboard_Contacts", "J", half[:20], half[:19:-1],
+                        footprint="emulator_daughterboard:Emulator_Daughterboard_Edge", desc="Daughterboard edge contacts, drawn as passive for an adapter"))
+    return '(kicad_symbol_lib (version 20241209) (generator "generate_py")\n' + "\n".join(s) + "\n)\n"
+
+
+class Board:
+    def __init__(self, project, lib):
+        self.project, self.lib, self.count, self.sheets = project, lib, {}, []
+
+    def ref(self, p):
+        self.count[p] = self.count.get(p, 0) + 1
+        return f"{p}{self.count[p]}"
+
+    def sheet(self, name, title, note="", paper=(420, 297)):
+        s = Sheet(self.project, self.lib, name, title, paper, note)
+        root = uid(self.project, self.project)
+        s.path = f"/{root}" if name == self.project else f"/{root}/{uid(self.project, 'sheet', name)}"
+        self.sheets.append(s)
+        self.s = s
+        return s
+
+    def r(self, a, b, value, **f):
+        self.s.two(self.ref("R"), "Device:R", a, b, value, R0402, f or None)
+
+    def c(self, a, value, b="GND", fp=None):
+        self.s.two(self.ref("C"), "Device:C", a, b, value, fp or (C0805 if value in ("10uF", "22uF") else C0603 if value in ("4.7uF", "2.2uF") else C0402))
+
+    def pull(self, net, rail="GND", value="8.2k"):
+        self.r(net, rail, value)
+
+    def u(self, lib_id, nets, value, ref=None, **k):
+        ref = ref or self.ref("U")
+        self.s.part(ref, lib_id, nets, value, **k)
+        return ref
+
+
+CTRL = {  # RP2350B GPIO -> net
+    **{i: f"C_UI{i}" for i in range(8)}, 8: "RST_N", 9: "ENA", 10: "SEL_RST_N", 11: "SEL_INC", 12: "ARM", 13: "ARM_CLK", 14: "SEL_TW", 15: "UO0_MON",
+    16: "SEL_AN", 17: "DAC_CS_N", 18: "DAC_SCK", 19: "DAC_SDI", 20: "SWD_PU", 21: "C_CLK",
+    **{22 + i: f"SEL_{s}" for i, s in enumerate([f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"])},
+    **{33 + i: f"RXOE_UIO{i}" for i in range(8)}, 41: "RXOE_UI", 42: "OUT_EN", 43: "OUT_OK", 44: "VT_SENSE", 45: "LED_STATUS", 46: None, 47: None}
+# GPIO40-47 are the RP2350B's analogue pads, rated to IOVDD + 0.5 V only: nothing powered from outside this board may reach them
+SEND = [f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"]
+RECV = [f"UIO{n}" for n in range(8)] + ["UI1", "UI2", "UI4"]
+BUF = "74xx:SN74LV4T125"
+GATES = [("2", "1", "3"), ("5", "4", "6"), ("9", "10", "8"), ("12", "13", "11")]
+TSSOP14 = "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
+
+
+def main_board(lib):
+    b = Board("main-board", lib)
+    b.count["U"] = 1                              # U1 is the controller
+    root = b.sheet("main-board", "workbench-io main board", "Sheets are joined by global labels", (297, 210))
+    root.text("Protocol driver main board. Parts and limits: docs/parts.md. Safety trace: docs/schematics.md.", 25.4, 40)
+
+    # --- power and USB
+    s = b.sheet("power", "Power and USB-C")
+    s.heading("USB-C")
+    cc = {"A5": "CC1", "B5": "CC2", "A6": "USB_DP_C", "B6": "USB_DP_C", "A7": "USB_DM_C", "B7": "USB_DM_C", "A8": None, "B8": None, "SH": "GND"}
+    s.part("J1", "Connector:USB_C_Receptacle_USB2.0_16P", {**cc, **{p: "VBUS" for p in ("A4", "A9", "B4", "B9")}, **{p: "GND" for p in ("A1", "A12", "B1", "B12")}},
+           "USB4105-GF-A", footprint="Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal")
+    b.r("CC1", "GND", "5.1k"); b.r("CC2", "GND", "5.1k")
+    b.u("Power_Protection:USBLC6-2SC6", {"1": "USB_DP_C", "6": "USB_DP", "3": "USB_DM_C", "4": "USB_DM", "2": "GND", "5": "VBUS"}, "USBLC6-2SC6")
+    s.column()
+    s.heading("5 V and 3.3 V")
+    s.two("F1", "Device:Polyfuse", "VBUS", "+5V", "0.75 A hold, 6 V", "Fuse:Fuse_1206_3216Metric")
+    b.c("+5V", "10uF"); b.c("+5V", "100nF")
+    b.u("Regulator_Linear:AP7361C-33E", {"1": "+5V", "2": "GND", "3": "+3V3"}, "AP7361C-33E")
+    b.c("+3V3", "10uF"); b.c("+3V3", "10uF"); b.c("+3V3", "100nF")
+    s.heading("Target voltage, input only")
+    s.two("F2", "Device:Polyfuse", "T_VT", "VT", "0.1 A hold, 6 V", "Fuse:Fuse_1206_3216Metric")
+    b.c("VT", "1uF")
+    b.r("VT", "GND", "10k")          # keeps leakage from lifting VT when no target is attached
+    b.r("VT", "VT_DIV", "100k"); b.r("VT_DIV", "GND", "100k"); b.c("VT_SENSE", "100nF")
+    s.heading("Cuts the measurement off while 3.3 V is down")
+    b.u("workbench_io:TMUX1511", {"2": "VT_DIV", "3": "VT_SENSE", "1": "+3V3", "4": "GND", "10": "GND", "13": "GND", "5": None, "6": None, "9": None, "8": None,
+                                  "12": None, "11": None, "14": "+3V3", "7": "GND"}, "TMUX1511PW", ref="U39")
+    b.c("+3V3", "100nF")
+    s.column()
+    s.heading("Power markers for the rule check")
+    for n in ("+5V", "GND", "VT", "DVDD", "VREG_AVDD"):
+        s.flag(n)
+
+    # --- controller
+    s = b.sheet("controller", "Controller")
+    s.heading("RP2350B")
+    pins = lib.get("MCU_RaspberryPi:RP2350B")["pins"]
+    text = lib.get("MCU_RaspberryPi:RP2350B")["block"]
+    import re
+    names = dict((n, m) for m, n in re.findall(r'\(name "([^"]*)".*?\(number "([^"]*)"', text, re.S))
+    fixed = {"DVDD": "DVDD", "IOVDD": "+3V3", "VREG_AVDD": "VREG_AVDD", "VREG_PGND": "GND", "USB_OTP_VDD": "+3V3", "QSPI_IOVDD": "+3V3", "XIN": "XIN", "XOUT": "XOUT",
+             "SWCLK": "RP_SWCLK", "SWDIO": "RP_SWDIO", "RUN": "RP_RUN", "ADC_AVDD": "+3V3", "VREG_LX": "VREG_LX", "VREG_VIN": "+3V3", "VREG_FB": "DVDD", "USB_DM": "RP_DM",
+             "USB_DP": "RP_DP", "QSPI_SD0": "QSPI_SD0", "QSPI_SD1": "QSPI_SD1", "QSPI_SD2": "QSPI_SD2", "QSPI_SD3": "QSPI_SD3", "QSPI_SCLK": "QSPI_SCLK", "~{QSPI_SS}": "QSPI_SS", "GND": "GND"}
+    nets = {}
+    for num in pins:
+        m = re.match(r"GPIO(\d+)", names[num])
+        nets[num] = CTRL[int(m[1])] if m else fixed[names[num]]
+    b.u("MCU_RaspberryPi:RP2350B", nets, "RP2350B", ref="U1", margin=25.4)
+    s.column()
+    s.heading("Core supply, as in the RP2350 hardware design guide")
+    s.two("L1", "Device:L", "VREG_LX", "DVDD", "3.3uH", "Inductor_SMD:L_Abracon_AOTA-B201610S", {"MPN": "AOTA-B201610S3R3-101-T"})
+    b.c("DVDD", "4.7uF"); b.c("+3V3", "4.7uF"); b.r("+3V3", "VREG_AVDD", "33"); b.c("VREG_AVDD", "4.7uF")
+    for _ in range(3):
+        b.c("DVDD", "100nF")
+    for _ in range(11):
+        b.c("+3V3", "100nF")
+    s.column()
+    s.heading("Flash")
+    b.u("Memory_Flash:W25Q32JVSS", {"1": "QSPI_SS", "2": "QSPI_SD1", "3": "QSPI_SD2", "4": "GND", "5": "QSPI_SD0", "6": "QSPI_SCLK", "7": "QSPI_SD3", "8": "+3V3"}, "W25Q32JVSS")
+    b.c("+3V3", "100nF"); b.r("+3V3", "QSPI_SS", "10k"); b.r("QSPI_SS", "BOOT", "1k")
+    s.two("SW1", "Switch:SW_Push", "BOOT", "GND", "BOOT", "Button_Switch_SMD:SW_SPST_PTS810")
+    b.r("+3V3", "RP_RUN", "10k")
+    s.two("SW2", "Switch:SW_Push", "RP_RUN", "GND", "RESET", "Button_Switch_SMD:SW_SPST_PTS810")
+    s.heading("Clock, USB and debug")
+    b.u("Device:Crystal_GND24", {"1": "XIN", "2": "GND", "3": "XTAL2", "4": "GND"}, "ABM8-272-T3 12 MHz", ref="Y1", footprint="Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm")
+    b.r("XOUT", "XTAL2", "1k"); b.c("XIN", "15pF"); b.c("XTAL2", "15pF")
+    b.r("RP_DP", "USB_DP", "27"); b.r("RP_DM", "USB_DM", "27")
+    s.part("J5", "Connector_Generic:Conn_01x03", {"1": "RP_SWCLK", "2": "GND", "3": "RP_SWDIO"}, "Controller debug", footprint="Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical")
+    s.column()
+    s.heading("Status lights, one colour each")
+    b.r("LED_STATUS", "LED1_A", "1k"); s.two("D1", "Device:LED", "GND", "LED1_A", "STATUS", "LED_SMD:LED_0603_1608Metric")
+    b.r("OUT_EN", "LED2_A", "1k"); s.two("D2", "Device:LED", "GND", "LED2_A", "OUTPUTS ON", "LED_SMD:LED_0603_1608Metric")
+
+    # --- slot
+    s = b.sheet("slot", "Emulator daughterboard slot")
+    s.heading("Slot")
+    b.u("emulator_daughterboard:Emulator_Daughterboard",
+        {c["contact"]: None if c["signal"] in ("KEY", "UO3", "UO4", "UO5", "UO6", "UO7") else "+3V3" if c["signal"] == "3V3" else c["signal"] for c in CONTACTS}, "Emulator daughterboard", ref="J2")
+    b.c("+3V3", "10uF"); b.c("+3V3", "100nF")
+    s.column()
+    s.heading("Controller to emulator")
+    b.r("C_CLK", "CLK", "33")
+    for i in range(8):
+        b.r(f"C_UI{i}", f"UI{i}", "1k" if i in (1, 2, 4) else "100")
+    b.r("UO0", "UO0_MON", "1k")
+    b.r("SWD_PU", "UIO3", "2.7k"); b.r("PU_E2", "UIO2", "3.3k"); b.r("PU_E3", "UIO3", "3.3k")
+    s.heading("Pull-up diodes: the Icepi Zero cannot power 3.3 V")
+    s.part("D4", "Diode:BAT54A", {"1": "PU_E2", "2": "PU_E3", "3": "+3V3"}, "BAT54A")
+    s.column()
+    s.heading("Defaults: emulator in reset, lines not floating")
+    for n in ("RST_N", "ENA", "SEL_RST_N", "SEL_INC", "UI7"):
+        b.pull(n)
+    for n in ("UIO0", "UIO1", "UIO4", "UIO5", "UIO6", "UIO7", "UO0", "UO1", "UO2"):
+        b.pull(n, value="100k")
+
+    # --- lock-out
+    s = b.sheet("lockout", "Output lock-out")
+    s.heading("Target voltage window: about 1.66 to 5.36 V")
+    b.r("VT", "UV_IN", "31.6k", Tolerance="0.1%"); b.r("UV_IN", "GND", "10k", Tolerance="0.1%"); b.c("UV_IN", "1nF")
+    b.r("VT", "OV_IN", "124k", Tolerance="0.1%"); b.r("OV_IN", "GND", "10k", Tolerance="0.1%"); b.c("OV_IN", "1nF")
+    b.u("workbench_io:TLV6700", {"3": "UV_IN", "4": "OV_IN", "5": "+3V3", "2": "GND", "1": "OUT_OK", "6": "OUT_OK"}, "TLV6700DDC")
+    b.c("+3V3", "100nF")
+    s.column()
+    s.heading("OUT_OK: any one of these pulls it low")
+    b.r("+3V3", "OUT_OK", "4.7k")
+    b.u("workbench_io:SN74LVC07A", {"1": "ARM", "2": "OUT_OK", "3": "RST_N", "4": "OUT_OK", "5": "RUN_OK", "6": "OUT_OK", "9": "STANDIN_RST_N", "8": "OUT_OK",
+                                    "11": "OUT_EN", "10": "TW_EN", "13": "SEL_TW", "12": "TW_EN", "14": "+3V3", "7": "GND"}, "SN74LVC07APW")
+    b.c("+3V3", "100nF")
+    b.u("workbench_io:SN74LVC1G38", {"1": "UI7", "2": "UI7", "4": "OUT_OK", "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
+    b.c("+3V3", "100nF")
+    b.pull("ARM"); b.pull("ARM_CLK"); b.pull("SEL_TW")
+    s.column()
+    s.heading("OUT_EN: set by a new ARM_CLK edge, cleared by OUT_OK low")
+    b.u("74xGxx:74LVC1G17", {"1": None, "2": "OUT_OK", "3": "GND", "4": "OUT_OK_B", "5": "+3V3"}, "SN74LVC1G17DBV", footprint="Package_TO_SOT_SMD:SOT-23-5")
+    b.c("+3V3", "100nF")
+    b.u("workbench_io:SN74LVC1G74", {"1": "ARM_CLK", "2": "+3V3", "7": "+3V3", "6": "OUT_OK_B", "5": "OUT_EN", "3": None, "8": "+3V3", "4": "GND"}, "SN74LVC1G74DCU")
+    b.c("+3V3", "100nF"); b.pull("OUT_EN", value="10k")
+    s.column()
+    s.heading("Stand-in only: run signal from the adapter")
+    s.part("J6", "Connector_Generic:Conn_01x03", {"1": "RUN_OK", "2": "GND", "3": "STANDIN_RST_N"}, "Stand-in run",
+           footprint="Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical")
+    b.pull("RUN_OK", value="47k"); b.pull("STANDIN_RST_N", value="47k")
+    s.text("Fit both jumpers for a chip or FPGA daughterboard. Remove them for the stand-in.", s.x, s.y, 1.5); s.y += 7.62
+    for j, n in (("JP1", "RUN_OK"), ("JP2", "STANDIN_RST_N")):
+        s.two(j, "Jumper:Jumper_2_Open", n, f"{j}_PU", "No stand-in", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
+        b.r("+3V3", f"{j}_PU", "10k")
+
+    # --- sending and receiving
+    ref4 = []
+
+    def bank(rail):
+        ref = b.ref("U"); ref4.append((ref, rail)); return ref
+
+    s = b.sheet("send", "Sending buffers, powered by VT", "OE is pulled up to VT, which is off. It goes low only with OUT_EN and its own select", (594, 420))
+    gates = [(n, n, f"OE_{n}", f"TX_{n}") for n in SEND] + [("PU2", "VT", "OE_PU", "PU_UIO2"), ("PU3", "VT", "OE_PU", "PU_UIO3")]
+    gates += [(None, "GND", "VT", None)] * (-len(gates) % 4)
+    for i, (name, a, oe, y) in enumerate(gates):
+        if i % 4 == 0:
+            ref = bank("VT")
+        s.heading({"PU2": "UIO2 pull-up, target side", "PU3": "UIO3 pull-up, target side", None: "Spare"}.get(name, f"{name} to target"), 100 if name in SEND else 60)
+        p = GATES[i % 4]
+        s.part(ref, BUF, {p[0]: a, p[1]: oe, p[2]: y}, "SN74LV4T125PW", unit=i % 4 + 1, footprint=TSSOP14)
+        if name in SEND:
+            b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": f"SEL_{name}", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
+            b.r("VT", oe, "22k"); b.pull(f"SEL_{name}"); b.r(y, f"T_{name}", "220")
+        elif name:
+            if name == "PU2":
+                b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": "SEL_TW", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
+                b.r("VT", oe, "22k")
+            b.r(y, f"T_{name.replace('PU', 'UIO')}", "2.7k")
+    s.column(); s.heading("Supplies")
+    for ref, rail in ref4:
+        s.part(ref, BUF, {"14": rail, "7": "GND"}, "SN74LV4T125PW", unit=5, footprint=TSSOP14)
+        b.c(rail, "100nF")
+    for _ in range(3):
+        b.c("+3V3", "100nF")
+
+    ref4 = []
+    s = b.sheet("receive", "Receiving buffers and the two-way path", "Receivers are powered by 3.3 V and never drive the target", (594, 420))
+    gates = [(n, f"RX_{n}", "RXOE_UI" if n[:2] == "UI" and n[2] != "O" else f"RXOE_{n}", n) for n in RECV] + [(None, "GND", "+3V3", None)]
+    for i, (name, a, oe, y) in enumerate(gates):
+        if i % 4 == 0:
+            ref = bank("+3V3")
+        s.heading(f"{name} from target" if name else "Spare", 70)
+        p = GATES[i % 4]
+        s.part(ref, BUF, {p[0]: a, p[1]: oe, p[2]: y}, "SN74LV4T125PW", unit=i % 4 + 1, footprint=TSSOP14)
+        if name:
+            b.r(f"T_{name}", a, "220"); b.pull(f"T_{name}", value="100k")
+            if oe != "RXOE_UI" or name == "UI1":
+                b.r("+3V3", oe, "10k")
+    s.column(); s.heading("Supplies")
+    for ref, rail in ref4:
+        s.part(ref, BUF, {"14": rail, "7": "GND"}, "SN74LV4T125PW", unit=5, footprint=TSSOP14)
+        b.c(rail, "100nF")
+    s.column(); s.heading("Two-way switch for I2C and SWDIO")
+    b.u("workbench_io:PCA9306", {"3": "UIO2", "4": "UIO3", "2": "TW_REF", "1": "GND", "6": "TW_UIO2", "5": "TW_UIO3", "8": "TW_EN", "7": "TW_EN"}, "PCA9306DCU")
+    b.r("+5V", "TW_EN", "200k"); b.c("TW_EN", "100pF"); b.c("TW_REF", "100pF")   # small, so the reference can follow a falling VT
+    b.r("TW_UIO2", "T_UIO2", "270"); b.r("TW_UIO3", "T_UIO3", "270")
+    s.heading("Switch held off while 3.3 V is down")
+    b.u("workbench_io:TPS3808", {"1": "TW_EN", "2": "GND", "3": None, "4": None, "5": "+3V3", "6": "+5V"}, "TPS3808G33DBV", ref="U40")
+    b.c("+5V", "100nF")
+    s.heading("Reference: the lower of VT and 3.3 V", 90)
+    AMP = "Amplifier_Operational:TLV9062xD"
+    ref = b.ref("U")
+    s.part(ref, AMP, {"3": "REF_VT", "2": "REF_MIN", "1": "REF_K1"}, "TLV9062IDR", unit=1)
+    s.part(ref, AMP, {"5": "+3V3", "6": "REF_MIN", "7": "REF_K2"}, "TLV9062IDR", unit=2)
+    s.part(ref, AMP, {"8": "+5V", "4": "GND"}, "TLV9062IDR", unit=3)
+    b.c("+5V", "100nF"); b.r("VT", "REF_VT", "100k"); b.c("VT", "220pF", "REF_VT")
+    s.part("D3", "Diode:BAT54A", {"1": "REF_K1", "2": "REF_K2", "3": "REF_MIN"}, "BAT54A")
+    b.r("+5V", "REF_MIN", "10k"); b.r("REF_MIN", "TW_REF", "330")
+
+    # --- analog and connectors
+    s = b.sheet("target", "Analog outputs, protection and target connectors")
+    s.heading("DAC, powered from the host side")
+    b.u("Analog_DAC:DAC80502", {"1": "+5V", "2": "DAC_A", "3": "GND", "4": "GND", "5": "GND", "6": "DAC_SCK", "7": "DAC_CS_N", "8": "DAC_SDI", "9": "DAC_B", "10": "DAC_REF"}, "DAC80502DRX")
+    b.c("+5V", "100nF"); b.c("DAC_REF", "150nF"); b.r("+3V3", "DAC_CS_N", "10k")
+    b.r("DAC_A", "AMP_A", "100k"); b.r("DAC_B", "AMP_B", "100k")
+    s.column(); s.heading("Buffer and switches, powered by VT")
+    ref = b.ref("U")
+    s.part(ref, AMP, {"3": "AMP_A", "2": "BUF_A", "1": "BUF_A"}, "TLV9062IDR", unit=1)
+    s.part(ref, AMP, {"5": "AMP_B", "6": "BUF_B", "7": "BUF_B"}, "TLV9062IDR", unit=2)
+    s.part(ref, AMP, {"8": "VT", "4": "GND"}, "TLV9062IDR", unit=3)
+    b.c("VT", "100nF")
+    b.u("workbench_io:TMUX1511", {"2": "BUF_A", "3": "MID_A", "9": "MID_A", "8": "SW_A", "5": "BUF_B", "6": "MID_B", "12": "MID_B", "11": "SW_B", "1": "OUT_EN", "4": "OUT_EN",
+                                  "10": "SEL_AN", "13": "SEL_AN", "14": "VT", "7": "GND"}, "TMUX1511PW")
+    b.c("VT", "100nF"); b.pull("SEL_AN")
+    for a, y in (("SW_A", "T_AN1"), ("SW_B", "T_AN2")):      # 5.42 V across 270 ohm is 20 mA and 0.11 W
+        s.two(b.ref("R"), "Device:R", a, y, "270", R1206, {"Rating": "0.25 W"})
+    s.column(); s.heading("ESD, at the connectors")
+    lines = [f"T_UIO{n}" for n in range(8)] + ["T_UO0", "T_UI1", "T_UO1", "T_AN1", "T_AN2", "T_UI2", "T_UI4", "T_UO2"] + ["T_VT"] * 4
+    for i in range(0, len(lines), 4):
+        l = lines[i:i + 4]
+        b.u("Power_Protection:TPD4E05U06DQA", {"1": l[0], "2": l[1], "4": l[2], "5": l[3], "3": "GND", "8": "GND", "6": None, "7": None, "9": None, "10": None}, "TPD4E05U06DQA")
+    s.column(); s.heading("Target connector")
+    odd = ["T_VT"] + [f"T_UIO{n}" for n in range(8)] + ["T_UO0", "T_UI1", "T_UO1", "T_AN1"]
+    s.part("J3", "Connector_Generic:Conn_02x13_Odd_Even", {**{str(2 * i + 1): n for i, n in enumerate(odd)}, **{str(2 * i + 2): "GND" for i in range(13)}}, "Target",
+           footprint="Connector_IDC:IDC-Header_2x13_P2.54mm_Vertical")
+    s.heading("Second connector: analog 2, spare input, trigger in, trigger out")
+    odd = ["T_AN2", "T_UI2", "T_UI4", "T_UO2", "GND"]
+    s.part("J4", "Connector_Generic:Conn_02x05_Odd_Even", {**{str(2 * i + 1): n for i, n in enumerate(odd)}, **{str(2 * i + 2): "GND" for i in range(5)}}, "Trigger and analog",
+           footprint="Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical")
+    return b
+
+
+def adapter(lib):
+    b = Board("icepi-adapter", lib)
+    s = b.sheet("icepi-adapter", "Icepi Zero adapter", "Joins GND only. The Icepi Zero powers itself, so 3V3 is left open")
+    s.heading("Icepi Zero 40-pin header")
+    hdr = {str(n): None for n in range(1, 41)}
+    hdr.update({str(n): "GND" for n in (6, 9, 14, 20, 25, 30, 34, 39)})
+    edge = {}
+    for c in CONTACTS:
+        sig, pin = c["signal"], c["icepi_header_pin"]
+        edge[c["contact"]] = "GND" if sig == "GND" else None if pin == "-" else sig
+        if pin.isdigit():
+            hdr[pin] = f"H_{sig}" if sig[:2] == "UI" and sig[2] != "O" else sig
+    hdr["18"], hdr["22"] = "H_RUN", "H_RST_N"
+    s.part("J1", "Connector_Generic:Conn_02x20_Odd_Even", hdr, "Icepi Zero", footprint="Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical")
+    s.flag("GND")
+    s.column(); s.heading("Contacts to the main board")
+    b.u("workbench_io:Emulator_Daughterboard_Contacts", edge, "Emulator daughterboard contacts", ref="J2")
+    s.column(); s.heading("Series resistors: either side may be unpowered")
+    for i in range(8):
+        b.r(f"UI{i}", f"H_UI{i}", "1k")
+    b.r("H_RUN", "RUN_OK", "1k"); b.r("H_RST_N", "STANDIN_RST_N", "1k")
+    s.heading("Run signal to the main board's J6")
+    s.part("J3", "Connector_Generic:Conn_01x03", {"1": "RUN_OK", "2": "GND", "3": "STANDIN_RST_N"}, "Run", footprint="Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical")
+    return b
+
+
+def write(out):
+    os.makedirs(f"{out}/lib", exist_ok=True)
+    open(f"{out}/lib/workbench_io.kicad_sym", "w", encoding="utf-8").write(symbols())
+    lib = Library({"workbench_io": f"{out}/lib/workbench_io.kicad_sym", "emulator_daughterboard": f"{HERE}/daughterboard/emulator_daughterboard.kicad_sym"})
+    files = ["lib/workbench_io.kicad_sym"]
+    for d, make in (("main-board", main_board), ("icepi-adapter", adapter)):
+        os.makedirs(f"{out}/{d}", exist_ok=True)
+        b = make(lib)
+        for i, s in enumerate(b.sheets):
+            s.write(f"{out}/{d}/{s.name}.kicad_sch", b.sheets[1:] if i == 0 else ())
+            files.append(f"{d}/{s.name}.kicad_sch")
+        tables = {"sym-lib-table": "(sym_lib_table\n  (version 7)\n" + "".join(
+            f'  (lib (name "{n}")(type "KiCad")(uri "${{KIPRJMOD}}/../{p}")(options "")(descr ""))\n'
+            for n, p in (("workbench_io", "lib/workbench_io.kicad_sym"), ("emulator_daughterboard", "daughterboard/emulator_daughterboard.kicad_sym"))) + ")\n",
+            "fp-lib-table": '(fp_lib_table\n  (version 7)\n  (lib (name "emulator_daughterboard")(type "KiCad")(uri "${KIPRJMOD}/../daughterboard/emulator_daughterboard.pretty")(options "")(descr ""))\n)\n',
+            f"{b.project}.kicad_pro": "{}\n"}
+        for n, t in tables.items():
+            open(f"{out}/{d}/{n}", "w", encoding="utf-8").write(t)
+            files.append(f"{d}/{n}")
+    return files
+
+
+if __name__ == "__main__":
+    if "--check" in sys.argv:
+        with tempfile.TemporaryDirectory() as t:
+            old = [f for f in write(t) if not os.path.exists(f"{HERE}/{f}") or not filecmp.cmp(f"{t}/{f}", f"{HERE}/{f}", shallow=False)]
+        print("Out of date: " + ", ".join(old) if old else "All schematic files are up to date.")
+        sys.exit(1 if old else 0)
+    print("Wrote " + ", ".join(write(HERE)))
