@@ -58,6 +58,13 @@ class Net:
         return [(r, table[p]) for r, p in self.nets[net] if self.val[r].startswith(("SN74LV4T125",)) and p in table]
 
 
+# U1 pins 49 to 58 are GPIO40-47, the analogue pads: IOVDD + 0.5 V at most, so only 3.3 V logic of this board may reach them
+ADC_PADS = ("49", "52", "53", "54", "55", "56", "57", "58")
+ADC_NETS = {"RXOE_UIO7", "RXOE_UI", "OUT_EN", "OUT_OK", "VT_SENSE", "LED_STATUS"}
+ANALOG_MAX_A = 0.025                  # TMUX1511 continuous current per channel (SCDS390B p4)
+VT_MAX = 5.42                         # highest voltage at which outputs may be on
+
+
 GATES = {"3": ("2", "1"), "6": ("5", "4"), "8": ("9", "10"), "11": ("12", "13")}   # output -> (input, enable)
 
 
@@ -117,13 +124,33 @@ def main_board(n):
     need(lim["off"] >= 1.6 and lim["on"][1] < 1.71 and lim["high"][0] > 5.25 and lim["high"][1] < 5.5, "rule 2", f"window is {lim}")
 
     # Rule 3: only VT-powered parts, or paths with a series resistor and an off state, reach the target
-    tm, amp = n.refs("TMUX1511")[0], [r for r in n.refs("TLV9062") if n.pin(r, 8) == "VT"]
+    tm, amp = analog_switch(n), [r for r in n.refs("TLV9062") if n.pin(r, 8) == "VT"]
     need(n.pin(tm, 14) == "VT" and len(amp) == 1, "rule 3", "analog switch or buffer is not powered by VT")
     for a in ("AMP_A", "AMP_B"):
         need([v for t, v in n.resistors(a)] == ["100k"], "rule 3", f"{a} is not behind 100k")
     need({n.pin(tm, p) for p in (1, 4)} == {"OUT_EN"} and {n.pin(tm, p) for p in (10, 13)} == {"SEL_AN"}, "rule 1", "analog switches are not locked out")
     for first, second in (((2, 3), (9, 8)), ((5, 6), (12, 11))):
         need(n.pin(tm, first[1]) == n.pin(tm, second[0]), "rule 1", "analog switches are not in series")
+
+    for a in ("T_AN1", "T_AN2"):
+        r = [float(v) for t, v in n.resistors(a) if t.startswith("SW_")]
+        need(len(r) == 1 and VT_MAX / (0.99 * r[0]) <= ANALOG_MAX_A, "rule 4", f"{a}: a short draws more than the analog switch allows")
+
+    # Independent supplies: the target or the Icepi Zero may be powered while this board is not
+    for p in ADC_PADS:
+        got = n.pin("U1", p) or ""
+        need(got in ADC_NETS or got.startswith("unconnected"), "backfeed", f"{got} is on analogue pad {p}")
+    iso = [r for r in n.refs("TMUX1511") if r != tm]
+    need(len(iso) == 1 and [n.pin(iso[0], p) for p in (1, 2, 3, 14)] == ["+3V3", "VT_DIV", "VT_SENSE", "+3V3"], "backfeed", "VT_SENSE is not cut off without 3.3 V")
+    need({r for r, p in n.nets["VT_SENSE"] if r[0] != "C"} == {"U1", iso[0]}, "backfeed", "something else drives VT_SENSE")
+    for x, pad in (("UIO2", "1"), ("UIO3", "2")):
+        up = [t for t, v in n.resistors(x) if v == "3.3k"]
+        need(len(up) == 1 and ("D4", pad) in n.nets.get(up[0], ()) and n.val["D4"] == "BAT54A" and n.pin("D4", 3) == "+3V3", "backfeed", f"{x} pull-up has no diode")
+        need(not any(t == "+3V3" for t, v in n.resistors(x)), "backfeed", f"{x} has a resistor straight to 3.3 V")
+
+    # The two-way switch is held off while 3.3 V is down
+    sv = n.refs("TPS3808")
+    need(len(sv) == 1 and [n.pin(sv[0], p) for p in (1, 5, 6)] == ["TW_EN", "+3V3", "+5V"], "rule 1", "no supervisor holds TW_EN low without 3.3 V")
 
     # Rule 4: every line has ESD protection, and nothing but resistors, ESD parts and the connector touches it
     esd = {n.pin(r, p) for r in n.refs("TPD4E05U06") for p in (1, 2, 4, 5)}
@@ -152,12 +179,16 @@ def main_board(n):
     return lim
 
 
-def outputs_on(n, host, target, in_range, high, clock):
+def analog_switch(n):
+    return next(r for r in n.refs("TMUX1511") if n.pin(r, 14) == "VT")
+
+
+def outputs_on(n, v5, v33, target, in_range, high, clock):
     """Work out which lines are driven, from the parts in the netlist. high = nets the controller or emulator holds high.
 
     The latch starts cleared, which the ARM pull-down ensures. clock = a new ARM_CLK edge arrives after everything else settles.
     """
-    rail = {"+3V3": host, "+5V": host, "VT": target, "GND": False}
+    rail = {"+3V3": v33, "+5V": v5, "VT": target, "GND": False}
     powered = lambda r, p: rail[n.pin(r, p)]
     level = {}
 
@@ -166,7 +197,7 @@ def outputs_on(n, host, target, in_range, high, clock):
             return rail[net]
         if net in level:
             return level[net]
-        return host and net in high          # otherwise its pull-down holds it low
+        return v33 and net in high           # otherwise its pull-down holds it low
 
     def wired(net):                          # open-drain net: low if any powered part pulls, else its pull-up rail
         for r, p in n.nets[net]:
@@ -176,6 +207,8 @@ def outputs_on(n, host, target, in_range, high, clock):
                 if not read(n.pin(r, a)):
                     return False
             if v.startswith("SN74LVC1G38") and p == "4" and powered(r, 5) and read(n.pin(r, 1)) and read(n.pin(r, 2)):
+                return False
+            if v.startswith("TPS3808") and p == "1" and powered(r, 6) and not rail[n.pin(r, 5)]:
                 return False
             if v.startswith("TLV6700") and p in ("1", "6") and powered(r, 5) and not (target and in_range):
                 return False
@@ -195,7 +228,7 @@ def outputs_on(n, host, target, in_range, high, clock):
                     on.add(n.pin(r, y))
     if level["TW_EN"]:
         on.add("two-way")
-    tm = n.refs("TMUX1511")[0]
+    tm = analog_switch(n)
     if powered(tm, 14) and all(read(n.pin(tm, p)) for p in (1, 4, 10, 13)):
         on.add("analog")
     return on
@@ -207,15 +240,16 @@ def lockout_table(n):
     controls = ["ARM", "RST_N", "RUN_OK", "STANDIN_RST_N", "UI7"]
     good = {"ARM", "RST_N", "RUN_OK", "STANDIN_RST_N"}
     count = 0
-    for host, target, in_range, clock in itertools.product((False, True), repeat=4):
+    for v5, v33, target, in_range, clock in itertools.product((False, True), repeat=5):
         for bits in itertools.product((False, True), repeat=5):
             high = {c for c, b in zip(controls, bits) if b}
-            allowed = host and target and in_range and clock and high == good
-            on = outputs_on(n, host, target, in_range, high | selects, clock)
-            need(bool(on) == allowed, "lock-out", f"host {host}, target {target}, in range {in_range}, edge {clock}, high {sorted(high)}: {sorted(on)}")
+            allowed = v33 and target and in_range and clock and high == good
+            on = outputs_on(n, v5, v33, target, in_range, high | selects, clock)
+            need(bool(on) == allowed, "lock-out", f"+5V {v5}, +3V3 {v33}, target {target}, in range {in_range}, edge {clock}, high {sorted(high)}: {sorted(on)}")
             if allowed:
-                need(len(on) == 15, "lock-out", f"only {len(on)} of 15 outputs can be turned on")
-                need(not outputs_on(n, host, target, in_range, high, clock), "lock-out", "an output is on with no select high")
+                want = 15 if v5 else 14          # the two-way switch is biased from +5 V
+                need(len(on) == want, "lock-out", f"{len(on)} outputs can be turned on, not {want}")
+                need(not outputs_on(n, v5, v33, target, in_range, high, clock), "lock-out", "an output is on with no select high")
             count += 1
     return count
 

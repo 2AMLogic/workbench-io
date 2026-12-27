@@ -36,9 +36,10 @@ emulator pin ─┬─► sending buffer (powered by VT) ── 220 Ω ─┬─
   (p5). Powered by 3.3 V it reads anything above 1.35 V as high (p6), so a 1.8 V target can drive it. Powered by `VT` it
   accepts the emulator's 3.3 V signals.
 - **I2C and SWDIO go through the PCA9306,** a switch that passes both ways without a direction signal. An amplifier sets
-  its reference to `VT` or 3.3 V, whichever is lower, so the higher side is never passed to the lower one. The enable pin
-  is biased from 5 V through 200 kΩ, which keeps the 0.6 V margin the part needs (p5). Pull-ups are 3.3 kΩ on each
-  side. On the target side they are fed by two spare sending buffers, so they are locked out with everything else. For
+  its reference to `VT` or 3.3 V, whichever is lower, so the higher side is not passed to the lower one (simulated for `VT`
+  falls no faster than 10 µs). The enable pin
+  is biased from 5 V through 200 kΩ, which keeps the 0.6 V margin the part needs (p5). Pull-ups are 3.3 kΩ on the
+  emulator side, through a diode, and 2.7 kΩ on the target side. On the target side they are fed by two spare sending buffers, so they are locked out with everything else. For
   SWD the controller switches in another 2.7 kΩ on the emulator side of `UIO3`.
 - **One path at a time on `UIO3`, and never a receiver together with the two-way path.** Only the controller's software
   prevents that. In SWD, `UIO2` (SWCLK) uses its sending buffer while `UIO3` uses the two-way path. That is safe, because
@@ -96,7 +97,7 @@ upper limit could pass the buffers' 5.5 V rating, so do not substitute them.
 | 1. Outputs off at power-up, in reset and while loading | `OUT_OK`, above. It also covers trigger out and the analog outputs |
 | 2. Outputs wait for the target's voltage | TLV6700, above |
 | 3. An unpowered target is not powered through its pins | The sending buffers and the analog buffer run from `VT`, so they have no supply. SN74LV4T125 leaks at most 5 µA per pin with no supply (p6). The PCA9306 is off because its reference follows `VT` to zero. The DAC starts at zero and reaches the analog buffer through 100 kΩ, which limits that path to about 50 µA per channel |
-| 4. Current limit and ESD protection on every line | 220 Ω in each buffered line, 270 Ω in the two-way path, 100 Ω in each analog output, plus the ESD arrays |
+| 4. Current limit and ESD protection on every line | 220 Ω in each buffered line, 270 Ω in the two-way path and in each analog output, plus the ESD arrays |
 | 5. The target supplies its own power | `VT` is an input only. The buffers take a few mA from it, through a resettable fuse |
 
 | Which side has power | Result |
@@ -125,8 +126,8 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
 | SPI, send only | 12.5 MHz | 12.5 MHz | 12.5 MHz | the emulator |
 | SPI, with replies | 9 MHz | 10 MHz | 10 MHz | round trip of 55, 49 and 47 ns in half a clock |
 | JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns |
-| SWD, shipped program | yes, 7 ns spare | yes | **no** | at 5 V, sending SWDIO takes up to 83 ns and only 40 are allowed |
-| I2C, 400 kHz | yes | yes | yes | rise time up to 292 ns at 5 V with 100 pF on the target, against a 300 ns limit |
+| SWD, shipped program | yes, 7 ns spare | yes | **no** | at 5 V, sending SWDIO takes up to 77 ns and only 40 are allowed |
+| I2C, 400 kHz | yes | yes | yes | rise time up to 290 ns with 100 pF on the target, against a 300 ns limit |
 | UART, 1 Mbaud | yes | yes | yes | |
 
 - **The fastest shipped SPI program (12.5 MHz) is too fast for replies.** The controller supplies the emulator's clock,
@@ -138,17 +139,18 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
 ### Two-way path simulation
 
 [`hardware/sim/two_way_path.py`](../hardware/sim/two_way_path.py) runs 180 cases in ngspice: five target voltages, sending
-and replying, push-pull and pull-down only, with the switch's threshold and gain varied. Worst results with 270 Ω and
-3.3 kΩ, over all target voltages unless stated:
+and replying, push-pull and pull-down only, with the switch's threshold and gain varied. The model includes the pull-up diode, the target pull-up buffer's
+output resistance and the 100 kΩ pull-down on the receiving line. Worst results with 270 Ω, over all target voltages
+unless stated:
 
 | | Result | Limit |
 |---|---|---|
-| Highest voltage on the emulator side | 3.30 V | 3.465 V (ECP5 p57) |
+| Highest voltage on the emulator side | 3.32 V | 3.465 V (ECP5 p57) |
 | Highest voltage on the target side | `VT` | `VT` + 0.3 V |
-| Low level reaching the emulator, SWD | 0.66 V | 0.8 V (ECP5 p57) |
-| Sending SWDIO, up to 3.3 V targets | 22 ns | 40 ns |
-| Reply on SWDIO | 25 ns | 32 ns |
-| I2C rise time | 292 ns | 300 ns |
+| Low level reaching the emulator, SWD | 0.65 V | 0.8 V (ECP5 p57) |
+| Sending SWDIO, up to 3.3 V targets | 21 ns | 40 ns |
+| Reply on SWDIO | 27 ns | 32 ns |
+| I2C rise time | 290 ns | 300 ns |
 
 TI publishes no model we could use, so the switch is a simple transistor fitted to the datasheet's on-resistance table
 (p6). This supports the design. It does not replace measuring the first board.
@@ -160,7 +162,8 @@ TI publishes no model we could use, so the switch is a simple transistor fitted 
 | Channels | 2 |
 | Range | 0 to 5 V (DAC80502 p1), and never above `VT`, because the buffer runs from `VT`. The buffer needs at least 1.8 V (p10), so analog is not specified for a lower `VT` |
 | Step | 0.08 mV (16 bits). DAC error is at most ±0.1% of full scale (p5), before the reference and buffer |
-| Current | up to 5 mA. The 100 Ω resistor drops 0.5 V at that current |
+| Current | up to 2 mA. The 270 Ω resistor drops 0.55 V at that current |
+| Short circuit | at most 20.3 mA from 5.42 V through 270 Ω at 1% low (0.11 W, so a 0.25 W resistor), inside the switch's 25 mA continuous limit (TMUX1511 p4) |
 | Supply | 5 V from the host side. It reads 1.62 V as high (p4), so the controller drives it directly |
 | At power-up | DAC at zero (`RSTSEL` tied to ground, p3) and both switches open |
 
@@ -231,5 +234,7 @@ The circuits are in [schematics.md](schematics.md).
 | [MCP4822](https://ww1.microchip.com/downloads/en/DeviceDoc/20002249B.pdf) | DS20002249B |
 | [TLV9062](https://www.ti.com/lit/ds/symlink/tlv9062.pdf) | SBOS839N, July 2026. Runs from 1.8 to 5.5 V (p10) |
 | [TMUX1511](https://www.ti.com/lit/ds/symlink/tmux1511.pdf) | SCDS390B, March 2025. Passes up to twice its supply, 5.5 V at most (p4) |
+| [TPS3808](https://www.ti.com/lit/ds/symlink/tps3808.pdf) | SBVS050N, August 2026 |
+| [BAT54A](https://www.diodes.com/assets/Datasheets/ds11005.pdf) | DS11005 Rev. 35-2 |
 | [ECP5](https://www.latticesemi.com/view_document?document_id=50461) | FPGA-DS-02012-3.4, September 2025 |
 | [RP2350](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) | as downloaded 2026-12-27 |

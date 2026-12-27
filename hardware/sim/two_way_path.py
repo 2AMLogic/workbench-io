@@ -13,7 +13,10 @@ import concurrent.futures as cf, itertools, os, re, subprocess, sys, tempfile
 VT = (1.71, 1.8, 2.5, 3.3, 5.0)
 VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
 R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
-PULL = float(os.environ.get("PULL", 3300))       # pull-up on each side
+PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
+PULL_E = float(os.environ.get("PULL_E", 3300))   # pull-up on the emulator side, fed through a BAT54A diode
+R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 5.0: 112}   # output resistance of the buffer feeding the target pull-up (SN74LV4T125 VOH, p6)
+R_DOWN = 100e3                                   # pull-down on the receiving line, loads the target side
 EXTRA = float(os.environ.get("EXTRA", 2700))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
 
 
@@ -31,22 +34,25 @@ def deck(vt, vth, beta, drive, c_far):
     far, vmax = ("t", vt) if node == "e" else ("e", 3.3)
     od = drive.startswith("od")
     vih = 2.0 if far == "e" and not od else 0.7 * vmax          # 2.0 V: the FPGA's input (Lattice FPGA-DS-02012 p57)
-    pull_e = PULL if od else 1 / (1 / PULL + 1 / EXTRA)
     vil = 0.3 * vmax
     return f"""two-way path
 .model nfet NMOS(LEVEL=1 VTO={vth} KP={beta} LAMBDA=0.02)
+.model bat54 D(IS=7.6e-9 N=1.05 CJO=10p)
 Vref vref 0 {ref}
 V5 v5 0 5
 V33 v33 0 3.3
 Vt vt 0 {vt}
 Rb v5 g 200k
-Cg g 0 100n
+Cg g 0 100p
 .ic v(g)={ref + vth}
 Mref g g vref 0 nfet W=1u L=1u
 Msw m g e 0 nfet W=1u L=1u
 Rline m t {R_LINE}
-Rpe v33 e {pull_e}
-Rpt vt t {PULL}
+Dpu v33 pu bat54
+Rpe pu e {PULL_E}
+{"" if od else f"Rswd v33 e {EXTRA}"}
+Rpt vt t {PULL + R_BUF[vt]}
+Rpd t 0 {R_DOWN}
 Ce e 0 25p
 Cm m 0 8p
 Ct t 0 {c_far}p

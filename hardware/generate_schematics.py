@@ -13,7 +13,8 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from kisch import Library, Sheet, box_symbol, uid  # noqa: E402
 
 TI = "https://www.ti.com/lit/ds/symlink/"
-R0402, C0402, C0603, C0805 = ("Resistor_SMD:R_0402_1005Metric", "Capacitor_SMD:C_0402_1005Metric",
+R0402, R1206 = "Resistor_SMD:R_0402_1005Metric", "Resistor_SMD:R_1206_3216Metric"
+C0402, C0603, C0805 = ("Capacitor_SMD:C_0402_1005Metric",
                               "Capacitor_SMD:C_0603_1608Metric", "Capacitor_SMD:C_0805_2012Metric")
 CONTACTS = list(csv.DictReader(open(f"{HERE}/daughterboard/contacts.csv")))
 
@@ -36,6 +37,8 @@ def symbols():
                                      ("13", "SEL4", I), None, ("14", "VDD", P)],
                    [("3", "D1", X), ("6", "D2", X), ("8", "D3", X), ("11", "D4", X), None, None, None, None, None, ("7", "GND", P)],
                    footprint="Package_SO:TSSOP-14_4.4x5mm_P0.65mm", datasheet=TI + "tmux1511.pdf", desc="Four switches, off when SEL is low"),
+        box_symbol("TPS3808", "U", [("5", "SENSE", I), ("3", "~{MR}", I), ("4", "CT", X), None, ("6", "VDD", P)], [("1", "~{RESET}", OC), None, None, ("2", "GND", P)],
+                   footprint="Package_TO_SOT_SMD:SOT-23-6", datasheet=TI + "tps3808.pdf", desc="Supply supervisor, open-drain reset"),
         box_symbol("PCA9306", "U", [("3", "SCL1", B), ("4", "SDA1", B), None, ("2", "VREF1", X)], [("6", "SCL2", B), ("5", "SDA2", B), ("8", "EN", I), ("7", "VREF2", X), None, ("1", "GND", P)],
                    footprint="Package_SO:VSSOP-8_2.3x2mm_P0.5mm", datasheet=TI + "pca9306.pdf", desc="Two-line pass switch for open-drain buses. Reference pins drawn as passive"),
     ]
@@ -77,10 +80,11 @@ class Board:
 
 
 CTRL = {  # RP2350B GPIO -> net
-    **{i: f"C_UI{i}" for i in range(8)}, 8: "RST_N", 9: "ENA", 10: "SEL_RST_N", 11: "SEL_INC", 12: "ARM", 13: "ARM_CLK", 14: "SEL_TW", 15: "LED_STATUS",
+    **{i: f"C_UI{i}" for i in range(8)}, 8: "RST_N", 9: "ENA", 10: "SEL_RST_N", 11: "SEL_INC", 12: "ARM", 13: "ARM_CLK", 14: "SEL_TW", 15: "UO0_MON",
     16: "SEL_AN", 17: "DAC_CS_N", 18: "DAC_SCK", 19: "DAC_SDI", 20: "SWD_PU", 21: "C_CLK",
     **{22 + i: f"SEL_{s}" for i, s in enumerate([f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"])},
-    **{33 + i: f"RXOE_UIO{i}" for i in range(8)}, 41: "RXOE_UI", 42: "OUT_EN", 43: "OUT_OK", 44: "VT_SENSE", 45: "UO0_MON", 46: None, 47: None}
+    **{33 + i: f"RXOE_UIO{i}" for i in range(8)}, 41: "RXOE_UI", 42: "OUT_EN", 43: "OUT_OK", 44: "VT_SENSE", 45: "LED_STATUS", 46: None, 47: None}
+# GPIO40-47 are the RP2350B's analogue pads, rated to IOVDD + 0.5 V only: nothing powered from outside this board may reach them
 SEND = [f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"]
 RECV = [f"UIO{n}" for n in range(8)] + ["UI1", "UI2", "UI4"]
 BUF = "74xx:SN74LV4T125"
@@ -112,7 +116,11 @@ def main_board(lib):
     s.two("F2", "Device:Polyfuse", "T_VT", "VT", "0.1 A hold, 6 V", "Fuse:Fuse_1206_3216Metric")
     b.c("VT", "1uF")
     b.r("VT", "GND", "10k")          # keeps leakage from lifting VT when no target is attached
-    b.r("VT", "VT_SENSE", "100k"); b.r("VT_SENSE", "GND", "100k"); b.c("VT_SENSE", "100nF")
+    b.r("VT", "VT_DIV", "100k"); b.r("VT_DIV", "GND", "100k"); b.c("VT_SENSE", "100nF")
+    s.heading("Cuts the measurement off while 3.3 V is down")
+    b.u("workbench_io:TMUX1511", {"2": "VT_DIV", "3": "VT_SENSE", "1": "+3V3", "4": "GND", "10": "GND", "13": "GND", "5": None, "6": None, "9": None, "8": None,
+                                  "12": None, "11": None, "14": "+3V3", "7": "GND"}, "TMUX1511PW", ref="U39")
+    b.c("+3V3", "100nF")
     s.column()
     s.heading("Power markers for the rule check")
     for n in ("+5V", "GND", "VT", "DVDD", "VREG_AVDD"):
@@ -170,7 +178,9 @@ def main_board(lib):
     for i in range(8):
         b.r(f"C_UI{i}", f"UI{i}", "1k" if i in (1, 2, 4) else "100")
     b.r("UO0", "UO0_MON", "1k")
-    b.r("SWD_PU", "UIO3", "2.7k"); b.r("+3V3", "UIO2", "3.3k"); b.r("+3V3", "UIO3", "3.3k")
+    b.r("SWD_PU", "UIO3", "2.7k"); b.r("PU_E2", "UIO2", "3.3k"); b.r("PU_E3", "UIO3", "3.3k")
+    s.heading("Pull-up diodes: the Icepi Zero cannot power 3.3 V")
+    s.part("D4", "Diode:BAT54A", {"1": "PU_E2", "2": "PU_E3", "3": "+3V3"}, "BAT54A")
     s.column()
     s.heading("Defaults: emulator in reset, lines not floating")
     for n in ("RST_N", "ENA", "SEL_RST_N", "SEL_INC", "UI7"):
@@ -232,7 +242,7 @@ def main_board(lib):
             if name == "PU2":
                 b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": "SEL_TW", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
                 b.r("VT", oe, "22k")
-            b.r(y, f"T_{name.replace('PU', 'UIO')}", "3.3k")
+            b.r(y, f"T_{name.replace('PU', 'UIO')}", "2.7k")
     s.column(); s.heading("Supplies")
     for ref, rail in ref4:
         s.part(ref, BUF, {"14": rail, "7": "GND"}, "SN74LV4T125PW", unit=5, footprint=TSSOP14)
@@ -259,17 +269,20 @@ def main_board(lib):
         b.c(rail, "100nF")
     s.column(); s.heading("Two-way switch for I2C and SWDIO")
     b.u("workbench_io:PCA9306", {"3": "UIO2", "4": "UIO3", "2": "TW_REF", "1": "GND", "6": "TW_UIO2", "5": "TW_UIO3", "8": "TW_EN", "7": "TW_EN"}, "PCA9306DCU")
-    b.r("+5V", "TW_EN", "200k"); b.c("TW_EN", "100nF"); b.c("TW_REF", "100nF")
+    b.r("+5V", "TW_EN", "200k"); b.c("TW_EN", "100pF"); b.c("TW_REF", "100pF")   # small, so the reference can follow a falling VT
     b.r("TW_UIO2", "T_UIO2", "270"); b.r("TW_UIO3", "T_UIO3", "270")
+    s.heading("Switch held off while 3.3 V is down")
+    b.u("workbench_io:TPS3808", {"1": "TW_EN", "2": "GND", "3": None, "4": None, "5": "+3V3", "6": "+5V"}, "TPS3808G33DBV", ref="U40")
+    b.c("+5V", "100nF")
     s.heading("Reference: the lower of VT and 3.3 V", 90)
     AMP = "Amplifier_Operational:TLV9062xD"
     ref = b.ref("U")
     s.part(ref, AMP, {"3": "REF_VT", "2": "REF_MIN", "1": "REF_K1"}, "TLV9062IDR", unit=1)
     s.part(ref, AMP, {"5": "+3V3", "6": "REF_MIN", "7": "REF_K2"}, "TLV9062IDR", unit=2)
     s.part(ref, AMP, {"8": "+5V", "4": "GND"}, "TLV9062IDR", unit=3)
-    b.c("+5V", "100nF"); b.r("VT", "REF_VT", "100k")
+    b.c("+5V", "100nF"); b.r("VT", "REF_VT", "100k"); b.c("VT", "220pF", "REF_VT")
     s.part("D3", "Diode:BAT54A", {"1": "REF_K1", "2": "REF_K2", "3": "REF_MIN"}, "BAT54A")
-    b.r("+5V", "REF_MIN", "10k"); b.r("REF_MIN", "TW_REF", "1k")
+    b.r("+5V", "REF_MIN", "10k"); b.r("REF_MIN", "TW_REF", "330")
 
     # --- analog and connectors
     s = b.sheet("target", "Analog outputs, protection and target connectors")
@@ -285,7 +298,9 @@ def main_board(lib):
     b.c("VT", "100nF")
     b.u("workbench_io:TMUX1511", {"2": "BUF_A", "3": "MID_A", "9": "MID_A", "8": "SW_A", "5": "BUF_B", "6": "MID_B", "12": "MID_B", "11": "SW_B", "1": "OUT_EN", "4": "OUT_EN",
                                   "10": "SEL_AN", "13": "SEL_AN", "14": "VT", "7": "GND"}, "TMUX1511PW")
-    b.c("VT", "100nF"); b.pull("SEL_AN"); b.r("SW_A", "T_AN1", "100"); b.r("SW_B", "T_AN2", "100")
+    b.c("VT", "100nF"); b.pull("SEL_AN")
+    for a, y in (("SW_A", "T_AN1"), ("SW_B", "T_AN2")):      # 5.42 V across 270 ohm is 20 mA and 0.11 W
+        s.two(b.ref("R"), "Device:R", a, y, "270", R1206, {"Rating": "0.25 W"})
     s.column(); s.heading("ESD, at the connectors")
     lines = [f"T_UIO{n}" for n in range(8)] + ["T_UO0", "T_UI1", "T_UO1", "T_AN1", "T_AN2", "T_UI2", "T_UI4", "T_UO2"] + ["T_VT"] * 4
     for i in range(0, len(lines), 4):
