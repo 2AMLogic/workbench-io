@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Simulate the two-way path (PCA9306 with a tracking reference) with ngspice.
+
+  two_way_path.py            run every case and print the worst result for each
+  two_way_path.py --check    also exit 1 if a limit in main() is missed (push-pull at 5 V is reported, not required)
+
+TI publishes no transistor model, so each switch is a level-1 NMOS fitted to the on-resistance table in the PCA9306
+datasheet (SCPS113O p6). The threshold and gain are swept well beyond that fit. Results are only as good as the fit.
+"""
+import concurrent.futures as cf, itertools, os, re, subprocess, sys, tempfile
+
+VT = (1.71, 1.8, 2.5, 3.3, 5.0)
+VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
+R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
+PULL = float(os.environ.get("PULL", 3300))       # pull-up on each side
+EXTRA = float(os.environ.get("EXTRA", 2700))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
+
+
+def deck(vt, vth, beta, drive, c_far):
+    """drive: 'send' emulator pushes, 'reply' target pushes, 'od_send'/'od_reply' pull low only."""
+    ref = min(vt, 3.3)
+    hi = 3.3 if "send" in drive else vt
+    node = "e" if "send" in drive else "t"
+    if drive.startswith("od"):
+        src = f"Vc c 0 PWL(0 5 4u 5 4.002u 0)\nS1 {node} 0 c 0 sw\n.model sw SW(VT=2.5 VH=0.1 RON=50 ROFF=1e9)"
+        up, down = 4e-6, 0
+    else:
+        src = f"Vd d 0 PULSE(0 {hi} 1u 2n 2n 1u 4u)\nRd d {node} 50"
+        up, down = 1e-6, 2.002e-6
+    far, vmax = ("t", vt) if node == "e" else ("e", 3.3)
+    od = drive.startswith("od")
+    vih = 2.0 if far == "e" and not od else 0.7 * vmax          # 2.0 V: the FPGA's input (Lattice FPGA-DS-02012 p57)
+    pull_e = PULL if od else 1 / (1 / PULL + 1 / EXTRA)
+    vil = 0.3 * vmax
+    return f"""two-way path
+.model nfet NMOS(LEVEL=1 VTO={vth} KP={beta} LAMBDA=0.02)
+Vref vref 0 {ref}
+V5 v5 0 5
+V33 v33 0 3.3
+Vt vt 0 {vt}
+Rb v5 g 200k
+Cg g 0 100n
+.ic v(g)={ref + vth}
+Mref g g vref 0 nfet W=1u L=1u
+Msw m g e 0 nfet W=1u L=1u
+Rline m t {R_LINE}
+Rpe v33 e {pull_e}
+Rpt vt t {PULL}
+Ce e 0 25p
+Cm m 0 8p
+Ct t 0 {c_far}p
+{src}
+.tran 0.5n 8u uic
+.control
+run
+meas tran up when v({far})={vih} rise=1 td={up}
+meas tran mid when v({far})={vil} rise=1 td={up}
+meas tran chip when v({far})={0.7 * vmax} rise=1 td={up}
+meas tran down when v({far})={vil} fall=1 td={down if down else 1e-9}
+meas tran low find v({far}) at={3.9e-6 if drive.startswith('od') else 0.95e-6}
+meas tran emax max v(e) from=0.5u to=8u
+meas tran tmax max v(t) from=0.5u to=8u
+quit
+.endc
+.end
+""", up, down
+
+
+def run(case):
+    text, up, down = deck(*case)
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "a.cir")
+        open(p, "w").write(text)
+        out = subprocess.run(["ngspice", "-b", p], capture_output=True, text=True, cwd=d).stdout
+    m = {k: float(v) for k, v in re.findall(r"^(up|down|mid|chip|low|emax|tmax)\s*=\s*([-\d.e+]+)", out, re.M)}
+    if set(m) - {"down"} != {"up", "mid", "chip", "low", "emax", "tmax"}:
+        raise SystemExit(f"no result for {case}:\n{out[-1500:]}")
+    return case, {"rise": (m["up"] - (m["mid"] if case[3].startswith("od") else up)) * 1e9, "chip": (m["chip"] - up) * 1e9, "fall": (m.get("down", down) - down) * 1e9 if down else 0.0,
+                  "low": m["low"], "emax": m["emax"], "tmax": m["tmax"]}
+
+
+def main():
+    cases = [(v, t, b, d, c) for v, t, b in itertools.product(VT, VTH, BETA)
+             for d, c in (("send", 50), ("reply", 50), ("od_send", 100), ("od_reply", 100))]
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        res = list(ex.map(run, cases))
+    print(f"{len(res)} runs. Worst over threshold and gain.")
+    print(f"{'case':9}{'VT':>6}{'rise ns':>9}{'to 70% ns':>11}{'fall ns':>9}{'low V':>8}{'emulator max V':>16}{'target max V':>14}")
+    bad = []
+    for d in ("send", "reply", "od_send", "od_reply"):
+        for v in VT:
+            r = [x for c, x in res if c[0] == v and c[3] == d]
+            w = {k: max(x[k] for x in r) for k in r[0]}
+            print(f"{d:9}{v:6}{w['rise']:9.1f}{w['chip']:11.1f}{w['fall']:9.1f}{w['low']:8.3f}{w['emax']:16.3f}{w['tmax']:14.3f}")
+            limit = {"send": 40, "reply": 32, "od_send": 300, "od_reply": 300}[d]
+            if d == "send" and v == 5.0:      # SWD data at 5 V is not supported, see docs/parts.md
+                continue
+            if w["rise"] > limit or w["low"] > 0.8 or w["emax"] > 3.465 or w["tmax"] > v + 0.3:
+                bad.append(f"{d} at {v} V")
+    print("Outside a limit: " + (", ".join(bad) or "none"))
+    if "--check" in sys.argv and bad:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
