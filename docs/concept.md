@@ -1,0 +1,108 @@
+# Concept
+
+Draft, 2026-12-27. **Nothing has been designed, bought or tested.** Figures are targets unless a source is given.
+Part names are candidates. Check every one against its full datasheet before using it.
+
+## What it does
+
+| Job | First version |
+|---|---|
+| Digital buses | I2C, SPI, SWD, JTAG and UART, as programs on the emulator |
+| Voltage | Follows the target board. Goal: 1.8 V to 5 V |
+| Analog output | One or two slow channels from an external DAC, for bias and test levels |
+| Trigger | One input and one output, to line up with a logic analyzer |
+| Host link | USB-C |
+
+Open tools such as the Bus Pirate and Glasgow already work in this area. What is different here is the engine: every
+instruction takes a fixed number of clock cycles, so the time of each pin change can be read from the program.
+
+## Hardware plan
+
+**The emulator sits on a small daughterboard with 0.1 inch castellated edges** (Robb, 2026-12-27). We do not know yet how
+the chip will be packaged. With a daughterboard, only that small board has to change: the main board works with any
+package, or with a bare die bonded straight to the daughterboard.
+
+```
+computer ── USB-C ── main board ─────────────────────────── target board
+                       │
+                       ├ slot for the emulator daughterboard
+                       ├ small controller: loads programs, supplies clock and reset
+                       ├ level shifters, powered from the target's voltage
+                       ├ output enable, off by default
+                       ├ protection on every line
+                       ├ DAC and buffer
+                       └ trigger in and out
+```
+
+| Daughterboard | Carries | When |
+|---|---|---|
+| A | An FPGA running the unmodified emulator design | First, because it needs no silicon |
+| B | The packaged chip | If the chip is made, once its package is known |
+| C | A bare die, bonded and covered (chip on board) | An option if bare dies can be had |
+
+**Rules for the daughterboard**
+
+- Edge contacts are plated holes cut in half at 0.1 inch pitch, with a full hole behind each one. It can be soldered
+  flat, or fitted with pin headers so it unplugs during development.
+- The underside stays flat: no parts there.
+- It holds everything specific to its chip, such as core supplies, decoupling and any design-select pins. The main board
+  supplies 3.3 V, ground, clock and reset.
+- Every version uses the same contacts. Starting point: two rows of 20, for the emulator's 24 signals, clock, reset,
+  enable, power and several grounds.
+
+**For early tests,** an [Icepi Zero](https://github.com/cheyao/icepi-zero) can stand in for daughterboard A, through a
+simple adapter from its 40-pin header.
+
+## Safety rules
+
+Driving a board can damage it, so these are requirements:
+
+1. Every output is off at power-up, during reset and while a program is loading. This has to be done in hardware,
+   because the emulator's `uo_out` pins are driven and reset to 0.
+2. Outputs turn on only after the target's voltage has been measured and is in range.
+3. An unpowered target must not be powered through its signal pins.
+4. Every line has a current limit and ESD protection.
+5. The target supplies its own power. This tool does not power it.
+
+## Known limits
+
+- The emulator has 8 two-way pins, 8 outputs and 8 inputs. The I2C, SWD and JTAG programs share pins today, so running
+  two at once needs versions on other pins.
+- Those programs run fixed transactions.
+  [Emulator issue #1045](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/issues/1045) covers letting the host
+  choose the address and data.
+- The emulator has no analog pins. A 16-bit DAC on its fastest SPI program (12.5 MHz) could not pass about 0.8 million
+  samples per second, and the real rate will be lower.
+
+## Open questions
+
+1. **Daughterboard contacts.** Fix the pin list, row spacing and outline first, because both boards depend on them.
+2. **Direction control.** Most good level shifters need a direction signal for each two-way line. An FPGA can provide it,
+   but a chip on a Tiny Tapeout board does not bring that signal out, so the main board must not rely on it. Options: use
+   some of the emulator's spare outputs as direction signals set by the program, use pass-FET shifters for open-drain
+   buses (such as PCA9306), or use automatic ones. Compare them at the speeds needed.
+3. **Which FPGA for daughterboard A,** and whether designing it is worth it for the first version, or the Icepi Zero
+   adapter is enough.
+4. **Controller.** Choose the part that loads programs and links to the computer. The Tiny Tapeout demo board uses an
+   RP2350.
+5. **Target connector.** Choose one that carries every bus, a ground beside each fast line and the target's voltage.
+6. **DAC range.** Decide the voltage range, resolution and output current.
+
+## Build order
+
+| Stage | Work | Done when |
+|---|---|---|
+| 1 | Fix the daughterboard contacts, then answer the other open questions from datasheets | Each choice is written down with its source |
+| 2 | Schematics of the main board and the Icepi Zero adapter | Electrical checks pass and each safety rule is traced to a circuit |
+| 3 | Layout of both boards | Design-rule checks pass and the files are ready to order |
+| 4 | Order and test | An I2C read and an SWD read work on a real board at 1.8 V, 3.3 V and 5 V |
+
+## Contest
+
+The emulator is our entry to the
+[Jane Street protocol emulator competition](https://blog.janestreet.com/protocol-emulator-asic-competition/), due
+2027-01-18. This design is a companion to that entry and shows what the chip is for.
+
+- Target: stages 1 to 3 by **2027-01-10**. Whatever is finished by then can be linked from the entry.
+- The entry does not depend on this repo. Nothing here may delay or change it.
+- Anything not built or tested must say so.
