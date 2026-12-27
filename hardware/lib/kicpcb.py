@@ -92,7 +92,7 @@ class Rules:
             "boards": [], "cvpcb": {"equivalence_files": []}, "libraries": {"pinned_footprint_libs": [], "pinned_symbol_libs": []},
             "meta": {"filename": f"{name}.kicad_pro", "version": 1},
             "net_settings": {"classes": [dict(name="Default", track_width=self.track, **nc), dict(name="Power", track_width=self.power, **nc)],
-                             "meta": {"version": 4}, "netclass_assignments": {n: "Power" for n in power_nets},
+                             "meta": {"version": 4}, "netclass_assignments": {n: ["Power"] for n in power_nets},
                              "netclass_patterns": [{"netclass": "Power", "pattern": n} for n in power_nets]},
             "pcbnew": {"page_layout_descr_file": ""}, "schematic": {"legacy_lib_dir": "", "legacy_lib_list": []},
             "sheets": [], "text_variables": {}}, indent=2) + "\n"
@@ -299,6 +299,11 @@ class Board:
             for j in range(n):
                 self.via(pad.GetNetname(), cx + (i - (n - 1) / 2) * pitch, cy + (j - (n - 1) / 2) * pitch).SetLocked(True)
 
+    @staticmethod
+    def _place_of(item):
+        ends = sorted((p.x, p.y) for p in (item.GetStart(), item.GetEnd()))
+        return item.GetNetname(), item.Type() == pcbnew.PCB_VIA_T or item.GetLayer(), *ends
+
     def import_session(self, ses, scratch):
         """Add the tracks and vias of a Specctra session. Returns how many of each.
 
@@ -310,16 +315,17 @@ class Board:
             raise SystemExit(f"cannot import {ses}")
         layers = {pcb: ours for ours, pcb in PCB_LAYERS.items()}
         xy = lambda v: (pcbnew.ToMM(v.x), pcbnew.ToMM(v.y))
+        drawn = {self._place_of(item) for item in self.pcb.GetTracks()}          # drawn by the script and still in the copy
         tracks, vias = set(), set()
         for item in routed.GetTracks():
+            if self._place_of(item) in drawn:
+                continue
             if item.Type() == pcbnew.PCB_VIA_T:
                 vias.add((item.GetNetname(), *xy(item.GetPosition())))
             else:
                 a, b = sorted((xy(item.GetStart()), xy(item.GetEnd())))
                 if a != b:
                     tracks.add((item.GetNetname(), *a, *b, layers[item.GetLayer()], max(pcbnew.ToMM(item.GetWidth()), self.rules.track)))
-        here = {(v.GetNetname(), *xy(v.GetPosition())) for v in self.pcb.GetTracks() if v.Type() == pcbnew.PCB_VIA_T}
-        vias -= here
         for t in sorted(tracks):
             self.track(*t)
         for v in sorted(vias):

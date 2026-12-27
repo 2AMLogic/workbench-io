@@ -109,25 +109,32 @@ def main_board(nl):
         p.two(ref, 33.3, y, "R")
     for ref, y in (("R28", 56.51), ("R29", 53.97), ("R30", 51.43)):
         p.two(ref, 37.6, y, "L")
-    p.two("R32", 37.6, 28.6, "L"); p.two("R31", 37.6, 62.0, "L")
+    p.two("R32", 36.8, 30.4, "L"); p.two("R31", 37.6, 62.0, "L")
     p.two("C29", 34.5, 64.13, "L"); p.two("C30", 34.5, 66.6, "L")
 
-    # --- controller: select lines on the right, USB, flash and core supply towards the top left
-    p.ic("U1", 44.5, 24, 90)
-    for k, ref in enumerate(("C15", "C16", "C17", "C18", "C19")):
-        p.two(ref, 38.5 + 1.8 * k, 13.2, "B"); p.two(f"C{20 + k}", 38.5 + 1.8 * k, 15.8, "B")
-    p.two("C14", 48.2, 13.4, "B"); p.two("C25", 50.6, 13.0, "B")
-    p.ic("U4", 41.5, 5.0, 270); p.two("R7", 46.8, 1.5, "R"); p.two("R8", 47.5, 5.5, "L"); p.two("C26", 50.0, 6.0, "B"); p.ic("SW1", 51.0, 2.5, 0); p.ref("SW1", 52.5, 5.0); p.ref("U1", 44.5, 17.4)
-    p.two("L1", 47.8, 8.5, "L"); p.two("C9", 51.0, 8.5, "L"); p.two("C10", 51.0, 10.5, "L"); p.two("C12", 45.8, 11.3, "L"); p.two("C13", 48.0, 11.3, "L")
-    p.two("C11", 40.8, 11.3, "R"); p.two("R6", 43.5, 11.3, "R")
-    p.ic("Y1", 45.5, 34.0, 0, hide=True); p.two("C27", 42.3, 37.0, "L"); p.two("C28", 48.5, 36.5, "T"); p.two("R10", 48.5, 33.0, "T")
+    # --- controller. Each supply pin has a capacitor within about 3 mm, the core regulator's parts sit beside its pins on
+    # the left, and the crystal is below right, next to XIN and XOUT.
+    p.ic("U1", 44.5, 24, 90); p.ref("U1", 50.9, 16.9)
+    for ref, x in (("C20", 40.9), ("C12", 43.7), ("C19", 45.1), ("C18", 48.3)):               # top: pins 59/60, 51 (core), 50, 41
+        p.two(ref, x, 16.9, "B")
+    for ref, x in (("C22", 40.9), ("C23", 42.7), ("C24", 45.1), ("C25", 48.3)):
+        p.two(ref, x, 14.6, "B")
+    for ref, x in (("C15", 42.3), ("C14", 44.3), ("C16", 46.3)):                              # bottom: pins 5, 10 (core), 15
+        p.two(ref, x, 31.0, "T")
+    p.two("C13", 51.6, 24.6, "L"); p.two("C17", 51.6, 25.7, "L")                              # right: pins 32 (core), 24/29
+    p.two("C21", 36.8, 26.2, "R")                                                             # left: pin 76
+    p.two("L1", 36.4, 20.6, "R"); p.two("C9", 35.6, 18.0, "B"); p.two("C10", 36.7, 23.2, "R") # regulator: pins 62 to 69
+    p.two("C11", 37.6, 17.8, "B"); p.two("R6", 39.2, 17.1, "T")                               # and its filtered supply, pin 61
+    p.ic("Y1", 52.0, 30.9, 270, hide=True); p.two("C27", 48.9, 31.4, "T"); p.two("C28", 52.4, 33.6, "R"); p.two("R10", 51.6, 28.3, "L")
+    p.ic("U4", 41.5, 8.0, 270); p.two("R7", 46.8, 1.5, "R"); p.two("R8", 47.5, 5.5, "L"); p.two("C26", 45.9, 11.4, "L")
+    p.ic("SW1", 51.0, 2.5, 0); p.ref("SW1", 52.5, 5.0)
     p.ic("J5", 40.8, 40.5, 0); p.ic("SW2", 46.5, 40.5, 0); p.two("R9", 46.5, 43.5, "T"); p.ref("SW2", 48.5, 38.1)
 
     # --- USB-C and power, top left
-    p.ic("J1", 13.5, 3.1, 180); p.ic("U2", 13.5, 10.4, 0, hide=True); p.ref("J1", 7.5, 9.5); p.ref("U3", 26.5, 11.0); p.ref("U4", 37.5, 2.0)
+    p.ic("J1", 13.5, 3.1, 180); p.ic("U2", 13.5, 10.4, 0, hide=True); p.ref("J1", 7.5, 9.5); p.ref("U3", 29.5, 6.0); p.ref("U4", 41.5, 2.6)
     p.two("R1", 16.7, 9.5, "T"); p.two("R2", 10.3, 9.5, "T")
     p.two("F1", 21.0, 4.5, "B"); p.two("C1", 24.0, 4.0, "B"); p.two("C2", 24.0, 7.5, "T")
-    p.ic("U3", 29.5, 6.0, 0); p.two("C3", 35.2, 4.0, "B"); p.two("C4", 35.2, 8.0, "B"); p.two("C5", 30.5, 11.0, "L")
+    p.ic("U3", 29.5, 6.0, 0); p.two("C3", 28.0, 11.4, "L"); p.two("C4", 31.9, 11.4, "L"); p.two("C5", 36.2, 9.6, "L")
     p.two("R11", 20.5, 11.0, "T"); p.two("R12", 21.7, 11.0, "T")
 
     # --- lock-out and stand-in headers, top right
@@ -204,6 +211,7 @@ def main_board(nl):
         raise SystemExit(f"not placed: {missing}")
     p.finish()
     b.via_grid("U1", "81", 1.0, 3)
+    power_path(b)
     for net, layer in PLANES.items():
         b.zone(net, layer, box=VT_STRIP if net == "VT" else None, name=f"{net} plane" if net != "VT" else "VT strip",
                priority=1 if net == "VT" else 0)
@@ -212,6 +220,30 @@ def main_board(nl):
     b.stitch_nets = [n for n in FAST if n != "CLK"] + ["CLK", "C_CLK"] + [f"C_UI{n}" for n in range(8)]
     b.text("workbench-io main board  -  design only, not built or tested", 40, 77.5, size=1.2)
     return b, rules
+
+
+def power_path(b):
+    """USB supply, fuse, regulator and its outputs. Drawn here and locked: this path carries the whole board's current, and
+    an autorouter treats it as one more net."""
+    def line(net, layer, width, *points):
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            b.track(net, x0, y0, x1, y1, layer, width).SetLocked(True)
+
+    def vias(net, *points):
+        for x, y in points:
+            b.via(net, x, y).SetLocked(True)
+
+    line("VBUS", 0, 0.5, (15.9, 6.78), (15.9, 8.1), (20.1, 8.1), (21.0, 7.2), (21.0, 5.9))     # J1 to F1
+    line("VBUS", 0, 0.5, (11.1, 6.78), (11.1, 8.1)); line("VBUS", 1, 0.5, (11.1, 8.1), (15.9, 8.1))
+    vias("VBUS", (11.1, 8.1), (15.9, 8.1))
+    line("+5V", 0, 0.8, (21.0, 3.1), (22.5, 3.1), (22.5, 4.95), (24.0, 4.95), (24.0, 7.02))    # F1 to C1 and C2
+    line("+5V", 0, 0.5, (24.0, 4.95), (24.6, 4.35), (25.25, 3.7), (26.35, 3.7))                # to the regulator's input
+    line("+3V3", 0, 0.8, (26.35, 8.3), (26.35, 9.9), (27.05, 10.6), (27.05, 11.4))             # its output to C3
+    line("+3V3", 0, 0.8, (24.0, 9.9), (28.4, 9.9))
+    vias("+3V3", (24.0, 9.9), (24.7, 9.9), (25.4, 9.9), (27.7, 9.9), (28.4, 9.9))              # and into the 3.3 V plane
+    line("GND", 0, 1.5, (32.65, 6.0), (34.7, 6.0))                                            # ground and heat from its tab
+    line("GND", 0, 0.8, (34.7, 4.2), (34.7, 7.8))
+    vias("GND", *((34.7, 4.2 + 0.9 * k) for k in range(5)))
 
 
 def adapter(nl):
@@ -248,6 +280,13 @@ IGNORED_REASONS = {     # checks KiCad switches off by default; the project leav
                          "checked",
     "track_not_centered_on_via": "reports a track that meets a via off centre; open connections are still checked",
     "tuning_profile_track_geometries": "the project defines no tuning profile or controlled impedance",
+}
+
+
+ACCEPTED = {            # warnings that stay, and why
+    ("icepi-adapter", "footprint_symbol_mismatch"): "J2 is the adapter's own edge contacts, not a part to buy, so the footprint leaves it out "
+                                                    "of the bill of materials",
+    ("icepi-adapter", "net_conflict"): "contact 40 is the key position of daughterboard.md; it has no copper on purpose",
 }
 
 
@@ -447,6 +486,8 @@ def update_doc(doc, name, pcb, report):
     counts = Counter((v["severity"], v["type"]) for v in findings)
     rows = [f"### {name}", "", f"Written with KiCad {report['kicad_version']}.", "", "| Result | Count |", "|---|---:|"]
     rows += [f"| {sev} {typ} | {n} |" for (sev, typ), n in sorted(counts.items())]
+    if not counts:
+        rows += ["| Errors and warnings | 0 |"]
     rows += ["", "Checks switched off, and why:", ""]
     rows += [f"- `{c['key']}` — {IGNORED_REASONS[c['key']]}." for c in report["ignored_checks"]]
     rows += [""]
@@ -460,7 +501,8 @@ def update_doc(doc, name, pcb, report):
         rows += ["Other findings", ""]
         for v in other:
             items = ", ".join(f"{i['description']} at ({i['pos']['x']}, {i['pos']['y']})" for i in v["items"])
-            rows.append(f"- {v['severity']} {v['type']} — {v['description']} ({items})")
+            reason = ACCEPTED.get((name, v["type"]))
+            rows.append(f"- {v['severity']} {v['type']} — {v['description']} ({items})" + (f". Accepted: {reason}." if reason else ""))
     doc.write_text(replace_section(text, f"drc:{name}", rows), encoding="utf-8")
 
 

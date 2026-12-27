@@ -1,7 +1,7 @@
 # Layout
 
 **Design only, 2026-12-27. No board has been ordered, built or tested.** Both boards are placed and every net is routed.
-KiCad's design-rule checks report no errors and no open connections; see [Checks](#checks-2026-12-27). The two questions
+KiCad's design-rule checks report no errors and no open connections, and two accepted warnings on the adapter; see [Checks](#checks-2026-12-27). The two questions
 for the maker under [Design rules](#design-rules) come before any order. Schematics: [schematics.md](schematics.md).
 Parts: [parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
 
@@ -10,7 +10,7 @@ Parts: [parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
 | Main board | 120 × 80 mm, 3 mm corners, 4 × 3.2 mm mounting holes | 4 | `hardware/main-board` | [top](images/main-board-top.png), [bottom](images/main-board-bottom.png) |
 | Icepi Zero adapter | 26 × 54 mm, 1.4 mm cut corner beside contact 1, as in daughterboard.md | 2 | `hardware/icepi-adapter` | [top](images/icepi-adapter-top.png), [bottom](images/icepi-adapter-bottom.png) |
 
-The views are renders of the board files without 3D models, so parts do not show.
+The views are computer renders of the board files, not photos. A part shows only where KiCad has a 3D model for it.
 
 **Ordering the boards needs Robb's approval and is not done.** Nothing here has been made.
 
@@ -24,7 +24,7 @@ The views are renders of the board files without 3D models, so parts do not show
 | `hardware/export_fab.py` | Gerbers, drill files, placement files, bills of materials, renders and fabrication checksums |
 
 Edit the scripts to update the generated layout. After a change to the placement, the netlist or a design rule, run
-`route_boards.py` first (it needs Java and the Freerouting jar, and takes several minutes). Its result is committed, so
+`route_boards.py` first (it needs Java and the Freerouting jar, and takes about two minutes). The result is committed, so
 `generate_boards.py` needs only KiCad and gives the same board each time. `python3 hardware/generate_boards.py --check` regenerates both boards in a
 temporary directory and compares their KiCad files, DRC results and these layout notes. Use `--only=icepi-adapter` or
 `--only=main-board` to check one board. The generator assigns stable KiCad item IDs. The committed files were written with
@@ -79,8 +79,8 @@ on the bottom layer.
 | Region | What is there |
 |---|---|
 | Left | Slot `J2`, then a column of series resistors and pull-downs for the lines that go to the emulator |
-| Top left | USB-C, fuse, 3.3 V regulator, flash, boot button, core inductor |
-| Centre left | Controller `U1`, turned so its 11 select lines face the gates; decoupling in rows above it; crystal, debug header and reset button below |
+| Top left | USB-C, fuse, 3.3 V regulator, flash, boot button. The supply path between them is drawn by the script, 0.5 to 0.8 mm wide, and locked before routing |
+| Centre left | Controller `U1`, turned so its 11 select lines face the gates. A capacitor within 3.4 mm of each 3.3 V pin, the core regulator's inductor and capacitors beside its pins, the crystal below right; debug header and reset button below |
 | Top right | Lock-out (`U5` to `U9`), the voltage switch `U39`, stand-in headers `J6`, `JP1`, `JP2` |
 | Centre | Fifteen horizontal lanes, one per line: NAND gate, receiver, sender, then the 220 Ω and pull-down resistors |
 | Centre right | Two-way switch `U29` and its reference `U30`, `U40` |
@@ -111,55 +111,55 @@ included, so they are longer than the path of one signal. The `C_` rows are the 
 | Line | Between | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |
 |---|---|---|---:|---:|---:|
 | `CLK` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_CLK` | series resistor to controller U1 | Connected | 9 / 35 mm | 2 | 0.9 mm |
+| `C_CLK` | series resistor to controller U1 | Connected | 17 / 28 mm | 2 | 1.5 mm |
 | `UI0` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI0` | series resistor to controller U1 | Connected | 4 / 22 mm | 2 | 0.7 mm |
-| `UI1` | slot J2 to series resistor | Connected | 29 / 29 mm | 1 | 0.7 mm |
-| `C_UI1` | series resistor to controller U1 | Connected | 3 / 18 mm | 2 | 0.7 mm |
-| `UI2` | slot J2 to series resistor | Connected | 26 / 34 mm | 1 | 0.7 mm |
-| `C_UI2` | series resistor to controller U1 | Connected | 3 / 15 mm | 2 | 1.6 mm |
+| `C_UI0` | series resistor to controller U1 | Connected | 2 / 21 mm | 2 | 0.7 mm |
+| `UI1` | slot J2 to series resistor | Connected | 35 / 26 mm | 1 | 0.7 mm |
+| `C_UI1` | series resistor to controller U1 | Connected | 3 / 17 mm | 2 | 2.0 mm |
+| `UI2` | slot J2 to series resistor | Connected | 22 / 36 mm | 1 | 0.7 mm |
+| `C_UI2` | series resistor to controller U1 | Connected | 1 / 16 mm | 2 | 1.8 mm |
 | `UI3` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI3` | series resistor to controller U1 | Connected | 3 / 12 mm | 2 | 1.0 mm |
-| `UI4` | slot J2 to series resistor | Connected | 30 / 44 mm | 1 | 0.7 mm |
-| `C_UI4` | series resistor to controller U1 | Connected | 6 / 5 mm | 2 | 0.8 mm |
+| `C_UI3` | series resistor to controller U1 | Connected | 2 / 12 mm | 2 | 1.4 mm |
+| `UI4` | slot J2 to series resistor | Connected | 21 / 45 mm | 2 | 1.9 mm |
+| `C_UI4` | series resistor to controller U1 | Connected | 3 / 7 mm | 2 | 1.5 mm |
 | `UI5` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI5` | series resistor to controller U1 | Connected | 7 / 2 mm | 2 | 1.7 mm |
+| `C_UI5` | series resistor to controller U1 | Connected | 6 / 3 mm | 2 | 2.7 mm |
 | `UI6` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI6` | series resistor to controller U1 | Connected | 9 / 0 mm | 0 | — |
-| `UI7` | slot J2 to series resistor | Connected | 14 / 44 mm | 2 | 1.2 mm |
-| `C_UI7` | series resistor to controller U1 | Connected | 10 / 0 mm | 0 | — |
-| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 69 / 23 mm | 1 | 0.7 mm |
-| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 65 / 26 mm | 3 | 0.9 mm |
-| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 92 / 32 mm | 4 | 2.0 mm |
-| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 103 / 29 mm | 5 | 1.6 mm |
-| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 74 / 4 mm | 2 | 1.9 mm |
-| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 82 / 0 mm | 0 | — |
-| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 73 / 18 mm | 3 | 1.8 mm |
-| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 77 / 26 mm | 3 | 1.6 mm |
-| `UO0` | slot J2 to buffer U20 | Connected | 57 / 16 mm | 4 | 1.7 mm |
-| `UO1` | slot J2 to buffer U20 | Connected | 40 / 24 mm | 3 | 2.0 mm |
-| `UO2` | slot J2 to buffer U20 | Connected | 52 / 50 mm | 2 | 1.2 mm |
+| `C_UI6` | series resistor to controller U1 | Connected | 11 / 0 mm | 0 | — |
+| `UI7` | slot J2 to series resistor | Connected | 35 / 13 mm | 1 | 0.7 mm |
+| `C_UI7` | series resistor to controller U1 | Connected | 10 / 3 mm | 2 | 1.5 mm |
+| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 65 / 32 mm | 1 | 0.7 mm |
+| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 57 / 30 mm | 4 | 3.4 mm |
+| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 94 / 30 mm | 1 | 0.7 mm |
+| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 89 / 41 mm | 5 | 1.1 mm |
+| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 76 / 10 mm | 2 | 1.7 mm |
+| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 71 / 3 mm | 2 | 2.0 mm |
+| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 74 / 26 mm | 4 | 1.5 mm |
+| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 62 / 33 mm | 5 | 2.0 mm |
+| `UO0` | slot J2 to buffer U20 | Connected | 52 / 10 mm | 2 | 1.0 mm |
+| `UO1` | slot J2 to buffer U20 | Connected | 43 / 16 mm | 3 | 1.5 mm |
+| `UO2` | slot J2 to buffer U20 | Connected | 67 / 19 mm | 4 | 1.8 mm |
 
 The target-side (`T_`) nets run from the series resistor through the ESD protection to the target connector.
 
 | Line | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |
 |---|---|---:|---:|---:|
-| `T_AN1` | Connected | 6 / 38 mm | 2 | 5.1 mm |
-| `T_AN2` | Connected | 14 / 23 mm | 1 | 4.1 mm |
-| `T_UI1` | Connected | 33 / 26 mm | 2 | 0.8 mm |
-| `T_UI2` | Connected | 36 / 12 mm | 2 | 1.2 mm |
-| `T_UI4` | Connected | 29 / 14 mm | 2 | 1.6 mm |
-| `T_UIO0` | Connected | 25 / 51 mm | 1 | 0.7 mm |
-| `T_UIO1` | Connected | 34 / 39 mm | 2 | 1.0 mm |
-| `T_UIO2` | Connected | 25 / 41 mm | 4 | 1.9 mm |
-| `T_UIO3` | Connected | 19 / 51 mm | 3 | 0.9 mm |
-| `T_UIO4` | Connected | 32 / 25 mm | 1 | 0.7 mm |
-| `T_UIO5` | Connected | 26 / 16 mm | 3 | 1.0 mm |
-| `T_UIO6` | Connected | 28 / 8 mm | 2 | 1.0 mm |
-| `T_UIO7` | Connected | 44 / 0 mm | 0 | — |
-| `T_UO0` | Connected | 42 / 0 mm | 0 | — |
-| `T_UO1` | Connected | 41 / 9 mm | 1 | 0.7 mm |
-| `T_UO2` | Connected | 43 / 40 mm | 1 | 1.7 mm |
+| `T_AN1` | Connected | 11 / 46 mm | 1 | 3.3 mm |
+| `T_AN2` | Connected | 12 / 27 mm | 1 | 5.1 mm |
+| `T_UI1` | Connected | 19 / 35 mm | 2 | 0.9 mm |
+| `T_UI2` | Connected | 4 / 39 mm | 2 | 0.7 mm |
+| `T_UI4` | Connected | 18 / 24 mm | 2 | 0.7 mm |
+| `T_UIO0` | Connected | 7 / 59 mm | 2 | 1.9 mm |
+| `T_UIO1` | Connected | 16 / 44 mm | 2 | 0.9 mm |
+| `T_UIO2` | Connected | 14 / 47 mm | 2 | 1.4 mm |
+| `T_UIO3` | Connected | 23 / 45 mm | 3 | 1.9 mm |
+| `T_UIO4` | Connected | 18 / 28 mm | 2 | 1.8 mm |
+| `T_UIO5` | Connected | 52 / 0 mm | 0 | — |
+| `T_UIO6` | Connected | 34 / 2 mm | 2 | 0.9 mm |
+| `T_UIO7` | Connected | 29 / 3 mm | 1 | 0.7 mm |
+| `T_UO0` | Connected | 22 / 18 mm | 2 | 1.9 mm |
+| `T_UO1` | Connected | 19 / 29 mm | 3 | 1.0 mm |
+| `T_UO2` | Connected | 39 / 29 mm | 2 | 1.6 mm |
 <!-- fast:end -->
 
 <!-- adapter-returns:begin -->
@@ -202,6 +202,7 @@ Written with KiCad 10.0.9.
 
 | Result | Count |
 |---|---:|
+| Errors and warnings | 0 |
 
 Checks switched off, and why:
 
@@ -232,14 +233,22 @@ Checks switched off, and why:
 
 Other findings
 
-- warning footprint_symbol_mismatch — Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ (Footprint J2 at (13.0, 27.0))
-- warning net_conflict — No pad found for pin 40 in schematic (Footprint J2 at (13.0, 27.0))
+- warning footprint_symbol_mismatch — Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ (Footprint J2 at (13.0, 27.0)). Accepted: J2 is the adapter's own edge contacts, not a part to buy, so the footprint leaves it out of the bill of materials.
+- warning net_conflict — No pad found for pin 40 in schematic (Footprint J2 at (13.0, 27.0)). Accepted: contact 40 is the key position of daughterboard.md; it has no copper on purpose.
 <!-- drc:icepi-adapter:end -->
 <!-- drc:end -->
 
 **Limits of these checks**
 
 - The rule check covers geometry, not signal integrity or heat.
+- A second checker, `kct check --mfr jlcpcb` 0.37.0, still reports findings. The ones about copper and holes: the controller's
+  0.2 mm pads (see the first note under Design rules); vias 0.40 to 0.46 mm apart, where it wants 0.5 mm and the maker's page
+  says 0.2 mm; and thin gaps between copper of the same net, mostly a via close to its own pad. No finding was a gap between
+  different nets. The rest are mostly about the printed text.
+- Some vias sit only 0.01 to 0.1 mm from the pad they serve. They are covered with
+  solder mask. Ask the maker whether that is acceptable.
+- `UIO2` and `UIO3` are the longest lines, over 100 mm of track with branches. That suits the speeds in parts.md; it has
+  not been simulated.
 - The placement is by script with the courtyards checked for overlap, not by hand, so some parts are not where a person
   would put them.
 - Several symbols were drawn in this repo from datasheet pin tables (see schematics.md). Check them again before ordering.

@@ -3,7 +3,7 @@
   FREEROUTING_JAR=/path/to/freerouting-2.6.0.jar python3 hardware/route_boards.py [--only=main-board]
 
 Run this only after changing the placement, netlist or design rules, then run generate_boards.py, which reads the saved
-session. Freerouting is not deterministic across machines, so its output is committed as hardware/<board>/<board>.ses.
+session. Another machine or version may route differently, so the output is committed as hardware/<board>/<board>.ses.
 Needs Java 25 or later and KiCad 10's Python module pcbnew.
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
@@ -12,6 +12,7 @@ from pathlib import Path
 
 from generate_boards import BOARDS, POWER_NETS, ROOT, VT_STRIP, WIDTH, place_board
 
+CRITICAL = ("XIN", "XOUT", "XTAL2", "RP_DP", "RP_DM", "USB_DP", "USB_DM")
 PIN_CLEARANCE = 290             # um: plated hole pad to track or via, the 0.28 mm custom rule plus 0.01 mm
 
 
@@ -54,19 +55,34 @@ def rules_for_router(dsn, name):
         by_width.setdefault(WIDTH.get(net, 0.3), []).append(net)
     classes = "".join(f'    (class Power{round(w * 1000)} {" ".join(nets)}\n      (circuit (use_via "{via}"))\n'
                       f"      (rule (width {round(w * 1000)}) (clearance 150))\n    )\n" for w, nets in sorted(by_width.items()))
-    return text.replace(power.group(0), classes)
+    text = text.replace(power.group(0), classes)
+    # The crystal, core supply and USB pairs go first, so the rest of the board makes way for them.
+    for net in CRITICAL:
+        text, count = re.subn(rf"(\(class kicad_default [^(]*?)\s{re.escape(net)}(?=\s)", r"\1", text, count=1)
+        if count != 1:
+            raise SystemExit(f"{net} is not in the default net class")
+    return text.replace("    (class kicad_default", f'    (class Critical {" ".join(CRITICAL)}\n      (circuit (use_via "{via}"))\n'
+                        "      (rule (width 150) (clearance 150))\n    )\n    (class kicad_default", 1)
 
 
-def route(name, dsn, jar, passes, seed):
+# Found by trying: the main board needs its supply and critical nets first, and optimizing it takes long for little gain.
+# Optimizing the adapter leaves more of its ground fill whole. Check any new result with generate_boards.py.
+OPTIONS = {
+    "main-board": ["--router.optimizer.enabled=false", "--router.autorouter.priority_net_classes=Critical,Power300",
+                   "--router.autorouter.item_order_seed=0"],
+    "icepi-adapter": ["--router.optimizer.enabled=true"],
+}
+
+
+def route(name, dsn, jar, passes):
     """Run Freerouting on one board. Refuse a result with open connections."""
-    log = dsn.with_suffix(".log")
-    ses = dsn.with_suffix(".ses")
+    log, ses = dsn.with_suffix(".log"), dsn.with_suffix(".ses")
     with open(log, "w", encoding="utf-8") as out:
         subprocess.run(["java", "-Djava.awt.headless=true", "-jar", jar, "--gui.enabled=false",
-                        "--usage_and_diagnostic_data.disable_analytics=true", "--router.optimizer.enabled=false", "--router.fanout.enabled=false",
-                        "--router.automatic_neckdown=true", "--router.neck_width_um=150", "--router.autorouter.via_in_pad=false",
-                        "--router.autorouter.via_touching_pad=false",
-                        f"--router.autorouter.max_passes={passes}", f"--router.autorouter.item_order_seed={seed}", "-de", dsn.name, "-do", ses.name],
+                        "--usage_and_diagnostic_data.disable_analytics=true", "--router.fanout.enabled=true",
+                        "--router.automatic_neckdown=true", "--router.neck_width_um=150",
+                        "--router.autorouter.via_in_pad=false", "--router.autorouter.via_touching_pad=false",
+                        f"--router.autorouter.max_passes={passes}", *OPTIONS[name], "-de", dsn.name, "-do", ses.name],
                        cwd=dsn.parent, stdout=out, stderr=subprocess.STDOUT, check=True)
     text = log.read_text(encoding="utf-8")
     done = re.findall(r"final score: \S+ \((\d+) unrouted and (\d+) violations\)", text)
@@ -82,8 +98,7 @@ def route(name, dsn, jar, passes, seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", choices=BOARDS)
-    parser.add_argument("--passes", type=int, default=80)
-    parser.add_argument("--seed", type=int, default=0, help="order in which Freerouting takes the nets")
+    parser.add_argument("--passes", type=int, default=60)
     args = parser.parse_args()
     jar = os.environ.get("FREEROUTING_JAR")
     if not jar or not Path(jar).is_file():
@@ -107,7 +122,7 @@ def main():
             dsn.write_text(re.sub(r'^\(pcb "[^"]*"', f'(pcb "{name}.dsn"', text), encoding="utf-8")
             inputs[name] = dsn
         with ThreadPoolExecutor() as pool:
-            results = dict(zip(names, pool.map(lambda n: route(n, inputs[n], jar, args.passes, args.seed), names)))
+            results = dict(zip(names, pool.map(lambda n: route(n, inputs[n], jar, args.passes), names)))
         for name, ses in results.items():
             if ses:
                 shutil.copyfile(ses, ROOT / "hardware" / name / f"{name}.ses")

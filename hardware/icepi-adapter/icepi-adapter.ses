@@ -1,5 +1,5 @@
-(session in
-  (base_design in)
+(session "icepi-adapter"
+  (base_design "icepi-adapter")
   (placement
     (resolution um 10)
     (component "emulator_daughterboard:Emulator_Daughterboard_Edge"

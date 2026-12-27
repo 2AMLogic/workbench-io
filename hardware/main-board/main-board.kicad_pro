@@ -106,13 +106,27 @@
       "version": 4
     },
     "netclass_assignments": {
-      "+5V": "Power",
-      "VBUS": "Power",
-      "VT": "Power",
-      "T_VT": "Power",
-      "DVDD": "Power",
-      "VREG_LX": "Power",
-      "VREG_AVDD": "Power"
+      "+5V": [
+        "Power"
+      ],
+      "VBUS": [
+        "Power"
+      ],
+      "VT": [
+        "Power"
+      ],
+      "T_VT": [
+        "Power"
+      ],
+      "DVDD": [
+        "Power"
+      ],
+      "VREG_LX": [
+        "Power"
+      ],
+      "VREG_AVDD": [
+        "Power"
+      ]
     },
     "netclass_patterns": [
       {
