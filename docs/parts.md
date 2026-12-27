@@ -9,7 +9,7 @@ their revisions at the end; "p6" means page 6 of the PDF. Speeds are calculated.
 
 | Job | Part | Fallback |
 |---|---|---|
-| Level shifters, sending and receiving | 6 × SN74LV4T125, four buffers each with its own enable | SN74LXC1T45, one per line. It has no enable pin, so the lock-out would need redesigning |
+| Level shifters, sending and receiving | 7 × SN74LV4T125, four buffers each with its own enable | SN74LXC1T45, one per line. It has no enable pin, so the lock-out would need redesigning |
 | Lines that change direction mid-message (I2C, SWDIO) | PCA9306 | LSF0102 |
 | Output enable | SN74LVC1G38 on each sending buffer, SN74LVC07A for the shared lock-out | SN74LVC2G38, if TI confirms its output may exceed its supply |
 | Target voltage check | TLV6700 window comparator | Two comparators and a reference |
@@ -37,10 +37,12 @@ emulator pin ─┬─► sending buffer (powered by VT) ── 220 Ω ─┬─
   accepts the emulator's 3.3 V signals.
 - **I2C and SWDIO go through the PCA9306,** a switch that passes both ways without a direction signal. An amplifier sets
   its reference to `VT` or 3.3 V, whichever is lower, so the higher side is never passed to the lower one. The enable pin
-  is biased from 5 V through 200 kΩ, which keeps the 0.6 V margin the part needs (p5). Pull-ups are 3.3 kΩ on each side. For SWD the controller
-  switches in another 2.7 kΩ on the emulator side of `UIO3`.
-- **The two paths on `UIO2` and `UIO3` must never be on together.** Only the controller's software prevents that, so the
-  schematic should add a hardware interlock if there is room.
+  is biased from 5 V through 200 kΩ, which keeps the 0.6 V margin the part needs (p5). Pull-ups are 3.3 kΩ on each
+  side. On the target side they are fed by two spare sending buffers, so they are locked out with everything else. For
+  SWD the controller switches in another 2.7 kΩ on the emulator side of `UIO3`.
+- **One path at a time on `UIO3`, and never a receiver together with the two-way path.** Only the controller's software
+  prevents that. In SWD, `UIO2` (SWCLK) uses its sending buffer while `UIO3` uses the two-way path. That is safe, because
+  both paths then carry the same signal.
 - **The sending buffer's output is less tolerant than its input.** While off, it is rated for 0 V up to its own supply
   (p5) and 4.6 V absolute (p4). That page allows more if the current stays within its limit, which the 220 Ω resistor
   ensures. This matters on 5 V targets, and when a target pin is live while `VT` is off.
@@ -67,21 +69,24 @@ Sending buffers are enabled only while one shared signal, `OUT_OK`, is high. It 
 
 | Pulls it low | Why |
 |---|---|
-| `VT` below about 1.66 V or above 5.40 V | Target off, too low or too high |
+| `VT` below about 1.66 V or above 5.36 V | Target off, too low or too high |
 | Controller not armed (default at power-up, by pull-down) | Nothing is sent until software asks |
 | `RST_N` low | Emulator in reset |
 | `UI7` (program mode) high | A program is loading, so `UI7` is kept for loading and never reaches the target |
 | Run signal low | Icepi Zero stand-in only: its header pin 18 is low until a program runs |
 
-Each sending buffer then needs `OUT_OK` **and** its own select. Its enable pin is pulled up to `VT`, which means off, and
+`OUT_OK` does not enable anything by itself. It clears a latch, SN74LVC1G74, whose output is `OUT_EN`. The latch is set
+only by a new arming pulse from the controller while `OUT_OK` is high.
+
+Each sending buffer then needs `OUT_EN` **and** its own select. Its enable pin is pulled up to `VT`, which means off, and
 an SN74LVC1G38 pulls it down only when both are high. Its output may sit at 5.5 V whatever its own supply (p5). The
 PCA9306 and the analog outputs are locked out by the same signal.
 
 **If `VT` leaves the range while running,** the comparator reacts in about 18 to 29 µs (p6) and every output turns off.
-The controller must arm again, so outputs do not come back by themselves.
+The latch stays cleared until the controller arms again, so outputs do not come back by themselves.
 
 With 0.1% resistors, outputs are allowed once `VT` passes 1.64 to 1.68 V and stop before it falls below 1.60 V. The upper
-limit is between 5.34 and 5.47 V. These are calculated from the comparator's threshold range (p5). With 1% resistors the
+limit is between 5.30 and 5.42 V, so a 5 V supply that is 5% high still works. These are calculated from the comparator's threshold range (p5). With 1% resistors the
 upper limit could pass the buffers' 5.5 V rating, so do not substitute them.
 
 ## Safety rules
@@ -153,14 +158,14 @@ TI publishes no model we could use, so the switch is a simple transistor fitted 
 | | Value |
 |---|---|
 | Channels | 2 |
-| Range | 0 to 5 V, and never above `VT`, because the buffer runs from `VT` |
+| Range | 0 to 5 V (DAC80502 p1), and never above `VT`, because the buffer runs from `VT`. The buffer needs at least 1.8 V (p10), so analog is not specified for a lower `VT` |
 | Step | 0.08 mV (16 bits). DAC error is at most ±0.1% of full scale (p5), before the reference and buffer |
 | Current | up to 5 mA. The 100 Ω resistor drops 0.5 V at that current |
 | Supply | 5 V from the host side. It reads 1.62 V as high (p4), so the controller drives it directly |
 | At power-up | DAC at zero (`RSTSEL` tied to ground, p3) and both switches open |
 
 The controller drives the DAC. This keeps the emulator's pins free, but analog steps are timed by the controller, not to
-the emulator's exact clock. Two switches in series connect each output: one follows `OUT_OK`, the other is the
+the emulator's exact clock. Two switches in series connect each output: one follows `OUT_EN`, the other is the
 controller's own choice.
 
 ## Target connector
@@ -189,23 +194,26 @@ RP2350B has 48 I/O pins (datasheet p539). They accept 5 V while it is powered an
 | Select lines for 11 sending buffers: `UIO0`-`UIO7`, `UO0`-`UO2` | 11 |
 | Extra SWD pull-up | 1 |
 | Receiving buffer enables: `UIO0`-`UIO7`, and one for the rest | 9 |
-| Arm, two-way path, analog on | 3 |
+| Arm, arming pulse, two-way path, analog on | 4 |
+| Status light | 1 |
 | DAC | 3 |
-| Read back `OUT_OK`, measure `VT`, listen to `UO0` | 3 |
-| **Total** | **43** |
+| Read back `OUT_OK` and `OUT_EN`, measure `VT`, listen to `UO0` | 4 |
+| **Total** | **46** |
 
 - 50 MHz comes from its clock output: the 150 MHz system clock divided by three.
 - Its internal pull-downs have a known fault (RP2350-E9). Every line that must default low needs an external pull-down
   of 8.2 kΩ or less (p1358 onward).
 - Its USB port runs at 12 Mbps, which is enough to load programs but not to stream captures.
 
-## Still open for the schematic (#4)
+## Still open
 
-1. 3.3 V supply, sized once the daughterboard's current is known, and a 5 V supply for the DAC and the two-way path.
+The circuits are in [schematics.md](schematics.md).
+
+1. Whether the 1 A regulator is enough, once the daughterboard's current is known.
 2. The chip's damage limit for current into `UIO2` and `UIO3`, and the voltage it reads as high.
 3. SWD at 5 V is left out of the first version. A clock at one third speed would allow it.
 4. Measuring the PCA9306 path on the first board. The tracking reference is our own arrangement, not a circuit from its
-   datasheet, and the amplifier that sets it is not in the simulation.
+   datasheet.
 
 ## Datasheets
 
@@ -214,6 +222,8 @@ RP2350B has 48 I/O pins (datasheet p539). They accept 5 V while it is powered an
 | [SN74LV4T125](https://www.ti.com/lit/ds/symlink/sn74lv4t125.pdf) | SCLS749C, June 2022 |
 | [PCA9306](https://www.ti.com/lit/ds/symlink/pca9306.pdf) | SCPS113O, September 2023 |
 | [SN74LVC1G38](https://www.ti.com/lit/ds/symlink/sn74lvc1g38.pdf) | SCES538H, August 2026 |
+| [SN74LVC1G74](https://www.ti.com/lit/ds/symlink/sn74lvc1g74.pdf) | SCES794G, September 2021 |
+| [SN74LVC1G17](https://www.ti.com/lit/ds/symlink/sn74lvc1g17.pdf) | SCES351Y, October 2025 |
 | [SN74LVC07A](https://www.ti.com/lit/ds/symlink/sn74lvc07a.pdf) | SCAS595W, October 2016 |
 | [TLV6700](https://www.ti.com/lit/ds/symlink/tlv6700.pdf) | SNVSAV2B, November 2019 |
 | [TPD4E05U06](https://www.ti.com/lit/ds/symlink/tpd4e05u06.pdf) | SLVSBO7O, August 2024. Working voltage 5.5 V (p7) |

@@ -2,6 +2,7 @@
 """Simulate the two-way path (PCA9306 with a tracking reference) with ngspice.
 
   two_way_path.py            run every case and print the worst result for each
+  JOBS=8 two_way_path.py     the same with 8 simulations at a time instead of 2
   two_way_path.py --check    also exit 1 if a limit in main() is missed (push-pull at 5 V is reported, not required)
 
 TI publishes no transistor model, so each switch is a level-1 NMOS fitted to the on-resistance table in the PCA9306
@@ -82,7 +83,7 @@ def run(case):
 def main():
     cases = [(v, t, b, d, c) for v, t, b in itertools.product(VT, VTH, BETA)
              for d, c in (("send", 50), ("reply", 50), ("od_send", 100), ("od_reply", 100))]
-    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+    with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", 2))) as ex:
         res = list(ex.map(run, cases))
     print(f"{len(res)} runs. Worst over threshold and gain.")
     print(f"{'case':9}{'VT':>6}{'rise ns':>9}{'to 70% ns':>11}{'fall ns':>9}{'low V':>8}{'emulator max V':>16}{'target max V':>14}")
@@ -95,7 +96,7 @@ def main():
             limit = {"send": 40, "reply": 32, "od_send": 300, "od_reply": 300}[d]
             if d == "send" and v == 5.0:      # SWD data at 5 V is not supported, see docs/parts.md
                 continue
-            if w["rise"] > limit or w["low"] > 0.8 or w["emax"] > 3.465 or w["tmax"] > v + 0.3:
+            if w["rise"] > limit or w["low"] > (0.8 if "reply" in d else 0.3 * v) or w["emax"] > 3.465 or w["tmax"] > v + 0.3:
                 bad.append(f"{d} at {v} V")
     print("Outside a limit: " + (", ".join(bad) or "none"))
     if "--check" in sys.argv and bad:
