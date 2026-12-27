@@ -242,7 +242,7 @@ Other findings
 
 - The rule check covers geometry, not signal integrity or heat.
 - A second checker, `kct check --mfr jlcpcb` 0.37.0, still reports findings. The ones about copper and holes: the controller's
-  0.2 mm pads (see the first note under Design rules); vias 0.40 to 0.46 mm apart, where it wants 0.5 mm and the maker's page
+  0.2 mm pads (see the first note under Design rules); via holes 0.40 to 0.50 mm apart, where it wants 0.5 mm and the maker's page
   says 0.2 mm; and thin gaps between copper of the same net, mostly a via close to its own pad. No finding was a gap between
   different nets. The rest are mostly about the printed text.
 - Some vias sit only 0.01 to 0.1 mm from the pad they serve. They are covered with
