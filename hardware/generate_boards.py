@@ -1,16 +1,19 @@
 """Write the KiCad boards of the main board and the Icepi Zero adapter from the schematic netlists.
 
   generate_boards.py                   place and route both boards, then refill zones and run the rule check
-  generate_boards.py --check           fail if a committed board or project file is out of date
+  generate_boards.py --check           check the committed boards, projects, DRC results and layout notes
   generate_boards.py --no-route        place only (fast, for working on the floorplan)
 
 Needs kicad-cli 10 and its Python module pcbnew. Placement is in this file; the router is in lib/kicpcb.py.
 Design rules and the floorplan: docs/layout.md.
 """
-import json, os, re, subprocess, sys, tempfile, filecmp, time
-from collections import Counter
+import argparse
+import json, os, re, shutil, subprocess, sys, tempfile, time
+from collections import Counter, defaultdict
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = Path(__file__).resolve().parents[1]
+HERE = str(ROOT / "hardware")
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from kicpcb import Board, Netlist, Router, Rules, SIGNAL, POWER  # noqa: E402
 import pcbnew  # noqa: E402
@@ -22,6 +25,7 @@ POWER_NETS = ["+5V", "VBUS", "VT", "T_VT", "DVDD", "VREG_LX", "VREG_AVDD"]
 WIDTH = {"+5V": 0.5, "VBUS": 0.5, "VT": 0.4, "T_VT": 0.4}
 FAST = [f"UO{n}" for n in range(3)] + [f"UI{n}" for n in range(8)] + ["CLK"] + [f"UIO{n}" for n in range(8)] + [f"T_UIO{n}" for n in range(8)] \
        + ["T_UO0", "T_UO1", "T_UO2", "T_UI1", "T_UI2", "T_UI4"]
+CONTROLLER_LINES = {"CLK", *(f"UI{i}" for i in range(8))}
 PTH = 0.28                      # JLCPCB: plated hole to track, 0.28 mm minimum (0.35 advised)
 CUSTOM_RULES = f"""(version 1)
 	# JLCPCB capabilities, read 2026-12-27: a plated through hole needs 0.28 mm to a track, more than the 0.15 mm default
@@ -31,7 +35,6 @@ CUSTOM_RULES = f"""(version 1)
 	)
 """
 ROT = {"L": 0, "R": 180, "B": 90, "T": 270}         # where pad 1 of a two-pad part points
-ONLY = [a.split("=")[1] for a in sys.argv if a.startswith("--only=")]   # --only=icepi-adapter: one board
 LANES = ["UO2", "UO1", "UO0", "PU2", "UIO7", "UIO6", "UIO5", "UIO4", "UIO3", "UIO2", "UIO1", "UIO0", "UI1", "UI2", "UI4"]
 LANE_Y = [18.5 + 3.9 * k for k in range(15)]        # lane y for each of LANES, top to bottom
 PARTS = {                                           # per lane: gate (NAND), its resistors, the sender's and receiver's resistors
@@ -229,181 +232,261 @@ def span(b, name):
     return max(abs(a[0] - c[0]) + abs(a[1] - c[1]) for a in pts for c in pts) if len(pts) > 1 else 0.0
 
 
-def route(b, rules):
-    """Place the plane vias, then route every net. Nets that fail go first in the next attempt."""
+def route(b):
+    """Place plane vias, then make one routing pass in shortest-span order."""
     t0 = time.time()
-    last = list(getattr(b, "route_last", []))
-    first, best, best_path = [], (10 ** 9, None), f"{tempfile.gettempdir()}/{b.name}-best.kicad_pcb"
-    for attempt in range(1):
-        for t in list(b.pcb.GetTracks()):
-            b.pcb.Remove(t)
-        r = Router(b)
-        for net in b.plane_nets:
-            r.stubs(net)
-        for fp, pad in r.pads("GND"):
-            if fp.GetReference() == "U1" and pad.GetNumber() == "81":
-                r.via_array(pad, "GND", 1.0, 3)
-        print(f"   plane vias: {r.vias}, no room: {len(r.failed)}")
-        planes = [n for n in b.plane_nets if n != "VT"]
-        order = [n for n in b.nl.nets if n not in planes and len(b.nl.nets[n]) > 1]
-        order.sort(key=lambda n: span(b, n))                     # short connections first: they have the fewest options
-        order = first + [n for n in order if n not in first and n not in last] + last + list(b.plane_nets)
-        for k, name in enumerate(order):
-            if k % 25 == 0:
-                print(f"   {k}/{len(order)} nets, {len(r.failed)} failed, {time.time() - t0:.0f} s", flush=True)
-            if name in b.plane_nets:
-                r.connect(name, width=WIDTH.get(name), cls=POWER if name == "VT" else SIGNAL, via_cost=60)   # pads without a via
-            else:
-                r.connect(name, width=WIDTH.get(name), cls=POWER if name in POWER_NETS else SIGNAL, via_cost=300 if name in FAST else 100)
-        bad = [f.split(" to ")[0] for f in r.failed if " to " in f]
-        print(f"   attempt {attempt + 1}: {len(bad)} nets failed, {r.vias} vias", flush=True)
-        for f in r.failed:
-            print("      " + f, flush=True)
-        if len(r.failed) < best[0]:
-            best = (len(r.failed), r)
-            b.pcb.Save(best_path)
-        if not bad:
-            break
-        first = bad + [n for n in first if n not in bad]
-    if best[1] is not r:
-        b.pcb = pcbnew.LoadBoard(best_path)                   # keep the attempt with the fewest failures
-        r = best[1]
-    os.remove(best_path)
+    last = getattr(b, "route_last", [])
+    r = Router(b)
+    for fp, pad in r.pads("GND"):
+        if fp.GetReference() == "U1" and pad.GetNumber() == "81":
+            r.via_array(pad, "GND", 1.0, 3)
+    for net in b.plane_nets:
+        r.stubs(net)
+    print(f"   plane vias: {r.vias}")
+
+    order = [n for n, pins in b.nl.nets.items() if len(pins) > 1 and n not in b.plane_nets and n not in last]
+    order.sort(key=lambda n: (span(b, n), n))
+    order += list(last) + list(b.plane_nets)
+    for k, name in enumerate(order):
+        if k % 25 == 0:
+            print(f"   {k}/{len(order)} nets, {len(r.failed)} failed, {time.time() - t0:.0f} s", flush=True)
+        via_cost = 60 if name in b.plane_nets else 300 if name in FAST else 100
+        r.connect(name, width=WIDTH.get(name), cls=POWER if name in POWER_NETS else SIGNAL, via_cost=via_cost)
     return r
 
 
-def finish(b, rules, path, drc=True):
-    b.save(path)
-    pro = path[:-10] + ".kicad_pro"
-    open(pro, "w", encoding="utf-8").write(rules.project(b.name, POWER_NETS))
-    open(path[:-10] + ".kicad_dru", "w", encoding="utf-8").write(CUSTOM_RULES)
+BOARDS = {"main-board": main_board, "icepi-adapter": adapter}
+LAYOUT_DOC = Path("docs/layout.md")
+DIAGNOSTICS = ("violations", "schematic_parity", "unconnected_items")
+
+
+def canonicalize_report(report):
+    """Sort diagnostics for stable comparisons and for the layout notes."""
+    def item_key(item):
+        return (item["description"], item["pos"]["x"], item["pos"]["y"], item.get("uuid", ""))
+
+    for key in DIAGNOSTICS:
+        for entry in report[key]:
+            entry["items"].sort(key=item_key)
+        report[key].sort(key=lambda e: (e["severity"], e["type"], e["description"], [item_key(i) for i in e["items"]]))
+    report["ignored_checks"].sort(key=lambda entry: entry["key"])
+    return report
+
+
+def board_matches(generated, committed):
+    if not committed.is_file():
+        return False
+    if committed.name.endswith("-drc.json"):
+        def diagnostics(path):
+            report = canonicalize_report(json.loads(path.read_text(encoding="utf-8")))
+            for key in ("date", "kicad_version"):
+                report.pop(key, None)
+            # KiCad can pick any track or via from a disconnected cluster to
+            # illustrate the same open connection. The board geometry is
+            # compared separately, and all other diagnostics retain their items.
+            report["unconnected_items"] = Counter(
+                (v["type"], v["severity"], v["description"],
+                 tuple(sorted(nets_in(v))) or json.dumps(v["items"], sort_keys=True))
+                for v in report["unconnected_items"]
+            )
+            return report
+
+        return diagnostics(generated) == diagnostics(committed)
+    return generated.read_bytes() == committed.read_bytes()
+
+
+def stage_drc_inputs(out, names):
+    """Give KiCad the same schematic, subsheets and libraries in every scratch project."""
+    hardware = out / "hardware"
+    hardware.mkdir()
+    for name in ("daughterboard", "lib"):
+        (hardware / name).symlink_to(ROOT / "hardware" / name, target_is_directory=True)
+    for name in names:
+        source = ROOT / "hardware" / name
+        target = hardware / name
+        target.mkdir()
+        for path in sorted(source.glob("*.kicad_sch")) + [source / "sym-lib-table"]:
+            (target / path.name).symlink_to(path)
+
+
+def write_footprint_table(path, libraries):
+    """Check footprints against the libraries used for placement on this run."""
+    rows = ["(fp_lib_table", "  (version 7)"]
+    for name, directory in sorted(libraries.items()):
+        rows.append(f'  (lib (name {json.dumps(name)})(type "KiCad")(uri {json.dumps(directory)})(options "")(descr ""))')
+    path.write_text("\n".join(rows + [")", ""]), encoding="utf-8")
+
+
+def write(out, names, drc=True, route_it=True):
+    """Generate into a scratch tree. Return the paths of files to check or publish."""
     if drc:
-        cmd = ["kicad-cli", "pcb", "drc", "--schematic-parity", "--severity-all", "--refill-zones", "--save-board", "--format", "json",
-               "--units", "mm", "-o", path[:-10] + "-drc.json", path]
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
-    return json.load(open(path[:-10] + "-drc.json")) if drc else None
-
-
-def write(out, drc=True, route_it=True):
-    files = []
-    for name, make in ((("main-board", main_board), ("icepi-adapter", adapter)) if not ONLY else ((ONLY, {"main-board": main_board, "icepi-adapter": adapter}[ONLY]),)):
-        os.makedirs(f"{out}/{name}", exist_ok=True)
-        net = f"{out}/{name}/{name}.net"
-        subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", net, f"{HERE}/{name}/{name}.kicad_sch"],
-                       check=True, capture_output=True)
+        stage_drc_inputs(out, names)
+    files, doc_updates = [], []
+    for name in names:
+        board_dir = out / "hardware" / name
+        board_dir.mkdir(parents=True, exist_ok=True)
+        net = board_dir / f"{name}.net"
+        subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", net,
+                        ROOT / "hardware" / name / f"{name}.kicad_sch"], check=True, stdout=subprocess.DEVNULL)
         nl = Netlist(net)
-        b, rules = make(nl)
-        t = time.time()
+        b, rules = BOARDS[name](nl)
         if route_it:
-            r = route(b, rules)
-            print(f"{name}: {len(r.failed)} failed of {len(nl.nets)} nets, {r.vias} vias, {r.expanded} cells expanded, {time.time() - t:.0f} s")
-            for f in r.failed[:40]:
-                print("   ", f)
-        os.remove(net)
-        pcb = f"{out}/{name}/{name}.kicad_pcb"
-        report = finish(b, rules, pcb, drc)
-        if report and os.path.abspath(out) == os.path.abspath(os.path.dirname(HERE)):
-            update_doc(os.path.dirname(HERE), name, pcb, report)   # not from --check: the temp dir has no schematic
-        if report:
-            sev = Counter((v["severity"], v["type"]) for v in report["violations"] + report["schematic_parity"] + report["unconnected_items"])
+            start = time.time()
+            r = route(b)
+            print(f"{name}: {len(r.failed)} failed connections, {r.vias} vias, "
+                  f"{r.expanded} cells expanded, {time.time() - start:.0f} s", flush=True)
+            for failure in r.failed[:40]:
+                print("   ", failure)
+        pcb = board_dir / f"{name}.kicad_pcb"
+        project = pcb.with_suffix(".kicad_pro")
+        custom_rules = pcb.with_suffix(".kicad_dru")
+        b.save(str(pcb))
+        project.write_text(rules.project(b.name, POWER_NETS), encoding="utf-8")
+        custom_rules.write_text(CUSTOM_RULES, encoding="utf-8")
+        files.extend(f.relative_to(out) for f in (pcb, project, custom_rules))
+        if drc:
+            write_footprint_table(board_dir / "fp-lib-table", b.libdirs)
+            report_path = board_dir / f"{name}-drc.json"
+            subprocess.run(["kicad-cli", "pcb", "drc", "--schematic-parity", "--severity-all", "--refill-zones",
+                            "--save-board", "--format", "json", "--units", "mm", "-o", report_path, pcb],
+                           check=True, stdout=subprocess.DEVNULL)
+            report = canonicalize_report(json.loads(report_path.read_text(encoding="utf-8")))
+            report_path.write_text(json.dumps(report, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+            files.append(report_path.relative_to(out))
+            doc_updates.append((name, str(pcb), report))
             print(f"{name}: {len(report['unconnected_items'])} unconnected, {len(report['schematic_parity'])} parity, "
-                  f"{len(report['violations'])} other: " + ", ".join(f"{k[0]} {k[1]} x{n}" for k, n in sev.most_common()))
-        files += [f"{name}/{name}.kicad_pcb", f"{name}/{name}.kicad_pro", f"{name}/{name}.kicad_dru"]
+                  f"{len(report['violations'])} other DRC findings", flush=True)
+    if doc_updates:
+        (out / LAYOUT_DOC).parent.mkdir()
+        shutil.copyfile(ROOT / LAYOUT_DOC, out / LAYOUT_DOC)
+        for name, pcb, report in doc_updates:
+            update_doc(out / LAYOUT_DOC, name, pcb, report)
+        files.append(LAYOUT_DOC)
     return files
 
 
-def update_doc(root, name, pcb, report):
-    """Write the fast-line table (main board) and the rule-check results into docs/layout.md, between the markers."""
-    doc = f"{root}/docs/layout.md"
-    text = open(doc, encoding="utf-8").read()
+def nets_in(violation):
+    return {match.group(1) for item in violation["items"] if (match := re.search(r"\[([^\]]+)\]", item["description"]))}
+
+
+def fast_line_table(board, disconnected):
+    decoupling = []
+    for fp in board.GetFootprints():
+        if fp.GetReference().startswith("C") and {"GND", "+3V3"} <= {p.GetNetname() for p in fp.Pads()}:
+            decoupling.append((fp.GetReference(), fp.GetPosition()))
+    decoupling.sort(key=lambda c: c[0])
+
+    lengths = defaultdict(lambda: [0, 0])
+    vias = defaultdict(list)
+    for track in board.GetTracks():
+        net = track.GetNetname()
+        if track.Type() == pcbnew.PCB_VIA_T:
+            vias[net].append(track.GetPosition())
+        else:
+            layer = 0 if track.GetLayer() == pcbnew.F_Cu else 1
+            lengths[net][layer] += track.GetLength()
+
+    def cells(net):
+        top, bottom = (MM(length) for length in lengths[net])
+        refs = []
+        for v in sorted(vias[net], key=lambda p: (p.x, p.y)):
+            if decoupling:
+                ref, pos = min(decoupling, key=lambda c: (c[1] - v).EuclideanNorm())
+                refs.append(f"{ref} ({MM((pos - v).EuclideanNorm()):.1f} mm)")
+        status = "Incomplete" if net in disconnected else "No open items reported"
+        return f"{status} | {top:.0f} / {bottom:.0f} mm | {len(vias[net])} | {', '.join(refs) or '—'}"
+
+    nets = sorted(net.GetNetname() for net in board.GetNetsByName().values())
+    rows = ["| Line | Intended endpoints | DRC connectivity | Top / bottom copper | Layer changes | Nearest 3.3 V decoupling capacitor |",
+            "|---|---|---|---:|---:|---|"]
+    for net in sorted(nets, key=lambda n: (n.removeprefix("C_"), n.startswith("C_"))):
+        if net in CONTROLLER_LINES:
+            span = "slot J2 to series resistor"
+        elif net.startswith("C_") and net[2:] in CONTROLLER_LINES:
+            span = "series resistor to controller U1"
+        elif net not in FAST or net.startswith("T_"):
+            continue
+        elif net.startswith("UO"):
+            span = "slot J2 to buffer U20"
+        else:
+            span = "slot J2 to buffers U10, U15 and U26, U27"
+        rows.append(f"| `{net}` | {span} | {cells(net)} |")
+    rows += ["", "The target-side (`T_`) nets are intended to run from the series resistor through the ESD protection to the target connector.",
+             "", "| Line | DRC connectivity | Top / bottom copper | Layer changes | Nearest 3.3 V decoupling capacitor |",
+             "|---|---|---:|---:|---|"]
+    for net in nets:
+        if net.startswith("T_") and net != "T_VT":
+            rows.append(f"| `{net}` | {cells(net)} |")
+    return rows
+
+
+def update_doc(doc, name, pcb, report):
+    """Refresh the marked sections using the board and its own DRC results."""
+    text = doc.read_text(encoding="utf-8")
+    disconnected = Counter(net for violation in report["unconnected_items"] for net in sorted(nets_in(violation)))
     if name == "main-board":
-        board = pcbnew.LoadBoard(pcb)
-        decoupling = []
-        for fp in board.GetFootprints():
-            if fp.GetReference().startswith("C") and any(p.GetNetname() == "GND" for p in fp.Pads()) and \
-                    any(p.GetNetname() == "+3V3" for p in fp.Pads()):
-                decoupling.append((fp.GetReference(), fp.GetPosition()))
-        rows = ["| Line | Runs from | Top / bottom length | Layer changes | Nearest 3.3 V decoupling capacitor to each layer change |",
-                "|---|---|---:|---:|---|"]
-        for net in board.GetNetsByName().values():
-            netname = net.GetNetname()
-            if netname not in FAST or netname.startswith("T_"):
-                continue
-            top = bottom = 0.0
-            vias = []
-            for t in board.GetTracks():
-                if t.GetNetname() != netname:
-                    continue
-                if t.Type() == pcbnew.PCB_VIA_T:
-                    vias.append(t.GetPosition())
-                elif t.GetLayer() == pcbnew.F_Cu:
-                    top += pcbnew.ToMM(t.GetLength())
-                else:
-                    bottom += pcbnew.ToMM(t.GetLength())
-            refs = []
-            for v in vias:
-                near = min(decoupling, key=lambda c: (c[1] - v).EuclideanNorm()) if decoupling else None
-                refs.append(f"{near[0]}, {pcbnew.ToMM((near[1] - v).EuclideanNorm()):.1f} mm" if near else "-")
-            where = "slot J2 to " + ("buffer U20" if netname.startswith("UO") else "controller U1" if netname == "CLK" or netname.startswith("UI") and not netname.startswith("UIO")
-                                     else "buffers U10, U15 and U26, U27")
-            rows.append(f"| `{netname}` | {where} | {top:.0f} / {bottom:.0f} mm | {len(vias)} | {'; '.join(refs) or 'none, whole line on top over ground'} |")
-        rows += ["", "Lines on the target side (`T_` nets) run from the 220 Ω resistor to the ESD array and `J3`, see the table below.",
-                 "", "| Line | Top / bottom length | Layer changes | Nearest decoupling capacitor |", "|---|---:|---:|---|"]
-        for net in sorted(board.GetNetsByName().values(), key=lambda n: n.GetNetname()):
-            netname = net.GetNetname()
-            if not netname.startswith("T_") or netname == "T_VT":
-                continue
-            top = bottom = 0.0
-            vias = []
-            for t in board.GetTracks():
-                if t.GetNetname() != netname:
-                    continue
-                if t.Type() == pcbnew.PCB_VIA_T:
-                    vias.append(t.GetPosition())
-                elif t.GetLayer() == pcbnew.F_Cu:
-                    top += pcbnew.ToMM(t.GetLength())
-                else:
-                    bottom += pcbnew.ToMM(t.GetLength())
-            refs = [f"{min(decoupling, key=lambda c: (c[1] - v).EuclideanNorm())[0]}, "
-                    f"{pcbnew.ToMM((min(decoupling, key=lambda c: (c[1] - v).EuclideanNorm())[1] - v).EuclideanNorm()):.1f} mm" for v in vias]
-            rows.append(f"| `{netname}` | {top:.0f} / {bottom:.0f} mm | {len(vias)} | {'; '.join(refs) or 'none'} |")
-        block = "\n".join(rows) + "\n"
+        rows = fast_line_table(pcbnew.LoadBoard(pcb), disconnected)
+        section = "fast"
     else:
-        block = ("On the adapter the same lines run from the Icepi Zero socket to the edge contacts, with 1 kΩ in each `UI` line.\n"
-                 "The board is 2-layer with a ground pour on both sides, so every trace has ground beside it on its own layer,\n"
-                 "and the ground contacts are through-hole and join the two pours.\n")
-    text = re.sub(r"<!-- fast:begin -->\n.*?<!-- fast:end -->", "<!-- fast:begin -->\n" + block + "<!-- fast:end -->", text, flags=re.S)
-    drc = [f"### {name}", ""]
-    v = report["violations"] + report["schematic_parity"] + report["unconnected_items"]
-    counts = Counter((x["severity"], x["type"]) for x in v)
-    drc += [f"| Result | Count |", "|---|---:|", f"| Unconnected items | {len(report['unconnected_items'])} |"]
-    drc += [f"| {sev} {typ} | {n} |" for (sev, typ), n in sorted(counts.items())]
-    drc += ["", "Checks the project switches off: " + ", ".join(f"{c['key']}" for c in report["ignored_checks"]) + ".", ""]
-    lib = [x for x in v if x["type"] == "lib_footprint_issues"]
-    if lib:
-        drc += [f"{len(lib)} warnings of type lib_footprint_issues are not listed: the project's library table does not name KiCad's "
-                "standard libraries, which is where the script took the footprints from.", ""]
-    unc = Counter(m.group(1) for x in report["unconnected_items"] for i in x["items"] for m in [re.search(r"\[([^\]]*)\]", i["description"])] if m)
-    if unc:
-        drc += ["Unconnected items by net: " + ", ".join(f"`{n}` ({k})" for n, k in unc.most_common()) + ".", ""]
-    rest = [x for x in v if x["type"] not in ("lib_footprint_issues", "unconnected_items")]
-    if rest:
-        drc += ["Every other violation:", ""] + [f"- {x['severity']} {x['type']}: {x['description']} — " + "; ".join(f"{i['description']} at ({i['pos']['x']}, {i['pos']['y']})" for i in x["items"]) for x in rest]
-    block = "\n".join(drc) + "\n"
-    mark = f"<!-- drc:{name}:begin -->"
-    if mark in text:                                           # one section per board, so both boards end up on the page
-        text = re.sub(re.escape(mark) + r"\n.*?<!-- drc:" + re.escape(name) + r":end -->", mark + "\n" + block + f"<!-- drc:{name}:end -->", text, flags=re.S)
-    else:
-        text = text.replace("<!-- drc:begin -->\n", "<!-- drc:begin -->\n" + mark + "\n" + block + f"<!-- drc:{name}:end -->\n")
-    open(doc, "w", encoding="utf-8").write(text)
+        rows = ["The adapter routes the same lines from the Icepi Zero socket to the edge contacts, with 1 kΩ in each",
+                "`UI` line. The 2-layer board has ground pours on both sides. Through-hole ground contacts are intended",
+                "to tie the two pours together."]
+        thermal = any(v["type"] == "starved_thermal" and "GND" in nets_in(v) for v in report["violations"])
+        if "GND" in disconnected or thermal:
+            rows += ["", "The DRC reports incomplete ground connections or thermal reliefs. See the adapter checks below",
+                     "for the affected contacts."]
+        section = "adapter-returns"
+    text = replace_section(text, section, rows)
+
+    findings = [v for key in DIAGNOSTICS for v in report[key]]
+    counts = Counter((v["severity"], v["type"]) for v in findings)
+    rows = [f"### {name}", "", "| Result | Count |", "|---|---:|"]
+    rows += [f"| {sev} {typ} | {n} |" for (sev, typ), n in sorted(counts.items())]
+    rows += ["", "Checks the project switches off include " + ", ".join(c["key"] for c in report["ignored_checks"]) + ".", ""]
+    if disconnected:
+        by_net = sorted(disconnected.items(), key=lambda entry: (-entry[1], entry[0]))
+        rows += ["Unconnected items by net — " + ", ".join(f"`{n}` ({k})" for n, k in by_net) + ".", ""]
+    if any(v["type"] == "lib_footprint_issues" for v in findings):
+        rows += ["The footprint library warnings are listed in the DRC JSON report.", ""]
+    other = [v for v in findings if v["type"] not in ("lib_footprint_issues", "unconnected_items")]
+    if other:
+        rows += ["Other findings", ""]
+        for v in other:
+            items = ", ".join(f"{i['description']} at ({i['pos']['x']}, {i['pos']['y']})" for i in v["items"])
+            rows.append(f"- {v['severity']} {v['type']} — {v['description']} ({items})")
+    doc.write_text(replace_section(text, f"drc:{name}", rows), encoding="utf-8")
+
+
+def replace_section(text, section, lines):
+    start, end = f"<!-- {section}:begin -->", f"<!-- {section}:end -->"
+    pattern = re.escape(start) + r"\n.*?" + re.escape(end)
+    replacement = "\n".join([start, *lines, end])
+    text, count = re.subn(pattern, lambda _: replacement, text, flags=re.S)
+    if count != 1:
+        raise ValueError(f"Expected one layout section named {section}, found {count}")
+    return text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--only", choices=BOARDS)
+    parser.add_argument("--no-route", action="store_true")
+    parser.add_argument("--no-drc", action="store_true")
+    args = parser.parse_args()
+    names = [args.only] if args.only else BOARDS
+    with tempfile.TemporaryDirectory() as scratch:
+        out = Path(scratch)
+        files = write(out, names, drc=not args.no_drc, route_it=not args.no_route)
+        if args.check:
+            stale = [str(f) for f in files if not board_matches(out / f, ROOT / f)]
+            print("Out of date: " + ", ".join(stale) if stale else "All board files are up to date.")
+            return int(bool(stale))
+        for f in files:
+            shutil.copyfile(out / f, ROOT / f)
+        print("Wrote " + ", ".join(map(str, files)))
+    return 0
 
 
 if __name__ == "__main__":
-    check, drc, route_it = "--check" in sys.argv, "--no-drc" not in sys.argv, "--no-route" not in sys.argv
-    ONLY = ONLY[0] if ONLY else None
-    if check:
-        with tempfile.TemporaryDirectory() as t:
-            old = [f for f in write(t) if not os.path.exists(f"{HERE}/{f}") or not filecmp.cmp(f"{t}/{f}", f"{HERE}/{f}", shallow=False)]
-        print("Out of date: " + ", ".join(old) if old else "All board files are up to date.")
-        sys.exit(1 if old else 0)
-    print("Wrote " + ", ".join(write(HERE, drc, route_it)))
+    raise SystemExit(main())

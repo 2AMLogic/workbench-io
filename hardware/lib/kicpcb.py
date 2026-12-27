@@ -1,11 +1,11 @@
-"""Board writer and router for KiCad: places the footprints of a schematic netlist and routes every net.
+"""Board writer and router for KiCad: places the footprints of a schematic netlist and attempts to route its nets.
 
-Runs on pcbnew, the Python module of KiCad 10. Coordinates are mm with y down, as in a KiCad file. Nothing is random, so
-generate_boards.py --check can compare files. Nets with a plane layer reach it through a via beside each pad.
+Runs on pcbnew, the Python module of KiCad 10. Coordinates are mm with y down, as in a KiCad file.
 """
-import heapq, math, re
+import heapq, math, os, re
 from array import array
-from collections import deque
+from collections import Counter, deque
+from uuid import NAMESPACE_URL, uuid5
 import pcbnew
 
 FREE, BLOCKED = -1, -2          # cell owners: no copper near, or copper of two different nets near
@@ -123,6 +123,7 @@ class Board:
         self.width = self.height = self.ox = self.oy = self.radius = 0.0
         self.edge_poly = None
         self.pcb = pcbnew.BOARD()
+        self._id_counts = Counter()
         self.pcb.SetCopperLayerCount(rules.layers)
         if rules.layers == 4:
             self.pcb.SetLayerName(pcbnew.In1_Cu, "In1.GND")
@@ -148,6 +149,25 @@ class Board:
             self.libdirs[lib] = f'{os.environ.get("KICAD_FOOTPRINT_DIR", "/usr/share/kicad/footprints")}/{lib}.pretty'
         return self.libdirs[lib]
 
+    def _identify(self, item, *key):
+        # KiCad sorts several lists by UUID, so identify items before serialization
+        # and before filling zones. Count repeated keys for coincident items.
+        number = self._id_counts[key]
+        self._id_counts[key] += 1
+        value = uuid5(NAMESPACE_URL, repr(("workbench-io", self.name, key, number)))
+        item.SetUuid(pcbnew.KIID(str(value)))
+
+    def _identify_footprint(self, fp, ref):
+        self._identify(fp, "footprint", ref)
+        for pad in fp.Pads():
+            self._identify(pad, "pad", ref, pad.GetNumber())
+        for field in fp.GetFields():
+            self._identify(field, "field", ref, field.GetName())
+        for child in fp.GraphicalItems():
+            self._identify(child, "graphic", ref)
+        for zone in fp.Zones():
+            self._identify(zone, "footprint zone", ref)
+
     def place(self, ref, x, y, rot=0, hide_ref=False):
         """Footprint of netlist component ref, top side, at x, y, turned by rot degrees."""
         c = self.nl.comps[ref]
@@ -171,6 +191,7 @@ class Board:
             if value and name not in ("Footprint", "Sheetname", "Sheetfile") and not (fp.HasField(name) and fp.GetFieldText(name) == value):
                 fp.SetField(name, value)
                 fp.GetField(name).SetVisible(False)
+        self._identify_footprint(fp, ref)
         self.parts[ref] = fp
         return fp
 
@@ -184,6 +205,7 @@ class Board:
         fp.SetPosition(pcbnew.VECTOR2I_MM(x, y))
         fp.SetOrientationDegrees(rot)
         fp.SetAttributes(fp.GetAttributes() | pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
+        self._identify_footprint(fp, ref)
         self.pcb.Add(fp)
         self.parts[ref] = fp
         return fp
@@ -198,18 +220,7 @@ class Board:
             s.SetEnd(pcbnew.VECTOR2I_MM(*pts[1]))
         s.SetLayer(pcbnew.Edge_Cuts)
         s.SetWidth(pcbnew.FromMM(0.1))
-        self.pcb.Add(s)
-
-    def _edge_item(self, shape, *pts):
-        s = pcbnew.PCB_SHAPE(self.pcb)
-        s.SetShape(shape)
-        if shape == pcbnew.SHAPE_T_ARC:
-            s.SetArcGeometry(*[pcbnew.VECTOR2I_MM(*p) for p in pts])
-        else:
-            s.SetStart(pcbnew.VECTOR2I_MM(*pts[0]))
-            s.SetEnd(pcbnew.VECTOR2I_MM(*pts[1]))
-        s.SetLayer(pcbnew.Edge_Cuts)
-        s.SetWidth(pcbnew.FromMM(0.1))
+        self._identify(s, "edge", *pts)
         self.pcb.Add(s)
 
     def outline(self, width, height, radius=0.0):
@@ -251,6 +262,7 @@ class Board:
         o.NewOutline()
         for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
             o.Append(pcbnew.VECTOR2I_MM(x, y))
+        self._identify(z, "zone", layer, netname)
         self.pcb.Add(z)
         self.plane_boxes.setdefault(netname, []).append((x0, y0, x1, y1))
         return z
@@ -266,6 +278,7 @@ class Board:
         t.SetTextThickness(pcbnew.FromMM(thickness))
         t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
         t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
+        self._identify(t, "text", s, layer)
         self.pcb.Add(t)
         return t
 
@@ -276,6 +289,8 @@ class Board:
         t.SetWidth(pcbnew.FromMM(width))
         t.SetLayer(PCB_LAYERS[layer])
         t.SetNet(self.net(net))
+        start, end = t.GetStart(), t.GetEnd()
+        self._identify(t, "track", net, layer, start.x, start.y, end.x, end.y)
         self.pcb.Add(t)
         return t
 
@@ -287,14 +302,13 @@ class Board:
         v.SetViaType(pcbnew.VIATYPE_THROUGH)
         v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
         v.SetNet(self.net(net))
+        pos = v.GetPosition()
+        self._identify(v, "via", net, pos.x, pos.y)
         self.pcb.Add(v)
         return v
 
     def save(self, path):
         pcbnew.SaveBoard(path, self.pcb)
-
-
-import os  # noqa: E402
 
 
 class Router:
@@ -316,7 +330,6 @@ class Router:
         self.th_s, self.th_p = [array('h', [FREE]) * N for _ in (0, 1)], [array('h', [FREE]) * N for _ in (0, 1)]
         self.vh = array('h', [FREE]) * N
         self.tree, self.failed, self.vias, self.expanded = {}, [], 0, 0
-        self.edge_ok = bytearray(N)
         m = self.MARGIN
         self.R = dict(pad_s=r.clearance + r.track / 2 + m, pad_p=r.clearance + r.halo_power / 2 + m,
                       via_pad=r.via_dia / 2 + r.clearance + m, pth=r.pth - r.clearance)
@@ -432,8 +445,10 @@ class Router:
                 if npth:
                     e = self.b.rules.hole - self.b.rules.clearance
                     if sh[0] == "circle":
-                        sh = ("rect", sh[1] - sh[2], sh[2] - sh[3], sh[1] + sh[2], sh[2] + sh[3])
-                    sh = ("rect", sh[1] - e, sh[2] - e, sh[3] + e, sh[4] + e)
+                        _, x, y, radius = sh
+                        sh = ("circle", x, y, radius + e)
+                    else:
+                        sh = ("rect", sh[1] - e, sh[2] - e, sh[3] + e, sh[4] + e)
                     net = BLOCKED
                 else:
                     net = p.GetNetCode()
@@ -447,10 +462,10 @@ class Router:
                     self._mark(self.ph_s[L], sh, R["pad_s"] + R["pth"] - tight if pth else R["pad_s"], net)
                     self._mark(self.ph_p[L], sh, R["pad_p"] + R["pth"] - tight if pth else R["pad_p"], net)
                 self._mark(self.vh, sh, R["via_pad"] + R["pth"] - tight if pth else R["via_pad"], net)
-                if pth:                                           # hole to hole, whatever the net
+                if pth or npth:                                   # hole to hole, regardless of net
                     drill = pcbnew.ToMM(max(p.GetDrillSize().x, p.GetDrillSize().y)) / 2
-                    x0, y0, x1, y1 = (sh[1] - sh[3], sh[2] - sh[3], sh[1] + sh[3], sh[2] + sh[3]) if sh[0] == "circle" else sh[1:]
-                    self._mark(self.vh, ("circle", (x0 + x1) / 2, (y0 + y1) / 2, drill),
+                    x, y = self.center(p)
+                    self._mark(self.vh, ("circle", x, y, drill),
                                self.b.rules.hole_to_hole + self.b.rules.via_drill / 2 + self.MARGIN, BLOCKED)
                 if net > 0 and self.b.pcb.FindNet(net).GetNetname() in self.b.zone_nets:   # leave room for the pour to reach it
                     for L in (0, 1):
@@ -462,7 +477,7 @@ class Router:
         b, G, nx, ny = self.b, self.G, self.nx, self.ny
         r = b.rules
         m = self.MARGIN
-        rt_s, rt_p, rv = r.edge + r.track / 2 + m, r.edge + r.power / 2 + m, r.edge + r.via_dia / 2 + m
+        rt_s, rt_p, rv = r.edge + r.track / 2 + m, r.edge + r.halo_power / 2 + m, r.edge + r.via_dia / 2 + m
         poly, rad = b.edge_poly, b.radius
         for j in range(ny):
             cy = (j + 0.5) * G
@@ -479,8 +494,6 @@ class Router:
                 if d < rt_s:
                     self.ph_s[0][k] = self.ph_s[1][k] = BLOCKED
                     self.padnet[0][k] = self.padnet[1][k] = FREE      # no track may end this close to the edge
-                else:
-                    self.edge_ok[k] = 1
                 if d < rt_p:
                     self.ph_p[0][k] = self.ph_p[1][k] = BLOCKED
                 if d < rv:
@@ -491,10 +504,11 @@ class Router:
         return self.b.pcb.FindNet(name).GetNetCode()
 
     def pad_cells(self, pad, L):
-        """Cells inside a pad on layer L, from the pad map."""
+        """Grid centres on the pad's copper, including for nonrectangular pads."""
         if not hasattr(self, "_scratch"):
             self._scratch = array('h', [FREE]) * self.N
-        return self._fill(self._scratch, self.shape(pad), FREE)
+        return [i for i in self._fill(self._scratch, self.shape(pad), FREE)
+                if pad.HitTest(pcbnew.VECTOR2I_MM(*self.xy(i)), 0, PCB_LAYERS[L])]
 
     def layers(self, pad):
         return [L for L, layer in ((0, pcbnew.F_Cu), (1, pcbnew.B_Cu)) if pad.IsOnLayer(layer)]
@@ -502,17 +516,37 @@ class Router:
     def _passable(self, net, cls):
         ph = self.ph_s if cls == SIGNAL else self.ph_p
         th = self.th_s if cls == SIGNAL else self.th_p
-        pn = self.padnet
-
         def ok(L, i):
             v = ph[L][i]
-            if not (v == FREE or v == net or pn[L][i] == net):
+            if v not in (FREE, net):
                 return False
             v = th[L][i]
             return v == FREE or v == net
         return ok
 
-    def _search(self, net, cls, starts, targets, anchor, via_cost, limit=300000):
+    def _search(self, net, cls, starts, targets, anchor, via_cost):
+        # The via halo covers existing drills. A maze path can also propose
+        # several new vias at once, so validate those against one another.
+        blocked_vias = set()
+        min_pitch = self.b.rules.via_drill + self.b.rules.hole_to_hole
+        for _ in range(4):
+            path = self._find_path(net, cls, starts, targets, anchor, via_cost, blocked_vias)
+            if path is None:
+                return None
+            blocked_before = len(blocked_vias)
+            vias = []
+            for (layer, i), (next_layer, _) in zip(path, path[1:]):
+                if layer != next_layer:
+                    x, y = self.xy(i)
+                    if any(math.hypot(x - a, y - b) < min_pitch - 1e-9 for a, b in vias):
+                        blocked_vias.add(i)
+                    else:
+                        vias.append((x, y))
+            if len(blocked_vias) == blocked_before:
+                return path
+        return None
+
+    def _find_path(self, net, cls, starts, targets, anchor, via_cost, blocked_vias, limit=300000):
         """A* from any start cell to any target cell. Returns the path [(layer, cell)] from start to target, or None."""
         N, nx = self.N, self.nx
         ph = self.ph_s if cls == SIGNAL else self.ph_p
@@ -537,7 +571,7 @@ class Router:
         heap = []
         for L, i in starts:
             k = L * N + i
-            if gs[k] == 0:
+            if gs[k] == 0 or ph[L][i] not in (FREE, net) or th[L][i] not in (FREE, net):
                 continue
             gs[k] = 0
             heap.append((h(i), 0, k))
@@ -563,7 +597,7 @@ class Router:
                 return None
             L, i = divmod(k, N)
             y, x = divmod(i, nx)
-            phl, thl, pnl = ph[L], th[L], pn[L]
+            phl, thl = ph[L], th[L]
             for dx, dy, cost in MOVES:
                 xx, yy = x + dx, y + dy
                 if xx < 0 or yy < 0 or xx >= nx or yy >= self.ny:
@@ -571,13 +605,13 @@ class Router:
                 if dx and dy:
                     i1, i2 = i + dx, i + dy * nx
                     v = phl[i1]
-                    if not (v == FREE or v == net or pnl[i1] == net):
+                    if v != FREE and v != net:
                         continue
                     v = thl[i1]
                     if not (v == FREE or v == net):
                         continue
                     v = phl[i2]
-                    if not (v == FREE or v == net or pnl[i2] == net):
+                    if v != FREE and v != net:
                         continue
                     v = thl[i2]
                     if not (v == FREE or v == net):
@@ -586,7 +620,7 @@ class Router:
                 if closed[k + dy * nx + dx]:
                     continue
                 v = phl[ni]
-                if not (v == FREE or v == net or pnl[ni] == net):
+                if v != FREE and v != net:
                     continue
                 v = thl[ni]
                 if not (v == FREE or v == net):
@@ -598,7 +632,7 @@ class Router:
                     came[nk] = k
                     push(heap, (ng + h(ni), ng, nk))
             v = vh[i]
-            if v == FREE or v == net:
+            if (v == FREE or v == net) and i not in blocked_vias:
                 if pn[0][i] == FREE and pn[1][i] == FREE:     # never in a pad
                     o = 1 - L
                     nk = o * N + i
@@ -631,18 +665,14 @@ class Router:
                 runs.append((L, [i]))
         return runs
 
-    def _draw(self, netname, runs, width, cls, first_pad=None, last_pad=None):
+    def _draw(self, netname, runs, width):
         """Tracks and vias for the runs, then their halos. Returns the centreline cells."""
         r, m = self.b.rules, self.MARGIN
         cells, net = [], self._netid(netname)
         Rs, Rp, Rv = r.clearance + width / 2 + r.track / 2 + m, r.clearance + width / 2 + r.halo_power / 2 + m, r.clearance + width / 2 + r.via_dia / 2 + m
-        for n, (L, idx) in enumerate(runs):
+        for L, idx in runs:
             xy = [self.xy(c) for c in idx]
             cells += [(L, c) for c in idx]
-            if n == 0 and first_pad is not None:
-                xy.insert(0, first_pad)
-            if n == len(runs) - 1 and last_pad is not None:
-                xy.append(last_pad)
             for (x0, y0), (x1, y1) in zip(xy, xy[1:]):
                 if (x0, y0) == (x1, y1):
                     continue
@@ -665,6 +695,7 @@ class Router:
             self._mark(self.th_s[L], dot, r.clearance + r.via_dia / 2 + r.track / 2 + m, net)
             self._mark(self.th_p[L], dot, r.clearance + r.via_dia / 2 + r.halo_power / 2 + m, net)
         self._mark(self.vh, dot, r.via_dia + r.clearance + m, net)
+        self._mark(self.vh, dot, r.via_drill + r.hole_to_hole + m, BLOCKED)
 
     def pads(self, netname):
         """[(footprint, pad)] of a net, in netlist order."""
@@ -687,10 +718,9 @@ class Router:
         L = 0
         ok, vh, pn, N, nx = self._passable(net, SIGNAL), self.vh, self.padnet, self.N, self.nx
         cx, cy = self.center(pad)
-        lim = int(max_r / self.G)
         q, seen, prev = deque(), array('b', [0]) * N, array('i', [-1]) * N
         for i in self.pad_cells(pad, L):
-            if not seen[i]:
+            if ok(L, i):
                 seen[i] = 1
                 q.append(i)
         best = None
@@ -702,8 +732,6 @@ class Router:
                 if (v == FREE or v == net) and pn[0][i] == FREE and pn[1][i] == FREE and ok(1, i) and self.over_zone(netname, *self.xy(i)):
                     best = i
                     break
-            if seen[i] and prev[i] == -1 and i not in self.pad_cells(pad, L):
-                continue
             for d in (-1, 1, -nx, nx):
                 j = i + d
                 if j < 0 or j >= N or (d == -1 and i % nx == 0) or (d == 1 and i % nx == nx - 1):
@@ -722,7 +750,8 @@ class Router:
             i = prev[i]
         run.reverse()
         runs = self._runs([(L, c) for c in run])
-        self._draw(netname, runs, width, POWER, first_pad=(cx, cy) if self.edge_ok[self.cell(cx, cy)] else None)
+        self._draw(netname, runs, width)
+        self._via(netname, *self.xy(best))
         self.tree.setdefault(netname, []).extend([(L, c) for _, r in runs for c in r])
         return True
 
@@ -779,7 +808,7 @@ class Router:
                 tree.extend(cells)                                # try the remaining pads anyway
                 tset.update(cells)
                 continue
-            new = self._draw(netname, self._runs(path), width, cls, first_pad=(cx, cy) if self.edge_ok[self.cell(cx, cy)] else None)
+            new = self._draw(netname, self._runs(path), width)
             tree.extend(new)
             tset.update(new)
             anchors.append(path[-1])
@@ -790,15 +819,6 @@ class Router:
             self.connect(name, via_cost=via_cost)
         return self.failed
 
-    def stubs(self, net, max_r=1.2):
-        """A via beside every pad of a plane net that has room for one. Others are joined by tracks later."""
-        n = 0
-        for fp, pad in self.pads(net):
-            if pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH or (fp.GetReference() == "U1" and pad.GetNumber() == "81"):
-                continue
-            if self.stub(pad, net, max_r=max_r):
-                n += 1
-        return n
 
     def stubs(self, net, max_r=1.2):
         """A via beside every pad of a plane net that has room for one. Others are joined by tracks later."""

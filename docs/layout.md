@@ -1,8 +1,8 @@
 # Layout
 
-**In progress, design only, 2026-12-27. Do not order these boards.** Both boards are placed and routed by a script, but the
-router is too simple for the main board: it leaves nets unconnected, so the rule check still reports unconnected items (see
-[Checks](#checks-2026-12-27)). **Nothing has been built or tested.** Schematics: [schematics.md](schematics.md). Parts:
+**In progress, design only, 2026-12-27. Do not order these boards.** The layout script places both boards and attempts to
+route them. Both still have open connections, and the adapter also has an incomplete ground thermal relief. See
+[Checks](#checks-2026-12-27). **No hardware has been built or tested.** Schematics: [schematics.md](schematics.md). Parts:
 [parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
 
 | Board | Size | Layers | KiCad project | Views |
@@ -18,15 +18,18 @@ The views are renders of the board files without 3D models, so parts do not show
 
 | Script | Writes |
 |---|---|
-| `hardware/generate_boards.py` | Places every footprint of each schematic's netlist, routes every net, writes the zone, then refills the zones and runs the rule check through `kicad-cli` |
-| `hardware/lib/kicpcb.py` | The router: a 0.1 mm grid maze router on the two outer layers, and a via from each ground and 3.3 V pad into its plane |
-| `hardware/export_fab.py` | Gerbers, drill files, placement files, bills of materials and the renders |
+| `hardware/generate_boards.py` | Places all footprints, attempts routing, refills the zones and runs KiCad DRC with schematic parity |
+| `hardware/lib/kicpcb.py` | Routes on the two outer layers using a 0.1 mm grid and adds vias where pads can reach their planes |
+| `hardware/export_fab.py` | Gerbers, drill files, placement files, bills of materials, renders and fabrication checksums |
 
-Change the scripts, not the KiCad files. `--check` on each script fails if a committed file is out of date. Nothing is random,
-so the files come out the same each time.
+Edit the scripts to update the generated layout. `python3 hardware/generate_boards.py --check` regenerates both boards in a
+temporary directory and compares their KiCad files, DRC results and these layout notes. Use `--only=icepi-adapter` or
+`--only=main-board` to check one board. The generator assigns stable KiCad item IDs. Use the same footprint libraries and
+KiCad 10.0.x for reproducible output. The report check compares open connections by net because KiCad may select different
+tracks or vias to illustrate the same open connection. The committed reports keep the original item details.
 
 **What is missing.** The router takes the nets shortest first and never rips one up. On the main board the first routes
-wall in the controller's 0.4 mm pitch pads, and after that most connections to `U1` fail. Finishing the layout needs either a
+wall in the controller's 0.4 mm pitch pads, leaving many connections to `U1` open. Finishing the layout needs either a
 proper autorouter (KiCad exports Specctra DSN and imports SES for Free Routing) or hand routing in KiCad on top of this
 placement. The placement, the design rules, the planes and the documentation below are ready to build on.
 
@@ -58,14 +61,15 @@ Notes:
   set to 0.19 mm for this reason.
 - ENIG finish, as daughterboard.md advises for half holes.
 
-**Stackup of the main board:** layer 1 signal, layer 2 solid ground plane, layer 3 3.3 V plane with a strip of `VT` under
-the sending buffers, layer 4 signal. 1.6 mm, 1 oz outer and 0.5 oz inner copper, JLCPCB's standard 4-layer build. No
-impedance is specified: the fastest line is the 50 MHz clock, and no line is a transmission line at this size.
+**Stackup of the main board:** layer 1 signal, layer 2 ground plane, layer 3 3.3 V plane with a strip of `VT` under
+the sending buffers, layer 4 signal. 1.6 mm, 1 oz outer and 0.5 oz inner copper, JLCPCB's standard 4-layer build. The current
+layout has no specified impedance.
 
 ## Floorplan of the main board
 
-Seen from the top. The emulator slot is at the left with contacts 1 to 20 on its right, next to the controller, so the
-clock, the `UI` lines and the control lines never cross under the slot. The `UIO` lines pass under it on the bottom layer.
+Seen from the top. The emulator slot is at the left with contacts 1 to 20 on its right, next to the controller. This places
+the clock, `UI` and control lines on the controller side of the slot. The floorplan allows `UIO` lines to pass under the slot
+on the bottom layer.
 
 | Region | What is there |
 |---|---|
@@ -87,66 +91,91 @@ lock-out above. No schematic change was needed for the layout.
 Fast lines are `CLK`, `UO0`-`UO7` and `UIO0`-`UIO7`, as daughterboard.md defines them. On the main board `CLK`, `UO0`,
 `UO1` and `UO2` are used and `UO3` to `UO7` are left unconnected at the slot.
 
-- **At the connectors:** every fast line is at most two contacts from a ground at the slot, and every even pin of `J3` is
-  ground beside its signal. These ground pins are through-hole and reach the ground plane on layer 2 through their barrels.
-- **Along the route:** every trace on the top layer has the ground plane 0.2 mm beneath it, so its return current flows
-  directly under it. A trace on the bottom layer has the 3.3 V plane beneath it; its return current crosses to ground
-  through the plane capacitance and the nearest decoupling capacitor. The router was told to keep fast lines on the top
-  layer, and the table lists every layer change.
+- **At the connectors** — The slot places each fast line within two contacts of ground, and the even pins of `J3`
+  provide adjacent ground contacts. DRC tracks open ground connections in the current layout.
+- **Along the route** — Layer 2 is the intended reference for top-layer traces. On the bottom layer the adjacent copper
+  includes both 3.3 V and `VT`. The table lists the closest 3.3 V decoupling capacitor by position at each signal via.
+  Verify return paths after completing the routing and reviewing the filled planes.
+
+Rows marked **Incomplete** have open connections in the KiCad DRC report. Their lengths and via counts describe partial
+copper. Lengths sum all existing track segments on each layer, including branches. The `C_` rows show the
+controller side of the clock and `UI` series resistors. DRC connectivity applies to each net individually.
 
 <!-- fast:begin -->
-| Line | Runs from | Top / bottom length | Layer changes | Nearest 3.3 V decoupling capacitor to each layer change |
+| Line | Intended endpoints | DRC connectivity | Top / bottom copper | Layer changes | Nearest 3.3 V decoupling capacitor |
+|---|---|---|---:|---:|---|
+| `CLK` | slot J2 to series resistor | No open items reported | 4 / 0 mm | 0 | — |
+| `C_CLK` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UI0` | slot J2 to series resistor | No open items reported | 4 / 0 mm | 0 | — |
+| `C_UI0` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UI1` | slot J2 to series resistor | No open items reported | 52 / 0 mm | 0 | — |
+| `C_UI1` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UI2` | slot J2 to series resistor | No open items reported | 41 / 14 mm | 2 | C29 (21.4 mm), C29 (11.0 mm) |
+| `C_UI2` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UI3` | slot J2 to series resistor | No open items reported | 5 / 0 mm | 0 | — |
+| `C_UI3` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UI4` | slot J2 to series resistor | No open items reported | 35 / 29 mm | 2 | C43 (12.1 mm), C47 (6.0 mm) |
+| `C_UI4` | series resistor to controller U1 | No open items reported | 9 / 0 mm | 0 | — |
+| `UI5` | slot J2 to series resistor | No open items reported | 5 / 0 mm | 0 | — |
+| `C_UI5` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UI6` | slot J2 to series resistor | No open items reported | 4 / 0 mm | 0 | — |
+| `C_UI6` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UI7` | slot J2 to series resistor | No open items reported | 46 / 0 mm | 0 | — |
+| `C_UI7` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
+| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 77 / 28 mm | 5 | C29 (7.5 mm), C29 (11.4 mm), C44 (9.1 mm), C44 (4.1 mm), C44 (4.5 mm) |
+| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 86 / 9 mm | 2 | C20 (19.1 mm), C42 (23.2 mm) |
+| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 21 / 71 mm | 1 | C44 (12.6 mm) |
+| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | No open items reported | 32 / 132 mm | 9 | C44 (12.6 mm), C46 (7.7 mm), C46 (3.4 mm), C46 (4.2 mm), C46 (4.6 mm), C46 (7.5 mm), C46 (27.3 mm), C46 (28.3 mm), C46 (30.0 mm) |
+| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 42 / 42 mm | 3 | C29 (14.2 mm), C43 (9.3 mm), C42 (9.3 mm) |
+| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 12 / 59 mm | 1 | C43 (6.8 mm) |
+| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 44 / 20 mm | 5 | C29 (31.2 mm), C20 (24.0 mm), C20 (23.9 mm), C42 (18.4 mm), C42 (10.1 mm) |
+| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | No open items reported | 23 / 93 mm | 6 | C29 (12.9 mm), C43 (16.3 mm), C42 (12.7 mm), C42 (10.7 mm), C45 (9.4 mm), C45 (12.4 mm) |
+| `UO0` | slot J2 to buffer U20 | No open items reported | 46 / 38 mm | 2 | C20 (11.4 mm), C8 (8.4 mm) |
+| `UO1` | slot J2 to buffer U20 | Incomplete | 17 / 17 mm | 2 | C20 (7.9 mm), C25 (10.9 mm) |
+| `UO2` | slot J2 to buffer U20 | Incomplete | 20 / 42 mm | 1 | C23 (3.3 mm) |
+
+The target-side (`T_`) nets are intended to run from the series resistor through the ESD protection to the target connector.
+
+| Line | DRC connectivity | Top / bottom copper | Layer changes | Nearest 3.3 V decoupling capacitor |
 |---|---|---:|---:|---|
-| `CLK` | slot J2 to controller U1 | 6 / 0 mm | 0 | none, whole line on top over ground |
-| `UI0` | slot J2 to controller U1 | 6 / 0 mm | 0 | none, whole line on top over ground |
-| `UI1` | slot J2 to controller U1 | 55 / 0 mm | 0 | none, whole line on top over ground |
-| `UI2` | slot J2 to controller U1 | 43 / 14 mm | 2 | C29, 11.0 mm; C29, 21.4 mm |
-| `UI3` | slot J2 to controller U1 | 6 / 0 mm | 0 | none, whole line on top over ground |
-| `UI4` | slot J2 to controller U1 | 35 / 31 mm | 2 | C47, 6.0 mm; C43, 13.7 mm |
-| `UI5` | slot J2 to controller U1 | 6 / 0 mm | 0 | none, whole line on top over ground |
-| `UI6` | slot J2 to controller U1 | 6 / 0 mm | 0 | none, whole line on top over ground |
-| `UI7` | slot J2 to controller U1 | 37 / 12 mm | 2 | C22, 3.3 mm; C20, 12.8 mm |
-| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | 51 / 46 mm | 6 | C29, 26.1 mm; C44, 3.1 mm; C29, 11.4 mm; C44, 4.5 mm; C44, 10.2 mm; C29, 7.1 mm |
-| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | 52 / 24 mm | 3 | C29, 7.5 mm; C29, 11.4 mm; C29, 25.5 mm |
-| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | 89 / 95 mm | 7 | C45, 5.4 mm; C29, 30.2 mm; C46, 13.9 mm; C44, 12.7 mm; C20, 16.2 mm; C45, 5.5 mm; C29, 4.0 mm |
-| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | 50 / 94 mm | 8 | C29, 13.1 mm; C46, 4.5 mm; C29, 13.2 mm; C29, 29.4 mm; C46, 27.3 mm; C46, 5.1 mm; C46, 3.2 mm; C46, 7.9 mm |
-| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | 45 / 32 mm | 3 | C43, 9.3 mm; C42, 9.6 mm; C29, 14.2 mm |
-| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | 10 / 76 mm | 2 | C45, 8.9 mm; C43, 8.7 mm |
-| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | 25 / 73 mm | 5 | C45, 6.9 mm; C43, 10.9 mm; C43, 11.8 mm; C43, 12.0 mm; C43, 15.0 mm |
-| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | 77 / 15 mm | 8 | C42, 14.9 mm; C29, 28.4 mm; C45, 15.4 mm; C29, 28.8 mm; C42, 10.2 mm; C20, 24.0 mm; C42, 24.0 mm; C45, 16.4 mm |
-| `UO0` | slot J2 to buffer U20 | 48 / 39 mm | 3 | C8, 8.4 mm; C21, 12.3 mm; C20, 7.2 mm |
-| `UO1` | slot J2 to buffer U20 | 22 / 13 mm | 2 | C20, 7.4 mm; C25, 10.9 mm |
-| `UO2` | slot J2 to buffer U20 | 21 / 42 mm | 1 | C23, 3.3 mm |
-
-Lines on the target side (`T_` nets) run from the 220 Ω resistor to the ESD array and `J3`, see the table below.
-
-| Line | Top / bottom length | Layer changes | Nearest decoupling capacitor |
-|---|---:|---:|---|
-| `T_AN1` | 9 / 0 mm | 0 | none |
-| `T_AN2` | 9 / 0 mm | 0 | none |
-| `T_UI1` | 38 / 14 mm | 3 | C46, 18.5 mm; C46, 23.7 mm; C45, 42.6 mm |
-| `T_UI2` | 42 / 8 mm | 1 | C46, 35.4 mm |
-| `T_UI4` | 25 / 58 mm | 3 | C46, 34.5 mm; C47, 30.3 mm; C47, 5.7 mm |
-| `T_UIO0` | 14 / 68 mm | 6 | C46, 18.1 mm; C35, 37.8 mm; C45, 23.4 mm; C46, 18.7 mm; C46, 15.8 mm; C45, 28.4 mm |
-| `T_UIO1` | 38 / 32 mm | 6 | C35, 34.4 mm; C35, 32.8 mm; C46, 18.8 mm; C35, 38.0 mm; C45, 24.7 mm; C45, 22.1 mm |
-| `T_UIO2` | 27 / 43 mm | 6 | C35, 33.4 mm; C35, 34.8 mm; C35, 32.8 mm; C45, 24.9 mm; C46, 19.9 mm; C46, 23.0 mm |
-| `T_UIO3` | 49 / 31 mm | 3 | C45, 35.5 mm; C45, 34.2 mm; C45, 24.1 mm |
-| `T_UIO4` | 58 / 20 mm | 2 | C35, 36.0 mm; C35, 44.3 mm |
-| `T_UIO5` | 58 / 19 mm | 3 | C45, 36.2 mm; C35, 42.2 mm; C35, 36.4 mm |
-| `T_UIO6` | 74 / 13 mm | 2 | C35, 43.5 mm; C35, 37.1 mm |
-| `T_UIO7` | 89 / 0 mm | 0 | none |
-| `T_UO0` | 44 / 0 mm | 0 | none |
-| `T_UO1` | 11 / 37 mm | 2 | C35, 26.0 mm; C45, 36.7 mm |
-| `T_UO2` | 8 / 59 mm | 1 | C35, 21.1 mm |
+| `T_AN1` | No open items reported | 10 / 34 mm | 1 | C47 (34.9 mm) |
+| `T_AN2` | No open items reported | 36 / 0 mm | 0 | — |
+| `T_UI1` | Incomplete | 37 / 14 mm | 3 | C46 (18.5 mm), C46 (23.7 mm), C45 (42.6 mm) |
+| `T_UI2` | Incomplete | 34 / 6 mm | 1 | C46 (38.8 mm) |
+| `T_UI4` | No open items reported | 23 / 21 mm | 4 | C47 (30.3 mm), C46 (33.9 mm), C46 (35.9 mm), C46 (38.8 mm) |
+| `T_UIO0` | Incomplete | 48 / 33 mm | 6 | C46 (15.8 mm), C46 (17.7 mm), C46 (17.9 mm), C46 (21.9 mm), C46 (30.9 mm), C45 (44.3 mm) |
+| `T_UIO1` | Incomplete | 26 / 35 mm | 5 | C46 (16.2 mm), C45 (17.4 mm), C45 (22.6 mm), C35 (32.9 mm), C35 (34.8 mm) |
+| `T_UIO2` | No open items reported | 45 / 42 mm | 7 | C45 (19.1 mm), C46 (19.9 mm), C45 (21.6 mm), C45 (23.6 mm), C45 (24.9 mm), C35 (33.5 mm), C35 (35.5 mm) |
+| `T_UIO3` | No open items reported | 55 / 29 mm | 3 | C45 (25.1 mm), C45 (34.3 mm), C45 (35.5 mm) |
+| `T_UIO4` | No open items reported | 36 / 19 mm | 2 | C35 (36.7 mm), C35 (44.2 mm) |
+| `T_UIO5` | Incomplete | 56 / 10 mm | 2 | C45 (36.3 mm), C35 (42.4 mm) |
+| `T_UIO6` | No open items reported | 73 / 13 mm | 2 | C35 (37.2 mm), C35 (43.5 mm) |
+| `T_UIO7` | No open items reported | 88 / 0 mm | 0 | — |
+| `T_UO0` | No open items reported | 44 / 0 mm | 0 | — |
+| `T_UO1` | No open items reported | 11 / 30 mm | 2 | C35 (26.1 mm), C45 (36.5 mm) |
+| `T_UO2` | Incomplete | 38 / 24 mm | 4 | C35 (21.1 mm), C45 (30.0 mm), C45 (33.8 mm), C45 (35.4 mm) |
 <!-- fast:end -->
+
+<!-- adapter-returns:begin -->
+The adapter routes the same lines from the Icepi Zero socket to the edge contacts, with 1 kΩ in each
+`UI` line. The 2-layer board has ground pours on both sides. Through-hole ground contacts are intended
+to tie the two pours together.
+
+The DRC reports incomplete ground connections or thermal reliefs. See the adapter checks below
+for the affected contacts.
+<!-- adapter-returns:end -->
 
 ## Fabrication files
 
-`hardware/export_fab.py` runs these for each board and writes into `hardware/<board>/fab/` and `docs/images/`:
+Run `python3 hardware/export_fab.py` to generate fabrication output for local inspection in `hardware/<board>/fab/`.
+The repository tracks the checksums, BOMs and PNG views. `python3 hardware/export_fab.py --check` regenerates the exports
+in a temporary directory and verifies the BOMs and fabrication checksums. The check verifies that KiCad can render both
+views of each board and that the committed PNGs exist. The fabrication checksums ignore KiCad's exporter version and
+timestamps.
 
 | File | Command |
 |---|---|
-| Gerbers, one zip for the maker | `kicad-cli pcb export gerbers --layers <copper, paste, silk, mask, Edge.Cuts> --no-x2 --disable-aperture-macros --subtract-soldermask` |
+| Gerbers | `kicad-cli pcb export gerbers --layers <copper, paste, silk, mask, Edge.Cuts> --no-x2 --disable-aperture-macros --subtract-soldermask` |
 | Drill files | `kicad-cli pcb export drill --format excellon --excellon-units mm --excellon-separate-th` |
 | Placement | `kicad-cli pcb export pos --format csv --units mm --side both` |
 | Bill of materials | `kicad-cli sch export bom --group-by Value,Footprint` |
@@ -157,7 +186,8 @@ daughterboard flat on its lands, or fit two 20-way 2.54 mm sockets with position
 
 ## Checks, 2026-12-27
 
-`kicad-cli` 10.0.8 design rules with schematic parity, all severities, zones refilled:
+`kicad-cli` 10.0.x checks design rules and schematic parity after refilling the zones. Each committed DRC JSON report
+records the exact KiCad version used. The generator supplies the footprint libraries it used for placement to DRC.
 
     kicad-cli pcb drc --schematic-parity --severity-all --refill-zones --save-board --format json hardware/<board>/<board>.kicad_pcb
 
@@ -167,91 +197,54 @@ daughterboard flat on its lands, or fit two 20-way 2.54 mm sockets with position
 
 | Result | Count |
 |---|---:|
-| Unconnected items | 351 |
-| error clearance | 1 |
-| error unconnected_items | 351 |
-| warning hole_to_hole | 1 |
-| warning lib_footprint_issues | 199 |
+| error unconnected_items | 120 |
 | warning silk_over_copper | 3 |
 | warning silk_overlap | 8 |
-| warning track_dangling | 24 |
 
-Checks the project switches off: missing_courtyard, track_not_centered_on_via, tuning_profile_track_geometries, footprint_filters_mismatch, footprint_type_mismatch.
+Checks the project switches off include footprint_filters_mismatch, footprint_type_mismatch, missing_courtyard, track_not_centered_on_via, tuning_profile_track_geometries.
 
-199 warnings of type lib_footprint_issues are not listed: the project's library table does not name KiCad's standard libraries, which is where the script took the footprints from.
+Unconnected items by net — `VT` (25), `+3V3` (7), `DVDD` (4), `OUT_EN` (3), `UIO2` (3), `TW_EN` (2), `T_VT` (2), `UIO6` (2), `+5V` (1), `ARM` (1), `ARM_CLK` (1), `C_CLK` (1), `C_UI0` (1), `C_UI1` (1), `C_UI2` (1), `C_UI3` (1), `C_UI5` (1), `C_UI6` (1), `C_UI7` (1), `DAC_CS_N` (1), `DAC_SCK` (1), `DAC_SDI` (1), `ENA` (1), `GND` (1), `LED_STATUS` (1), `OUT_OK` (1), `QSPI_SCLK` (1), `QSPI_SD0` (1), `QSPI_SD1` (1), `QSPI_SD2` (1), `QSPI_SD3` (1), `QSPI_SS` (1), `RP_DM` (1), `RP_DP` (1), `RP_RUN` (1), `RP_SWCLK` (1), `RP_SWDIO` (1), `RST_N` (1), `RXOE_UI` (1), `RXOE_UIO0` (1), `RXOE_UIO1` (1), `RXOE_UIO2` (1), `RXOE_UIO3` (1), `RXOE_UIO4` (1), `RXOE_UIO5` (1), `RXOE_UIO6` (1), `RXOE_UIO7` (1), `SEL_AN` (1), `SEL_INC` (1), `SEL_RST_N` (1), `SEL_TW` (1), `SEL_UIO0` (1), `SEL_UIO1` (1), `SEL_UIO2` (1), `SEL_UIO3` (1), `SEL_UIO4` (1), `SEL_UIO5` (1), `SEL_UIO6` (1), `SEL_UIO7` (1), `SEL_UO0` (1), `SEL_UO1` (1), `T_UI1` (1), `T_UI2` (1), `T_UIO0` (1), `T_UIO1` (1), `T_UIO5` (1), `T_UO2` (1), `UIO0` (1), `UIO1` (1), `UIO4` (1), `UIO5` (1), `UO0_MON` (1), `UO1` (1), `UO2` (1), `VBUS` (1), `VREG_AVDD` (1), `VREG_LX` (1), `VT_SENSE` (1), `XIN` (1), `XOUT` (1).
 
-Unconnected items by net: `GND` (318), `+3V3` (170), `VT` (52), `DVDD` (8), `OUT_EN` (6), `UIO2` (4), `RXOE_UIO2` (2), `VREG_LX` (2), `RXOE_UIO4` (2), `UIO4` (2), `RXOE_UIO5` (2), `UIO5` (2), `UIO6` (2), `RXOE_UIO6` (2), `UIO7` (2), `RXOE_UIO7` (2), `C_UI5` (2), `C_CLK` (2), `SW_A` (2), `SEL_AN` (2), `SW_B` (2), `+5V` (2), `SEL_UIO4` (2), `SEL_INC` (2), `T_AN2` (2), `T_UO2` (2), `RP_RUN` (2), `OUT_OK` (2), `UIO3` (2), `ARM_CLK` (2), `SEL_UIO1` (2), `QSPI_SS` (2), `VT_SENSE` (2), `XOUT` (2), `ENA` (2), `SEL_UIO7` (2), `C_UI1` (2), `T_AN1` (2), `SEL_UIO3` (2), `RXOE_UIO0` (2), `UIO0` (2), `RXOE_UIO1` (2), `UIO1` (2), `RXOE_UIO3` (2), `DAC_SCK` (2), `DAC_CS_N` (2), `DAC_SDI` (2), `RST_N` (2), `XIN` (2), `SEL_TW` (2), `SEL_UIO0` (2), `ARM` (2), `SEL_RST_N` (2), `SEL_UO1` (2), `SEL_UIO2` (2), `SEL_UIO6` (2), `VBUS` (2), `USB_DM_C` (2), `C_UI6` (2), `C_UI7` (2), `UO0_MON` (2), `SEL_UIO5` (2), `RP_SWCLK` (2), `RP_SWDIO` (2), `SEL_UO0` (2), `RXOE_UI` (2), `LED_STATUS` (2), `RP_DM` (2), `RP_DP` (2), `QSPI_SD3` (2), `QSPI_SCLK` (2), `QSPI_SD0` (2), `QSPI_SD2` (2), `QSPI_SD1` (2), `C_UI0` (2), `C_UI2` (2), `UO1` (2), `UO2` (2).
+Other findings
 
-Every other violation:
-
-- error clearance: Clearance violation (netclass 'Power' clearance 0.1500 mm; actual 0.1250 mm) — Track [+5V] on F.Cu, length 0.5398 mm at (89.6125, 68.0); Pad 2 [DAC_A] of U31 on F.Cu at (89.6125, 68.5)
-- warning silk_overlap: Silkscreen clearance — Reference field of U39 at (70.5, 3.0); Segment of U39 on F.Silkscreen at (68.19, 3.39)
-- warning silk_overlap: Silkscreen clearance — Segment of U6 on F.Silkscreen at (55.69, 3.39); Reference field of U6 at (58.0, 3.0)
-- warning silk_overlap: Silkscreen clearance — Segment of JP1 on F.Silkscreen at (72.92, 19.92); Reference field of U20 at (76.0, 20.6)
-- warning silk_overlap: Silkscreen clearance — Segment of JP2 on F.Silkscreen at (76.92, 19.92); Reference field of U20 at (76.0, 20.6)
-- warning silk_overlap: Silkscreen clearance — Segment of C49 on F.Silkscreen at (94.492164, 63.56); Reference field of U30 at (96.0, 63.6)
-- warning silk_overlap: Silkscreen clearance — Segment of C52 on F.Silkscreen at (96.592164, 63.56); Reference field of U30 at (96.0, 63.6)
-- warning silk_overlap: Silkscreen clearance — Segment of JP2 on F.Silkscreen at (79.68, 17.27); Reference field of JP2 at (80.5, 19.5)
-- warning silk_overlap: Silkscreen clearance — Segment of JP2 on F.Silkscreen at (76.92, 19.92); Reference field of JP2 at (80.5, 19.5)
-- warning silk_over_copper: Silkscreen clipped by solder mask — Reference field of U30 at (96.0, 63.6); Pad 2 [GND] of C49 on F.Cu at (95.08, 63.2)
-- warning silk_over_copper: Silkscreen clipped by solder mask — Reference field of U30 at (96.0, 63.6); Pad 1 [VT] of C52 on F.Cu at (96.22, 63.2)
-- warning silk_over_copper: Silkscreen clipped by solder mask — Reference field of U30 at (96.0, 63.6); Pad 2 [REF_VT] of C52 on F.Cu at (97.18, 63.2)
-- warning hole_to_hole: Drilled hole too close to other hole (board setup constraints min 0.4500 mm; actual 0.4071 mm) — Via [+5V] on F.Cu - B.Cu at (98.85, 50.35); Via [+5V] on F.Cu - B.Cu at (99.35, 49.85)
-- warning track_dangling: Track has unconnected end — Track [+3V3] on F.Cu, length 0.2000 mm at (48.35, 18.75)
-- warning track_dangling: Track has unconnected end — Track [+3V3] on F.Cu, length 0.1000 mm at (25.45, 7.65)
-- warning track_dangling: Track has unconnected end — Track [+3V3] on F.Cu, length 0.5000 mm at (63.55, 10.75)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (104.95, 11.45)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.3000 mm at (74.05, 6.65)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.3000 mm at (71.05, 68.55)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (104.95, 59.95)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.3000 mm at (72.45, 65.95)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.4000 mm at (78.25, 64.65)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (106.05, 20.35)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.4000 mm at (66.95, 5.95)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (78.25, 66.55)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (104.95, 20.35)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (104.95, 40.95)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.1000 mm at (43.75, 32.65)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (106.05, 40.95)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.1000 mm at (25.45, 5.35)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.1000 mm at (45.95, 34.35)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (106.05, 11.45)
-- warning track_dangling: Track has unconnected end — Track [GND] on F.Cu, length 0.5000 mm at (104.95, 30.45)
-- warning track_dangling: Track has unconnected end — Track [VT] on F.Cu, length 0.5000 mm at (73.75, 65.25)
-- warning track_dangling: Track has unconnected end — Track [VT] on F.Cu, length 0.5000 mm at (73.75, 63.95)
-- warning track_dangling: Track has unconnected end — Track [VT] on F.Cu, length 0.4000 mm at (78.25, 65.95)
-- warning track_dangling: Track has unconnected end — Track [VT] on F.Cu, length 0.5000 mm at (78.25, 23.65)
+- warning silk_over_copper — Silkscreen clipped by solder mask (Pad 1 [VT] of C52 on F.Cu at (96.22, 63.2), Reference field of U30 at (96.0, 63.6))
+- warning silk_over_copper — Silkscreen clipped by solder mask (Pad 2 [GND] of C49 on F.Cu at (95.08, 63.2), Reference field of U30 at (96.0, 63.6))
+- warning silk_over_copper — Silkscreen clipped by solder mask (Pad 2 [REF_VT] of C52 on F.Cu at (97.18, 63.2), Reference field of U30 at (96.0, 63.6))
+- warning silk_overlap — Silkscreen clearance (Reference field of JP2 at (80.5, 19.5), Segment of JP2 on F.Silkscreen at (76.92, 19.92))
+- warning silk_overlap — Silkscreen clearance (Reference field of JP2 at (80.5, 19.5), Segment of JP2 on F.Silkscreen at (79.68, 17.27))
+- warning silk_overlap — Silkscreen clearance (Reference field of U20 at (76.0, 20.6), Segment of JP1 on F.Silkscreen at (72.92, 19.92))
+- warning silk_overlap — Silkscreen clearance (Reference field of U20 at (76.0, 20.6), Segment of JP2 on F.Silkscreen at (76.92, 19.92))
+- warning silk_overlap — Silkscreen clearance (Reference field of U30 at (96.0, 63.6), Segment of C49 on F.Silkscreen at (94.492164, 63.56))
+- warning silk_overlap — Silkscreen clearance (Reference field of U30 at (96.0, 63.6), Segment of C52 on F.Silkscreen at (96.592164, 63.56))
+- warning silk_overlap — Silkscreen clearance (Reference field of U39 at (70.5, 3.0), Segment of U39 on F.Silkscreen at (68.19, 3.39))
+- warning silk_overlap — Silkscreen clearance (Reference field of U6 at (58.0, 3.0), Segment of U6 on F.Silkscreen at (55.69, 3.39))
 <!-- drc:main-board:end -->
 <!-- drc:icepi-adapter:begin -->
 ### icepi-adapter
 
 | Result | Count |
 |---|---:|
-| Unconnected items | 3 |
 | error starved_thermal | 1 |
 | error unconnected_items | 3 |
 | warning footprint_symbol_mismatch | 1 |
-| warning lib_footprint_issues | 12 |
 | warning net_conflict | 1 |
 | warning silk_edge_clearance | 1 |
 | warning silk_over_copper | 2 |
 | warning silk_overlap | 1 |
 
-Checks the project switches off: missing_courtyard, track_not_centered_on_via, tuning_profile_track_geometries, footprint_filters_mismatch, footprint_type_mismatch.
+Checks the project switches off include footprint_filters_mismatch, footprint_type_mismatch, missing_courtyard, track_not_centered_on_via, tuning_profile_track_geometries.
 
-12 warnings of type lib_footprint_issues are not listed: the project's library table does not name KiCad's standard libraries, which is where the script took the footprints from.
+Unconnected items by net — `GND` (2), `UO5` (1).
 
-Unconnected items by net: `GND` (4), `UO5` (2).
+Other findings
 
-Every other violation:
-
-- error starved_thermal: Thermal relief connection to zone incomplete (layer B.Cu; 4 spokes connected to isolated island) — Zone 'GND bottom' [GND] on B.Cu, priority 0 at (0.5, 0.5); PTH pad 27 [GND] of J2 at (24.43, 35.89)
-- warning silk_overlap: Silkscreen clearance — Segment of R10 on F.Silkscreen at (6.153641, 44.08); Reference field of J3 at (6.0, 44.62)
-- warning silk_over_copper: Silkscreen clipped by solder mask — Reference field of J3 at (6.0, 44.62); Pad 2 [STANDIN_RST_N] of R10 on F.Cu at (5.49, 43.7)
-- warning silk_over_copper: Silkscreen clipped by solder mask — Reference field of J3 at (6.0, 44.62); Pad 1 [H_RST_N] of R10 on F.Cu at (6.51, 43.7)
-- warning silk_edge_clearance: Silkscreen clipped by board edge — Segment on Edge.Cuts at (26.0, 54.0); Reference field of J1 at (13.0, 53.9)
-- warning footprint_symbol_mismatch: Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ — Footprint J2 at (13.0, 27.0)
-- warning net_conflict: No pad found for pin 40 in schematic — Footprint J2 at (13.0, 27.0)
+- error starved_thermal — Thermal relief connection to zone incomplete (layer B.Cu; 4 spokes connected to isolated island) (PTH pad 27 [GND] of J2 at (24.43, 35.89), Zone 'GND bottom' [GND] on B.Cu, priority 0 at (0.5, 0.5))
+- warning silk_edge_clearance — Silkscreen clipped by board edge (Reference field of J1 at (13.0, 53.9), Segment on Edge.Cuts at (26.0, 54.0))
+- warning silk_over_copper — Silkscreen clipped by solder mask (Pad 1 [H_RST_N] of R10 on F.Cu at (6.51, 43.7), Reference field of J3 at (6.0, 44.62))
+- warning silk_over_copper — Silkscreen clipped by solder mask (Pad 2 [STANDIN_RST_N] of R10 on F.Cu at (5.49, 43.7), Reference field of J3 at (6.0, 44.62))
+- warning silk_overlap — Silkscreen clearance (Reference field of J3 at (6.0, 44.62), Segment of R10 on F.Silkscreen at (6.153641, 44.08))
+- warning footprint_symbol_mismatch — Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ (Footprint J2 at (13.0, 27.0))
+- warning net_conflict — No pad found for pin 40 in schematic (Footprint J2 at (13.0, 27.0))
 <!-- drc:icepi-adapter:end -->
 <!-- drc:end -->
 
