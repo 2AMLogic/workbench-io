@@ -1,0 +1,6 @@
+(version 1)
+	# JLCPCB capabilities, read 2026-12-27: a plated through hole needs 0.28 mm to a track, more than the 0.15 mm default
+	(rule "Plated hole to track"
+		(condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'")
+		(constraint clearance (min 0.28mm))
+	)

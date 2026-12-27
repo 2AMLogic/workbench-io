@@ -1,6 +1,7 @@
 # Concept
 
-Draft, 2026-12-27. **Nothing has been designed, bought or tested.** Figures are targets unless a source is given.
+Draft, 2026-12-27. **The schematics are drawn ([schematics.md](schematics.md)) and the layouts are started ([layout.md](layout.md)); nothing has
+been built, bought or tested.** Figures are targets unless a source is given.
 Part names are candidates. Check every one against its full datasheet before using it.
 
 ## What it does
