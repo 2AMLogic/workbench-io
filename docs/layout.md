@@ -27,9 +27,13 @@ Edit the scripts to update the generated layout. After a change to the placement
 `route_boards.py` first (it needs Java and the Freerouting jar, and takes several minutes). Its result is committed, so
 `generate_boards.py` needs only KiCad and gives the same board each time. `python3 hardware/generate_boards.py --check` regenerates both boards in a
 temporary directory and compares their KiCad files, DRC results and these layout notes. Use `--only=icepi-adapter` or
-`--only=main-board` to check one board. The generator assigns stable KiCad item IDs. Use the same footprint libraries and
-KiCad 10.0.x for reproducible output. The report check compares open connections by net because KiCad may select different
-tracks or vias to illustrate the same open connection. The committed reports keep the original item details.
+`--only=main-board` to check one board. The generator assigns stable KiCad item IDs. The committed files were written with
+KiCad 10.0.9. Another version, even a patch release, can write the same board differently, so `--check` stops and names both
+versions instead of comparing. Use the same footprint libraries. The report check compares open connections by net because
+KiCad may select different tracks or vias to illustrate the same open connection. The committed reports keep the original
+item details.
+
+The layout regression tests need only KiCad's Python module: `python3 -m unittest discover -s hardware -p test_layout.py`.
 
 KiCad does not report vias in surface-mount pads, where solder would drain into the hole. `generate_boards.py` stops if it
 finds one. The exception is the controller's thermal pad, which needs its nine vias.
@@ -110,13 +114,13 @@ included, so they are longer than the path of one signal. The `C_` rows are the 
 | `C_CLK` | series resistor to controller U1 | No open items reported | 34 / 6 mm | 3 | C42 (14.7 mm), C42 (10.3 mm), C42 (9.7 mm) |
 | `UI0` | slot J2 to series resistor | No open items reported | 4 / 0 mm | 0 | — |
 | `C_UI0` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 1 | C21 (11.7 mm) |
-| `UI1` | slot J2 to series resistor | No open items reported | 13 / 53 mm | 2 | C29 (19.4 mm), C47 (8.0 mm) |
+| `UI1` | slot J2 to series resistor | No open items reported | 13 / 50 mm | 2 | C29 (19.4 mm), C47 (8.9 mm) |
 | `C_UI1` | series resistor to controller U1 | No open items reported | 12 / 9 mm | 2 | C20 (19.2 mm), C20 (12.1 mm) |
-| `UI2` | slot J2 to series resistor | No open items reported | 43 / 15 mm | 3 | C29 (21.2 mm), C29 (20.0 mm), C47 (7.4 mm) |
+| `UI2` | slot J2 to series resistor | No open items reported | 47 / 17 mm | 3 | C29 (21.2 mm), C29 (20.0 mm), C47 (6.2 mm) |
 | `C_UI2` | series resistor to controller U1 | No open items reported | 14 / 5 mm | 2 | C20 (15.8 mm), C21 (12.5 mm) |
 | `UI3` | slot J2 to series resistor | No open items reported | 5 / 0 mm | 0 | — |
 | `C_UI3` | series resistor to controller U1 | No open items reported | 10 / 4 mm | 2 | C20 (16.6 mm), C20 (13.2 mm) |
-| `UI4` | slot J2 to series resistor | No open items reported | 27 / 41 mm | 7 | C20 (21.8 mm), C43 (20.6 mm), C43 (13.9 mm), C43 (12.8 mm), C43 (9.3 mm), C46 (9.0 mm), C47 (4.9 mm) |
+| `UI4` | slot J2 to series resistor | No open items reported | 20 / 59 mm | 2 | C29 (18.8 mm), C47 (4.9 mm) |
 | `C_UI4` | series resistor to controller U1 | No open items reported | 7 / 2 mm | 2 | C20 (15.0 mm), C21 (13.8 mm) |
 | `UI5` | slot J2 to series resistor | No open items reported | 5 / 0 mm | 0 | — |
 | `C_UI5` | series resistor to controller U1 | No open items reported | 6 / 3 mm | 2 | C20 (15.0 mm), C21 (13.3 mm) |
@@ -124,17 +128,17 @@ included, so they are longer than the path of one signal. The `C_` rows are the 
 | `C_UI6` | series resistor to controller U1 | No open items reported | 9 / 0 mm | 1 | C22 (14.9 mm) |
 | `UI7` | slot J2 to series resistor | No open items reported | 47 / 9 mm | 2 | C18 (5.8 mm), C10 (1.1 mm) |
 | `C_UI7` | series resistor to controller U1 | Incomplete | 0 / 0 mm | 0 | — |
-| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 1 / 0 mm | 2 | C46 (6.3 mm), C46 (5.6 mm) |
-| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 8 / 88 mm | 6 | C5 (36.6 mm), C44 (8.7 mm), C44 (6.9 mm), C44 (7.9 mm), C44 (5.0 mm), C46 (5.3 mm) |
-| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 86 / 15 mm | 6 | C44 (10.0 mm), C44 (9.8 mm), C46 (8.4 mm), C46 (1.9 mm), C46 (1.7 mm), C46 (10.1 mm) |
-| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 18 / 122 mm | 6 | C29 (37.7 mm), C44 (9.1 mm), C46 (5.6 mm), C46 (4.0 mm), C46 (9.1 mm), C46 (27.4 mm) |
-| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 28 / 63 mm | 7 | C29 (25.8 mm), C43 (14.4 mm), C43 (10.2 mm), C43 (4.8 mm), C45 (9.9 mm), C45 (7.8 mm), C45 (10.7 mm) |
-| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 12 / 45 mm | 5 | C43 (15.3 mm), C43 (12.9 mm), C43 (9.5 mm), C45 (9.0 mm), C45 (9.9 mm) |
-| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 47 / 89 mm | 10 | C29 (9.6 mm), C44 (11.1 mm), C43 (10.1 mm), C42 (8.2 mm), C43 (8.0 mm), C45 (6.0 mm), C45 (6.8 mm), C45 (7.5 mm), C45 (6.8 mm), C45 (13.5 mm) |
-| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 71 / 7 mm | 8 | C43 (15.1 mm), C43 (14.4 mm), C43 (12.2 mm), C43 (12.0 mm), C43 (11.5 mm), C43 (10.4 mm), C45 (9.2 mm), C45 (13.3 mm) |
-| `UO0` | slot J2 to buffer U20 | No open items reported | 64 / 17 mm | 6 | C5 (9.1 mm), C20 (8.3 mm), C17 (6.2 mm), C26 (3.3 mm), C34 (11.2 mm), C35 (12.1 mm) |
-| `UO1` | slot J2 to buffer U20 | No open items reported | 9 / 79 mm | 4 | C5 (8.6 mm), C42 (8.1 mm), C42 (13.1 mm), C35 (14.0 mm) |
-| `UO2` | slot J2 to buffer U20 | No open items reported | 85 / 20 mm | 10 | C3 (5.9 mm), C26 (6.4 mm), C19 (4.1 mm), C10 (1.8 mm), C8 (9.8 mm), C42 (12.4 mm), C42 (14.9 mm), C35 (16.3 mm), C35 (17.4 mm), C35 (16.0 mm) |
+| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 4 / 9 mm | 4 | C44 (6.8 mm), C44 (2.7 mm), C44 (4.6 mm), C46 (6.6 mm) |
+| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 47 / 40 mm | 9 | C29 (26.9 mm), C29 (15.3 mm), C29 (7.2 mm), C44 (8.1 mm), C44 (5.2 mm), C46 (5.1 mm), C46 (3.8 mm), C46 (2.0 mm), C46 (3.8 mm) |
+| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 35 / 66 mm | 9 | C29 (27.8 mm), C29 (25.6 mm), C29 (17.5 mm), C47 (4.8 mm), C47 (7.9 mm), C46 (1.0 mm), C46 (1.6 mm), C46 (1.9 mm), C46 (10.2 mm) |
+| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 79 / 56 mm | 8 | C29 (29.6 mm), C30 (4.9 mm), C46 (8.6 mm), C47 (7.7 mm), C46 (4.1 mm), C46 (9.1 mm), C46 (18.5 mm), C46 (27.4 mm) |
+| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 10 / 46 mm | 5 | C43 (16.0 mm), C43 (14.3 mm), C43 (8.6 mm), C42 (9.2 mm), C45 (11.5 mm) |
+| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 47 / 29 mm | 6 | C29 (16.1 mm), C43 (15.3 mm), C43 (9.6 mm), C45 (6.6 mm), C45 (8.0 mm), C45 (8.9 mm) |
+| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 18 / 57 mm | 5 | C43 (20.6 mm), C43 (18.8 mm), C43 (10.1 mm), C45 (6.8 mm), C45 (13.6 mm) |
+| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Incomplete | 71 / 19 mm | 8 | C44 (12.1 mm), C44 (8.3 mm), C44 (5.5 mm), C43 (1.7 mm), C43 (9.5 mm), C43 (4.8 mm), C45 (9.2 mm), C45 (13.3 mm) |
+| `UO0` | slot J2 to buffer U20 | No open items reported | 61 / 27 mm | 8 | C5 (9.1 mm), C20 (8.3 mm), C17 (6.2 mm), C26 (3.3 mm), C42 (8.3 mm), C35 (10.7 mm), C35 (12.1 mm), C35 (12.3 mm) |
+| `UO1` | slot J2 to buffer U20 | No open items reported | 2 / 84 mm | 4 | C5 (8.6 mm), C42 (8.2 mm), C42 (13.3 mm), C34 (14.0 mm) |
+| `UO2` | slot J2 to buffer U20 | No open items reported | 65 / 36 mm | 9 | C3 (5.9 mm), C26 (6.4 mm), C19 (4.1 mm), C25 (2.4 mm), C36 (3.3 mm), C8 (6.4 mm), C42 (11.7 mm), C35 (17.3 mm), C35 (16.1 mm) |
 
 The target-side (`T_`) nets are intended to run from the series resistor through the ESD protection to the target connector.
 
@@ -145,11 +149,11 @@ The target-side (`T_`) nets are intended to run from the series resistor through
 | `T_UI1` | Incomplete | 8 / 39 mm | 2 | C46 (17.1 mm), C45 (42.1 mm) |
 | `T_UI2` | Incomplete | 34 / 6 mm | 1 | C46 (38.8 mm) |
 | `T_UI4` | No open items reported | 23 / 21 mm | 4 | C47 (30.4 mm), C46 (34.0 mm), C46 (35.9 mm), C46 (38.8 mm) |
-| `T_UIO0` | Incomplete | 27 / 43 mm | 5 | C45 (19.8 mm), C46 (17.9 mm), C45 (24.1 mm), C35 (28.7 mm), C35 (33.2 mm) |
-| `T_UIO1` | Incomplete | 21 / 37 mm | 5 | C46 (18.5 mm), C45 (23.3 mm), C45 (24.7 mm), C35 (32.9 mm), C35 (34.8 mm) |
+| `T_UIO0` | Incomplete | 31 / 42 mm | 3 | C45 (19.9 mm), C46 (17.0 mm), C35 (33.2 mm) |
+| `T_UIO1` | Incomplete | 21 / 37 mm | 5 | C46 (18.5 mm), C45 (23.5 mm), C45 (24.7 mm), C35 (32.9 mm), C35 (34.8 mm) |
 | `T_UIO2` | No open items reported | 56 / 18 mm | 3 | C46 (19.9 mm), C46 (21.8 mm), C35 (44.2 mm) |
-| `T_UIO3` | No open items reported | 54 / 30 mm | 3 | C45 (24.7 mm), C45 (34.3 mm), C45 (35.5 mm) |
-| `T_UIO4` | No open items reported | 27 / 22 mm | 3 | C45 (24.7 mm), C35 (33.5 mm), C35 (36.7 mm) |
+| `T_UIO3` | No open items reported | 54 / 30 mm | 3 | C45 (24.8 mm), C45 (34.3 mm), C45 (35.5 mm) |
+| `T_UIO4` | No open items reported | 27 / 22 mm | 3 | C45 (24.8 mm), C35 (33.5 mm), C35 (36.7 mm) |
 | `T_UIO5` | Incomplete | 56 / 10 mm | 2 | C45 (36.3 mm), C35 (42.4 mm) |
 | `T_UIO6` | No open items reported | 73 / 13 mm | 2 | C35 (37.2 mm), C35 (43.5 mm) |
 | `T_UIO7` | No open items reported | 88 / 0 mm | 0 | — |
@@ -188,8 +192,8 @@ daughterboard flat on its lands, or fit two 20-way 2.54 mm sockets with position
 
 ## Checks, 2026-12-27
 
-`kicad-cli` 10.0.x checks design rules and schematic parity after refilling the zones. Each committed DRC JSON report
-records the exact KiCad version used. The generator supplies the footprint libraries it used for placement to DRC.
+`kicad-cli` checks design rules and schematic parity after refilling the zones. Each committed DRC JSON report and each
+section below records the exact KiCad version used. The generator supplies the footprint libraries it used for placement to DRC.
 
     kicad-cli pcb drc --schematic-parity --severity-all --refill-zones --save-board --format json hardware/<board>/<board>.kicad_pcb
 
@@ -197,16 +201,26 @@ records the exact KiCad version used. The generator supplies the footprint libra
 <!-- drc:main-board:begin -->
 ### main-board
 
+Written with KiCad 10.0.9.
+
 | Result | Count |
 |---|---:|
-| error unconnected_items | 95 |
+| error unconnected_items | 100 |
 | warning silk_over_copper | 3 |
 | warning silk_overlap | 8 |
-| warning via_dangling | 90 |
+| warning via_dangling | 94 |
 
-Checks the project switches off include footprint_filters_mismatch, footprint_type_mismatch, missing_courtyard, track_not_centered_on_via, tuning_profile_track_geometries.
+Checks switched off, and why:
 
-Unconnected items by net — `VT` (26), `DVDD` (3), `OUT_EN` (3), `RXOE_UI` (3), `UIO0` (3), `RXOE_UIO7` (2), `SEL_INC` (2), `T_VT` (2), `UIO2` (2), `UIO3` (2), `UIO5` (2), `UIO7` (2), `+5V` (1), `ARM` (1), `ARM_CLK` (1), `C_UI0` (1), `C_UI7` (1), `DAC_CS_N` (1), `DAC_SCK` (1), `DAC_SDI` (1), `ENA` (1), `LED_STATUS` (1), `OE_PU` (1), `QSPI_SS` (1), `RP_DM` (1), `RP_DP` (1), `RP_SWDIO` (1), `RXOE_UIO0` (1), `RXOE_UIO1` (1), `RXOE_UIO2` (1), `RXOE_UIO3` (1), `RXOE_UIO4` (1), `RXOE_UIO5` (1), `RXOE_UIO6` (1), `SEL_AN` (1), `SEL_RST_N` (1), `SEL_TW` (1), `SEL_UIO0` (1), `SEL_UIO2` (1), `SEL_UIO3` (1), `SEL_UIO4` (1), `SEL_UIO5` (1), `SWD_PU` (1), `T_UI1` (1), `T_UI2` (1), `T_UIO0` (1), `T_UIO1` (1), `T_UIO5` (1), `T_UO2` (1), `UIO1` (1), `UIO4` (1), `UIO6` (1), `VBUS` (1), `VREG_LX` (1), `VT_SENSE` (1).
+- `footprint_filters_mismatch` — compares a footprint's name with the symbol's suggested patterns, a library hint and not a board rule.
+- `footprint_type_mismatch` — compares a footprint's SMD or through-hole attribute with its pads, not copper; check the placement files before any assembly.
+- `missing_courtyard` — reports footprints with no courtyard outline; overlaps of the courtyards that exist are still checked.
+- `track_not_centered_on_via` — reports a track that meets a via off centre; open connections are still checked.
+- `tuning_profile_track_geometries` — the project defines no tuning profile or controlled impedance.
+
+The 94 `via_dangling` warnings are fan-out vias drilled before routing whose net was never routed from them. They are not routing progress.
+
+Unconnected items by net — `VT` (26), `DVDD` (3), `OUT_EN` (3), `RXOE_UI` (3), `OE_PU` (2), `RXOE_UIO2` (2), `RXOE_UIO3` (2), `RXOE_UIO6` (2), `SEL_INC` (2), `T_VT` (2), `UIO0` (2), `UIO2` (2), `UIO3` (2), `UIO4` (2), `UIO6` (2), `UIO7` (2), `ARM` (1), `ARM_CLK` (1), `C_UI0` (1), `C_UI7` (1), `DAC_CS_N` (1), `DAC_SCK` (1), `DAC_SDI` (1), `ENA` (1), `LED_STATUS` (1), `OE_UIO1` (1), `OE_UIO5` (1), `OE_UIO6` (1), `QSPI_SS` (1), `RP_DM` (1), `RP_DP` (1), `RP_SWDIO` (1), `RXOE_UIO0` (1), `RXOE_UIO1` (1), `RXOE_UIO4` (1), `RXOE_UIO5` (1), `RXOE_UIO7` (1), `SEL_AN` (1), `SEL_RST_N` (1), `SEL_TW` (1), `SEL_UIO0` (1), `SEL_UIO2` (1), `SEL_UIO3` (1), `SEL_UIO4` (1), `SEL_UIO5` (1), `SWD_PU` (1), `T_UI1` (1), `T_UI2` (1), `T_UIO0` (1), `T_UIO1` (1), `T_UIO5` (1), `T_UO2` (1), `UIO1` (1), `UIO5` (1), `VBUS` (1), `VREG_LX` (1), `VT_SENSE` (1).
 
 Other findings
 
@@ -236,12 +250,13 @@ Other findings
 - warning via_dangling — Via is not connected or connected on only one layer (Via [ENA] on F.Cu - B.Cu at (43.05, 28.15))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [LED_STATUS] on F.Cu - B.Cu at (42.25, 18.25))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [OE_PU] on F.Cu - B.Cu at (72.35, 63.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_PU] on F.Cu - B.Cu at (79.75, 23.05))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_PU] on F.Cu - B.Cu at (79.85, 23.05))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO0] on F.Cu - B.Cu at (72.35, 53.45))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO1] on F.Cu - B.Cu at (72.25, 55.55))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO1] on F.Cu - B.Cu at (74.05, 55.55))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO2] on F.Cu - B.Cu at (77.85, 56.15))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO5] on F.Cu - B.Cu at (72.25, 39.95))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO7] on F.Cu - B.Cu at (79.75, 38.65))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO5] on F.Cu - B.Cu at (74.05, 39.95))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO6] on F.Cu - B.Cu at (77.85, 40.55))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UIO7] on F.Cu - B.Cu at (79.85, 38.65))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [OE_UO0] on F.Cu - B.Cu at (72.35, 22.25))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [OUT_EN] on F.Cu - B.Cu at (43.45, 19.85))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [OUT_OK] on F.Cu - B.Cu at (43.05, 18.25))
@@ -256,24 +271,27 @@ Other findings
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RST_N] on F.Cu - B.Cu at (42.65, 29.75))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO0] on F.Cu - B.Cu at (47.85, 18.25))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO1] on F.Cu - B.Cu at (47.45, 19.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO1] on F.Cu - B.Cu at (63.75, 55.55))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO1] on F.Cu - B.Cu at (65.55, 55.55))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO2] on F.Cu - B.Cu at (47.05, 18.25))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO2] on F.Cu - B.Cu at (69.35, 56.15))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO3] on F.Cu - B.Cu at (46.65, 19.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO3] on F.Cu - B.Cu at (71.25, 54.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO3] on F.Cu - B.Cu at (71.35, 54.25))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO4] on F.Cu - B.Cu at (46.25, 18.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO4] on F.Cu - B.Cu at (63.85, 37.85))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO5] on F.Cu - B.Cu at (45.85, 19.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO5] on F.Cu - B.Cu at (63.75, 39.95))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO5] on F.Cu - B.Cu at (65.55, 39.95))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO6] on F.Cu - B.Cu at (45.45, 18.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO6] on F.Cu - B.Cu at (69.35, 40.55))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO7] on F.Cu - B.Cu at (45.05, 19.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO7] on F.Cu - B.Cu at (71.25, 38.65))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UIO7] on F.Cu - B.Cu at (71.35, 38.65))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UI] on F.Cu - B.Cu at (43.85, 18.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UI] on F.Cu - B.Cu at (63.65, 69.15))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UI] on F.Cu - B.Cu at (63.85, 67.15))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UI] on F.Cu - B.Cu at (69.45, 69.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RX_UI4] on F.Cu - B.Cu at (71.35, 70.45))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RX_UIO0] on F.Cu - B.Cu at (63.75, 54.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [RX_UIO4] on F.Cu - B.Cu at (63.75, 38.65))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UI] on F.Cu - B.Cu at (65.65, 69.15))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RXOE_UI] on F.Cu - B.Cu at (71.35, 69.85))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RX_UI1] on F.Cu - B.Cu at (65.65, 67.85))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RX_UI4] on F.Cu - B.Cu at (69.35, 70.45))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RX_UIO0] on F.Cu - B.Cu at (65.55, 54.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [RX_UIO4] on F.Cu - B.Cu at (65.55, 38.65))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [SEL_AN] on F.Cu - B.Cu at (46.65, 29.75))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [SEL_INC] on F.Cu - B.Cu at (43.85, 28.15))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [SEL_RST_N] on F.Cu - B.Cu at (43.45, 29.75))
@@ -286,34 +304,36 @@ Other findings
 - warning via_dangling — Via is not connected or connected on only one layer (Via [SEL_UIO6] on F.Cu - B.Cu at (50.25, 21.75))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [SEL_UO2] on F.Cu - B.Cu at (49.15, 19.95))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [SWD_PU] on F.Cu - B.Cu at (48.55, 28.65))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO1] on F.Cu - B.Cu at (72.05, 56.75))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO2] on F.Cu - B.Cu at (78.15, 57.55))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO3] on F.Cu - B.Cu at (79.75, 55.55))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO5] on F.Cu - B.Cu at (72.05, 41.15))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO6] on F.Cu - B.Cu at (78.15, 41.95))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO7] on F.Cu - B.Cu at (79.75, 39.95))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UI2] on F.Cu - B.Cu at (63.65, 70.45))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UI4] on F.Cu - B.Cu at (69.65, 71.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO0] on F.Cu - B.Cu at (65.65, 54.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO0] on F.Cu - B.Cu at (72.25, 54.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO1] on F.Cu - B.Cu at (74.15, 56.15))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO2] on F.Cu - B.Cu at (79.75, 56.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO3] on F.Cu - B.Cu at (71.25, 55.55))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO1] on F.Cu - B.Cu at (74.05, 56.85))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO2] on F.Cu - B.Cu at (78.05, 57.55))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO3] on F.Cu - B.Cu at (79.85, 55.55))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO5] on F.Cu - B.Cu at (74.05, 41.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO6] on F.Cu - B.Cu at (78.05, 41.95))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UIO7] on F.Cu - B.Cu at (79.85, 39.95))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [TX_UO1] on F.Cu - B.Cu at (74.05, 25.65))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UI2] on F.Cu - B.Cu at (65.65, 70.45))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO0] on F.Cu - B.Cu at (63.55, 54.85))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO0] on F.Cu - B.Cu at (74.05, 54.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO1] on F.Cu - B.Cu at (72.05, 56.15))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO2] on F.Cu - B.Cu at (79.85, 56.85))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO3] on F.Cu - B.Cu at (71.35, 55.55))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [UIO3] on F.Cu - B.Cu at (77.85, 54.85))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO4] on F.Cu - B.Cu at (65.65, 39.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO4] on F.Cu - B.Cu at (72.25, 38.65))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO5] on F.Cu - B.Cu at (63.55, 41.15))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO5] on F.Cu - B.Cu at (74.15, 40.55))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO6] on F.Cu - B.Cu at (79.75, 41.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO7] on F.Cu - B.Cu at (71.25, 39.95))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO4] on F.Cu - B.Cu at (63.55, 39.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO4] on F.Cu - B.Cu at (74.05, 38.65))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO5] on F.Cu - B.Cu at (72.05, 40.55))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO6] on F.Cu - B.Cu at (69.55, 41.95))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO6] on F.Cu - B.Cu at (79.85, 41.25))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UIO7] on F.Cu - B.Cu at (71.35, 39.95))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [UIO7] on F.Cu - B.Cu at (77.85, 39.25))
-- warning via_dangling — Via is not connected or connected on only one layer (Via [UO1] on F.Cu - B.Cu at (74.15, 24.95))
+- warning via_dangling — Via is not connected or connected on only one layer (Via [UO1] on F.Cu - B.Cu at (72.05, 24.95))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [VREG_AVDD] on F.Cu - B.Cu at (39.25, 19.95))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [VREG_LX] on F.Cu - B.Cu at (40.35, 20.95))
 - warning via_dangling — Via is not connected or connected on only one layer (Via [VT_SENSE] on F.Cu - B.Cu at (42.65, 19.85))
 <!-- drc:main-board:end -->
 <!-- drc:icepi-adapter:begin -->
 ### icepi-adapter
+
+Written with KiCad 10.0.9.
 
 | Result | Count |
 |---|---:|
@@ -325,7 +345,13 @@ Other findings
 | warning silk_over_copper | 2 |
 | warning silk_overlap | 1 |
 
-Checks the project switches off include footprint_filters_mismatch, footprint_type_mismatch, missing_courtyard, track_not_centered_on_via, tuning_profile_track_geometries.
+Checks switched off, and why:
+
+- `footprint_filters_mismatch` — compares a footprint's name with the symbol's suggested patterns, a library hint and not a board rule.
+- `footprint_type_mismatch` — compares a footprint's SMD or through-hole attribute with its pads, not copper; check the placement files before any assembly.
+- `missing_courtyard` — reports footprints with no courtyard outline; overlaps of the courtyards that exist are still checked.
+- `track_not_centered_on_via` — reports a track that meets a via off centre; open connections are still checked.
+- `tuning_profile_track_geometries` — the project defines no tuning profile or controlled impedance.
 
 Unconnected items by net — `GND` (2), `UO5` (1).
 
