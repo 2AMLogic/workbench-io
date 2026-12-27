@@ -12,6 +12,8 @@ program gives the same pins another protocol. The emulator sits on a small daugh
 runs the same design on an FPGA.
 
 - [docs/concept.md](docs/concept.md): what it does, how it is built, open questions and build order
+- [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
+- [docs/parts.md](docs/parts.md): main board parts, safety lock-out and calculated speeds
 
 It is meant to sit beside a logic analyzer on the [Agent Workbench](https://workbench.2amlogic.com). This tool drives
 the board, and the analyzer independently records what happened.
