@@ -47,7 +47,7 @@ computer ── USB-C ── main board ─────────────�
 - The underside stays flat: no parts there.
 - It holds everything specific to its chip, such as core supplies, decoupling and any design-select pins. The main board
   supplies 3.3 V, ground, clock and reset.
-- Every version uses the same contacts. Starting point: two rows of 20, for the emulator's 24 signals, clock, reset,
+- Every version uses the same contacts, fixed in [daughterboard.md](daughterboard.md): the emulator's 24 signals, clock, reset,
   enable, power and several grounds.
 
 **For early tests,** an [Icepi Zero](https://github.com/cheyao/icepi-zero) can stand in for daughterboard A, through a
@@ -76,7 +76,7 @@ Driving a board can damage it, so these are requirements:
 
 ## Open questions
 
-1. **Daughterboard contacts.** Fix the pin list, row spacing and outline first, because both boards depend on them.
+1. **Daughterboard contacts.** Answered in [daughterboard.md](daughterboard.md).
 2. **Direction control.** Most good level shifters need a direction signal for each two-way line. An FPGA can provide it,
    but a chip on a Tiny Tapeout board does not bring that signal out, so the main board must not rely on it. Options: use
    some of the emulator's spare outputs as direction signals set by the program, use pass-FET shifters for open-drain

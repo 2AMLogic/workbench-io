@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "emulator_daughterboard")(type "KiCad")(uri "${KIPRJMOD}/../emulator_daughterboard.pretty")(options "")(descr ""))
+)
