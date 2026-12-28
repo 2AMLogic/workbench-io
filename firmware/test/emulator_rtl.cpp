@@ -1,4 +1,7 @@
-// The emulator's real design for the simulated board, with a simulated target on UIO2 (clock) and UIO3 (data).
+// The emulator's real design for the simulated board, with a simulated target on the connector. Each line follows
+// docs/parts.md, "How a line works": a sending buffer takes the emulator's pin to the target, a receiver brings the
+// target's line back, and UIO2 and UIO3 also have the two-way switch. Everything settles within the cycle, so a
+// target answers at once.
 #include <cstdio>
 
 #include "Vemu.h"
@@ -15,26 +18,86 @@ static bool traced_strobe;
 static long cycle;       // emulator clocks since the program started
 static int driver;       // who holds UIO3: 0 = pull-up, 1 = emulator, 2 = target
 
-// Work out the two wires until nothing changes: emulator, pull-ups, target. The target is only there while the board
-// connects it, and can only answer through the two-way switch.
+static board_buffers_t bufs;
+static int8_t line[BOARD_LINES];    // the connector's lines: what is on them, or -1 when nobody drives them
+static uint8_t ui_now;
+static int contention;             // the lines the board and the target drove at once, as a bitmask
+
+// faults.wiring, for the negative tests: every buffer backwards, or the two data wires of each bus swapped at the
+// connector (MOSI with MISO, TDI with TDO, TX with RX). Gives the line a target's pin is on.
+static int wire(int pin) {
+    if (faults.wiring != WIRING_SWAPPED) return pin;
+    return pin == 1 || pin == 2 ? 3 - pin : pin == 8 ? 11 : pin == 11 ? 8 : pin;
+}
+
+static bool pulled_up(int pin) { return pin == 2 || pin == 3; }   // the emulator's own 3.3 kohm resistors
+
+// The level of a line: a low from either side wins, then a high, then the pull-ups. Without them, the 100 kohm on
+// every receiver input holds a UIO or UI line low, and a UO line floats.
+static int resolve(int board, int target, bool pull_up, bool floating) {
+    if (board == 0 || target == 0) return 0;
+    if (board == 1 || target == 1) return 1;
+    return pull_up ? 1 : floating;
+}
+
+// Work out the lines until nothing changes: emulator, buffers, pull-ups, target
 static void settle_wires() {
+    static bool contended, was_live;
+    bool live = clock_divider != 0;
+    if (live && !was_live) contention = 0;     // a program starts
+    was_live = live;
     for (int i = 0; i < 8; i++) {
         emu->eval();
-        auto wire = [](int n) { return !(emu->uio_oe >> n & 1) || (emu->uio_out >> n & 1); };
-        bool clock = wire(2), data = wire(3);
-        bool two_way = board_two_way();
-        static bool contention;
-        int answer = target_step(clock || !board_clock_to_target(), data || !two_way);
-        if (answer >= 0 && two_way) {
-            bool both = (emu->uio_oe & 8) && data != answer;   // I2C only ever pulls low, so this is SWD
-            if (both && !contention) violations++, printf("  RULE: the emulator and the target drive UIO3 together\n");
-            contention = both;
-            data = data && answer;
+        board_buffers(&bufs);
+        if (faults.wiring == WIRING_REVERSED)
+            for (int n = 0; n < BOARD_LINES; n++) { bool t = bufs.send[n]; bufs.send[n] = bufs.receive[n]; bufs.receive[n] = t; }
+
+        // What the emulator's UIO pins carry: their own output, or else the line through a receiver or the switch, or else the pull
+        bool own[8], back[8];
+        int pin[8];
+        for (int n = 0; n < 8; n++) {
+            own[n] = emu->uio_oe >> n & 1;
+            back[n] = bufs.receive[n] || (bufs.two_way && pulled_up(n));
+            pin[n] = own[n] ? emu->uio_out >> n & 1 : back[n] ? line[n] == 1 : pulled_up(n);
         }
-        driver = answer >= 0 && two_way ? 2 : emu->uio_oe & 8 ? 1 : 0;
-        uint8_t in = clock << 2 | data << 3;
-        if (in == emu->uio_in) return;
-        emu->uio_in = in;
+        // The target sees the lines through the wiring fault, and answers
+        target_pins_t pins, drives;
+        for (int n = 0; n < BOARD_LINES; n++) pins[n] = line[wire(n)];
+        target_step(pins, drives, live);
+
+        // The board's side of each line: what it drives, and the pull-ups on it
+        int board[BOARD_LINES];
+        int8_t target[BOARD_LINES];
+        bool pull[BOARD_LINES] = {};
+        for (int n = 0; n < BOARD_LINES; n++) board[n] = target[n] = -1;
+        for (int n = 0; n < 8; n++) {
+            if (bufs.send[n] || (bufs.two_way && pulled_up(n) && own[n])) board[n] = pin[n];
+            if (pulled_up(n)) pull[n] = bufs.pull_up || (bufs.two_way && !own[n]);
+        }
+        for (int k = 0; k < 3; k++) if (bufs.send[8 + k]) board[8 + k] = emu->uo_out >> k & 1;
+        const int ui_pin[3] = {1, 2, 4};
+        for (int j = 0; j < 3; j++) if (bufs.send[11 + j]) board[11 + j] = ui_now >> ui_pin[j] & 1;
+        for (int n = 0; n < BOARD_LINES; n++) {
+            if (drives[n] >= 0) target[wire(n)] = drives[n];
+            if (target_pull_up(n)) pull[wire(n)] = true;
+        }
+        for (int n = 0; n < BOARD_LINES; n++) {
+            line[n] = (int8_t)resolve(board[n], target[n], pull[n], n >= 8 && n < 11 ? -1 : 0);
+            if (board[n] >= 0 && target[n] >= 0 && board[n] != target[n]) contention |= 1 << n;
+        }
+        driver = target[3] >= 0 ? 2 : board[3] >= 0 ? 1 : 0;
+        // UIO3 through the two-way switch is for buses that take turns. A program that drives it against the target is wrong
+        bool both = bufs.two_way && own[3] && target[3] >= 0 && target[3] != (emu->uio_out >> 3 & 1);
+        if (both && !contended) violations++, printf("  RULE: the emulator and the target drive UIO3 together\n");
+        contended = both;
+
+        // Back to the emulator
+        uint8_t uio = 0, ui = ui_now;
+        for (int n = 0; n < 8; n++) uio |= (uint8_t)(own[n] ? emu->uio_out >> n & 1 : back[n] ? line[n] == 1 : pulled_up(n)) << n;
+        if (bufs.receive[11]) ui = ui & ~2 | (line[11] == 1) << 1;
+        if (uio == emu->uio_in && ui == emu->ui_in) return;
+        emu->uio_in = uio;
+        emu->ui_in = ui;
     }
 }
 
@@ -43,22 +106,25 @@ extern "C" void emulator_reset(void) {
     emu = new Vemu;
     target_select("none");
     emu->ena = 1;
-    emu->uio_in = 0x0C;
+    emu->ui_in = emu->uio_in = 0;
     emu->clk = 0;
     emu->rst_n = 0;
+    ui_now = 0;
+    for (int n = 0; n < BOARD_LINES; n++) line[n] = -1;
     settle_wires();
 }
 
 extern "C" void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
+    bool fall = emu->clk && !clk;
+    bool rising = !emu->clk && clk;
     emu->rst_n = rst_n;
-    emu->ui_in = ui;
+    ui_now = ui;
     settle_wires();       // inputs settle before the edge
-    bool rising = clk && !emu->clk;
     emu->clk = clk;
     settle_wires();
     if (!rst_n || (ui & 0x80)) cycle = 0, traced_wires = -1, traced_strobe = false;
     else if (rising && trace) {
-        int now = (emu->uio_in >> 2 & 3) | driver << 2;
+        int now = line[2] | line[3] << 1 | driver << 2;
         if (now != traced_wires) fprintf(trace, "%ld w %d %d %d\n", cycle, now & 1, now >> 1 & 1, driver);
         traced_wires = now;
         bool strobe = emulator_strobe();
@@ -67,14 +133,25 @@ extern "C" void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
         fflush(trace);
         cycle++;
     }
+    if (fall && clock_divider) {   // an emulator cycle is over, and the target's time moves on with it
+        target_cycle(clock_divider / 150.0 * (faults.slow_clock > 1 ? faults.slow_clock : 1));
+        settle_wires();
+    }
 }
 
 extern "C" uint8_t emulator_uo(void) { return emu->uo_out; }
+extern "C" uint8_t emulator_uio(void) { return emu->uio_out & emu->uio_oe; }
 extern "C" bool emulator_strobe(void) { return emu->uio_oe & emu->uio_out & 0x80; }
+extern "C" int emulator_contention(void) { return contention; }
 extern "C" bool emulator_target(const char *name) { return target_select(name); }
 extern "C" bool emulator_trace(const char *path) {
     if (trace) fclose(trace);
     traced_wires = -1, traced_strobe = false;
     return (trace = fopen(path, "w"));
+}
+extern "C" bool emulator_send(uint8_t byte) {
+    bool ok = target_send(byte);
+    settle_wires();
+    return ok;
 }
 extern "C" uint32_t emulator_peek(uint32_t address) { return target_peek(address); }

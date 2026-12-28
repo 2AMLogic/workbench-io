@@ -141,5 +141,6 @@ boards and the table above; `generate.py --check` fails if any of them is out of
 | `kicad-cli` 10.0.9 electrical rules, symbol | No violations. Every pin is marked unconnected, so this checks the symbol, not a circuit |
 | `kct` 0.37.0 `validate-footprints`, slot | 39 reports, waived: each contact's land and hole overlap by 0.08. They have the same number and are meant to be one piece of copper |
 | `kct` 0.37.0 `footprint check-fit` | Not run to a result: it needs a project file with a maker's quotation |
+| `hardware/check_pinouts.py`, 2026-12-28 | Passes. All 40 contacts agree with `contacts.csv`, contact by contact, in both symbols and both footprints, on both sides: the typed symbol and the slot on the main board, the passive symbol and the edge on the adapter. Documents only. Result in [schematics.md](schematics.md#symbols-against-the-datasheets-2026-12-28) |
 
 Contact 40 is in the symbol and in the main board's footprint, but has no pad on the daughterboard.

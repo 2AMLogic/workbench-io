@@ -1,7 +1,8 @@
 # make test                      session tests and the Python tool against a simulated board, needs only a C compiler and Python
 # make test-rtl EMULATOR=<path>  the same board with the emulator's real design inside, needs Verilator and a clone of
 #                                sg13cmos5l-protocol-emulator
-# make test-targets EMULATOR=<path>  whole I2C and SWD transactions with simulated targets, needs its host_txn.py
+# make test-targets EMULATOR=<path>  whole I2C, SWD, SPI, JTAG and UART transactions with simulated targets: the emulator's
+#                                host_txn.py builds the I2C and SWD programs, and its shipped SPI, JTAG and UART images run unchanged
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 B = build
 CORE = core/session.c core/session.h core/pins.h core/io.h test/board_model.c test/board_model.h
