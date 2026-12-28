@@ -220,14 +220,20 @@ RP2350B has 48 I/O pins (datasheet p539). They accept 5 V while it is powered an
 | Use | Pins |
 |---|---:|
 | `UI0`-`UI7`, `CLK`, `RST_N`, `ENA`, `SEL_RST_N`, `SEL_INC` | 13 |
-| Select lines for 11 sending buffers: `UIO0`-`UIO7`, `UO0`-`UO2` | 11 |
+| Results from the emulator: `UO0`-`UO7`, and the strobe `UIO7` | 9 |
+| Select lines for the sending buffers: `UIO0`-`UIO3`, `UIO4`-`UIO7` together, `UO0`-`UO2` | 8 |
 | Extra SWD pull-up | 1 |
-| Receiving buffer enables: `UIO0`-`UIO7`, and one for the rest | 9 |
+| Receiving buffer enables: `UIO0`-`UIO3`, `UIO4`-`UIO7` together, and one for the rest | 6 |
 | Arm, arming pulse, two-way path, analog on | 4 |
 | Status light | 1 |
 | DAC | 3 |
-| Read back `OUT_OK` and `OUT_EN`, measure `VT`, listen to `UO0` | 4 |
-| **Total** | **46** |
+| Read back `OUT_OK` and `OUT_EN`, measure `VT` | 3 |
+| **Total** | **48** |
+
+- **All 48 pins are used.** `UIO4`-`UIO7` can only be switched as a group, which no shipped SPI, I2C, SWD, JTAG or UART
+  program minds.
+- **Results:** a program puts a byte on `UO0`-`UO7` and pulses `UIO7` for one emulator clock, 20 ns at 50 MHz. Each line
+  reaches the controller through 470 Ω. With about 10 pF behind it (an estimate) that is a 5 ns delay.
 
 - 50 MHz comes from its clock output: the 150 MHz system clock divided by three.
 - Its internal pull-downs have a known fault (RP2350-E9). Every line that must default low needs an external pull-down

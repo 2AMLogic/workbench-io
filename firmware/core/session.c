@@ -33,6 +33,7 @@ static const bus_setup_t SETUP[BUS_COUNT] = {
 };
 
 static bool running;
+static bool capture_started;
 static bus_t running_bus;
 static int running_divider;
 
@@ -55,20 +56,22 @@ static bool conflicts(const bus_setup_t *s) {
 static void all_off(void) {
     drive(PIN_ARM, false);
     drive(PIN_ARM_CLK, false);
-    for (int p = PIN_RXOE_UIO0; p <= PIN_RXOE_UI; p++) drive(p, true);
+    for (int p = PIN_RXOE_UIO47; p <= PIN_RXOE_UI; p++) drive(p, true);
     for (int p = PIN_SEL_UIO0; p <= PIN_SEL_UO2; p++) drive(p, false);
     drive(PIN_SEL_TW, false);
     drive(PIN_SEL_AN, false);
     io_dir(PIN_SWD_PU, false);
     io_clock_stop();
+    io_capture_stop();
     drive(PIN_RST_N, false);
     for (int p = PIN_C_UI0; p <= PIN_C_UI7; p++) drive(p, false);
 }
 
 void session_init(void) {
     all_off();
+    capture_started = false;
     running = false;
-    io_dir(PIN_UO0_MON, false);
+    for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) io_dir(p, false);
     io_dir(PIN_OUT_EN, false);
     io_dir(PIN_OUT_OK, false);
     drive(PIN_DAC_CS_N, true);
@@ -99,6 +102,10 @@ int session_clock_divider(bus_t bus, uint32_t measured_mv) {
 
 int session_running_divider(void) { return running ? running_divider : 0; }
 
+int session_result_count(void) {
+    return capture_started ? CAPTURE_TRANSFERS - io_capture_remaining() : 0;
+}
+
 static void clock_edge(void) {
     io_wait_us(EDGE_US);
     io_put(PIN_C_CLK, true);
@@ -106,10 +113,12 @@ static void clock_edge(void) {
     io_put(PIN_C_CLK, false);
 }
 
-static bool crc_bit(bool high_byte) {
+static uint8_t shown_crc(bool high_byte) {
     io_put(PIN_C_UI1, high_byte);
     io_wait_us(EDGE_US);
-    return io_get(PIN_UO0_MON);
+    uint8_t byte = 0;
+    for (int i = 0; i < 8; i++) byte |= (uint8_t)(io_get(PIN_UO0_MON + i) << i);
+    return byte;
 }
 
 static uint16_t crc16(uint16_t crc, uint16_t word) {
@@ -118,8 +127,8 @@ static uint16_t crc16(uint16_t crc, uint16_t word) {
 }
 
 // Loads through the emulator's serial load phase. UI7 is high throughout, which also holds the outputs off in hardware.
-// The emulator shows its checksum on UO0-UO7, but this board sees only UO0: two of its 16 bits. Reading those two after
-// every word catches any error with at least 8 words after it, so short programs are padded with HALT.
+// The emulator's checksum is compared after every word. No error within one word can leave a 16-bit CRC unchanged, so any
+// wrong word is caught. The rest of the memory is filled with HALT.
 static bool load(const uint16_t *program, int words) {
     io_put(PIN_RST_N, false);
     io_put(PIN_C_UI7, true);
@@ -134,7 +143,7 @@ static bool load(const uint16_t *program, int words) {
             clock_edge();
         }
         crc = crc16(crc, word);
-        if (crc_bit(false) != (crc & 1) || crc_bit(true) != ((crc >> 8) & 1)) return false;
+        if (shown_crc(false) != (crc & 0xFF) || shown_crc(true) != crc >> 8) return false;
     }
     io_put(PIN_C_UI0, false);
     io_put(PIN_C_UI1, false);
@@ -188,6 +197,8 @@ session_result_t session_start(bus_t bus, const uint16_t *program, int words) {
     running = true;
     running_bus = bus;
     running_divider = divider;
+    io_capture_start();
+    capture_started = true;
     io_clock_start(divider);
     return SESSION_OK;
 }

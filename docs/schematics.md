@@ -44,13 +44,20 @@ The target and the Icepi Zero can be powered while this board is off.
 | Path into this board | What limits it |
 |---|---|
 | Icepi Zero's `UIO2` and `UIO3` to the 3.3 V rail, through the emulator-side pull-ups | Diodes D4. Reverse leakage is at most 2 µA each (BAT54A p2, at 25 °C). Without them the two 3.3 kΩ resistors could feed about 1 mA each |
-| Icepi Zero's `UO0` to controller pin `GPIO15`, through 1 kΩ | A fault-tolerant pad, which accepts 3.3 V unpowered (RP2350 p14) |
+| Icepi Zero's `UO0`-`UO7` and `UIO7` to controller pins `GPIO0`-`GPIO8`, through 470 Ω each | Fault-tolerant pads, which accept 3.3 V unpowered (RP2350 p14) |
 | `VT` to controller pin `GPIO44`, the voltage measurement | U39, a TMUX1511 powered from 3.3 V. Unpowered, it blocks up to 3.6 V and leaks at most 2 µA (p1 and p6). The divider gives at most 2.75 V at 5.5 V |
 | `VT` to the reference amplifier's input, through 100 kΩ | About 55 µA into the 5 V rail at most. The 220 pF capacitor passes only edges |
 
 Pins `GPIO40`-`GPIO47` are analog pads, rated to 0.5 V above their supply only. `check_safety.py` allows just this
 board's own 3.3 V signals and U39 on them. If JP1 and JP2 are left fitted with the stand-in connected, the Icepi Zero can
 also feed up to 0.3 mA into each through 10 kΩ, so remove them.
+
+## Results from the emulator
+
+Programs send result bytes on `UO0`-`UO7` with a strobe on `UIO7`. All nine lines go to neighbouring controller pins. While a
+program loads, the same pins show the emulator's checksum, so the controller can check every word. R38 pulls the released
+strobe low. Its 4.7 kΩ in series with the 470 Ω monitor resistor gives GPIO8 a 5.17 kΩ path to ground, within the
+8.2 kΩ limit for RP2350 A2. [RP2350 datasheet, erratum E9](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf#page=1359)
 
 ## Rules for the controller's firmware
 
@@ -93,7 +100,7 @@ conditions, less on a real board.
 | `kicad-cli` 10.0.9 electrical rules, all severities, both boards | 0 violations, nothing waived |
 | `kct` 0.37.0 `erc`, both boards | 0 errors, 0 warnings |
 | `hardware/check_safety.py` | Passes. It reads KiCad's netlist, checks the rules above and every daughterboard contact, then works out which outputs are on in 1024 combinations of supplies, controls and faults |
-| Deliberate wiring faults | `check_safety.py` caught all eleven first tried, and six more aimed at the supply isolation and the analog current limit |
+| Deliberate wiring faults | `check_safety.py` caught all eleven first tried, and six more aimed at the supply isolation and the analog current limit. Ten more were aimed at the result lines, the shared `UIO4`-`UIO7` controls and the receivers. Two got past, both on receiver enables, so a check for those was added and now catches them |
 | `hardware/sim/reference.py --check` | Within 50 mV of the lower supply from 1.61 to 5.42 V. With one signal switch, the target pin stays within 0.26 V of `VT` while `VT` falls from 5 V in 10 µs |
 | `hardware/sim/two_way_path.py --check` | All 252 cases within limits. Both SWDIO edges are checked at the receiving pin with a 150 MHz clock divided by 7 through 4 V and by 9 above 4 V |
 | `python3 -m unittest discover -s hardware -p test_two_way_path.py` | Checks the clock dividers and rejects insufficient send setup, late replies and missing edges (requires ngspice) |
@@ -105,4 +112,5 @@ conditions, less on a real board.
 - The reference simulation uses simple amplifier and switch models, not the maker's.
 - **A faster fall of `VT` is not covered.** In the same model, a fall in 1 µs puts the target pin up to 1.3 V above `VT`.
 - Several symbols are drawn in this repo from the datasheet pin tables. Check them again before ordering.
-- `UO3`-`UO7` are not connected on the main board. Programs that need them have to wait for a later version.
+- `UO3`-`UO7` reach the controller but not the target connector. Programs that drive a target with them have to wait for
+  a later version.

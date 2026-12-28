@@ -7,6 +7,7 @@
 #include "board_model.h"
 #include "verilated.h"
 extern "C" {
+#include "../core/io.h"
 #include "../core/session.h"
 }
 
@@ -39,6 +40,7 @@ extern "C" void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
 }
 
 extern "C" uint8_t emulator_uo(void) { return emu->uo_out; }
+extern "C" bool emulator_strobe(void) { return emu->uio_oe & emu->uio_out & 0x80; }
 
 int main(int argc, char **argv) {
     std::vector<uint16_t> image;
@@ -47,7 +49,7 @@ int main(int argc, char **argv) {
     for (unsigned w; fscanf(f, "%x", &w) == 1;) image.push_back(w);
     fclose(f);
 
-    for (int bit : {0, 1000, 247 * 16 + 15}) {
+    for (int bit : {0, 1000, 255 * 16 + 15}) {
         board_reset();
         session_init();
         faults.flip_bit = bit;
@@ -89,5 +91,29 @@ int main(int argc, char **argv) {
     check(session_poll() == SESSION_OK && violations == 0, "no safety rule was broken");
     session_stop();
     check(board_all_off() && emu->uio_oe == 0, "everything is off after stopping");
+
+    // LDI R0,0x80; WCTL UIO_DIR,R0; LDI R2,0; then for 0xA5 and 0x5A: LDI R1,byte; OUT UO_OUT,R1; strobe high; strobe low
+    const uint16_t sender[] = {0x1080, 0xA000, 0x1800, 0x14A5, 0xA600, 0xA300, 0xAB00, 0x145A, 0xA600, 0xA300, 0xAB00, 0xF000};
+    check(session_start(BUS_SPI, sender, sizeof sender / sizeof *sender) == SESSION_OK, "a program that sends results starts");
+    board_clock(100);
+    session_stop();
+    check(session_result_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
+    check(violations == 0, "no safety rule was broken");
+
+    // More programs from the command line, with no target attached: print what they send
+    for (int a = 2; a < argc; a++) {
+        std::vector<uint16_t> more;
+        if (!(f = fopen(argv[a], "r"))) return perror(argv[a]), 2;
+        for (unsigned w; fscanf(f, "%x", &w) == 1;) more.push_back(w);
+        fclose(f);
+        emu->uio_in = 0x0C;
+        check(session_start(BUS_I2C, more.data(), more.size()) == SESSION_OK, argv[a]);
+        board_clock(200000);
+        int strobes = session_result_count();
+        for (int i = 0; i < strobes && i < CAPTURE_MAX; i++) printf("%02x ", io_capture_byte(i));
+        if (strobes > CAPTURE_MAX) printf("(truncated)");
+        printf("\n");
+        session_stop();
+    }
     return failed != 0;
 }

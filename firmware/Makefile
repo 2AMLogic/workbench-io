@@ -28,7 +28,7 @@ test-rtl: $(CORE) test/test_rtl.cpp
 	verilator --cc --exe --build -j 4 -Wno-fatal -Wno-lint -Wno-style -DFUNCTIONAL --top-module tt_um_2amlogic_protocol_emulator --prefix Vemu \
 	  -Mdir $(B)/rtl -CFLAGS "-I$(CURDIR)/test" -o test_rtl $(RTL) $(CURDIR)/test/test_rtl.cpp $(CURDIR)/$(B)/session.o $(CURDIR)/$(B)/board_model.o > $(B)/verilator.log 2>&1 \
 	  || (tail -20 $(B)/verilator.log; exit 1)
-	$(B)/rtl/test_rtl $(EMULATOR)/firmware/build/swd_probe.hex
+	$(B)/rtl/test_rtl $(EMULATOR)/firmware/build/swd_probe.hex $(PROGRAMS)
 
 clean:
 	rm -rf $(B)
