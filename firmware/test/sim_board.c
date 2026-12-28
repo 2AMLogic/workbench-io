@@ -4,6 +4,7 @@
 // at the simulated target, "wiring <ok|reversed|swapped>" breaks the board's wiring, "slow <n>" makes the emulator's
 // clock n times slower than the firmware set it, "cycles <n>" runs the clock, "pins?" shows its outputs and the lines
 // fought over, "trace" shows its outputs over time, and "send <byte>" makes the target transmit.
+// "trace <file>" records the I2C or SWD connector wires and result strobes for software/mockup/record.py.
 #define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
@@ -51,7 +52,7 @@ int main(void) {
     for (;;) {
         struct pollfd fds[2] = {{port, link_ready() ? POLLIN : 0, 0}, {0, POLLIN, 0}};
         poll(fds, 2, 1);
-        char buf[512], name[16];
+        char buf[1200], name[16];
         unsigned address;
         if (fds[0].revents & POLLIN) {
             char c;
@@ -76,13 +77,18 @@ int main(void) {
             else if (sscanf(buf, "cycles %d", &n) == 1) board_clock(n < 0 ? 0 : n), printf("%d\n", board_cycles());
             else if (sscanf(buf, "send %x", &byte) == 1) printf("%d\n", emulator_send((uint8_t)byte));
             else if (strcmp(buf, "pins?\n") == 0) printf("%x %x %x\n", emulator_uo(), emulator_uio(), emulator_contention());
-            else if (strcmp(buf, "trace\n") == 0) {
+            else if (strcmp(buf, "trace\n") == 0 || strcmp(buf, "trace") == 0) {
                 printf("%d", board_cycles());
                 for (int i = 0; i < board_trace_len(); i++) {
                     uint32_t e = board_trace(i);
                     printf(" %x:%x:%x", e >> 16, e >> 8 & 0xFF, e & 0xFF);
                 }
                 printf("\n");
+            } else if (!strncmp(buf, "trace ", 6)) {        // the rest of the line is the path, spaces included
+                char *end = strchr(buf, '\n');
+                if (end) *end = 0;
+                else for (int c; (c = getchar()) != '\n' && c != EOF;) {}
+                printf("%d\n", end && buf[6] ? emulator_trace(buf + 6) : 0);
             } else if (sscanf(buf, "tx %d", &tx_budget) == 1) printf("set\n");
             else if (strcmp(buf, "tx?\n") == 0) printf("%d\n", tx_budget);
             else if (sscanf(buf, "strobes %d", &n) == 1) {

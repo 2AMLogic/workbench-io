@@ -45,3 +45,4 @@ bool emulator_target(const char *name) { (void)name; return false; }
 bool emulator_send(uint8_t byte) { (void)byte; return false; }
 int emulator_contention(void) { return 0; }
 uint32_t emulator_peek(uint32_t address) { return address & 0; }
+bool emulator_trace(const char *path) { (void)path; return false; }

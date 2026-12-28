@@ -7,7 +7,7 @@ them.
 
   test_targets.py <emulator clone>
 """
-import bisect, os, subprocess, sys, time, unittest
+import bisect, os, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../host"))
@@ -18,8 +18,10 @@ SWD = lambda a: 0xCAFE0000 + ((a >> 2) & 63) * 0x1235
 
 
 class SimulatedBoard(unittest.TestCase):
+    simulator = os.path.join(HERE, "../build/sim_board_rtl")
+
     def setUp(self):
-        self.sim = subprocess.Popen([os.path.join(HERE, "../build/sim_board_rtl")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.sim = subprocess.Popen([self.simulator], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.board = Board(self.sim.stdout.readline().strip())
 
     def tearDown(self):
@@ -43,7 +45,7 @@ class SimulatedBoard(unittest.TestCase):
 
 class TargetTest(SimulatedBoard):
     def run_program(self, bus, *request):
-        args = [sys.executable, os.path.join(EMULATOR, "firmware/tools/host_txn.py"), bus, *map(str, request)]
+        args = [sys.executable, os.path.join(self.emulator, "firmware/tools/host_txn.py"), bus, *map(str, request)]
         words = [int(w, 16) for w in subprocess.run(args, capture_output=True, text=True, check=True).stdout.split()]
         self.board.run(bus, words)
         end, got = time.monotonic() + 20, b""
@@ -54,12 +56,30 @@ class TargetTest(SimulatedBoard):
         return got
 
     def decode(self, bus, got, *shape):
-        args = [sys.executable, os.path.join(EMULATOR, "firmware/tools/host_txn.py"), "decode", bus, *map(str, shape), "--bytes", got.hex(" ")]
+        args = [sys.executable, os.path.join(self.emulator, "firmware/tools/host_txn.py"), "decode", bus, *map(str, shape), "--bytes", got.hex(" ")]
         r = subprocess.run(args, capture_output=True, text=True)
         return r.returncode, r.stdout + r.stderr
 
     def i2c(self, address, write=(), read=0):
         return self.run_program("i2c", "--address", address, *(["--write", *write] if write else []), "--read", read)
+
+    def test_output_history_and_wire_trace(self):
+        self.assertEqual(self.control("trace"), "0")
+        self.assertEqual(self.control("trace "), "0")
+        self.assertEqual(self.control("trace " + "x" * 1300), "0")
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "trace with spaces")
+            self.assertEqual(self.control(f"trace {path}"), "1")
+            self.attach("i2c")
+            got = self.i2c(0x50, read=1)
+            self.assertEqual(got, bytes([1, I2C(0), 2, 0]))
+            cycles, *changes = self.control("trace").split()
+            self.assertGreater(int(cycles), 0)
+            self.assertRegex(changes[0], r"^0:[0-9a-f]+:[0-9a-f]+$")
+            with open(path) as trace:
+                events = [line.split() for line in trace]
+            self.assertEqual(bytes(int(e[2]) for e in events if e[1] == "r"), got)
+            self.assertEqual({int(e[4]) for e in events if e[1] == "w"}, {0, 1, 2})
 
     def test_i2c_read(self):
         self.attach("i2c")
@@ -149,7 +169,7 @@ def outputs_at(changes, cycle):
 
 class ShippedProgramTest(SimulatedBoard):
     def image(self, name):
-        with open(os.path.join(EMULATOR, "firmware/build", name + ".hex")) as f:
+        with open(os.path.join(self.emulator, "firmware/build", name + ".hex")) as f:
             return [int(w, 16) for w in f.read().split()]
 
     def words(self, address, count):
@@ -367,5 +387,5 @@ class ShippedProgramTest(SimulatedBoard):
 
 
 if __name__ == "__main__":
-    EMULATOR = sys.argv.pop(1)
+    SimulatedBoard.emulator = sys.argv.pop(1)
     unittest.main()

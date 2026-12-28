@@ -12,6 +12,11 @@
 double sc_time_stamp() { return 0; }
 
 Vemu *emu;
+static FILE *trace;
+static int traced_wires = -1;      // the last wire state written; -1 writes the next one
+static bool traced_strobe;
+static long cycle;       // emulator clocks since the program started
+static int driver;       // who holds UIO3: 0 = pull-up, 1 = emulator, 2 = target
 
 static board_buffers_t bufs;
 static int8_t line[BOARD_LINES];    // the connector's lines: what is on them, or -1 when nobody drives them
@@ -81,6 +86,7 @@ static void settle_wires() {
             line[n] = (int8_t)resolve(board[n], target[n], pull[n], n >= 8 && n < 11 ? -1 : 0);
             if (board[n] >= 0 && target[n] >= 0 && board[n] != target[n]) contention |= 1 << n;
         }
+        driver = target[3] >= 0 ? 2 : board[3] >= 0 ? 1 : 0;
         // UIO3 through the two-way switch is for buses that take turns. A program that drives it against the target is wrong
         bool both = bufs.two_way && own[3] && target[3] >= 0 && target[3] != (emu->uio_out >> 3 & 1);
         if (both && !contended) violations++, printf("  RULE: the emulator and the target drive UIO3 together\n");
@@ -112,11 +118,23 @@ extern "C" void emulator_reset(void) {
 
 extern "C" void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
     bool fall = emu->clk && !clk;
+    bool rising = !emu->clk && clk;
     emu->rst_n = rst_n;
     ui_now = ui;
     settle_wires();       // inputs settle before the edge
     emu->clk = clk;
     settle_wires();
+    if (!rst_n || (ui & 0x80)) cycle = 0, traced_wires = -1, traced_strobe = false;
+    else if (rising && trace) {
+        int now = line[2] | line[3] << 1 | driver << 2;
+        if (now != traced_wires) fprintf(trace, "%ld w %d %d %d\n", cycle, now & 1, now >> 1 & 1, driver);
+        traced_wires = now;
+        bool strobe = emulator_strobe();
+        if (strobe && !traced_strobe) fprintf(trace, "%ld r %d\n", cycle, emu->uo_out);
+        traced_strobe = strobe;
+        fflush(trace);
+        cycle++;
+    }
     if (fall && clock_divider) {   // an emulator cycle is over, and the target's time moves on with it
         target_cycle(clock_divider / 150.0 * (faults.slow_clock > 1 ? faults.slow_clock : 1));
         settle_wires();
@@ -128,6 +146,11 @@ extern "C" uint8_t emulator_uio(void) { return emu->uio_out & emu->uio_oe; }
 extern "C" bool emulator_strobe(void) { return emu->uio_oe & emu->uio_out & 0x80; }
 extern "C" int emulator_contention(void) { return contention; }
 extern "C" bool emulator_target(const char *name) { return target_select(name); }
+extern "C" bool emulator_trace(const char *path) {
+    if (trace) fclose(trace);
+    traced_wires = -1, traced_strobe = false;
+    return (trace = fopen(path, "w"));
+}
 extern "C" bool emulator_send(uint8_t byte) {
     bool ok = target_send(byte);
     settle_wires();
