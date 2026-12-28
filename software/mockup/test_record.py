@@ -1,4 +1,4 @@
-"""Regression for switching RTL checkouts. Pass a clean emulator clone at the revision in recordings.js."""
+"""Regressions for switching RTL checkouts and for recordings that fail. Pass a clean emulator clone at the revision in recordings.js."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -35,6 +35,19 @@ def main(emulator):
         subprocess.run([sys.executable, "-O", mockup / "record.py", emulator], cwd=root, check=True)
         if (mockup / "recordings.js").read_bytes() != (MOCKUP / "recordings.js").read_bytes():
             raise AssertionError("Recording from the clean checkout did not reproduce recordings.js")
+
+        # A request that does not end as the page will explain it must stop the run and keep the old fixtures.
+        for change, reason in (
+            ("r[0] = r[0][:6] + (r[0][6] + ['--unsupported'],) + r[0][7:]", "the decoder exited 2"),
+            ("r[0] = r[3][:2] + ('none',) + r[3][3:]", "the board returned 02 12"),
+        ):
+            (mockup / "recordings.js").write_text("previous fixtures\n")
+            script = f"import record; r = record.REQUESTS; {change}; record.main()"
+            run = subprocess.run([sys.executable, "-c", script, emulator], cwd=mockup, capture_output=True, text=True)
+            if run.returncode != 1 or reason not in run.stderr:
+                raise AssertionError(f"Expected a failure with '{reason}', got {run.returncode}: {run.stderr[-500:]}")
+            if (mockup / "recordings.js").read_text() != "previous fixtures\n":
+                raise AssertionError("A failed recording replaced recordings.js")
 
 
 if __name__ == "__main__":

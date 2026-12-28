@@ -21,6 +21,6 @@ the command log and the voltage slider are imitated in the page.
 
 | File | |
 |---|---|
-| `record.py` | Run `python3 record.py <emulator-clone>` here to regenerate `recordings.js`. It builds a fresh simulator with Verilator and uses the same checkout's `host_txn.py`. The page shows the recorded commit |
-| `test_record.py` | Run `python3 test_record.py <emulator-clone>` with a clean checkout of the recorded commit. It builds a slower simulator first, then checks that the recorder reproduces all six fixtures byte for byte |
+| `record.py` | Run `python3 record.py <emulator-clone>` here to regenerate `recordings.js`. It builds a fresh simulator with Verilator and uses the same checkout's `host_txn.py`. It stops, leaving `recordings.js` as it was, if a request does not end with its expected status. This repository's path must have no spaces, because Make cannot build there. The page shows the recorded commit |
+| `test_record.py` | Run `python3 test_record.py <emulator-clone>` with a clean checkout of the recorded commit. It builds a slower simulator first, then checks that the recorder reproduces all six fixtures byte for byte, and that a decoder error or a missing SWD answer leaves the file alone |
 | `test_mockup.mjs` | Runs every request, refusal and voltage case in Chrome. Needs Node and `playwright-core` |
