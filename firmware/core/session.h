@@ -27,5 +27,6 @@ void session_stop(void);
 
 uint32_t session_vt_mv(void);                    // the target's voltage, measured now
 int session_clock_divider(bus_t bus, uint32_t measured_mv);
+int session_running_divider(void);                // 0 when nothing is running
 
 #endif

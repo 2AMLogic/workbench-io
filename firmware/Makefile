@@ -1,17 +1,22 @@
-# make test                      session tests against a simulated board, needs only a C compiler and Python
+# make test                      session tests and the Python tool against a simulated board, needs only a C compiler and Python
 # make test-rtl EMULATOR=<path>  the same board with the emulator's real design inside, needs Verilator and a clone of
 #                                sg13cmos5l-protocol-emulator
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 B = build
 CORE = core/session.c core/session.h core/pins.h core/io.h test/board_model.c test/board_model.h
 
-test: $(B)/test_session
+test: $(B)/test_session $(B)/sim_board
 	python3 test/check_pins.py
 	$(B)/test_session
+	python3 test/test_host.py
 
 $(B)/test_session: $(CORE) test/test_session.c test/emulator_model.c
 	mkdir -p $(B)
 	$(CC) $(CFLAGS) -o $@ core/session.c test/board_model.c test/emulator_model.c test/test_session.c -lm
+
+$(B)/sim_board: $(CORE) core/link.c core/link.h test/sim_board.c test/emulator_model.c
+	mkdir -p $(B)
+	$(CC) $(CFLAGS) -o $@ core/session.c core/link.c test/board_model.c test/emulator_model.c test/sim_board.c -lm
 
 RTL = $(EMULATOR)/src/tt_um_2amlogic_protocol_emulator.v $(addprefix $(EMULATOR)/rtl/,protocol_core.v protocol_program_memory.v \
       protocol_boot_rom.v protocol_engine_shim.v vendor/RM_IHPSG13_1P_256x16_c2_bm_bist.v vendor/RM_IHPSG13_1P_core_behavioral_bm_bist.v)

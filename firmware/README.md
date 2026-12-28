@@ -1,12 +1,13 @@
 # Controller firmware
 
-Runs on the main board's RP2350B. It loads a program into the emulator, measures the target, chooses the clock, turns the
+Runs on the main board's RP2350B. It takes commands from a computer over USB, loads a program into the emulator, measures the target, chooses the clock, turns the
 outputs on and watches for faults. **Tested only in simulation. No board exists yet, and the part that touches the
 RP2350's registers has only been compiled.**
 
 | Folder | Contents |
 |---|---|
-| `core/` | The logic, in plain C. `session.c` is the whole sequence |
+| `core/` | The logic, in plain C. `session.c` is the whole start sequence, `link.c` reads the commands |
+| `host/` | `workbench_io.py`, the tool for the computer. Python only, macOS and Linux |
 | `rp2350/` | Pins, clock output and voltage measurement on the real chip |
 | `test/` | A simulated main board that checks the [firmware rules](../docs/schematics.md) on every pin change, and the tests |
 
@@ -23,17 +24,36 @@ RP2350's registers has only been compiled.**
 `session_poll()` stops everything if the hardware turned the outputs off, or if the voltage rises enough to need a slower
 clock. The hardware does not wait for it: outputs go off without the firmware.
 
+## Commands
+
+The board appears as a USB serial port. Each command is one line of text, and gets one line back that starts with `ok` or
+`error`.
+
+| Command | Answer |
+|---|---|
+| `info` | Name, protocol version, buses and the largest program |
+| `status` | `state=running` with the bus and the emulator's clock, or `state=stopped` with the reason. Both give the target's voltage |
+| `run <bus> <program>` | Loads and starts a program: `spi`, `jtag`, `swd`, `i2c` or `uart`, then four hex digits for each word. Answers once it is running, or gives the reason it is not |
+| `stop` | Turns everything off |
+
+- A running program keeps its outputs on after it finishes, until `stop`, a fault, or the computer closing the port.
+- A command that cannot be read does not disturb a running program.
+
+`host/workbench_io.py run swd swd_probe.hex` does the whole sequence, and can be imported as a Python module.
+
 ## Tests
 
 | Command | What it does |
 |---|---|
-| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. Needs a C compiler and Python |
+| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. Then the Python tool against the firmware and the simulated board, through a virtual serial port. Needs a C compiler and Python |
 | `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at `267ac84` |
 | `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1 |
 
 ## Known limits
 
-- **There is no link to the computer yet,** so nothing can ask for a program to be run. That is the next step.
+- **It cannot return what a program read.** The programs report results on `UO0`-`UO7`, and the controller is wired only
+  to `UO0`. This needs a [board change](https://github.com/2AMLogic/workbench-io/issues/14).
+- The USB part is compiled only. It uses the Raspberry Pi SDK's USB identity, so the board still needs its own.
 - **A loading error in the last 8 words of a full program can be missed.** The emulator shows its checksum on eight pins,
   but the main board sees only `UO0`. Reading it after every word catches any error followed by at least 8 more words.
   Shorter programs are padded, so they are covered completely. `swd_probe` fills all 256 words, so it is not.
