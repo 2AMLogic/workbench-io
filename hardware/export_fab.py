@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 COPPER = {"main-board": "F.Cu,In1.GND,In2.PWR,B.Cu", "icepi-adapter": "F.Cu,B.Cu"}
 OTHER = "F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 MANIFEST = Path("hardware/fab-checksums.json")
+RENDER_SIZE = (2000, 1400)
+CHECK_RENDER_SIZE = (200, 140)
 GERBER_METADATA = re.compile(rb"^(?:G04 #@! |%|; #@! )TF\.(?:GenerationSoftware|CreationDate),"
                              rb"|^G04 Created by KiCad |^; DRILL file KiCad ")
 
@@ -36,9 +38,10 @@ def fabrication_content(path):
     return b"\n".join(line for line in path.read_bytes().splitlines() if not GERBER_METADATA.match(line))
 
 
-def write(source, out):
+def write(source, out, render_size=RENDER_SIZE):
     """Read the PCB and schematics under source and write the exports under out."""
     files, checksums = [], {}
+    width, height = map(str, render_size)
     (out / "docs/images").mkdir(parents=True, exist_ok=True)
     for name, copper in COPPER.items():
         board = Path("hardware") / name
@@ -62,8 +65,8 @@ def write(source, out):
         files.append(bom)
         for side in ("top", "bottom"):
             png = Path("docs/images") / f"{name}-{side}.png"
-            run("kicad-cli", "pcb", "render", "--output", out / png, "--side", side, "--quality", "high", "--width", "2000",
-                "--height", "1400", "--zoom", "1.0", "--background", "opaque", pcb)
+            run("kicad-cli", "pcb", "render", "--output", out / png, "--side", side, "--quality", "high", "--width", width,
+                "--height", height, "--zoom", "1.0", "--background", "opaque", pcb)
             files.append(png)
     (out / MANIFEST).write_text(json.dumps(checksums, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return files + [MANIFEST]
@@ -75,7 +78,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as scratch:
         out = Path(scratch)
-        files = write(ROOT, out)
+        files = write(ROOT, out, render_size=CHECK_RENDER_SIZE if args.check else RENDER_SIZE)
         if args.check:
             stale = []
             for f in files:

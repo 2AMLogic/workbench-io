@@ -178,8 +178,9 @@ ground vias join the two pours.
 Run `python3 hardware/export_fab.py` to generate fabrication output for local inspection in `hardware/<board>/fab/`.
 The repository tracks the checksums, BOMs and PNG views. `python3 hardware/export_fab.py --check` regenerates the exports
 in a temporary directory and verifies the BOMs and fabrication checksums. The check verifies that KiCad can render both
-views of each board and that the committed PNGs exist. The fabrication checksums ignore KiCad's exporter version and
-timestamps.
+views of each board and that the committed PNGs exist. It renders those views at 200 × 140 and discards them, because it
+compares no pixels; a normal export writes the 2000 × 1400 views. The fabrication checksums ignore KiCad's exporter
+version and timestamps.
 
 | File | Command |
 |---|---|
