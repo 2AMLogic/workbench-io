@@ -179,6 +179,13 @@ class Board:
         self.parts[ref] = fp
         return fp
 
+    def model(self, ref, filename):
+        """Point the single 3D model of a placed footprint at another file. Its offset, scale and rotation stay."""
+        models = self.parts[ref].Models()
+        if len(models) != 1:
+            raise SystemExit(f"{ref}: expected one 3D model to replace, found {len(models)}")
+        models[0].m_Filename = filename
+
     def add(self, ref, footprint, x, y, rot=0):
         """A footprint that is not in the schematic, such as a mounting hole."""
         lib, item = footprint.split(":")

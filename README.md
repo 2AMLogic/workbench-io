@@ -19,6 +19,7 @@ runs the same design on an FPGA.
 - [docs/parts.md](docs/parts.md): main board parts, safety lock-out and calculated speeds
 - [docs/schematics.md](docs/schematics.md): schematics, how each safety rule is met, and the checks
 - [docs/layout.md](docs/layout.md): board placement, design rules, ground returns and rule-check results
+- [docs/housing.md](docs/housing.md): printed case, checked against the board's 3D model
 - [WORK_PLAN.md](WORK_PLAN.md) summarizes backlog status, and [WORK_LOG.md](WORK_LOG.md) records completed work.
 
 It is meant to sit beside a logic analyzer on the [Agent Workbench](https://workbench.2amlogic.com). This tool drives

@@ -58,6 +58,10 @@ PARTS = {                                           # per lane: gate (NAND), its
     "UI1": dict(rx="R115", pd="R116", oerx="R117"), "UI2": dict(rx="R118", pd="R119"), "UI4": dict(rx="R120", pd="R121")}
 
 
+# KiCad's 3D library has no STEP file for these packages. The main board uses clearance envelopes instead: docs/housing.md
+MODELS = {"U1": "RP2350B-clearance.step", "U31": "DAC80502DRX-clearance.step"}
+
+
 class Placer:
     """Places parts and refuses overlapping bounding boxes."""
     def __init__(self, board):
@@ -213,6 +217,8 @@ def main_board(nl):
     if missing:
         raise SystemExit(f"not placed: {missing}")
     p.finish()
+    for ref, filename in MODELS.items():
+        b.model(ref, "${KIPRJMOD}/models/" + filename)
     b.via_grid("U1", "81", 1.0, 3)
     power_path(b)
     for net, layer in PLANES.items():

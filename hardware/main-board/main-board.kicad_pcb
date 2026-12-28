@@ -2314,7 +2314,7 @@
 			(uuid "d8ef3b3c-17b3-55ee-8199-eddc7986ab75")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Package_DFN_QFN.3dshapes/QFN-80-1EP_10x10mm_P0.4mm_EP3.4x3.4mm.step"
+		(model "${KIPRJMOD}/models/RP2350B-clearance.step"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -51538,7 +51538,7 @@
 			(uuid "8c104085-9951-5d3c-992c-f1919af5b84e")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Package_SON.3dshapes/Texas_DRX_WSON-10_2.5x2.5mm_P0.5mm.step"
+		(model "${KIPRJMOD}/models/DAC80502DRX-clearance.step"
 			(offset
 				(xyz 0 0 0)
 			)
