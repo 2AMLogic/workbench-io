@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>workbench-io control mockup</title>
+<meta name="claude:search" content="Clickable mockup of the control software for workbench-io, an instrument that talks I2C, SPI, SWD, JTAG and UART to a circuit board. Pick a request, run it, and inspect the recorded waveform, decoded bytes, wiring and command log. Light grey panels, charcoal bar, orange accent.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e4e5e7,#17181b);--panel:light-dark(#fff,#222429);--ink:light-dark(#1d1f24,#eceded);--soft:light-dark(#575b63,#a9adb5);
+--line:light-dark(#c9cbd0,#3b3e45);--bar:#25272d;--hot:light-dark(#c2500c,#f08a3e);--hotbg:#d9601a;--emu:light-dark(#1f56b8,#84aef5);--field:light-dark(#f4f4f6,#1a1c20);--bad:light-dark(#a81a1a,#ff8f86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:20px}h2{font-size:18px}h3{font-size:15px}
+.note{background:var(--hotbg);color:#fff;padding:8px 20px;font-size:14px;font-weight:600}
+header{background:var(--bar);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}
+header div{font-size:13px;color:#c5c8cf}header b{display:block;font-size:19px;color:#fff;font-variant-numeric:tabular-nums}
+header h1{margin-right:auto}
+.lamp{display:inline-block;width:13px;height:13px;border-radius:50%;background:#5b5e66;margin-right:7px}.on .lamp{background:#ff9a4d;box-shadow:0 0 0 4px #ff9a4d44}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer}
+button.go{background:var(--hotbg);border-color:var(--hotbg);color:#fff;font-weight:700;width:100%}
+button:disabled{opacity:.45;cursor:default}#off{background:#fff;color:#1d1f24;font-weight:700}
+:focus-visible{outline:3px solid var(--emu);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:14px;padding:14px 20px 28px;max-width:1500px;margin:auto}
+section{background:var(--panel);border-radius:8px;padding:16px}
+.col{display:grid;gap:14px;align-content:start}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{flex:1;padding:0 8px}.tabs [aria-selected=true]{background:var(--ink);border-color:var(--ink);color:var(--panel);font-weight:700}
+label{display:block;font-size:14px;color:var(--soft);margin-top:10px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);font-size:16px}
+input,textarea,.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+input[type=range]{padding:0;accent-color:var(--hotbg)}
+#msg{min-height:24px;margin:10px 0;font-size:14px}.bad{color:var(--bad);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}td,th{text-align:left;padding:5px 8px 5px 0;border-top:1px solid var(--line)}th{border:0;color:var(--soft);font-weight:400}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+ol li{border-top:5px solid var(--line);padding-top:6px;font-size:14px;color:var(--soft)}ol li.done{border-color:var(--ink);color:var(--ink)}ol li.now{border-color:var(--hotbg);color:var(--ink);font-weight:700}ol li.fail{border-color:var(--bad);color:var(--bad);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+#result{font-size:clamp(22px,3vw,34px);font-weight:700;line-height:1.2;margin:6px 0;overflow-wrap:anywhere}
+canvas{display:block;width:100%;height:250px;margin-top:10px;touch-action:pan-y;cursor:crosshair}
+.key span{margin-right:16px;font-size:14px;font-weight:600}
+#read{font-size:14px;color:var(--soft);min-height:22px;font-variant-numeric:tabular-nums}
+#log{background:var(--field);border-radius:6px;padding:10px;height:180px;overflow:auto;font-size:13px;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}#log b{color:var(--hot)}
+.soft{color:var(--soft);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px}ol{grid-template-columns:minmax(0,1fr)}ol li{border-top:0;border-left:5px solid var(--line);padding:2px 0 2px 10px}header h1{width:100%}}
+</style>
+</head>
+<body>
+<p class="note">Mockup. No board exists yet. The waveforms and answers were recorded from a simulation of the emulator's real design.</p>
+<header>
+  <h1>workbench-io</h1>
+  <div>Target voltage<b id="vt"></b></div>
+  <div>Emulator clock<b id="clk"></b></div>
+  <div id="outs">Outputs to the target<b><i class="lamp"></i><span id="outtext">Off</span></b></div>
+  <button id="off" disabled>Turn off</button>
+</header>
+<main>
+  <div class="col">
+    <section>
+      <div class="tabs" role="tablist"><button role="tab" id="t-i2c">I2C</button><button role="tab" id="t-swd">SWD</button><button role="tab" id="t-program">Program</button></div>
+      <div id="examples"><label for="example">Recorded request</label><select id="example"></select></div>
+      <div id="form"></div>
+      <p id="msg" role="status"></p>
+      <button class="go" id="run">Run</button>
+    </section>
+    <section>
+      <h2>Wiring</h2>
+      <p class="soft">Target connector. Every even pin is ground.</p>
+      <table><thead><tr><th>Pin</th><th>Signal</th><th>Connect to</th></tr></thead><tbody id="wiring"></tbody></table>
+    </section>
+    <section>
+      <h2>Try a different target</h2>
+      <p class="soft">Only in this mockup: the real target sets its own voltage.</p>
+      <label for="volts">Voltage</label><input type="range" id="volts" min="0" max="6" step="0.1" value="3.3">
+    </section>
+  </div>
+  <div class="col">
+    <section><ol id="steps"></ol></section>
+    <section>
+      <h2 id="rtitle">Answer</h2>
+      <p id="result" class="mono"></p>
+      <p id="rnote" class="soft"></p>
+    </section>
+    <section id="wave">
+      <div class="row"><h2>On the wires</h2><div class="row"><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="fit">Fit</button></div></div>
+      <canvas id="c" tabindex="0" aria-label="Waveform. Left and right arrows move, plus and minus zoom."></canvas>
+      <p id="read"></p>
+      <p class="key">Data is driven by: <span style="color:var(--emu)">the emulator</span><span style="color:var(--hot)">the target</span><span style="color:var(--soft)">nobody (pull-up)</span></p>
+    </section>
+    <section>
+      <div class="row"><h2>Command log</h2><button id="copy">Copy</button></div>
+      <p class="soft">Everything here can also be done from a script or by an agent.</p>
+      <div id="log" class="mono" tabindex="0"></div>
+    </section>
+  </div>
+</main>
+<script src="recordings.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), hex = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
+const STEPS = ['Load and check the program', 'Measure the target', 'Turn outputs on', 'Run', 'Turn outputs off'];
+// Pins of J3, from hardware/generate_schematics.py
+const VREF = [1, 'VT', "The target's own supply"], WIRES = {
+  i2c: [VREF, [7, 'UIO2', 'SCL'], [9, 'UIO3', 'SDA'], [8, 'GND', 'Ground']],
+  swd: [VREF, [7, 'UIO2', 'SWCLK'], [9, 'UIO3', 'SWDIO'], [8, 'GND', 'Ground']],
+  program: [VREF, [3, 'UIO0', 'Set by the program'], [5, 'UIO1', 'Set by the program'], [7, 'UIO2', 'Set by the program'], [9, 'UIO3', 'Set by the program'], [2, 'GND', 'Ground']]};
+let tab = 'i2c', rec = null, blocks = [], view = [0, 1], mark = null, hover = null, running = false, timer = 0, head = null, shownClock = 50;
+
+// Limits from docs/parts.md and firmware/core/session.c: outputs work from about 1.7 to 5.3 V, and SWD slows above 3.8 V
+const volts = () => +$('volts').value, inRange = () => volts() >= 1.7 && volts() <= 5.3;
+const bus = () => tab === 'program' ? $('f-bus').value : tab;
+const clock = () => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 9 : 7}[bus()]);
+
+function log(text, cmd) {
+  const p = document.createElement(cmd ? 'b' : 'span');
+  p.textContent = (cmd ? '> ' : '  ') + text + '\n';
+  $('log').append(p);
+  $('log').scrollTop = 1e6;
+}
+function say(text, bad) { $('msg').textContent = text; $('msg').className = bad ? 'bad' : 'soft'; }
+function steps(n, fail) {
+  $('steps').replaceChildren(...STEPS.map((s, i) => {
+    const li = document.createElement('li');
+    li.textContent = s;
+    li.className = i < n ? 'done' : i === n ? (fail ? 'fail' : 'now') : '';
+    return li;
+  }));
+}
+function power(on) {
+  $('outs').className = on ? 'on' : '';
+  $('outtext').textContent = on ? 'On' : 'Off';
+  $('off').disabled = !running;
+  $('run').disabled = running;
+}
+function status() {
+  $('vt').textContent = volts() < .3 ? 'None' : volts().toFixed(1) + ' V' + (inRange() ? '' : volts() < 1.7 ? ', too low' : ', too high');
+  $('clk').textContent = clock().toFixed(1) + ' MHz';
+}
+
+// ---- decode the recorded wires into labelled blocks: [from, to, text, kind]
+function decodeI2c(w) {
+  const out = [];
+  let bits = [], from = 0, on = false, first = false;
+  for (let i = 1; i < w.length; i++) {
+    const [t, c, d] = w[i], [, pc, pd] = w[i - 1];
+    if (c && pc && d !== pd) {
+      out.push([t - 25, t + 25, d ? 'Stop' : 'Start', 'mark']);
+      on = !d; first = on; bits = [];
+    } else if (on && c && !pc) {
+      if (!bits.length) from = t;
+      bits.push(d);
+    } else if (on && !c && pc && bits.length === 9) {
+      const v = parseInt(bits.slice(0, 8).join(''), 2), ack = bits[8] ? 'NACK' : 'ACK';
+      out.push([from, t, (first ? '0x' + hex(v >> 1, 2) + (v & 1 ? ' read' : ' write') : '0x' + hex(v, 2)) + ' ' + ack, bits[8] && first ? 'bad' : 'byte']);
+      first = false; bits = [];
+    }
+  }
+  return out;
+}
+function decodeSwd(w) {
+  const rise = [], out = [];
+  for (let i = 1; i < w.length; i++) if (w[i][1] && !w[i - 1][1]) rise.push([w[i][0], w[i - 1][2]]);
+  const at = k => rise[Math.min(k, rise.length - 1)][0], num = (k, n) => { let v = 0; for (let i = n - 1; i >= 0; i--) v = v * 2 + (rise[k + i]?.[1] || 0); return v; };
+  let i = 0, resets = 0;
+  while (i < rise.length) {
+    let n = 0;
+    while (i + n < rise.length && rise[i + n][1]) n++;
+    if (n >= 50) {
+      out.push([at(i), at(i + n), 'Line reset', 'mark']); i += n;
+      if (!resets++) { out.push([at(i), at(i + 16), 'Switch to SWD', 'mark']); i += 16; }
+    } else if (!rise[i][1]) i++;
+    else if (i + 13 > rise.length) break;
+    else {
+      const r = num(i, 8), ap = r & 2, read = r & 4, a = (r >> 1) & 12, ack = num(i + 9, 3);
+      const name = ap ? {0: 'CSW', 4: 'TAR', 12: 'DRW'}[a] : {0: read ? 'DPIDR' : 'ABORT', 4: 'CTRL/STAT', 8: 'SELECT', 12: 'RDBUFF'}[a];
+      out.push([at(i), at(i + 8), (read ? 'Read ' : 'Write ') + name, 'byte']);
+      out.push([at(i + 9), at(i + 12), {1: 'OK', 2: 'WAIT', 4: 'FAULT'}[ack] || 'No answer', ack === 1 ? 'ok' : 'bad']);
+      if (ack !== 1) { i += 13; continue; }
+      const k = i + (read ? 12 : 13);
+      out.push([at(k), at(k + 33), '0x' + hex(num(k, 32), 8), 'byte']);
+      i = k + (read ? 34 : 33);
+    }
+  }
+  return out;
+}
+
+// ---- drawing
+const canvas = $('c'), css = n => { const e = canvas.parentNode, o = e.style.color; e.style.color = `var(${n})`; const v = getComputedStyle(e).color; e.style.color = o; return v; };
+function draw() {
+  const W = canvas.clientWidth, H = canvas.clientHeight, r = devicePixelRatio || 1, g = canvas.getContext('2d');
+  canvas.width = W * r; canvas.height = H * r; g.scale(r, r);
+  if (!rec) return;
+  const ink = css('--ink'), soft = css('--soft'), line = css('--line'), who = [soft, css('--emu'), css('--hot')], bad = css('--bad');
+  const L = 62, [a, b] = view, X = t => L + (t - a) / (b - a) * (W - L - 6), names = rec.bus === 'i2c' ? ['SCL', 'SDA'] : ['SWCLK', 'SWDIO'];
+  const step = [1, 2, 5].flatMap(k => [1, 10, 100, 1e3, 1e4, 1e5].map(m => k * m)).sort((p, q) => p - q).find(s => s * shownClock / 1e3 / (b - a) * (W - L) > 85);
+  g.font = '13px system-ui'; g.textBaseline = 'middle';
+  for (let ns = Math.ceil(a / shownClock * 1e3 / step) * step; ns <= b / shownClock * 1e3; ns += step) {
+    const x = X(ns * shownClock / 1e3);
+    g.strokeStyle = line; g.beginPath(); g.moveTo(x, 18); g.lineTo(x, H); g.stroke();
+    if (x < W - 45) { g.fillStyle = soft; g.fillText(ns >= 1e3 ? +(ns / 1e3).toFixed(2) + ' µs' : ns + ' ns', x + 3, 9); }
+  }
+  g.save(); g.beginPath(); g.rect(L, 0, W - L, H); g.clip();
+  const wires = rec.wires;
+  for (const [k, top] of [[1, 38], [2, 104]]) {
+    let y = null;
+    for (let i = 0; i < wires.length; i++) {
+      const t0 = wires[i][0], t1 = wires[i + 1]?.[0] ?? rec.end;
+      const y1 = top + (wires[i][k] ? 0 : 36);
+      if (t1 >= a && t0 <= b) {
+        g.strokeStyle = k === 1 ? ink : who[wires[i][3]]; g.lineWidth = 2; g.beginPath();
+        g.moveTo(X(t0), y ?? y1); g.lineTo(X(t0), y1); g.lineTo(X(t1), y1); g.stroke();
+      }
+      y = y1;
+    }
+  }
+  for (const [f, t, text, kind] of blocks) {
+    const x0 = X(f), w = Math.max(X(t) - x0, 3);
+    if (x0 + w < L || x0 > W) continue;
+    g.fillStyle = kind === 'bad' ? bad : kind === 'mark' ? soft : kind === 'ok' ? css('--hot') : ink;
+    g.fillRect(x0, 166, w - 1, 26);
+    const inner = Math.max(x0, L), room = Math.min(x0 + w, W) - inner;
+    const fits = [text, text.replace(/^(Read|Write) |( ACK)$/g, ''), text.split(' ')[0]].find(s => g.measureText(s).width + 8 < room);   // the readout has the full text
+    if (fits) { g.fillStyle = css('--panel'); g.fillText(fits, inner + 4, 180); }
+  }
+  g.fillStyle = css('--hot');
+  for (const [t] of rec.results) if (t >= a && t <= b) g.fillRect(X(t) - 1, 212, 3, 24);
+  for (const [t, dash] of [[mark, []], [hover, [4, 3]], [head, []]]) if (t !== null) {
+    g.strokeStyle = ink; g.lineWidth = 1; g.setLineDash(dash); g.beginPath(); g.moveTo(X(t), 18); g.lineTo(X(t), H); g.stroke(); g.setLineDash([]);
+  }
+  g.restore();
+  g.fillStyle = ink; g.fillText(names[0], 0, 56); g.fillText(names[1], 0, 122); g.fillText('Meaning', 0, 180); g.fillText('Results', 0, 224);
+}
+const time = c => { const ns = c / shownClock * 1e3; return Math.abs(ns) >= 1e3 ? (ns / 1e3).toFixed(3) + ' µs' : ns.toFixed(0) + ' ns'; };
+function readout() {
+  const block = hover !== null && blocks.find(([f, t]) => hover >= f && hover <= t);
+  $('read').textContent = !rec ? '' : hover === null ? 'Point at the waveform to measure. Click to set a starting point. Drag to move.' :
+    `${time(hover)}, clock cycle ${hover}` + (mark !== null ? `. From the mark: ${time(hover - mark)}, ${hover - mark} cycles` : '') + (block ? `. ${block[2]}` : '');
+}
+function setView(a, b) {
+  const all = rec.end, w = Math.min(Math.max(b - a, 30), all);
+  a = Math.min(Math.max(a, 0), all - w); view = [a, a + w]; draw();
+}
+function zoom(k, at) { if (!rec) return; at ??= (view[0] + view[1]) / 2; setView(at - (at - view[0]) * k, at + (view[1] - at) * k); }
+const cycleAt = e => { const r = canvas.getBoundingClientRect(); return Math.round(Math.min(Math.max(view[0] + (e.clientX - r.left - 62) / (r.width - 68) * (view[1] - view[0]), 0), rec.end)); };
+let drag = null;
+canvas.onpointerdown = e => { if (rec) { drag = {x: e.clientX, v: [...view], moved: false}; canvas.setPointerCapture(e.pointerId); } };
+canvas.onpointermove = e => {
+  if (!rec) return;
+  if (drag && Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
+  if (drag?.moved) { const d = (drag.x - e.clientX) / (canvas.clientWidth - 68) * (drag.v[1] - drag.v[0]); setView(drag.v[0] + d, drag.v[1] + d); }
+  hover = cycleAt(e); draw(); readout();
+};
+canvas.onpointerup = e => { if (rec && drag && !drag.moved) { mark = cycleAt(e); draw(); readout(); } drag = null; };
+canvas.onpointercancel = () => drag = null;
+canvas.onpointerleave = () => { hover = null; draw(); readout(); };
+canvas.addEventListener('wheel', e => { if (rec && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); zoom((e.deltaY || e.deltaX) > 0 ? 1.25 : .8, cycleAt(e)); } }, {passive: false});
+canvas.onkeydown = e => {
+  if (!rec) return;
+  const w = (view[1] - view[0]) / 5, k = {ArrowLeft: () => setView(view[0] - w, view[1] - w), ArrowRight: () => setView(view[0] + w, view[1] + w), '+': () => zoom(.6), '=': () => zoom(.6), '-': () => zoom(1.6)}[e.key];
+  if (k) { e.preventDefault(); k(); }
+};
+$('zin').onclick = () => zoom(.5); $('zout').onclick = () => zoom(2); $('fit').onclick = () => rec && setView(0, rec.end);
+
+// ---- the request form
+const field = (id, label, value, extra = '') => `<label for="f-${id}">${label}</label><input id="f-${id}" value="${value}" autocomplete="off" spellcheck="false" ${extra}>`;
+function form(r) {
+  const f = r?.form;
+  $('form').innerHTML = tab === 'i2c' ? field('address', 'Device address', f.address) + field('write', 'Bytes to write first', f.write) + field('read', 'Bytes to read', f.read, 'inputmode="numeric"')
+    : tab === 'swd' ? `<label for="f-op">Action</label><select id="f-op"><option value="read">Read a word</option><option value="write">Write a word</option></select>` + field('address', 'Address', f.address) + `<div id="valuebox">${field('value', 'Value', f.value ?? '0x00000000')}</div>`
+    : `<label for="f-bus">Bus</label><select id="f-bus">${['spi', 'jtag', 'uart', 'i2c', 'swd'].map(b => `<option value="${b}">${b.toUpperCase()}</option>`).join('')}</select><label for="f-code">Assembled program, one word per line</label><textarea id="f-code" rows="7" spellcheck="false">1080\nA000\n1800\n14A5\nA600\nA300\nAB00\nF000</textarea>`;
+  if (tab === 'swd') { $('f-op').value = f.op; const v = () => $('valuebox').hidden = $('f-op').value === 'read'; $('f-op').onchange = v; v(); }
+  if (tab === 'program') $('f-bus').onchange = status;
+}
+const list = () => RECORDINGS.filter(r => r.bus === tab);
+function show(name) {
+  if (running) stop('stopped');
+  tab = name; rec = null; mark = hover = head = null; blocks = [];
+  for (const t of ['i2c', 'swd', 'program']) $('t-' + t).setAttribute('aria-selected', t === tab);
+  $('examples').hidden = tab === 'program'; $('wave').hidden = tab === 'program';
+  $('example').replaceChildren(...list().map((r, i) => new Option(r.name, i)));
+  form(list()[0]);
+  $('wiring').innerHTML = WIRES[tab].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  say(tab === 'program' ? 'Load any program written for the emulator. It runs until you turn it off.' : '');
+  $('result').textContent = '—'; $('rnote').textContent = 'Press Run.';
+  steps(-1); status(); power(false); draw(); readout();
+}
+$('example').onchange = () => { form(list()[$('example').value]); say(''); };
+
+function request() {   // returns the matching recording, or throws a reason. Limits are those of the emulator's host_txn.py
+  const n = id => { const t = $('f-' + id).value.trim(); if (!/^(0x[0-9a-f]+|\d+)$/i.test(t)) throw `${t || 'An empty field'} is not a number`; return Number(t); };
+  const bytes = t => t.trim() ? t.trim().split(/[\s,]+/).map(x => { if (!/^(0x[0-9a-f]+|\d+)$/i.test(x) || Number(x) > 255) throw `${x} is not a byte`; return Number(x); }) : [];
+  let same;
+  if (tab === 'i2c') {
+    const a = n('address'), w = bytes($('f-write').value), r = n('read');
+    if (a < 8 || a > 0x77) throw 'The address must be from 0x08 to 0x77';
+    if (w.length > 16 || r > 16) throw 'At most 16 bytes each way';
+    same = f => Number(f.address) === a && f.read === r && String(bytes(f.write)) === String(w);
+  } else {
+    const op = $('f-op').value, a = n('address'), v = op === 'write' ? n('value') : 0;
+    if (a % 4 || a > 0xFFFFFFFF) throw 'The address must be a 32-bit multiple of 4';
+    if (v > 0xFFFFFFFF) throw 'The value must fit in 32 bits';
+    same = f => f.op === op && Number(f.address) === a && (op === 'read' || Number(f.value) === v);
+  }
+  const r = list().find(r => same(r.form));
+  if (!r) throw 'This mockup can only replay the recorded requests. Choose one from the list.';
+  return r;
+}
+const wait = ms => new Promise(r => timer = setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : ms));
+let job = 0;
+function stop(reason) {
+  job++; clearTimeout(timer); running = false; head = null; power(false);
+  if (reason !== 'stopped') {
+    steps(3, true); log('status', true); log(`ok state=stopped reason=${reason} vt_mv=${Math.round(volts() * 1000)}`);
+    say(reason === 'fault' ? 'The target left the safe range, so the board turned its outputs off.' : 'The voltage rose above 3.8 V, which needs a slower SWD clock. Run it again.', true);
+  }
+  else { log('stop', true); log(`ok state=stopped reason=${reason} vt_mv=${Math.round(volts() * 1000)}`); steps(5); }
+}
+async function run() {
+  let r, words;
+  try {
+    if (tab === 'program') {
+      words = $('f-code').value.trim().split(/\s+/);
+      if (words.length > 256 || !words.every(w => /^[0-9a-f]{4}$/i.test(w))) throw 'A program is 1 to 256 words of four hex digits';
+    } else r = request();
+  } catch (e) { say(String(e), true); return; }
+  const me = ++job, b = bus();
+  say(''); rec = null; blocks = []; mark = hover = null; running = true; power(false); draw(); readout();
+  $('result').textContent = '…'; $('rnote').textContent = '';
+  if (r) {
+    const f = r.form;
+    log('host_txn.py ' + (b === 'i2c' ? `i2c --address ${f.address} --write ${f.write} --read ${f.read}` : `swd ${f.op} --address ${f.address}` + (f.op === 'write' ? ` --value ${f.value}` : '')) + ' --out program.hex', true);
+  }
+  log(`workbench_io.py run ${b} program.hex`, true);
+  steps(0); await wait(450); if (me !== job) return;
+  steps(1); await wait(450); if (me !== job) return;
+  if (!inRange()) {
+    running = false; power(false); steps(1, true);
+    $('result').textContent = 'Not run'; $('rnote').textContent = 'The outputs stayed off.';
+    say(volts() < 1.7 ? 'No target voltage. Connect VT and power the target.' : 'The target voltage is too high.', true);
+    log('error: no_target'); return;
+  }
+  steps(2); shownClock = clock(); await wait(350); if (me !== job) return;
+  power(true); steps(3);
+  log(`ok state=running bus=${b} clock_khz=${Math.floor(clock() * 1000)} vt_mv=${Math.round(volts() * 1000)}`);
+  if (!r) { $('result').textContent = 'Running'; $('rnote').textContent = 'The outputs stay on until you turn them off. This mockup does not simulate your program.'; return; }
+  rec = r; blocks = b === 'i2c' ? decodeI2c(r.wires) : decodeSwd(r.wires); view = [0, r.end];
+  for (let k = 0; k <= 20; k++) { head = r.end * k / 20; draw(); await wait(40); if (me !== job) return; }
+  head = null; finish(r);
+}
+function finish(r) {
+  const got = r.results.map(x => x[1]), data = got.filter((_, i) => i % 2 && got[i - 1] === 1);
+  running = false; power(false); steps(5); draw(); readout();
+  log('ok state=stopped reason=stopped'); log('result=' + got.map(v => hex(v, 2).toLowerCase()).join(' '));
+  const f = r.form, word = data.slice(0, 32).reduceRight((v, b) => v * 2 + b, 0);
+  $('result').textContent = !r.ok ? (r.bus === 'i2c' ? 'No device answered' : 'The chip refused')
+    : r.bus === 'i2c' ? (data.length ? data.map(v => '0x' + hex(v, 2)).join('  ') : 'Written') : f.op === 'read' ? '0x' + hex(word, 8) : 'Written';
+  $('rnote').textContent = !r.ok ? (r.bus === 'i2c' ? `Nothing acknowledged address ${f.address}.` : `It answered FAULT for address ${f.address}.`)
+    : `Took ${time(r.results.at(-1)[0])} at ${shownClock.toFixed(1)} MHz.` + (r.bus === 'swd' && f.op === 'read' ? ' Parity is correct.' : '');
+}
+$('run').onclick = run; $('off').onclick = () => { stop('stopped'); if ($('result').textContent === 'Running' || $('result').textContent === '…') { $('result').textContent = 'Stopped'; $('rnote').textContent = ''; } };
+$('volts').oninput = () => {
+  const was = shownClock; status();
+  if (!running) return;
+  if (!inRange()) { stop('fault'); $('result').textContent = 'Stopped'; $('rnote').textContent = ''; }
+  else if (bus() === 'swd' && clock() < was) { stop('voltage_changed'); $('result').textContent = 'Stopped'; $('rnote').textContent = ''; }
+};
+$('copy').onclick = () => navigator.clipboard.writeText($('log').textContent).then(() => $('copy').textContent = 'Copied', () => $('copy').textContent = 'Copy failed').then(() => setTimeout(() => $('copy').textContent = 'Copy', 1500));
+for (const t of ['i2c', 'swd', 'program']) $('t-' + t).onclick = () => show(t);
+const sizes = new ResizeObserver(draw); sizes.observe(canvas);
+const theme = new MutationObserver(draw); theme.observe(document.documentElement, {attributes: true});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);
+show('i2c');
+rec = RECORDINGS[0]; blocks = decodeI2c(rec.wires); view = [0, rec.end]; finish(rec); $('log').replaceChildren(); log('Ready. Showing the first recorded request.');
+}
+</script>
+</body>
+</html>
