@@ -210,6 +210,28 @@ class BoardCheckTest(unittest.TestCase):
             report(generated, "GND", "Track")
             self.assertFalse(board_matches(generated, committed))
 
+    def test_a_redundant_point_on_a_fill_edge_matches_but_changed_copper_does_not(self):
+        def board(path, points, track=1):
+            xy = " ".join(f"(xy {x} {y})" for x, y in points)
+            path.write_text(f'(segment (end {track} 0))\n(filled_polygon\n\t(layer "F.Cu")\n\t(pts\n\t\t{xy}\n\t)\n)\n',
+                            encoding="utf-8")
+
+        outline = [(0, 0), (4, 0), (4, 2), (2, 4), (0, 4)]
+        with TemporaryDirectory() as tmp:
+            committed, generated = Path(tmp) / "committed.kicad_pcb", Path(tmp) / "generated.kicad_pcb"
+            board(committed, outline)
+            for extra in ([(0, 0), (4, 0), (4, 2), (3, 3), (2, 4), (0, 4)],      # on the slanted edge
+                          outline + [(0, 1.5)]):                                 # on the closing edge
+                board(generated, extra)
+                self.assertTrue(board_matches(generated, committed), extra)
+            for changed in ([(0, 0), (4, 0), (4, 2), (3, 3.000001), (2, 4), (0, 4)],     # 1 nm off the edge
+                            [(0, 0), (5, 0), (4, 0), (4, 2), (2, 4), (0, 4)],            # a spike along an edge
+                            [(0, 0), (4, 0), (4, 4), (0, 4)]):
+                board(generated, changed)
+                self.assertFalse(board_matches(generated, committed), changed)
+            board(generated, outline, track=2)
+            self.assertFalse(board_matches(generated, committed))
+
 
 if __name__ == "__main__":
     unittest.main()

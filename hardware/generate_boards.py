@@ -387,6 +387,34 @@ def canonicalize_report(report):
     return report
 
 
+FILL_POINTS = re.compile(r'(\(filled_polygon\s+\(layer "[^"]*"\)(?:\s+\(island(?: yes)?\))?\s+\(pts)((?:\s+\(xy [-\d.]+ [-\d.]+\))+)')
+
+
+def canonicalize_board(text):
+    """Drop the points of a zone fill that lie on a straight edge between their neighbours.
+
+    KiCad's refill keeps or leaves out such a point from one machine to another. The copper is the same either way.
+    """
+    def redundant(a, b, c):
+        ux, uy, vx, vy = b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]
+        return ux * vy == uy * vx and ux * vx + uy * vy > 0            # on the line, and not where the outline turns back
+
+    def outline(match):
+        points = []                                                    # (x, y) in whole nanometres
+        for x, y in re.findall(r"\(xy (\S+) ([^\s)]+)\)", match[2]):
+            point = (round(float(x) * 1e6), round(float(y) * 1e6))
+            while len(points) > 1 and redundant(points[-2], points[-1], point):
+                points.pop()
+            points.append(point)
+        while len(points) > 2 and redundant(points[-2], points[-1], points[0]):    # the outline is closed
+            points.pop()
+        while len(points) > 2 and redundant(points[-1], points[0], points[1]):
+            points.pop(0)
+        return match[1] + "".join(f" {x},{y}" for x, y in points)
+
+    return FILL_POINTS.sub(outline, text)
+
+
 def board_matches(generated, committed):
     if not committed.is_file():
         return False
@@ -406,6 +434,8 @@ def board_matches(generated, committed):
             return report
 
         return diagnostics(generated) == diagnostics(committed)
+    if committed.suffix == ".kicad_pcb":
+        return canonicalize_board(generated.read_text(encoding="utf-8")) == canonicalize_board(committed.read_text(encoding="utf-8"))
     return generated.read_bytes() == committed.read_bytes()
 
 

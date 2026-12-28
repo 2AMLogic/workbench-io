@@ -386,6 +386,7 @@ def option_bits():
 
 def reset_below(bits):
     """The lowest supply at which U41 may still run and hold PRAC_OFF low."""
+    # BORF_LEV, the falling level, is bits 12:11. Bits 10:9 are the rising level (RM0490 Rev 6 p85)
     return BOR_FALL_MIN[bits >> 11 & 3] if bits >> 8 & 1 else PDR_FALL_MIN
 
 
