@@ -1,0 +1,16 @@
+// What the session code needs from the hardware. rp2350/io_rp2350.c is the real one, test/board_model.c the simulated one.
+#ifndef WB_IO_H
+#define WB_IO_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+void io_put(int pin, bool high);      // sets the level a pin drives, now or once it is an output
+void io_dir(int pin, bool output);
+bool io_get(int pin);
+uint16_t io_read_vt(void);            // VT_SENSE, 12 bits, 4095 = 3.3 V
+void io_wait_us(uint32_t us);
+void io_clock_start(int divider);     // C_CLK = 150 MHz / divider, starting from low without a short pulse
+void io_clock_stop(void);             // C_CLK back to an ordinary output, low
+
+#endif

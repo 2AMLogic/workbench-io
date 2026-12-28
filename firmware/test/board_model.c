@@ -1,0 +1,150 @@
+#include "board_model.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "../core/io.h"
+#include "../core/pins.h"
+
+board_faults_t faults;
+int violations, clock_divider, armings;
+bool rules_quiet;
+
+static bool level[PIN_COUNT], output[PIN_COUNT];
+static bool out_en, core_clock, was_on[PIN_COUNT];
+static double now, sense, two_way_since;
+static int load_edges;
+
+static void need(bool ok, const char *what) {
+    if (ok) return;
+    violations++;
+    if (!rules_quiet) printf("  RULE: %s at %.0f us\n", what, now);
+}
+
+// The level of a net the controller may drive: its own level, or the resistor on the board
+static bool net(int pin) {
+    if (output[pin]) return level[pin];
+    return (pin >= PIN_RXOE_UIO0 && pin <= PIN_RXOE_UI) || pin == PIN_DAC_CS_N;
+}
+
+double board_time_us(void) { return now; }
+double board_vt(void) { return faults.vt_next_at_us >= 0 && now >= faults.vt_next_at_us ? faults.vt_next : faults.vt; }
+bool board_out_en(void) { return out_en; }
+
+static bool out_ok(void) {   // comparator window from docs/parts.md, in its middle
+    return board_vt() > 1.66 && board_vt() < 5.36 && net(PIN_ARM) && net(PIN_RST_N) && !net(PIN_C_UI7);
+}
+
+bool board_all_off(void) {
+    if (out_en || net(PIN_SEL_TW) || net(PIN_SEL_AN) || output[PIN_SWD_PU] || clock_divider) return false;
+    for (int p = PIN_SEL_UIO0; p <= PIN_SEL_UO2; p++) if (net(p)) return false;
+    for (int p = PIN_RXOE_UIO0; p <= PIN_RXOE_UI; p++) if (!net(p)) return false;
+    return true;
+}
+
+static void update(void) {
+    static bool last_arm_clk;
+    bool arm_clk = net(PIN_ARM_CLK);
+    if (!out_ok()) out_en = false;
+    else if (arm_clk && !last_arm_clk && !faults.latch_broken) {
+        need(now >= 30000, "armed before the supplies were ready");
+        out_en = true;
+        armings++;
+    }
+    last_arm_clk = arm_clk;
+
+    // docs/schematics.md, "Rules for the controller's firmware"
+    if (!net(PIN_RXOE_UI)) need(!output[PIN_C_UI1] && !output[PIN_C_UI2] && !output[PIN_C_UI4], "UI1, UI2 or UI4 driven against its receiver");
+    if (net(PIN_SEL_TW)) need(net(PIN_RXOE_UIO2) && net(PIN_RXOE_UIO3), "receiver on with the two-way switch");
+    for (int p = PIN_RXOE_UIO0; p <= PIN_RXOE_UI; p++) {
+        if (!net(p) && !was_on[p]) need(out_ok(), "receiver turned on without OUT_OK");
+        was_on[p] = !net(p);
+    }
+    need(!net(PIN_SEL_AN) && net(PIN_DAC_CS_N), "analog output touched");
+    bool tw = out_en && net(PIN_SEL_TW);
+    if (!tw) two_way_since = -1;
+    else if (two_way_since < 0) two_way_since = now;
+}
+
+static void clock_level(bool high) {
+    if (high == core_clock) return;
+    core_clock = high;
+    uint8_t ui = 0;
+    for (int i = 0; i < 8; i++) ui |= net(PIN_C_UI0 + i) << i;
+    if (high && net(PIN_RST_N) && (ui & 0x80)) {
+        if (load_edges++ == faults.flip_bit + 1 && faults.flip_bit >= 0) ui ^= 1;   // edge 0 only latches the mode
+    }
+    emulator_eval(high, net(PIN_RST_N), ui);
+}
+
+static void settle(void) {   // pins changed without a clock edge
+    uint8_t ui = 0;
+    for (int i = 0; i < 8; i++) ui |= net(PIN_C_UI0 + i) << i;
+    if (!net(PIN_RST_N)) load_edges = 0;
+    emulator_eval(core_clock, net(PIN_RST_N), ui);
+    update();
+}
+
+void board_reset(void) {
+    memset(level, 0, sizeof level);
+    memset(output, 0, sizeof output);
+    memset(was_on, 0, sizeof was_on);
+    faults = (board_faults_t){.vt = 3.3, .vt_next_at_us = -1, .gain = 1, .flip_bit = -1, .stuck_uo0 = -1};
+    now = sense = 0;
+    two_way_since = -1;
+    clock_divider = violations = armings = load_edges = 0;
+    out_en = core_clock = rules_quiet = false;
+    emulator_reset();
+    settle();
+}
+
+void io_put(int pin, bool high) {
+    level[pin] = high;
+    if (pin == PIN_C_CLK && !clock_divider) clock_level(net(pin));
+    settle();
+}
+
+void io_dir(int pin, bool out) {
+    output[pin] = out;
+    settle();
+}
+
+bool io_get(int pin) {
+    update();
+    if (pin == PIN_OUT_OK) return out_ok();
+    if (pin == PIN_OUT_EN) return out_en;
+    if (pin == PIN_UO0_MON) return faults.stuck_uo0 >= 0 ? faults.stuck_uo0 : emulator_uo() & 1;
+    return net(pin);
+}
+
+uint16_t io_read_vt(void) {
+    double code = sense / 2 * faults.gain / 3.3 * 4095;
+    return code > 4095 ? 4095 : (uint16_t)(code + 0.5);
+}
+
+static void pass(double us) {
+    sense = board_vt() + (sense - board_vt()) * exp(-us / 5000);   // 50 kohm into 100 nF
+    now += us;
+    update();
+}
+
+void io_wait_us(uint32_t us) {
+    double end = now + us, step = faults.vt_next_at_us;
+    if (step > now && step < end) pass(step - now);
+    pass(end - now);
+}
+
+void io_clock_start(int divider) {
+    need(out_en, "program started before the outputs were on");
+    need(two_way_since < 0 || now - two_way_since >= 1000, "program started before the two-way switch settled");
+    clock_divider = divider;
+}
+
+void io_clock_stop(void) {
+    clock_divider = 0;
+    level[PIN_C_CLK] = false;
+    output[PIN_C_CLK] = true;
+    clock_level(false);
+    settle();
+}
