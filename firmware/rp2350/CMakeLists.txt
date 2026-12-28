@@ -9,7 +9,7 @@ pico_sdk_init()
 
 add_executable(workbench_io main.c io_rp2350.c ../core/session.c ../core/link.c)
 target_compile_options(workbench_io PRIVATE -Wall -Wextra)
-target_link_libraries(workbench_io pico_stdlib hardware_adc hardware_clocks)
+target_link_libraries(workbench_io pico_stdlib hardware_adc hardware_clocks hardware_dma hardware_pio)
 pico_enable_stdio_usb(workbench_io 1)
 pico_enable_stdio_uart(workbench_io 0)
 target_compile_definitions(workbench_io PRIVATE PICO_STDIO_DEFAULT_CRLF=0)

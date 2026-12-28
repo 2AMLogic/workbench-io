@@ -15,6 +15,8 @@ static bool level[PIN_COUNT], output[PIN_COUNT];
 static bool out_en, core_clock, was_on[PIN_COUNT];
 static double now, sense, two_way_since;
 static int load_edges;
+static uint8_t captured[CAPTURE_MAX];
+static int capture_count;
 
 static void need(bool ok, const char *what) {
     if (ok) return;
@@ -25,7 +27,7 @@ static void need(bool ok, const char *what) {
 // The level of a net the controller may drive: its own level, or the resistor on the board
 static bool net(int pin) {
     if (output[pin]) return level[pin];
-    return (pin >= PIN_RXOE_UIO0 && pin <= PIN_RXOE_UI) || pin == PIN_DAC_CS_N;
+    return (pin >= PIN_RXOE_UIO47 && pin <= PIN_RXOE_UI) || pin == PIN_DAC_CS_N;
 }
 
 double board_time_us(void) { return now; }
@@ -36,10 +38,12 @@ static bool out_ok(void) {   // comparator window from docs/parts.md, in its mid
     return board_vt() > 1.66 && board_vt() < 5.36 && net(PIN_ARM) && net(PIN_RST_N) && !net(PIN_C_UI7);
 }
 
+static bool capturing;
+
 bool board_all_off(void) {
-    if (out_en || net(PIN_SEL_TW) || net(PIN_SEL_AN) || output[PIN_SWD_PU] || clock_divider) return false;
+    if (out_en || net(PIN_SEL_TW) || net(PIN_SEL_AN) || output[PIN_SWD_PU] || clock_divider || capturing) return false;
     for (int p = PIN_SEL_UIO0; p <= PIN_SEL_UO2; p++) if (net(p)) return false;
-    for (int p = PIN_RXOE_UIO0; p <= PIN_RXOE_UI; p++) if (!net(p)) return false;
+    for (int p = PIN_RXOE_UIO47; p <= PIN_RXOE_UI; p++) if (!net(p)) return false;
     return true;
 }
 
@@ -57,10 +61,11 @@ static void update(void) {
     // docs/schematics.md, "Rules for the controller's firmware"
     if (!net(PIN_RXOE_UI)) need(!output[PIN_C_UI1] && !output[PIN_C_UI2] && !output[PIN_C_UI4], "UI1, UI2 or UI4 driven against its receiver");
     if (net(PIN_SEL_TW)) need(net(PIN_RXOE_UIO2) && net(PIN_RXOE_UIO3), "receiver on with the two-way switch");
-    for (int p = PIN_RXOE_UIO0; p <= PIN_RXOE_UI; p++) {
+    for (int p = PIN_RXOE_UIO47; p <= PIN_RXOE_UI; p++) {
         if (!net(p) && !was_on[p]) need(out_ok(), "receiver turned on without OUT_OK");
         was_on[p] = !net(p);
     }
+    for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) need(!output[p], "driving against an emulator output");
     need(!net(PIN_SEL_AN) && net(PIN_DAC_CS_N), "analog output touched");
     bool tw = out_en && net(PIN_SEL_TW);
     if (!tw) two_way_since = -1;
@@ -73,7 +78,9 @@ static void clock_level(bool high) {
     uint8_t ui = 0;
     for (int i = 0; i < 8; i++) ui |= net(PIN_C_UI0 + i) << i;
     if (high && net(PIN_RST_N) && (ui & 0x80)) {
-        if (load_edges++ == faults.flip_bit + 1 && faults.flip_bit >= 0) ui ^= 1;   // edge 0 only latches the mode
+        int bit = load_edges++ - 1;                                 // edge 0 only latches the mode
+        if (bit >= 0 && bit == faults.flip_bit) ui ^= 1;
+        if (bit >= 255 * 16 && bit < 256 * 16) ui ^= (faults.flip_last_word >> (256 * 16 - 1 - bit)) & 1;
     }
     emulator_eval(high, net(PIN_RST_N), ui);
 }
@@ -90,11 +97,12 @@ void board_reset(void) {
     memset(level, 0, sizeof level);
     memset(output, 0, sizeof output);
     memset(was_on, 0, sizeof was_on);
-    faults = (board_faults_t){.vt = 3.3, .vt_next_at_us = -1, .gain = 1, .flip_bit = -1, .stuck_uo0 = -1};
+    faults = (board_faults_t){.vt = 3.3, .vt_next_at_us = -1, .gain = 1, .flip_bit = -1, .stuck_uo = -1};
     now = sense = 0;
     two_way_since = -1;
     clock_divider = violations = armings = load_edges = 0;
-    out_en = core_clock = rules_quiet = false;
+    capture_count = 0;
+    out_en = core_clock = rules_quiet = capturing = false;
     emulator_reset();
     settle();
 }
@@ -114,7 +122,7 @@ bool io_get(int pin) {
     update();
     if (pin == PIN_OUT_OK) return out_ok();
     if (pin == PIN_OUT_EN) return out_en;
-    if (pin == PIN_UO0_MON) return faults.stuck_uo0 >= 0 ? faults.stuck_uo0 : emulator_uo() & 1;
+    if (pin <= PIN_UO7_MON) return pin == faults.stuck_uo ? faults.stuck_high : (emulator_uo() >> pin) & 1;
     return net(pin);
 }
 
@@ -140,6 +148,21 @@ void io_clock_start(int divider) {
     need(two_way_since < 0 || now - two_way_since >= 1000, "program started before the two-way switch settled");
     clock_divider = divider;
 }
+
+void board_clock(int cycles) {
+    static bool strobe;
+    for (int i = 0; i < cycles && clock_divider; i++) {
+        clock_level(true);
+        clock_level(false);
+        if (emulator_strobe() && !strobe && capturing && capture_count < CAPTURE_MAX) captured[capture_count++] = emulator_uo();
+        strobe = emulator_strobe();
+    }
+}
+
+void io_capture_start(void) { capture_count = 0; capturing = true; }
+void io_capture_stop(void) { capturing = false; }
+int io_capture_count(void) { return capture_count; }
+uint8_t io_capture_byte(int index) { return captured[index]; }
 
 void io_clock_stop(void) {
     clock_divider = 0;

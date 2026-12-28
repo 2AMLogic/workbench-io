@@ -52,6 +52,7 @@ int main(void) {
             fflush(stdout);
         }
         io_wait_us(1000);
+        board_clock(2000);
         link_poll();
     }
 }

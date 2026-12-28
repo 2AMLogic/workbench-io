@@ -107,11 +107,10 @@ int main(void) {
     end("short dip");
 
     for (int bit = 0; bit < 256 * 16; bit++) {
-        bool all_visible = bit < 248 * 16;
         begin();
         faults.flip_bit = bit;
         r = session_start(BUS_SPI, program, 256);
-        if (all_visible) check(r == SESSION_LOAD_FAILED && armings == 0 && board_all_off(), "corrupted load", "was run");
+        check(r == SESSION_LOAD_FAILED && armings == 0 && board_all_off(), "corrupted load", "was run");
         end("corrupted load");
     }
     for (int bit = 0; bit < 4 * 16; bit++) {   // a short program is padded, so all of it can be checked
@@ -120,26 +119,35 @@ int main(void) {
         check(session_start(BUS_SPI, program, 4) == SESSION_LOAD_FAILED && armings == 0, "corrupted short load", "was run");
         end("corrupted short load");
     }
-    for (int level = 0; level < 2; level++) {
+    for (int e = 1; e < 0x10000; e++) {        // errors that show in only one byte of the checksum
+        uint16_t crc = 0;
+        for (int i = 15; i >= 0; i--) crc = (uint16_t)(crc << 1) ^ (((crc >> 15) ^ (e >> i)) & 1 ? 0x1021 : 0);
+        if ((crc & 0xFF) && crc >> 8) continue;
         begin();
-        faults.stuck_uo0 = level;
-        check(session_start(BUS_SPI, program, 4) == SESSION_LOAD_FAILED && armings == 0, "UO0 stuck", "was accepted");
-        end("UO0 stuck");
+        faults.flip_last_word = e;
+        check(session_start(BUS_SPI, program, 256) == SESSION_LOAD_FAILED && armings == 0, "corrupted last word", "was run");
+        end("corrupted last word");
     }
-
-    // The claim behind the 248 words: any wrong checksum shows on its bits 0 and 8 within 8 more words. The checksum is
-    // linear, so it is enough to follow the difference between a wrong one and the right one.
-    int hidden = 0;
-    for (int d = 1; d < 65536; d++) {
-        uint16_t x = (uint16_t)d;
-        bool seen = x & 0x0101;
-        for (int w = 0; w < 8 && !seen; w++) {
-            for (int i = 0; i < 16; i++) x = (uint16_t)(x << 1) ^ (x & 0x8000 ? 0x1021 : 0);
-            seen = x & 0x0101;
+    for (int pin = 0; pin < 8; pin++)
+        for (int level = 0; level < 2; level++) {
+            begin();
+            faults.stuck_uo = pin;
+            faults.stuck_high = level;
+            check(session_start(BUS_SPI, program, 4) == SESSION_LOAD_FAILED && armings == 0, "UO pin stuck", "was accepted");
+            end("UO pin stuck");
         }
-        hidden += !seen;
-    }
-    check(hidden == 0, "checksum", "an error can stay hidden for 8 words");
+
+    begin();
+    const uint16_t sender[] = {0xEE01, 0xEEB4, 0xEE02, 0xEE00, 0xF000};
+    check(session_start(BUS_I2C, sender, 5) == SESSION_OK && io_capture_count() == 0, "results", "did not start empty");
+    board_clock(1000);
+    session_stop();
+    const uint8_t sent[] = {0x01, 0xB4, 0x02, 0x00};
+    check(io_capture_count() == 4, "results", "wrong number of bytes, or lost after stopping");
+    for (int i = 0; i < 4; i++) check(io_capture_byte(i) == sent[i], "results", "wrong byte");
+    session_start(BUS_I2C, program, 4);
+    check(io_capture_count() == 0, "results", "old bytes kept for a new program");
+    end("results");
 
     begin();
     faults.latch_broken = true;

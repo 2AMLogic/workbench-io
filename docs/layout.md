@@ -93,8 +93,8 @@ lock-out above. No schematic change was needed for the layout.
 
 ## Ground returns of the fast lines
 
-Fast lines are `CLK`, `UO0`-`UO7` and `UIO0`-`UIO7`, as daughterboard.md defines them. On the main board `CLK`, `UO0`,
-`UO1` and `UO2` are used and `UO3` to `UO7` are left unconnected at the slot.
+Fast lines are `CLK`, `UO0`-`UO7` and `UIO0`-`UIO7`, as daughterboard.md defines them. On the main board `UO3` to
+`UO7` go only to the controller.
 
 - **At the connectors** — The slot places each fast line within two contacts of ground, and the even pins of `J3`
   provide adjacent ground contacts.
@@ -111,55 +111,60 @@ included, so they are longer than the path of one signal. The `C_` rows are the 
 | Line | Between | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |
 |---|---|---|---:|---:|---:|
 | `CLK` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_CLK` | series resistor to controller U1 | Connected | 17 / 28 mm | 2 | 1.5 mm |
+| `C_CLK` | series resistor to controller U1 | Connected | 2 / 38 mm | 2 | 0.7 mm |
 | `UI0` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI0` | series resistor to controller U1 | Connected | 2 / 21 mm | 2 | 0.7 mm |
-| `UI1` | slot J2 to series resistor | Connected | 35 / 26 mm | 1 | 0.7 mm |
-| `C_UI1` | series resistor to controller U1 | Connected | 3 / 17 mm | 2 | 2.0 mm |
-| `UI2` | slot J2 to series resistor | Connected | 22 / 36 mm | 1 | 0.7 mm |
-| `C_UI2` | series resistor to controller U1 | Connected | 1 / 16 mm | 2 | 1.8 mm |
+| `C_UI0` | series resistor to controller U1 | Connected | 7 / 16 mm | 2 | 1.8 mm |
+| `UI1` | slot J2 to series resistor | Connected | 30 / 26 mm | 2 | 0.7 mm |
+| `C_UI1` | series resistor to controller U1 | Connected | 5 / 26 mm | 6 | 2.1 mm |
+| `UI2` | slot J2 to series resistor | Connected | 22 / 38 mm | 2 | 3.7 mm |
+| `C_UI2` | series resistor to controller U1 | Connected | 10 / 11 mm | 2 | 1.1 mm |
 | `UI3` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI3` | series resistor to controller U1 | Connected | 2 / 12 mm | 2 | 1.4 mm |
-| `UI4` | slot J2 to series resistor | Connected | 21 / 45 mm | 2 | 1.9 mm |
-| `C_UI4` | series resistor to controller U1 | Connected | 3 / 7 mm | 2 | 1.5 mm |
+| `C_UI3` | series resistor to controller U1 | Connected | 10 / 12 mm | 2 | 1.8 mm |
+| `UI4` | slot J2 to series resistor | Connected | 42 / 48 mm | 1 | 0.7 mm |
+| `C_UI4` | series resistor to controller U1 | Connected | 9 / 8 mm | 2 | 3.6 mm |
 | `UI5` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI5` | series resistor to controller U1 | Connected | 6 / 3 mm | 2 | 2.7 mm |
+| `C_UI5` | series resistor to controller U1 | Connected | 4 / 17 mm | 4 | 2.0 mm |
 | `UI6` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI6` | series resistor to controller U1 | Connected | 11 / 0 mm | 0 | — |
-| `UI7` | slot J2 to series resistor | Connected | 35 / 13 mm | 1 | 0.7 mm |
-| `C_UI7` | series resistor to controller U1 | Connected | 10 / 3 mm | 2 | 1.5 mm |
-| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 65 / 32 mm | 1 | 0.7 mm |
-| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 57 / 30 mm | 4 | 3.4 mm |
-| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 94 / 30 mm | 1 | 0.7 mm |
-| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 89 / 41 mm | 5 | 1.1 mm |
-| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 76 / 10 mm | 2 | 1.7 mm |
-| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 71 / 3 mm | 2 | 2.0 mm |
-| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 74 / 26 mm | 4 | 1.5 mm |
-| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 62 / 33 mm | 5 | 2.0 mm |
-| `UO0` | slot J2 to buffer U20 | Connected | 52 / 10 mm | 2 | 1.0 mm |
-| `UO1` | slot J2 to buffer U20 | Connected | 43 / 16 mm | 3 | 1.5 mm |
-| `UO2` | slot J2 to buffer U20 | Connected | 67 / 19 mm | 4 | 1.8 mm |
+| `C_UI6` | series resistor to controller U1 | Connected | 17 / 0 mm | 0 | — |
+| `UI7` | slot J2 to series resistor | Connected | 41 / 10 mm | 1 | 0.7 mm |
+| `C_UI7` | series resistor to controller U1 | Connected | 15 / 0 mm | 0 | — |
+| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 71 / 20 mm | 1 | 1.6 mm |
+| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 51 / 34 mm | 6 | 1.8 mm |
+| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 101 / 25 mm | 1 | 1.1 mm |
+| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 84 / 53 mm | 4 | 2.9 mm |
+| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 60 / 18 mm | 3 | 0.8 mm |
+| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 68 / 15 mm | 2 | 1.3 mm |
+| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 52 / 40 mm | 3 | 1.7 mm |
+| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 56 / 35 mm | 4 | 1.8 mm |
+| `UO0` | slot J2 to controller resistor and buffer U20 | Connected | 45 / 17 mm | 4 | 1.9 mm |
+| `UO1` | slot J2 to controller resistor and buffer U20 | Connected | 37 / 36 mm | 3 | 1.9 mm |
+| `UO2` | slot J2 to controller resistor and buffer U20 | Connected | 75 / 24 mm | 3 | 1.6 mm |
+| `UO3` | slot J2 to controller resistor | Connected | 37 / 0 mm | 0 | — |
+| `UO4` | slot J2 to controller resistor | Connected | 36 / 0 mm | 0 | — |
+| `UO5` | slot J2 to controller resistor | Connected | 35 / 0 mm | 0 | — |
+| `UO6` | slot J2 to controller resistor | Connected | 1 / 38 mm | 1 | 1.0 mm |
+| `UO7` | slot J2 to controller resistor | Connected | 1 / 37 mm | 1 | 0.7 mm |
 
 The target-side (`T_`) nets run from the series resistor through the ESD protection to the target connector.
 
 | Line | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |
 |---|---|---:|---:|---:|
-| `T_AN1` | Connected | 11 / 46 mm | 1 | 3.3 mm |
-| `T_AN2` | Connected | 12 / 27 mm | 1 | 5.1 mm |
-| `T_UI1` | Connected | 19 / 35 mm | 2 | 0.9 mm |
+| `T_AN1` | Connected | 10 / 42 mm | 1 | 1.4 mm |
+| `T_AN2` | Connected | 12 / 20 mm | 2 | 3.4 mm |
+| `T_UI1` | Connected | 14 / 42 mm | 2 | 0.9 mm |
 | `T_UI2` | Connected | 4 / 39 mm | 2 | 0.7 mm |
-| `T_UI4` | Connected | 18 / 24 mm | 2 | 0.7 mm |
-| `T_UIO0` | Connected | 7 / 59 mm | 2 | 1.9 mm |
-| `T_UIO1` | Connected | 16 / 44 mm | 2 | 0.9 mm |
-| `T_UIO2` | Connected | 14 / 47 mm | 2 | 1.4 mm |
-| `T_UIO3` | Connected | 23 / 45 mm | 3 | 1.9 mm |
-| `T_UIO4` | Connected | 18 / 28 mm | 2 | 1.8 mm |
-| `T_UIO5` | Connected | 52 / 0 mm | 0 | — |
-| `T_UIO6` | Connected | 34 / 2 mm | 2 | 0.9 mm |
-| `T_UIO7` | Connected | 29 / 3 mm | 1 | 0.7 mm |
-| `T_UO0` | Connected | 22 / 18 mm | 2 | 1.9 mm |
-| `T_UO1` | Connected | 19 / 29 mm | 3 | 1.0 mm |
-| `T_UO2` | Connected | 39 / 29 mm | 2 | 1.6 mm |
+| `T_UI4` | Connected | 22 / 23 mm | 2 | 1.0 mm |
+| `T_UIO0` | Connected | 17 / 54 mm | 4 | 1.9 mm |
+| `T_UIO1` | Connected | 28 / 45 mm | 1 | 0.7 mm |
+| `T_UIO2` | Connected | 19 / 42 mm | 2 | 1.5 mm |
+| `T_UIO3` | Connected | 31 / 36 mm | 4 | 1.9 mm |
+| `T_UIO4` | Connected | 30 / 16 mm | 2 | 0.7 mm |
+| `T_UIO5` | Connected | 43 / 0 mm | 0 | — |
+| `T_UIO6` | Connected | 36 / 0 mm | 0 | — |
+| `T_UIO7` | Connected | 35 / 8 mm | 3 | 1.0 mm |
+| `T_UO0` | Connected | 19 / 22 mm | 2 | 1.2 mm |
+| `T_UO1` | Connected | 9 / 33 mm | 3 | 0.9 mm |
+| `T_UO2` | Connected | 15 / 49 mm | 2 | 0.7 mm |
 <!-- fast:end -->
 
 <!-- adapter-returns:begin -->

@@ -49,6 +49,19 @@ class HostTest(unittest.TestCase):
             self.assertEqual(s["clock_khz"], khz)
             self.assertAlmostEqual(int(s["vt_mv"]) / 1000, volts, delta=0.05)
 
+    def test_result(self):
+        self.assertEqual(self.board.result(), b"")
+        self.board.run("i2c", [0xEE01, 0xEEB4, 0xEE02, 0xEE00])
+        time.sleep(0.05)
+        self.assertEqual(self.board.result(), bytes.fromhex("01b40200"))
+        self.board.stop()
+        self.assertEqual(self.board.result(), bytes.fromhex("01b40200"))
+        self.board.run("i2c", [0xEE00 | i for i in range(256)])
+        time.sleep(0.05)
+        self.assertEqual(self.board.result(), bytes(range(256)))
+        self.board.run("i2c", [0xF000])
+        self.assertEqual(self.board.result(), b"")
+
     def test_target_removed(self):
         self.board.run("spi", [0xF000])
         self.control("vt 0")
@@ -87,7 +100,7 @@ class HostTest(unittest.TestCase):
             f.flush()
             tool = lambda *a: subprocess.run([sys.executable, TOOL, "--port", self.port, *a], capture_output=True, text=True)
             r = tool("run", "swd", f.name)
-            self.assertEqual((r.returncode, len(r.stdout.splitlines())), (0, 3), r.stderr)
+            self.assertEqual((r.returncode, len(r.stdout.splitlines())), (0, 4), r.stderr)
             self.assertTrue(self.all_off())
             self.control("vt 0")
             r = tool("run", "swd", f.name)

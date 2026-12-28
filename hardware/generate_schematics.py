@@ -79,11 +79,14 @@ class Board:
         return ref
 
 
-CTRL = {  # RP2350B GPIO -> net
-    **{i: f"C_UI{i}" for i in range(8)}, 8: "RST_N", 9: "ENA", 10: "SEL_RST_N", 11: "SEL_INC", 12: "ARM", 13: "ARM_CLK", 14: "SEL_TW", 15: "UO0_MON",
-    16: "SEL_AN", 17: "DAC_CS_N", 18: "DAC_SCK", 19: "DAC_SDI", 20: "SWD_PU", 21: "C_CLK",
-    **{22 + i: f"SEL_{s}" for i, s in enumerate([f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"])},
-    **{33 + i: f"RXOE_UIO{i}" for i in range(8)}, 41: "RXOE_UI", 42: "OUT_EN", 43: "OUT_OK", 44: "VT_SENSE", 45: "LED_STATUS", 46: None, 47: None}
+MONITOR = [f"UO{n}" for n in range(8)] + ["UIO7"]   # the emulator's result byte and its strobe
+CTRL = {  # RP2350B GPIO -> net. MONITOR needs neighbouring pins below 40, C_CLK a clock output, VT_SENSE an analogue input
+    **{i: f"{s}_MON" for i, s in enumerate(MONITOR)}, **{9 + i: f"C_UI{i}" for i in range(8)},
+    17: "RST_N", 18: "ENA", 19: "SEL_RST_N", 20: "SEL_INC", 21: "C_CLK", 22: "DAC_CS_N", 23: "DAC_SCK", 24: "DAC_SDI", 25: "SEL_AN", 26: "SWD_PU",
+    **{27 + i: f"SEL_{s}" for i, s in enumerate(["UIO0", "UIO1", "UIO2", "UIO3", "UIO47", "UO0", "UO1", "UO2"])},
+    **{35 + i: f"RXOE_{s}" for i, s in enumerate(["UIO47", "UIO3", "UIO2", "UIO1", "UIO0", "UI"])},
+    41: "SEL_TW", 42: "OUT_EN", 43: "OUT_OK", 44: "VT_SENSE", 45: "LED_STATUS", 46: "ARM", 47: "ARM_CLK"}
+GROUP = {f"UIO{n}": "UIO47" for n in range(4, 8)}   # these four lines are switched together
 # GPIO40-47 are the RP2350B's analogue pads, rated to IOVDD + 0.5 V only: nothing powered from outside this board may reach them
 SEND = [f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"]
 RECV = [f"UIO{n}" for n in range(8)] + ["UI1", "UI2", "UI4"]
@@ -170,17 +173,20 @@ def main_board(lib):
     s = b.sheet("slot", "Emulator daughterboard slot")
     s.heading("Slot")
     b.u("emulator_daughterboard:Emulator_Daughterboard",
-        {c["contact"]: None if c["signal"] in ("KEY", "UO3", "UO4", "UO5", "UO6", "UO7") else "+3V3" if c["signal"] == "3V3" else c["signal"] for c in CONTACTS}, "Emulator daughterboard", ref="J2")
+        {c["contact"]: None if c["signal"] == "KEY" else "+3V3" if c["signal"] == "3V3" else c["signal"] for c in CONTACTS}, "Emulator daughterboard", ref="J2")
     b.c("+3V3", "10uF"); b.c("+3V3", "100nF")
     s.column()
     s.heading("Controller to emulator")
     b.r("C_CLK", "CLK", "33")
     for i in range(8):
         b.r(f"C_UI{i}", f"UI{i}", "1k" if i in (1, 2, 4) else "100")
-    b.r("UO0", "UO0_MON", "1k")
+    b.r("UO0", "UO0_MON", "470")
     b.r("SWD_PU", "UIO3", "2.7k"); b.r("PU_E2", "UIO2", "3.3k"); b.r("PU_E3", "UIO3", "3.3k")
     s.heading("Pull-up diodes: the Icepi Zero cannot power 3.3 V")
     s.part("D4", "Diode:BAT54A", {"1": "PU_E2", "2": "PU_E3", "3": "+3V3"}, "BAT54A")
+    s.heading("Results from the emulator, with the strobe on UIO7")
+    for k, n in enumerate(MONITOR[1:]):
+        s.two(f"R{134 + k}", "Device:R", n, f"{n}_MON", "470", R0402)
     s.column()
     s.heading("Defaults: emulator in reset, lines not floating")
     for n in ("RST_N", "ENA", "SEL_RST_N", "SEL_INC", "UI7"):
@@ -236,8 +242,13 @@ def main_board(lib):
         p = GATES[i % 4]
         s.part(ref, BUF, {p[0]: a, p[1]: oe, p[2]: y}, "SN74LV4T125PW", unit=i % 4 + 1, footprint=TSSOP14)
         if name in SEND:
-            b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": f"SEL_{name}", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
-            b.r("VT", oe, "22k"); b.pull(f"SEL_{name}"); b.r(y, f"T_{name}", "220")
+            b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": f"SEL_{GROUP.get(name, name)}", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
+            b.r("VT", oe, "22k")
+            if name in ("UIO5", "UIO6", "UIO7"):
+                b.count["R"] += 1             # shares UIO4's pull-down. The number stays unused, so later parts keep theirs
+            else:
+                b.pull(f"SEL_{GROUP.get(name, name)}")
+            b.r(y, f"T_{name}", "220")
         elif name:
             if name == "PU2":
                 b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": "SEL_TW", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
@@ -252,7 +263,7 @@ def main_board(lib):
 
     ref4 = []
     s = b.sheet("receive", "Receiving buffers and the two-way path", "Receivers are powered by 3.3 V and never drive the target", (594, 420))
-    gates = [(n, f"RX_{n}", "RXOE_UI" if n[:2] == "UI" and n[2] != "O" else f"RXOE_{n}", n) for n in RECV] + [(None, "GND", "+3V3", None)]
+    gates = [(n, f"RX_{n}", "RXOE_UI" if n[:2] == "UI" and n[2] != "O" else f"RXOE_{GROUP.get(n, n)}", n) for n in RECV] + [(None, "GND", "+3V3", None)]
     for i, (name, a, oe, y) in enumerate(gates):
         if i % 4 == 0:
             ref = bank("+3V3")
@@ -261,7 +272,9 @@ def main_board(lib):
         s.part(ref, BUF, {p[0]: a, p[1]: oe, p[2]: y}, "SN74LV4T125PW", unit=i % 4 + 1, footprint=TSSOP14)
         if name:
             b.r(f"T_{name}", a, "220"); b.pull(f"T_{name}", value="100k")
-            if oe != "RXOE_UI" or name == "UI1":
+            if name in ("UIO5", "UIO6", "UIO7"):
+                b.count["R"] += 1             # shares UIO4's pull-up
+            elif oe != "RXOE_UI" or name == "UI1":
                 b.r("+3V3", oe, "10k")
     s.column(); s.heading("Supplies")
     for ref, rail in ref4:

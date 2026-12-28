@@ -60,7 +60,9 @@ class Net:
 
 # U1 pins 49 to 58 are GPIO40-47, the analogue pads: IOVDD + 0.5 V at most, so only 3.3 V logic of this board may reach them
 ADC_PADS = ("49", "52", "53", "54", "55", "56", "57", "58")
-ADC_NETS = {"RXOE_UIO7", "RXOE_UI", "OUT_EN", "OUT_OK", "VT_SENSE", "LED_STATUS"}
+ADC_NETS = {"RXOE_UI", "SEL_TW", "OUT_EN", "OUT_OK", "VT_SENSE", "LED_STATUS", "ARM", "ARM_CLK"}
+RECEIVERS = {**{f"UIO{i}": f"RXOE_UIO{i}" for i in range(4)}, **{f"UIO{i}": "RXOE_UIO47" for i in range(4, 8)},
+             **{f"UI{i}": "RXOE_UI" for i in (1, 2, 4)}}                 # line to the emulator -> enable of its receiver
 ANALOG_MAX_A = 0.025                  # TMUX1511 continuous current per channel (SCDS390B p4)
 VT_MAX = 5.42                         # highest voltage at which outputs may be on
 
@@ -140,6 +142,18 @@ def main_board(n):
     for p in ADC_PADS:
         got = n.pin("U1", p) or ""
         need(got in ADC_NETS or got.startswith("unconnected"), "backfeed", f"{got} is on analogue pad {p}")
+    for x in [f"UO{i}" for i in range(8)] + ["UIO7"]:
+        mon = f"{x}_MON"
+        need(n.resistors(mon) == [(x, "470")], "backfeed", f"{mon} is not {x} behind 470 ohm")
+        need({r for r, p in n.nets.get(mon, ()) if r[0] != "R"} == {"U1"}, "backfeed", f"{mon} does not go to the controller alone")
+    # Receivers: each is held off by a pull-up until the controller turns its own enable on
+    receivers = {}
+    for r in n.refs("SN74LV4T125"):
+        if n.pin(r, 14) == "+3V3":
+            receivers.update({n.pin(r, y): n.pin(r, oe) for y, (a, oe) in GATES.items() if n.pin(r, a) != "GND"})
+    need(receivers == RECEIVERS, "receivers", f"wrong enables: {sorted(set(receivers.items()) ^ set(RECEIVERS.items()), key=str)}")
+    for oe in sorted(set(RECEIVERS.values())):
+        need(n.resistors(oe) == [("+3V3", "10k")] and "U1" in {r for r, p in n.nets[oe]}, "receivers", f"{oe} has no pull-up or controller pin")
     iso = [r for r in n.refs("TMUX1511") if r != tm]
     need(len(iso) == 1 and [n.pin(iso[0], p) for p in (1, 2, 3, 14)] == ["+3V3", "VT_DIV", "VT_SENSE", "+3V3"], "backfeed", "VT_SENSE is not cut off without 3.3 V")
     need({r for r, p in n.nets["VT_SENSE"] if r[0] != "C"} == {"U1", iso[0]}, "backfeed", "something else drives VT_SENSE")
@@ -172,7 +186,7 @@ def main_board(n):
     for c in csv.DictReader(open(f"{HERE}/daughterboard/contacts.csv")):
         got = n.pin("J2", c["contact"]) or ""
         want = names.get(c["signal"], c["signal"])
-        if want in ("KEY", "UO3", "UO4", "UO5", "UO6", "UO7"):
+        if want == "KEY":
             need(got.startswith("unconnected") or got == "", "contacts", f"contact {c['contact']} should be open")
         else:
             need(got == want, "contacts", f"contact {c['contact']} is {got}, not {want}")

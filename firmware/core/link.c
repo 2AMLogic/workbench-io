@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "io.h"
 #include "session.h"
 
 #define LINE_MAX_CHARS 1100   // "run uart " and 256 words of 4 digits fit
@@ -64,9 +65,23 @@ static void run(const char *args) {
     send_error(RESULT_NAME[r]);
 }
 
+static void send_result(void) {
+    char out[80];
+    int count = io_capture_count();
+    snprintf(out, sizeof out, "ok count=%d full=%d bytes=", count, count == CAPTURE_MAX);
+    link_send(out);
+    for (int i = 0; i < count;) {
+        int n = 0;
+        for (; i < count && n < 64; i++) n += snprintf(out + n, sizeof out - (size_t)n, "%02x", io_capture_byte(i));
+        link_send(out);
+    }
+    link_send("\n");
+}
+
 static void command(void) {
     if (strcmp(line, "info") == 0) link_send("ok device=workbench-io protocol=1 buses=spi,jtag,swd,i2c,uart max_words=256\n");
     else if (strcmp(line, "status") == 0) send_status();
+    else if (strcmp(line, "result") == 0) send_result();
     else if (strcmp(line, "stop") == 0) {
         session_stop();
         why = SESSION_STOPPED;

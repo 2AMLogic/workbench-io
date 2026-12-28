@@ -3,11 +3,58 @@
 
 #include "hardware/adc.h"
 #include "hardware/clocks.h"
+#include "hardware/dma.h"
 #include "hardware/gpio.h"
+#include "hardware/pio.h"
 #include "pico/stdlib.h"
 
 #include "../core/io.h"
 #include "../core/pins.h"
+
+#define STROBE (PIN_UIO7_MON - PIN_UO0_MON)   // counted from the first input pin, UO0_MON
+
+static uint8_t captured[CAPTURE_MAX];
+static int capture_dma;
+static uint capture_program;
+
+// A PIO state machine reads the byte one system clock after it sees the strobe, and DMA stores it. The strobe lasts one
+// emulator clock, at least 3 system clocks, and the byte must stay until it ends.
+static const uint16_t CAPTURE_CODE[] = {0x20A0 | STROBE, 0x4008, 0x2020 | STROBE};   // wait 1 pin; in pins, 8; wait 0 pin
+static const pio_program_t CAPTURE = {.instructions = CAPTURE_CODE, .length = 3, .origin = -1};
+
+static void capture_setup(void) {
+    pio_sm_claim(pio0, 0);
+    capture_program = (uint)pio_add_program(pio0, &CAPTURE);
+    capture_dma = dma_claim_unused_channel(true);
+}
+
+void io_capture_stop(void) {
+    pio_sm_set_enabled(pio0, 0, false);
+    while (!pio_sm_is_rx_fifo_empty(pio0, 0) && dma_channel_is_busy((uint)capture_dma)) tight_loop_contents();
+}
+
+void io_capture_start(void) {
+    pio_sm_set_enabled(pio0, 0, false);
+    dma_channel_abort((uint)capture_dma);
+    pio_sm_config c = pio_get_default_sm_config();
+    sm_config_set_wrap(&c, capture_program, capture_program + CAPTURE.length - 1);
+    sm_config_set_in_pins(&c, PIN_UO0_MON);
+    sm_config_set_in_shift(&c, false, true, 8);
+    pio_sm_init(pio0, 0, capture_program, &c);   // also empties the FIFO
+    dma_channel_config d = dma_channel_get_default_config((uint)capture_dma);
+    channel_config_set_transfer_data_size(&d, DMA_SIZE_8);
+    channel_config_set_read_increment(&d, false);
+    channel_config_set_write_increment(&d, true);
+    channel_config_set_dreq(&d, pio_get_dreq(pio0, 0, false));
+    dma_channel_configure((uint)capture_dma, &d, captured, &pio0->rxf[0], CAPTURE_MAX, true);
+    pio_sm_set_enabled(pio0, 0, true);
+}
+
+int io_capture_count(void) {
+    return CAPTURE_MAX - (int)(dma_channel_hw_addr((uint)capture_dma)->transfer_count & DMA_CH0_TRANS_COUNT_COUNT_BITS);
+}
+
+uint8_t io_capture_byte(int index) { return captured[index]; }
 
 void io_setup(void) {
     for (int p = 0; p < PIN_COUNT; p++) {
@@ -15,6 +62,7 @@ void io_setup(void) {
         gpio_init(p);            // an input, set low if it becomes an output
         gpio_disable_pulls(p);   // the board has its own resistors. The internal pull-downs are faulty (RP2350-E9)
     }
+    capture_setup();
     adc_init();
     adc_gpio_init(PIN_VT_SENSE);
     adc_select_input(PIN_VT_SENSE - ADC_BASE_PIN);

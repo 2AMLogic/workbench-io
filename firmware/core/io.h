@@ -13,4 +13,11 @@ void io_wait_us(uint32_t us);
 void io_clock_start(int divider);     // C_CLK = 150 MHz / divider, starting from low without a short pulse
 void io_clock_stop(void);             // C_CLK back to an ordinary output, low
 
+// Stores UO0-UO7 at each rising edge of the strobe on UIO7. What was stored stays readable after stopping.
+#define CAPTURE_MAX 4096
+void io_capture_start(void);          // forgets the old bytes
+void io_capture_stop(void);
+int io_capture_count(void);           // stays at CAPTURE_MAX once full
+uint8_t io_capture_byte(int index);
+
 #endif

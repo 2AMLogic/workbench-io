@@ -3,9 +3,10 @@
 
   workbench_io.py [--port PORT] info
   workbench_io.py [--port PORT] status
-  workbench_io.py [--port PORT] run BUS PROGRAM.hex [--seconds S]   load and run, then stop. Default 0.1 s
+  workbench_io.py [--port PORT] run BUS PROGRAM.hex [--seconds S]   load and run, print the result, stop. Default 0.1 s
   workbench_io.py [--port PORT] stop
 
+The result is printed as result=, in hex. The emulator's host_txn.py builds programs that send one, and decodes it.
 PROGRAM.hex has one 16-bit word in hex on each line, as the emulator's assembler writes it. Outputs turn off when the
 port closes, so a program cannot be left running after this tool exits.
 """
@@ -70,6 +71,16 @@ class Board:
         """Load a program and start it. It runs until stop(), a fault, or the port closes."""
         return self.ask(f"run {bus} " + "".join(f"{w:04x}" for w in words))
 
+    def result(self):
+        """The bytes the last program has sent so far. They stay readable after it stops."""
+        r = self.ask("result", timeout=5.0)
+        data = bytes.fromhex(r["bytes"])
+        if len(data) != int(r["count"]):
+            raise BoardError("the result was cut short")
+        if r["full"] == "1":
+            raise BoardError(f"the program sent more than the board can store, {len(data)} bytes")
+        return data
+
 
 def read_program(path):
     with open(path) as f:
@@ -110,7 +121,9 @@ def main():
             show(after)
             if after["state"] != "running":
                 raise BoardError(f"stopped early: {after['reason']}")
+            data = board.result()
             show(board.stop())
+            print("result=" + data.hex(" "))
     except (BoardError, OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

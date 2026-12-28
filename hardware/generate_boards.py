@@ -24,7 +24,7 @@ PLANES = {"GND": 2, "+3V3": 3, "VT": 3}             # main board: net -> layer o
 VT_STRIP = (72.0, 16.0, 84.0, 78.0)                 # x0, y0, x1, y1 of the VT zone on layer 3
 POWER_NETS = ["+5V", "VBUS", "VT", "T_VT", "DVDD", "VREG_LX", "VREG_AVDD"]
 WIDTH = {"VBUS": 0.5}                               # the other supply tracks use the Power class, 0.3 mm
-FAST = [f"UO{n}" for n in range(3)] + [f"UI{n}" for n in range(8)] + ["CLK"] + [f"UIO{n}" for n in range(8)] + [f"T_UIO{n}" for n in range(8)] \
+FAST = [f"UO{n}" for n in range(8)] + [f"UI{n}" for n in range(8)] + ["CLK"] + [f"UIO{n}" for n in range(8)] + [f"T_UIO{n}" for n in range(8)] \
        + ["T_UO0", "T_UO1", "T_UO2", "T_UI1", "T_UI2", "T_UI4"]
 CONTROLLER_LINES = {"CLK", *(f"UI{i}" for i in range(8))}
 PTH = 0.28                      # JLCPCB: plated hole to track, 0.28 mm minimum (0.35 advised)
@@ -52,9 +52,9 @@ PARTS = {                                           # per lane: gate (NAND), its
     "UIO2": dict(gate="U13", sel="R62", oe="R61", tx="R63", rx="R97", pd="R98", oerx="R99"),
     "UIO3": dict(gate="U14", sel="R65", oe="R64", tx="R66", rx="R100", pd="R101", oerx="R102"),
     "UIO4": dict(gate="U16", sel="R68", oe="R67", tx="R69", rx="R103", pd="R104", oerx="R105", pull="R35"),
-    "UIO5": dict(gate="U17", sel="R71", oe="R70", tx="R72", rx="R106", pd="R107", oerx="R108", pull="R36"),
-    "UIO6": dict(gate="U18", sel="R74", oe="R73", tx="R75", rx="R109", pd="R110", oerx="R111", pull="R37"),
-    "UIO7": dict(gate="U19", sel="R77", oe="R76", tx="R78", rx="R112", pd="R113", oerx="R114", pull="R38"),
+    "UIO5": dict(gate="U17", oe="R70", tx="R72", rx="R106", pd="R107", pull="R36"),
+    "UIO6": dict(gate="U18", oe="R73", tx="R75", rx="R109", pd="R110", pull="R37"),
+    "UIO7": dict(gate="U19", oe="R76", tx="R78", rx="R112", pd="R113", pull="R38"),
     "UI1": dict(rx="R115", pd="R116", oerx="R117"), "UI2": dict(rx="R118", pd="R119"), "UI4": dict(rx="R120", pd="R121")}
 
 
@@ -109,6 +109,8 @@ def main_board(nl):
         p.two(ref, 33.3, y, "R")
     for ref, y in (("R28", 56.51), ("R29", 53.97), ("R30", 51.43)):
         p.two(ref, 37.6, y, "L")
+    for k in range(8):                                    # results from the emulator, UO1 to UO7 and UIO7
+        p.two(f"R{134 + k}", 36.8, 33.2 + 1.6 * k, "L")
     p.two("R32", 36.8, 30.4, "L"); p.two("R31", 37.6, 62.0, "L")
     p.two("C29", 34.5, 64.13, "L"); p.two("C30", 34.5, 66.6, "L")
 
@@ -451,7 +453,7 @@ def fast_line_table(board, disconnected):
         elif net not in FAST or net.startswith("T_"):
             continue
         elif net.startswith("UO"):
-            span = "slot J2 to buffer U20"
+            span = "slot J2 to controller resistor" + (" and buffer U20" if net in ("UO0", "UO1", "UO2") else "")
         else:
             span = "slot J2 to buffers U10, U15 and U26, U27"
         rows.append(f"| `{net}` | {span} | {cells(net)} |")
