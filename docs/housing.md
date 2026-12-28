@@ -29,7 +29,7 @@ The lid STL includes the lettering. An STL exported from `lid.step` will lose la
 | `BOOT` and `RESET` | Buttons, pressed with a thin tool so they are not pressed by accident |
 
 - The two jumpers `JP1` and `JP2` are inside on purpose. They belong to the Icepi Zero stand-in, and the lid has to come off to change them.
-- The test headers `J7` to `J22` are under the lid. Take it off to use them.
+- The test headers `J7` to `J21` and the programming header `J22` are under the lid. Take it off to use them.
 - With the stand-in, leave the cover off. The adapter comes up through the opening and the Icepi Zero sits above the lid.
 
 The `J1` receptacle mating axis is 1.73 above the PCB seating plane. The 13.4 × 7.4 cutout is centred at 1.63 above the
@@ -62,7 +62,7 @@ there and not in the PCB file.
 | `U31` DAC80502DRX | 2.60 × 2.60 × 0.80, maximum package dimensions | [TI DRX0010A drawing, 4223856/B, January 2020, p. 1](https://www.ti.com/lit/ml/mpss105a/mpss105a.pdf#page=1) |
 
 Results below use KiCad and its 3D model library version 10.0.9 with CadQuery 2.6.1. The STEP export includes all
-348 footprints that have model entries.
+359 footprints that have model entries.
 
 | Check | Result |
 |---|---|

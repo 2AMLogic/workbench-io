@@ -19,7 +19,7 @@ code = {name: int(num) for name, num in re.findall(r"PIN_(\w+) = (\d+)", read("c
 bad = compare("controller", code, {net: gpio for gpio, net in CTRL.items() if net})
 code = {net: f"P{port}{pin}" for net, port, pin in re.findall(r"X\((\w+), (\w), (\d+)\)", read("lights/pins.h"))}
 bad |= compare("light microcontroller", code, {net: STM32[int(p) - 1] for p, net in LIGHT_PINS.items() if net not in ("+3V3", "GND")})
-lines = [int(pin) for pin in re.findall(r"X\(\w+(?:_SENSE|_MON), \w, (\d+)\)", read("lights/pins.h"))]
+lines = [int(pin) for pin in re.findall(r"X\(\w+(?:_SENSE|_MON|_RX), \w, (\d+)\)", read("lights/pins.h"))]
 if sorted(lines) != list(range(16)):
     print("two watched lines share an EXTI number")
     bad = True

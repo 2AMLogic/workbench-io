@@ -30,7 +30,7 @@ $(B)/test_lights: $(LIGHTS) test/test_lights.c
 
 ARM = arm-none-eabi-
 lights: $(B)/lights.elf
-$(B)/lights.elf: $(LIGHTS) lights/main.c lights/stm32c031.h lights/lights.ld
+$(B)/lights.elf: $(LIGHTS) lights/main.c lights/pins.h lights/stm32c031.h lights/lights.ld
 	mkdir -p $(B)
 	$(ARM)gcc -mcpu=cortex-m0plus -mthumb -std=c11 -Os -Wall -Wextra -Werror -ffreestanding -fno-tree-loop-distribute-patterns -nostdlib -ffunction-sections -Wl,--gc-sections \
 	  -T lights/lights.ld -o $@ lights/main.c lights/panel.c lights/practice.c -lgcc

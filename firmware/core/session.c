@@ -40,7 +40,7 @@ typedef struct {
 static const bus_setup_t SETUP[BUS_COUNT] = {
     [BUS_SPI] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 6, 6},
     [BUS_JTAG] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 3, 3},
-    [BUS_SWD] = {BIT(PIN_SEL_UIO2) | BIT(PIN_SEL_TW), 0, true, 7, 9},
+    [BUS_SWD] = {BIT(PIN_SEL_UIO2) | BIT(PIN_SEL_TW), 0, true, 9, 10},
     [BUS_I2C] = {BIT(PIN_SEL_TW), 0, false, 3, 3},
     [BUS_UART] = {BIT(PIN_SEL_UO0), BIT(PIN_RXOE_UI), false, 3, 3},
 };

@@ -62,7 +62,7 @@ class HostTest(unittest.TestCase):
             self.assertTrue(self.all_off())
 
     def test_swd_clock_follows_the_target(self):
-        for volts, khz in ((1.8, "21428"), (3.3, "21428"), (5.0, "16666")):
+        for volts, khz in ((1.8, "16666"), (3.3, "16666"), (5.0, "15000")):
             self.control(f"vt {volts}")
             s = self.board.run("swd", [0xF000])
             self.assertEqual(s["clock_khz"], khz)
@@ -375,7 +375,11 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.board.result(), b"\x5a")
         self.board.stop()
         self.assertEqual(self.lamps(), (0x01, 0x20, 0))
+        self.control("vt 3.3")
+        self.board.run("i2c", [0xF000])
         self.refused("run spi f000 practice", "bad_practice")
+        self.assertEqual((self.board.status()["state"], self.board.status()["bus"]), ("running", "i2c"))   # a refusal changes nothing
+        self.board.stop()
         self.refused("run i2c f000 practice trigger", "bad_program")
         self.control("vt 3.3")
         self.assertNotIn("target", self.board.run("i2c", [0xF000]))

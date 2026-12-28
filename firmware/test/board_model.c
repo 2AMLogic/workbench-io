@@ -77,7 +77,7 @@ static bool receiver_on(int first, int last) {
 
 lights_t board_lights(void) { return light_state; }
 int board_light_frames(void) { return light_frames; }
-bool board_practice(void) { return light_practice && !out_en; }   // the switch: SEL_PRAC high and OUT_EN low
+bool board_practice(void) { return light_practice && !out_en; }   // the switch: PRAC_OFF low and OUT_EN low
 
 static void light_take(uint8_t byte) {
     lights_t l;
@@ -188,7 +188,7 @@ static void update(void) {
     }
     for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++)
         need(!output[p] || (p == PIN_UO3_MON && !net(PIN_RST_N)), "driving against an emulator output");   // the light line, in reset only
-    if (board_practice()) need(!net(PIN_SEL_TW) && !receiver_on(PIN_RXOE_UIO3, PIN_RXOE_UIO2), "practice target joined with a receiver on");
+    if (board_practice()) need(!receiver_on(PIN_RXOE_UIO3, PIN_RXOE_UIO2), "practice target joined with a receiver on");   // the two-way switch follows OUT_EN
     light_eval();
 
     bool sel_an = net(PIN_SEL_AN);
@@ -296,6 +296,7 @@ static void pass(double us) {
     update();
 }
 
+uint32_t io_time_us(void) { return (uint32_t)now; }
 void io_wait_us(uint32_t us) {
     double end = now + us, step = faults.vt_next_at_us;
     if (step > now && step < end) pass(step - now);

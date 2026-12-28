@@ -29,7 +29,9 @@ Edit the scripts to update the generated layout. After a change to the placement
 temporary directory and compares their KiCad files, DRC results and these layout notes. Use `--only=icepi-adapter` or
 `--only=main-board` to check one board. The generator assigns stable KiCad item IDs. The committed files were written with
 KiCad 10.0.9. Another version, even a patch release, can write the same board differently, so `--check` stops and names both
-versions instead of comparing. Use the same footprint libraries. The report check compares open connections by net because
+versions instead of comparing. **It passes on the machine that wrote the files. On another machine with KiCad 10.0.9 a reviewer saw
+it fail, because some zone fills came out with slightly different outlines.** We do not know why. If that happens, compare the rest: the
+placement, tracks and DRC counts are fixed by the script and the saved routing. Use the same footprint libraries. The report check compares open connections by net because
 KiCad may select different tracks or vias to illustrate the same open connection. The committed reports keep the original
 item details.
 
@@ -85,7 +87,9 @@ on the bottom layer.
 | Centre | Fifteen horizontal lanes, one per line: NAND gate, receiver, sender, then the 220 Ω and pull-down resistors |
 | Centre right | Two-way switch `U29` and its reference `U30`, `U40` |
 | Right | ESD arrays `U34` to `U38` beside the target connectors `J3`, `J4`; fuse `F2` from pin 1 |
-| Bottom left | Light array with its names, below the slot. Light microcontroller `U41` and its resistors to the right of it |
+| Bottom left | Light array with its names, below the slot |
+| Bottom centre | Light microcontroller `U41`, below the lanes. Its programming header `J22`, and the headers `+5V` and `+3V3`, above the lights |
+| Below the debug header | Practice switch `U43`, on the way of `UIO2` and `UIO3` from the slot |
 | Bottom, and top right | Test headers in rows, each with the signal name above and `G` below. The board is 10 mm taller than before for these and the lights |
 | Bottom right | DAC `U31`, buffer `U32`, analogue switches `U33` |
 
@@ -112,88 +116,98 @@ included, so they are longer than the path of one signal. The `C_` rows are the 
 <!-- fast:begin -->
 | Line | Between | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |
 |---|---|---|---:|---:|---:|
-| `CLK` | slot J2 to series resistor | Connected | 3 / 37 mm | 1 | 0.7 mm |
-| `C_CLK` | series resistor to controller U1 | Connected | 16 / 34 mm | 4 | 3.1 mm |
+| `CLK` | slot J2 to series resistor | Connected | 4 / 0 mm | 0 | — |
+| `C_CLK` | series resistor to controller U1 | Connected | 19 / 33 mm | 4 | 3.7 mm |
 | `UI0` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI0` | series resistor to controller U1 | Connected | 9 / 22 mm | 2 | 1.8 mm |
-| `UI1` | slot J2 to series resistor | Connected | 24 / 26 mm | 2 | 1.7 mm |
-| `C_UI1` | series resistor to controller U1 | Connected | 8 / 21 mm | 4 | 2.3 mm |
-| `UI2` | slot J2 to series resistor | Connected | 11 / 78 mm | 3 | 2.0 mm |
-| `C_UI2` | series resistor to controller U1 | Connected | 6 / 16 mm | 4 | 2.3 mm |
+| `C_UI0` | series resistor to controller U1 | Connected | 28 / 19 mm | 8 | 3.3 mm |
+| `UI1` | slot J2 to series resistor | Connected | 35 / 27 mm | 1 | 0.7 mm |
+| `C_UI1` | series resistor to controller U1 | Connected | 8 / 22 mm | 2 | 1.8 mm |
+| `UI2` | slot J2 to series resistor | Connected | 35 / 30 mm | 3 | 1.0 mm |
+| `C_UI2` | series resistor to controller U1 | Connected | 10 / 18 mm | 4 | 4.7 mm |
 | `UI3` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI3` | series resistor to controller U1 | Connected | 5 / 20 mm | 4 | 1.5 mm |
-| `UI4` | slot J2 to series resistor | Connected | 39 / 54 mm | 1 | 1.0 mm |
-| `C_UI4` | series resistor to controller U1 | Connected | 10 / 8 mm | 2 | 3.3 mm |
+| `C_UI3` | series resistor to controller U1 | Connected | 14 / 30 mm | 6 | 2.6 mm |
+| `UI4` | slot J2 to series resistor | Connected | 16 / 92 mm | 3 | 3.5 mm |
+| `C_UI4` | series resistor to controller U1 | Connected | 8 / 11 mm | 2 | 2.1 mm |
 | `UI5` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI5` | series resistor to controller U1 | Connected | 18 / 0 mm | 0 | — |
+| `C_UI5` | series resistor to controller U1 | Connected | 10 / 25 mm | 4 | 4.4 mm |
 | `UI6` | slot J2 to series resistor | Connected | 2 / 0 mm | 0 | — |
-| `C_UI6` | series resistor to controller U1 | Connected | 16 / 5 mm | 2 | 2.8 mm |
-| `UI7` | slot J2 to series resistor | Connected | 48 / 0 mm | 0 | — |
-| `C_UI7` | series resistor to controller U1 | Connected | 19 / 3 mm | 2 | 2.3 mm |
-| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 69 / 55 mm | 5 | 1.3 mm |
-| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 57 / 89 mm | 4 | 1.7 mm |
-| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 89 / 40 mm | 4 | 2.0 mm |
-| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 72 / 48 mm | 6 | 1.5 mm |
-| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 63 / 42 mm | 5 | 1.9 mm |
-| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 79 / 23 mm | 3 | 3.6 mm |
-| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 60 / 39 mm | 9 | 1.8 mm |
-| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 63 / 29 mm | 8 | 3.3 mm |
-| `UO0` | slot J2 to controller resistor and buffer U20 | Connected | 47 / 24 mm | 3 | 1.3 mm |
-| `UO1` | slot J2 to controller resistor and buffer U20 | Connected | 34 / 34 mm | 4 | 1.8 mm |
-| `UO2` | slot J2 to controller resistor and buffer U20 | Connected | 66 / 32 mm | 3 | 1.9 mm |
+| `C_UI6` | series resistor to controller U1 | Connected | 11 / 4 mm | 4 | 1.6 mm |
+| `UI7` | slot J2 to series resistor | Connected | 37 / 14 mm | 1 | 1.0 mm |
+| `C_UI7` | series resistor to controller U1 | Connected | 14 / 3 mm | 2 | 2.6 mm |
+| `UIO0` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 59 / 39 mm | 3 | 1.7 mm |
+| `UIO1` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 85 / 4 mm | 2 | 1.7 mm |
+| `UIO2` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 57 / 64 mm | 7 | 4.9 mm |
+| `UIO3` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 67 / 54 mm | 7 | 4.6 mm |
+| `UIO4` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 59 / 39 mm | 6 | 2.7 mm |
+| `UIO5` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 63 / 14 mm | 6 | 2.6 mm |
+| `UIO6` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 65 / 50 mm | 7 | 1.9 mm |
+| `UIO7` | slot J2 to buffers U10, U15 and U26, U27 | Connected | 77 / 18 mm | 3 | 1.2 mm |
+| `UO0` | slot J2 to controller resistor and buffer U20 | Connected | 44 / 24 mm | 4 | 1.6 mm |
+| `UO1` | slot J2 to controller resistor and buffer U20 | Connected | 15 / 73 mm | 4 | 2.0 mm |
+| `UO2` | slot J2 to controller resistor and buffer U20 | Connected | 43 / 93 mm | 2 | 1.7 mm |
 | `UO3` | slot J2 to controller resistor | Connected | 36 / 0 mm | 0 | — |
 | `UO4` | slot J2 to controller resistor | Connected | 36 / 0 mm | 0 | — |
 | `UO5` | slot J2 to controller resistor | Connected | 36 / 0 mm | 0 | — |
-| `UO6` | slot J2 to controller resistor | Connected | 34 / 12 mm | 2 | 0.8 mm |
-| `UO7` | slot J2 to controller resistor | Connected | 31 / 13 mm | 2 | 1.2 mm |
+| `UO6` | slot J2 to controller resistor | Connected | 24 / 20 mm | 1 | 1.0 mm |
+| `UO7` | slot J2 to controller resistor | Connected | 33 / 13 mm | 2 | 5.1 mm |
 
 The target-side (`T_`) nets run from the series resistor through the ESD protection to the target connector.
 
 | Line | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |
 |---|---|---:|---:|---:|
-| `T_AN1` | Connected | 10 / 42 mm | 1 | 5.8 mm |
-| `T_AN2` | Connected | 12 / 18 mm | 2 | 7.4 mm |
-| `T_UI1` | Connected | 53 / 14 mm | 3 | 1.1 mm |
-| `T_UI2` | Connected | 14 / 23 mm | 3 | 1.4 mm |
-| `T_UI4` | Connected | 27 / 14 mm | 2 | 2.0 mm |
-| `T_UIO0` | Connected | 12 / 57 mm | 2 | 1.8 mm |
-| `T_UIO1` | Connected | 27 / 39 mm | 2 | 3.3 mm |
-| `T_UIO2` | Connected | 21 / 43 mm | 2 | 2.7 mm |
-| `T_UIO3` | Connected | 29 / 45 mm | 3 | 4.3 mm |
-| `T_UIO4` | Connected | 23 / 21 mm | 3 | 1.4 mm |
-| `T_UIO5` | Connected | 19 / 25 mm | 2 | 0.7 mm |
-| `T_UIO6` | Connected | 46 / 0 mm | 0 | — |
+| `T_AN1` | Connected | 11 / 36 mm | 1 | 5.3 mm |
+| `T_AN2` | Connected | 13 / 19 mm | 2 | 7.4 mm |
+| `T_UI1` | Connected | 17 / 37 mm | 2 | 1.7 mm |
+| `T_UI2` | Connected | 18 / 26 mm | 3 | 1.0 mm |
+| `T_UI4` | Connected | 22 / 16 mm | 2 | 0.7 mm |
+| `T_UIO0` | Connected | 15 / 51 mm | 2 | 1.6 mm |
+| `T_UIO1` | Connected | 30 / 36 mm | 2 | 0.7 mm |
+| `T_UIO2` | Connected | 14 / 48 mm | 2 | 1.0 mm |
+| `T_UIO3` | Connected | 22 / 56 mm | 3 | 1.3 mm |
+| `T_UIO4` | Connected | 15 / 29 mm | 2 | 1.8 mm |
+| `T_UIO5` | Connected | 28 / 13 mm | 2 | 0.7 mm |
+| `T_UIO6` | Connected | 34 / 11 mm | 1 | 0.7 mm |
 | `T_UIO7` | Connected | 36 / 3 mm | 1 | 0.7 mm |
-| `T_UO0` | Connected | 21 / 20 mm | 2 | 1.2 mm |
+| `T_UO0` | Connected | 37 / 8 mm | 1 | 1.2 mm |
 | `T_UO1` | Connected | 22 / 23 mm | 2 | 0.7 mm |
-| `T_UO2` | Connected | 26 / 44 mm | 2 | 0.7 mm |
+| `T_UO2` | Connected | 12 / 57 mm | 4 | 1.7 mm |
 <!-- fast:end -->
 
-**Compared with the layout before the bring-up aids**, which was 10 mm shorter. Length is all copper of the net.
+**Compared with the layout before the bring-up aids**, which was 10 mm shorter, and with the first version of these aids. Length is
+all copper of the net, branches included.
 
-| Line | Length before / now | Layer changes before / now |
+| Line | Length: before / first version / now | Layer changes: before / first version / now |
 |---|---:|---:|
-| `C_CLK` | 40 / 50 mm | 2 / 4 |
-| `UIO0` | 91 / 124 mm | 1 / 5 |
-| `UIO1` | 85 / 146 mm | 6 / 4 |
-| `UIO2` | 126 / 129 mm | 1 / 4 |
-| `UIO3` | 137 / 120 mm | 4 / 6 |
-| `UIO4` | 78 / 105 mm | 3 / 5 |
-| `UIO5` | 83 / 102 mm | 2 / 3 |
-| `UIO6` | 92 / 99 mm | 3 / 9 |
-| `UIO7` | 91 / 92 mm | 4 / 8 |
-| `UO0` | 62 / 71 mm | 4 / 3 |
-| `UO1` | 73 / 68 mm | 3 / 4 |
-| `UO2` | 99 / 98 mm | 3 / 3 |
+| `CLK` | 2 / 40 / 4 mm | 0 / 1 / 0 |
+| `C_CLK` | 40 / 50 / 52 mm | 2 / 4 / 4 |
+| `UIO0` | 91 / 124 / 98 mm | 1 / 5 / 3 |
+| `UIO1` | 85 / 147 / 89 mm | 6 / 4 / 2 |
+| `UIO2` | 126 / 129 / 121 mm | 1 / 4 / 7 |
+| `UIO3` | 137 / 120 / 121 mm | 4 / 6 / 7 |
+| `UIO4` | 78 / 105 / 98 mm | 3 / 5 / 6 |
+| `UIO5` | 83 / 102 / 78 mm | 2 / 3 / 6 |
+| `UIO6` | 92 / 99 / 115 mm | 3 / 9 / 7 |
+| `UIO7` | 90 / 92 / 95 mm | 4 / 8 / 3 |
+| `UO0` | 62 / 72 / 69 mm | 4 / 3 / 4 |
+| `UO1` | 72 / 68 / 88 mm | 3 / 4 / 4 |
+| `UO2` | 99 / 98 / 136 mm | 3 / 3 / 2 |
 
-`UIO2` and `UIO3` have the least time to spare, so the router gives them priority. **The other `UIO` lines came out worse.** The
-new taps need at most 5 mm each; the rest is detour on a fuller board. The longest addition, 61 mm on `UIO1`, delays a signal
-by about 0.4 ns (estimated at 6.5 ps/mm). Ten more router runs tried other seeds, priorities, via costs and its optimizer. Two finished: one was no better, the other broke
-the hole clearance rule. Eight were stopped with connections still open. Worth another try before an order.
+The eight `UIO` lines add up to 782, 919 and 816 mm, with 24, 44 and 41 layer changes. What changed since the first version:
+
+- The light microcontroller moved out from between the slot and the lanes, where every `UIO` line passes, to below the lanes.
+- The headers `UIO0` and `UIO1` hang on the light's resistor, so each line has one tap instead of two. The tap of `CLK` sits beside
+  R15 and no longer hangs on a 37 mm branch.
+- The router routes `UIO0` to `UIO3` first.
+
+**`UIO0` to `UIO3`, `UIO5` and `UIO7` are now at most 7 mm longer than before the aids, or shorter.** `UIO4` and `UIO6` are 20 and
+23 mm longer, `UO2` 37 mm, `UO1` 16 mm and `C_CLK` 12 mm. At 5.9 ps/mm (calculated) the worst of these is 0.2 ns. Most lines still change layers more
+often than before: the board carries 111 more footprints. The table above shows how far the nearest ground via is.
+Six router runs with different seeds and priorities were tried on this placement. One finished; five were stopped with connections
+still open.
 
 <!-- adapter-returns:begin -->
 The adapter routes the same lines from the Icepi Zero socket to the edge contacts, with 1 kΩ in each
-`UI` line. The 2-layer board has ground pours on both sides. The through-hole ground contacts and the
+`UI` line and in `UO3`. The 2-layer board has ground pours on both sides. The through-hole ground contacts and the
 ground vias join the two pours.
 <!-- adapter-returns:end -->
 

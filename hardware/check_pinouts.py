@@ -55,9 +55,9 @@ PARTS.update({      # copied on 2026-12-28, by the person who drew the symbols
                        {"1": ("1A", I), "2": ("GND", P), "3": ("2A", I), "4": ("2Y", O), "5": ("VCC", P), "6": ("1Y", O)}),
     "SN74LVC3G17DCU": ("workbench_io:SN74LVC3G17", "Package_SO:VSSOP-8_2.3x2mm_P0.5mm",
                        {"1": ("1A", I), "2": ("3Y", O), "3": ("2A", I), "4": ("GND", P), "5": ("2Y", O), "6": ("3A", I), "7": ("1Y", O), "8": ("VCC", P)}),
-    "TS3USB30EDGS": ("workbench_io:TS3USB30E", "Package_SO:TSSOP-10_3x3mm_P0.5mm",
-                     {"1": ("S", I), "2": ("D1+", X), "3": ("D2+", X), "4": ("D+", X), "5": ("GND", P), "6": ("D-", X), "7": ("D2-", X), "8": ("D1-", X),
-                      "9": ("~{OE}", I), "10": ("VCC", P)}),
+    "SN74CB3Q3125PW": ("workbench_io:SN74CB3Q3125", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+                       {"1": ("1~{OE}", I), "2": ("1A", X), "3": ("1B", X), "4": ("2~{OE}", I), "5": ("2A", X), "6": ("2B", X), "7": ("GND", P),
+                        "8": ("3B", X), "9": ("3A", X), "10": ("3~{OE}", I), "11": ("4B", X), "12": ("4A", X), "13": ("4~{OE}", I), "14": ("VCC", P)}),
     "STM32C031C6T6": ("MCU_ST_STM32C0:STM32C031C6Tx", "Package_QFP:LQFP-48_7x7mm_P0.5mm",
                       {str(k + 1): (name, {"VREF+": I, "VDD": P, "VSS": P}.get(name, B)) for k, name in enumerate(STM32)}),
     "DMG2302UK": ("Transistor_FET:Q_NMOS_GSD", "Package_TO_SOT_SMD:SOT-23", {"1": ("G", I), "2": ("S", X), "3": ("D", X)}),
@@ -69,7 +69,6 @@ PACKAGES = {
     "Package_SO:TSSOP-14_4.4x5mm_P0.65mm": (list(range(1, 8)), list(range(8, 15)), 0.65),   # PW0014A
     "Package_SO:VSSOP-8_2.3x2mm_P0.5mm": ([1, 2, 3, 4], [5, 6, 7, 8], 0.5),   # DCU0008A
     "Package_TO_SOT_SMD:SOT-363_SC-70-6": ([1, 2, 3], [4, 5, 6], 0.65),       # DCK
-    "Package_SO:TSSOP-10_3x3mm_P0.5mm": ([1, 2, 3, 4, 5], [6, 7, 8, 9, 10], 0.5),   # DGS0010A
     "Package_TO_SOT_SMD:SOT-23": ([1, 2], [3], 1.9),                          # Diodes SOT23
 }
 # GCT USB4105 recommended PCB layout, seen from the component side: the pads along the row, those sharing a place together

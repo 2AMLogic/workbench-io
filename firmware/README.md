@@ -18,8 +18,8 @@ RP2350's registers has only been compiled.**
    off while loading.
 2. Stop the clock before the program's first instruction.
 3. Wait until the target's voltage has been in range for 50 ms, then measure it.
-4. Choose the clock. SWD runs the emulator at 150 / 7 MHz, or 150 / 9 MHz when the measured voltage is above 3.8 V. The
-   limits come from [pull request 12](https://github.com/2AMLogic/workbench-io/pull/12).
+4. Choose the clock. SWD runs the emulator at 150 / 9 MHz, or 150 / 10 MHz when the measured voltage is above 3.8 V. The
+   limits come from the [simulation](../docs/parts.md#two-way-path-simulation).
 5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock. With
    `trigger`, the trigger lines are among them.
 
@@ -63,7 +63,7 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 
 | Lights | Driven by | Needs firmware |
 |---|---|---|
-| `5V`, `3V3`, `TARGET OK`, `OUTPUTS ON`, `EMU RUN` | Hardware | No |
+| `5V`, `3V3`, `TARGET OK`, `OUTPUTS ON`, `EMU RUN` | Hardware. `TARGET OK` means the target's voltage is between about 1.67 and 5.36 V. It does not wait for the controller | No |
 | `STATUS` | The controller, `GPIO45` | The controller's |
 | `UIO0`-`UIO7`, `UO0`-`UO7` | The light microcontroller watches the lines. A light follows its line, and an edge shows as a 50 ms flicker, however short the pulse was | The light microcontroller's |
 | `I2C`, `SPI`, `SWD`, `JTAG`, `UART`, `BUSY`, `PASS`, `FAIL` | The light microcontroller shows the last valid light frame | The light microcontroller's, and a frame |
@@ -86,9 +86,11 @@ One way, on `UO3`: **115,200 baud, 8 data bits, no parity, 1 stop bit, least sig
 | 3 | CRC-8 of bytes 0 to 2: polynomial `07`, initial value 0, no reflection, no final XOR |
 
 - Example: `C5 04 02 17` is SWD with PASS.
-- **Bits 4 and 5 belong to the controller.** The emulator sends 0 in both. PRACTICE without CONTROLLER is ignored.
+- **Bits 4 and 5 belong to the controller, by convention only.** The emulator sends 0 in both. Both senders share one wire, so
+  the light microcontroller cannot tell who sent a frame. **A program that sets both bits is believed.** This is not a
+  protection. What it can do is under [Practice target](#practice-target). PRACTICE without CONTROLLER is ignored.
 - PASS and FAIL together are ignored. So are frames with a reserved bit set or a wrong check byte.
-- A gap of more than 2 ms, a break or a bad stop bit ends an unfinished frame.
+- A gap of more than 2 ms, a break or a bad stop bit ends an unfinished frame, at both receivers.
 - `UO3` also carries bit 3 of each result byte. The receiver looks for a valid frame in the last four bytes, so
   other traffic before a frame does no harm. In 4 million random bytes, 3 passed as frames. About 1 was expected from the
   check byte and the start byte. A wrong light lasts until the next frame, so send frames again now and then.
@@ -96,7 +98,9 @@ One way, on `UO3`: **115,200 baud, 8 data bits, no parity, 1 stop bit, least sig
 **The controller uses the same line** through its 470 Ω monitor resistor, `R136`, and only while `RST_N` is low. The
 emulator's `UO3` is a push-pull output that sits at 0 in reset, so at most 7.4 mA flows (calculated:
 3.465 V over 470 Ω less 1%), and less with the driver's own resistance. The light microcontroller listens on the
-controller's side of the resistor. The RP2350 gives at least 2.62 V at 8 mA (p1337), against the 2.31 V the
+controller's side of the resistor, through 1 kΩ of its own (`R190`), so a wrong pin setting in either one does no harm. **The
+Icepi Zero stand-in is different:** its own reset is not `RST_N`, so its `UO3` may drive while the controller sends. The 1 kΩ in the
+adapter keeps that below 2.4 mA (calculated: 3.465 V over 1,470 Ω less 1%), also into an unpowered Icepi Zero. The RP2350 gives at least 2.62 V at 8 mA (p1337), against the 2.31 V the
 microcontroller needs (0.7 × 3.3 V, DS13867 Rev 4 p65). This works with an empty slot and with an emulator that does not run yet.
 
 ### Practice target
@@ -110,20 +114,27 @@ arms the outputs.
 | I2C | Address `2A`. Registers `00`-`02` read `57 42 01`, `03` and `04` give the protocol and state bytes on show, `10`-`1F` are scratch. The register counts up after each byte. It may hold `SCL` low, so the program must wait for it |
 | SWD | The microcontroller's own debug port, a Cortex-M0+ |
 
-Only a frame from the controller can select it, and the next `run` or `stop` parks it again.
+A frame from the controller selects it, and the next `run` or `stop` parks it again.
+
+**An emulator program can forge that frame.** The switch still stays open while `OUT_EN` is high, so it cannot disturb a normal
+run. If `OUT_EN` then falls by itself, the practice target may join `UIO2` and `UIO3` until the controller sees the fault
+and sends its own frame. All outputs to the target are off by then. A receiver that is still on can drive against the practice
+target through 220 Ω, which is harmless.
 
 ### Programming the light microcontroller
 
-`make lights` builds `build/lights.hex`. Program it through `J22`, `LIGHTS SWD`: `CK`, `G`, `IO`, with the board powered from USB. It is an STM32C031C6T6
-(datasheet DS13867 Rev 4, manual RM0490 Rev 6). **Its image has only been compiled.** Until it is programmed the array is
+`make lights` builds `build/lights.hex`. Program it through `J22`, `LIGHTS SWD`: `CK`, `G`, `IO`, `RST`, with the board powered from USB. It is an STM32C031C6T6
+(datasheet DS13867 Rev 4, manual RM0490 Rev 6). **Its image has only been compiled.** Connect `RST` too and use
+connect-under-reset: a blank part starts ST's own loader, which drives `PA9`, and `PA9` meets `CK` through 440 Ω. The probe's
+100 Ω wins (0.61 V for a low, against a limit of 0.99 V, calculated), but reset avoids the contest. Until it is programmed the array is
 dark: its pins are inputs, and resistors hold the rows and the practice switch off. The five hardware lights work anyway.
 
 ### What the emulator still needs
 
 The emulator side is not written. The tests use a model that sends the frames. In the emulator repo:
 
-1. A UART transmitter on `UO3` with the settings above. One bit is 434 emulator clocks at 50 MHz, 186 at
-   150 / 7 MHz (SWD) and 145 at 150 / 9 MHz (SWD above 3.8 V).
+1. A UART transmitter on `UO3` with the settings above. One bit is 434 emulator clocks at 50 MHz, 145 at
+   150 / 9 MHz (SWD) and 130 at 150 / 10 MHz (SWD above 3.8 V).
 2. It runs on a spare engine that owns `UO3` only (`UO` mask `08`), while Engine 0 works on the target.
 3. Set `UO3` high as soon as it starts, since `UO` resets to 0, and wait 100 µs or more before the first frame.
 4. State bits 4 and 5 are always 0.

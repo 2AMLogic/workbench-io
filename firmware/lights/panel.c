@@ -7,14 +7,14 @@ void panel_byte(panel_t *p, uint8_t byte) {
     p->quiet_ms = 0;
     if (!light_parse(&p->parser, byte, &l)) return;
     p->shown = l;
-    // Only the controller decides about the practice target. A frame from the emulator leaves it as it is
+    // By convention only the controller sets these flags. Nothing here can tell who sent a frame
     if (l.state & LIGHT_CONTROLLER) p->practice = l.state & LIGHT_PRACTICE && (l.protocol == LIGHT_I2C || l.protocol == LIGHT_SWD) ? l.protocol : 0;
 }
 
 void panel_break(panel_t *p) { light_forget(&p->parser); }
 
 void panel_tick(panel_t *p, uint16_t level, uint16_t changed) {
-    if (p->quiet_ms <= FRAME_GAP_MS && ++p->quiet_ms > FRAME_GAP_MS) light_forget(&p->parser);
+    if (p->quiet_ms <= LIGHT_GAP_MS && ++p->quiet_ms > LIGHT_GAP_MS) light_forget(&p->parser);
     for (int i = 0; i < PANEL_LINES; i++) {
         uint16_t bit = (uint16_t)(1u << i);
         if (p->flicker[i]) p->flicker[i]--;

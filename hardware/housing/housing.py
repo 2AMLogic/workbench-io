@@ -117,6 +117,8 @@ def lid(at, labels=True):
     for name in ("SW1", "SW2"):
         part = part.cut(rod(at[name], 2.6, CEILING - 1, CEILING + TOP + 1))
     part = part.union(light_window(at, 1.2)).cut(light_window(at, 0))
+    x, y = at["J7"]                                             # a test header stands under the corner of that wall
+    part = part.cut(box(x - 1.9, y - 1.9, x + 1.9, y + 4.5, 0.5, 9.4))
     for name in ("J5", "J6"):                                   # three-pin headers, pin 1 at the top
         x, y = at[name]
         part = part.cut(box(x - 2.2, y - 2.2, x + 2.2, y + 7.3, CEILING - 1, CEILING + TOP + 1))

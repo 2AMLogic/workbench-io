@@ -9,8 +9,10 @@
 #define LIGHT_BAUD 115200
 #define LIGHT_START 0xC5
 #define LIGHT_FRAME_BYTES 4
+#define LIGHT_GAP_MS 2                // a pause this long ends a frame that has begun
 enum { LIGHT_I2C = 1, LIGHT_SPI = 2, LIGHT_SWD = 4, LIGHT_JTAG = 8, LIGHT_UART = 16, LIGHT_PROTOCOLS = 31 };
-// PRACTICE and CONTROLLER belong to the controller. A program in the emulator leaves both 0, and so cannot join the practice target
+// PRACTICE and CONTROLLER belong to the controller, by convention only: both senders share one wire, so a program that sets them is
+// believed by the light microcontroller. OUT_EN is what keeps the practice target off the lines in a normal run
 enum { LIGHT_BUSY = 1, LIGHT_PASS = 2, LIGHT_FAIL = 4, LIGHT_TEST = 8, LIGHT_PRACTICE = 16, LIGHT_CONTROLLER = 32 };
 
 typedef struct { uint8_t protocol, state; } lights_t;
@@ -36,7 +38,7 @@ static inline void light_build(lights_t l, uint8_t frame[LIGHT_FRAME_BYTES]) {
     frame[3] = light_crc(frame, 3);
 }
 
-// A gap of 2 ms, a break or a byte with a bad stop bit ends any frame that has begun
+// A gap of LIGHT_GAP_MS, a break or a byte with a bad stop bit ends any frame that has begun
 static inline void light_forget(light_parser_t *p) { *p = (light_parser_t){{0}}; }
 
 // Takes one byte. True when the last four bytes are a frame, so rubbish before a frame does no harm

@@ -16,7 +16,7 @@ typedef struct { uint8_t port, pin; } pin_t;
 static const pin_t watched[] = {WATCHED(PIN)}, column[] = {COLUMNS(PIN)}, row_gate[] = {ROWS(PIN)};
 NAME(PRAC_SCL, A, 9)
 NAME(PRAC_SDA, A, 10)
-NAME(SEL_PRAC, C, 6)
+NAME(PRAC_OFF, C, 6)
 
 enum { MODE_INPUT = 0, MODE_OUTPUT = 1, MODE_ALTERNATE = 2, MODE_ANALOG = 3 };   // reset leaves every pin analog, connected to nothing
 
@@ -38,13 +38,13 @@ static void alternate(pin_t p, uint32_t function) {
 static void put(pin_t p, bool high) { GPIO_BSRR(p.port) = high ? BIT(p.pin) : BIT(p.pin + 16); }
 static bool get(pin_t p) { return GPIO_IDR(p.port) >> p.pin & 1; }
 
-// The switch on the board joins the two lines only while SEL_PRAC is high and OUT_EN is low. For SWD the I2C pins let go,
+// The switch on the board joins the two lines only while PRAC_OFF and OUT_EN are both low. For SWD the I2C pins let go,
 // and the debug port, which is always there, answers by itself.
 static void set_practice(uint8_t protocol) {
     static uint8_t now;
     if (protocol == now) return;
     now = protocol;
-    put(SEL_PRAC, false);
+    put(PRAC_OFF, true);
     I2C1_CR1 = 0;
     mode(PRAC_SCL, MODE_ANALOG);
     mode(PRAC_SDA, MODE_ANALOG);
@@ -54,7 +54,7 @@ static void set_practice(uint8_t protocol) {
         alternate(PRAC_SDA, 6);
         I2C1_CR1 = BIT(0) | BIT(1) | BIT(2) | BIT(3) | BIT(5);                   // on, with TXIS, RXNE, ADDR and STOP interrupts
     }
-    if (protocol) put(SEL_PRAC, true);
+    if (protocol) put(PRAC_OFF, false);
 }
 
 static void i2c_interrupt(void) {
@@ -90,8 +90,8 @@ static void setup(void) {
 
     for (int c = 0; c < 8; c++) put(column[c], false), mode(column[c], MODE_OUTPUT);
     for (int r = 0; r < PANEL_ROWS; r++) put(row_gate[r], false), mode(row_gate[r], MODE_OUTPUT);
-    put(SEL_PRAC, false);
-    mode(SEL_PRAC, MODE_OUTPUT);
+    put(PRAC_OFF, true);
+    mode(PRAC_OFF, MODE_OUTPUT);
 
     for (int i = 0; i < PANEL_LINES; i++) {
         pin_t p = watched[i];
@@ -156,7 +156,7 @@ void reset(void) {
 
 static void stuck(void) {                                 // a fault: go dark and leave the lines
     for (int r = 0; r < PANEL_ROWS; r++) put(row_gate[r], false);
-    put(SEL_PRAC, false);
+    put(PRAC_OFF, true);
     for (;;) {}
 }
 

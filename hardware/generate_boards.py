@@ -180,7 +180,7 @@ def main_board(nl):
             p.two(parts["rx"], 86 if sig not in ("UI1", "UI2", "UI4") else 83.5, y + 0.9, "L")
             p.two(parts["pd"], 89 if sig not in ("UI1", "UI2", "UI4") else 85.5, y + 0.9, "T")
         if "oerx" in parts:
-            p.two(parts["oerx"], 61.3, y, "L")
+            p.two(parts["oerx"], 61.3 if sig != "UI1" else 61.6, y, "L")
         if "pull" in parts:
             p.two(parts["pull"], 59.0, y + 1.0, "L")
     p.ic("D4", 66.0, ylane["UIO1"] + 3.0, 0, hide=True)
@@ -190,7 +190,7 @@ def main_board(nl):
         p.two(ref, x, ylane[sig] + 1.45, "R")
     for ref, sig in (("C42", "PU2"), ("C43", "UIO3"), ("C44", "UIO2")):
         p.two(ref, 59.0, ylane[sig] + 1.0, "B")
-    p.two("C45", 70.0, ylane["UIO4"] + 2.9, "B"); p.two("C46", 70.0, ylane["UIO1"] + 1.9, "B"); p.two("C47", 68.5, ylane["UI4"] + 2.9, "B")
+    p.two("C45", 70.0, ylane["UIO4"] + 2.9, "B"); p.two("C46", 70.0, ylane["UIO1"] + 1.9, "B"); p.two("C47", 73.4, ylane["UI4"] - 2.8, "B")
 
     # --- two-way switch and its reference, between the lanes and the protection
     p.two("R123", 91.0, ylane["UIO2"] + 1.6, "R"); p.two("R124", 91.0, ylane["UIO3"] + 1.6, "R")
@@ -233,12 +233,13 @@ def main_board(nl):
     return b, rules
 
 
-LIGHT_X, LIGHT_PITCH, LIGHT_Y = 17.5, 5.2, (73.0, 77.0, 81.0)      # first light, spacing, and the three rows the microcontroller drives
+U41_ROT = 0
+LIGHT_X, LIGHT_PITCH, LIGHT_Y = 17.5, 4.9, (73.0, 77.0, 81.0)      # first light, spacing, and the three rows the microcontroller drives
 POWER_LIGHTS = [("D29", "R166", "5V"), ("D30", "R167", "3V3"), ("D31", "R168", "TARGET\nOK"), ("D2", "R14", "OUTPUTS\nON"), ("D32", "R169", "EMU\nRUN"),
                 ("D1", "R13", "STATUS")]
-POWER_Y, POWER_PITCH = 86.2, 7.28
+POWER_Y, POWER_PITCH = 86.2, 7.0
 HEADER_ROWS = [(["J10", "J13", "J14", "J12"], 85.3, 6.4, 3.0),       # headers, first x, spacing, y of pin 1
-               (["J7", "J8", "J9", "J11", "J20", "J15", "J16", "J17", "J18", "J19", "J21"], 64.9, 4.5, 82.0)]
+               (["J9", "J11", "J20", "J15", "J16", "J17", "J18", "J19", "J21"], 75.6, 4.3, 82.0), (["J7", "J8"], 55.2, 3.6, 67.0)]
 
 
 def bring_up(b, p, ylane):
@@ -256,45 +257,52 @@ def bring_up(b, p, ylane):
         lines = name.split("\n")
         for i, line in enumerate(lines):
             b.text(line, x, POWER_Y - 1.75 - 1.4 * (len(lines) - 1 - i))
-    for heading, x, y in (("LINES", 9.6, (LIGHT_Y[0] + LIGHT_Y[1]) / 2 - 0.8), ("PROTOCOL", 9.6, LIGHT_Y[2] - 0.8), ("RESULT", 59.0, LIGHT_Y[2]),
+    for heading, x, y in (("LINES", 9.6, (LIGHT_Y[0] + LIGHT_Y[1]) / 2 - 0.8), ("PROTOCOL", 9.6, LIGHT_Y[2] - 0.8), ("RESULT", 57.9, LIGHT_Y[2]),
                           ("POWER", 11.5, POWER_Y - 1.2)):
         b.text(heading, x, y, size=1.2, thickness=0.2)
-    # their microcontroller
-    p.ic("U41", 45.4, 56.8, 0); p.ref("U41", 45.4, 56.8)
-    p.two("C57", 39.4, 57.2, "B"); p.two("C58", 41.6, 50.4, "L"); p.two("C59", 39.4, 59.6, "T")
+    # their microcontroller, below the lanes and out of the way of the lines from the slot
+    p.ic("U41", 67.4, 77.6, U41_ROT); p.ref("U41", 67.4, 77.6)
+    p.two("C57", 61.3, 74.0, "B"); p.two("C58", 61.3, 76.6, "B"); p.two("C59", 61.3, 79.2, "B")
     for k in range(8):                                        # columns
-        p.two(f"R{157 + k}", 49.2 + 2.1 * (k % 4), 64.6 + 1.1 * (k // 4), "L")
-    p.two("R165", 51.0, 67.6, "L")
-    for q, r, x, y in (("Q1", "R154", 60.6, 73.0), ("Q2", "R155", 60.6, 77.0), ("Q3", "R156", 57.6, 67.9)):
+        p.two(f"R{157 + k}", 62.4 + 2.1 * (k % 4), 84.2 + 1.1 * (k // 4), "L")
+    p.two("R165", 62.4, 86.4, "L")
+    for q, r, x, y in (("Q1", "R154", 57.2, 74.2), ("Q2", "R155", 57.2, 77.8), ("Q3", "R156", 58.4, 84.4)):
         p.ic(q, x, y, 0, hide=True)
-        p.two(r, *((x + 2.6, y) if q != "Q3" else (53.4, 67.6)), "T" if q != "Q3" else "L")
-    p.ic("J22", 38.6, 65.8, 90, hide=True); b.text("LIGHTS SWD", 41.1, 68.1)
-    for k, pin in enumerate(("CK", "G", "IO")):
-        b.text(pin, 38.6 + 2.54 * k, 63.75)
-    p.two("R147", 41.0, 62.5, "R"); p.two("R148", 43.2, 62.5, "R")
+        p.two(r, x + 2.5, y, "T")
+    p.ic("J22", 43.0, 66.6, 90, hide=True); b.text("LIGHTS SWD", 46.8, 68.9)
+    for k, pin in enumerate(("CK", "G", "IO", "RST")):
+        b.text(pin, 43.0 + 2.54 * k, 64.55)
+    p.two("R147", 39.8, 66.0, "R"); p.two("R148", 39.8, 67.2, "R"); p.two("R185", 46.5, 62.8, "L")
     # taps on the lines
     for ref, sig in (("R142", "UIO0"), ("R143", "UIO1"), ("R144", "UIO4"), ("R145", "UIO5"), ("R146", "UIO6")):
         p.two(ref, 59.0, ylane[sig] + 2.2, "R")
-    for ref, sig in (("R178", "UIO0"), ("R179", "UIO1"), ("R182", "UIO7"), ("R183", "UO0")):
+    for ref, sig in (("R182", "UIO7"), ("R183", "UO0")):
         p.two(ref, 61.3, ylane[sig] + 1.6, "L")
-    p.two("R174", 33.3, 23.4, "L")
-    p.ic("U42", 61.4, (ylane["UIO2"] + ylane["UIO3"]) / 2, 180, hide=True); p.two("C60", 64.0, 51.4, "L"); p.two("R180", 64.0, 50.2, "L"); p.two("R181", 66.1, 50.2, "L")
-    # practice switch and its resistors
-    p.ic("U43", 65.4, 47.4, 0, hide=True); p.two("C61", 64.4, 44.6, "L")
+    p.two("R174", 33.3, 60.2, "L"); p.two("R190", 39.0, 34.8, "L")
+    p.ic("U42", 61.4, (ylane["UIO2"] + ylane["UIO3"]) / 2, 180, hide=True); p.two("C60", 64.6, 51.7, "L")
+    # practice switch. Its 1k sits where OUT_EN passes, beside the gates
+    p.ic("U43", 46.2, 54.0, 0, hide=True); p.two("C61", 45.2, 57.6, "L"); p.two("R149", 47.3, 57.6, "L")
+    p.two("R189", 51.6, 52.5, "R")
     for k, ref in enumerate(("R150", "R151", "R152", "R153")):
-        p.two(ref, 42.2 + 2.1 * k, 48.4, "R")
-    p.two("R149", 66.6, 44.6, "L")
-    # hardware lights, beside the lock-out
+        p.two(ref, 75.6 + 2.1 * (k // 2), 71.2 + 1.1 * (k % 2), "R")
+    # hardware lights, beside the lock-out. The 1k taps sit at the safety nets
     p.ic("U44", 84.6, 10.8, 0, hide=True); p.two("C62", 84.6, 13.0, "L")
+    p.two("R186", 63.4, 3.1, "L"); p.two("R187", 69.0, 9.5, "L"); p.two("R188", 71.1, 9.5, "L")
+    # the comparator behind TARGET OK, on the VT plane
+    p.ic("U45", 77.0, 76.2, 0, hide=True); p.two("C63", 73.8, 76.2, "B")
+    for k, ref in enumerate(("R191", "R192", "R193")):
+        p.two(ref, 80.4, 75.1 + 1.1 * k, "L")
     # test headers
     for refs, x0, pitch, y in HEADER_ROWS:
         for k, ref in enumerate(refs):
             x = x0 + pitch * k
             p.ic(ref, x, y, 0, hide=True)
-            b.text(HEADERS[ref][0], x, y - 2.1); b.text("G", x, y + 4.7)
+            b.text(HEADERS[ref][0], x - (0.5 if ref == "J7" else 0), y - 2.1); b.text("G", x, y + 4.7)
     for ref, x in (("R173", 88.5), ("R176", 91.7), ("R177", 98.1), ("R175", 102.9)):
         p.two(ref, x, 9.4, "L")
-    p.two("R170", 64.9, 78.6, "L"); p.two("R171", 69.4, 78.6, "L"); p.two("R172", 37.4, 14.9, "L"); p.two("R184", 98.5, 75.4, "R")
+    p.two("R170", 48.7, 62.8, "L"); p.two("R171", 62.4, 69.6, "B"); p.two("R172", 37.4, 14.9, "L"); p.two("R184", 98.5, 75.4, "R")
+    for k, ref in enumerate(("R178", "R179", "R180", "R181")):    # behind the line resistors and the buffer, so their place does not matter
+        p.two(ref, 85.0 + 4.2 * k, 78.6, "L")
 
 
 def power_path(b):
@@ -330,7 +338,7 @@ def adapter(nl):
     p.ic("J1", 11.73, 51.13, 180)                              # pin 1 at the bottom right: the UI pins face the resistors
     for k, ref in enumerate(("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8")):
         p.two(ref, 6.0, 20.65 + 2.54 * k, "L")
-    p.ic("J3", 6.0, 47.0, 0); p.two("R9", 6.0, 42.3, "R"); p.two("R10", 6.0, 43.7, "R")
+    p.ic("J3", 6.0, 47.0, 0); p.two("R9", 6.0, 42.3, "R"); p.two("R10", 6.0, 43.7, "R"); p.two("R11", 17.3, 24.5, "L")
     p.ref("J1", 19.8, 8.0); p.ref("J3", 9.5, 49.5); p.ref("J2", 19.8, 4.5)
     missing = [ref for ref in nl.comps if ref not in b.parts]
     if missing:
@@ -548,7 +556,7 @@ def update_doc(doc, name, pcb, report):
         section = "fast"
     else:
         rows = ["The adapter routes the same lines from the Icepi Zero socket to the edge contacts, with 1 kΩ in each",
-                "`UI` line. The 2-layer board has ground pours on both sides. The through-hole ground contacts and the",
+                "`UI` line and in `UO3`. The 2-layer board has ground pours on both sides. The through-hole ground contacts and the",
                 "ground vias join the two pours."]
         thermal = any(v["type"] == "starved_thermal" and "GND" in nets_in(v) for v in report["violations"])
         if "GND" in disconnected or thermal:

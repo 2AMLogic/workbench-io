@@ -13,7 +13,7 @@ from pathlib import Path
 from generate_boards import BOARDS, POWER_NETS, ROOT, SIZE, VT_STRIP, WIDTH, place_board
 
 CRITICAL = ("XIN", "XOUT", "XTAL2", "RP_DP", "RP_DM", "USB_DP", "USB_DM")
-FAST = ("UIO2", "UIO3")                       # SWD and I2C, the lines with the least time to spare
+FAST = ("UIO0", "UIO1", "UIO2", "UIO3")       # SWD and I2C have the least time to spare. UIO0 and UIO1 make the longest detours if they come later
 PIN_CLEARANCE = 290             # um: plated hole pad to track or via, the 0.28 mm custom rule plus 0.01 mm
 
 

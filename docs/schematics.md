@@ -31,11 +31,12 @@ limits are in [parts.md](parts.md#lights-practice-target-and-test-headers), and 
 
 | Block | Circuit |
 |---|---|
-| Hardware lights | `5V` D29 and `3V3` D30 on their rails. `TARGET OK` D31, `OUTPUTS ON` D2 and `EMU RUN` D32 on buffer U44, which reads `OUT_OK`, `OUT_EN` and `RST_N`. No light current flows in those three nets |
+| Hardware lights | `5V` D29 and `3V3` D30 on their rails. `OUTPUTS ON` D2 and `EMU RUN` D32 on buffer U44, which reads `OUT_EN` and `RST_N`. `TARGET OK` D31 has a voltage window of its own: comparator U45 with R191 to R193 on `VT`. It shorts the light out when `VT` is below about 1.67 V or above 5.36 V. It touches no safety net, so it cannot disturb the lock-out, and it may differ from it by a few percent. No light current flows in `OUT_OK`, `OUT_EN` or `RST_N` |
+| Taps on safety nets | 1 kΩ each at the net: R186 on `OUT_OK`, R187 and R189 on `OUT_EN`, R188 on `RST_N`. U43 and U44 have pins at 0.5 and 0.65 mm pitch. A solder bridge there cannot pull a safety net to another level, because each driver holds its net against 1 kΩ |
 | Light array | D5 to D28, 8 columns by 3 rows, scanned by microcontroller U41 through R157 to R165 and Q1 to Q3. Pull-downs keep the rows off until its firmware runs |
-| Light link | U41 pin 14 on `UO3_MON`, the controller's side of R136. The emulator sends through R136. The controller can send only while `RST_N` is low |
-| Practice target | U43 joins U41 to `UIO2` and `UIO3` only while `OUT_EN` is low and U41 drives `SEL_PRAC` high |
-| Test headers | J7 to J21, each behind its own resistor. J22 programs U41 |
+| Light link | U41 pin 14 on `UO3_MON`, the controller's side of R136, through R190 (1 kΩ). The emulator sends through R136. The controller can send only while `RST_N` is low. The Icepi Zero stand-in does not follow `RST_N`, so its adapter has 1 kΩ of its own in the line |
+| Practice target | U43 has two switches in series on each line. The first follows `OUT_EN` and the second `PRAC_OFF`, which R149 pulls high. They join U41 to `UIO2` and `UIO3` only while `OUT_EN` is low and U41 drives `PRAC_OFF` low |
+| Test headers | J7 to J21, each behind its own resistor. J22 programs U41, with its reset behind 1 kΩ (R185) |
 
 ## Power-up order
 
@@ -56,10 +57,11 @@ The target and the Icepi Zero can be powered while this board is off.
 
 | Path into this board | What limits it |
 |---|---|
-| Icepi Zero's `UIO2` and `UIO3` to the 3.3 V rail, through the emulator-side pull-ups | Diodes D4. Reverse leakage is at most 2 µA each (BAT54A p2, at 25 °C). Without them the two 3 kΩ resistors could feed about 1 mA each |
+| Icepi Zero's `UIO2` and `UIO3` to the 3.3 V rail, through the emulator-side pull-ups | Diodes D4. Reverse leakage is at most 2 µA each (BAT54A p2, at 25 °C). Without them the two 2.2 kΩ resistors could feed about 1.4 mA each |
 | Icepi Zero's `UO0`-`UO7` and `UIO7` to controller pins `GPIO0`-`GPIO8` and U41, through 470 Ω each | Fault-tolerant pads, which accept 3.3 V unpowered (RP2350 p14). U41's pins are 5 V tolerant and accept up to 4 V above its supply (DS13867 p41) |
 | Icepi Zero's `UIO0`-`UIO6` to the lights | 1 kΩ each to the same kind of pin on U41, and U42 on `UIO2` and `UIO3`, which takes at most 0.6 µA unpowered (SN74AUP2G17 p5) |
-| Icepi Zero's `UIO2` and `UIO3` to the practice switch U43 | Accepts 5.25 V unpowered (p4) and leaks at most 2 µA (TS3USB30E p5) |
+| Icepi Zero's `UIO2` and `UIO3` to the practice switch U43 | Rated for -0.5 to 7 V whatever its supply (SN74CB3Q3125 p4), and leaks at most 1 µA unpowered (p5) |
+| Controller's `UO3_MON` to an unpowered Icepi Zero's `UO3` | 470 Ω here and 1 kΩ in the adapter, so at most 2.4 mA |
 | `VT` to controller pin `GPIO44`, the voltage measurement | U39, a TMUX1511 powered from 3.3 V. Unpowered, it blocks up to 3.6 V and leaks at most 2 µA (p1 and p6). The divider gives at most 2.75 V at 5.5 V |
 | `VT` to the reference amplifier's input, through 100 kΩ | About 55 µA into the 5 V rail at most. The 220 pF capacitor passes only edges |
 
@@ -93,6 +95,7 @@ These are not enforced in hardware:
 9. Turn the trigger lines on only for a program that asked for them, and stop when a poll finds its first result byte: `UO2` is
    bit 2 of the result, so the trigger output can change before that poll.
 10. Drive `UO3_MON` only while `RST_N` is low. The emulator's `UO3` is a push-pull output. R136 limits a conflict to 7.4 mA.
+    With the stand-in this rule does not prevent a conflict, so its adapter adds 1 kΩ: 2.4 mA.
 11. For the practice target, keep `ARM` low and leave the receivers and the two-way switch off.
 
 [`firmware/`](../firmware/README.md) follows them, and its simulated board checks 1 to 5, 7, 10 and 11 on every pin change, and 8
@@ -145,8 +148,8 @@ pin, a pad or a contact fails that check.
 No mistake was found, so no generator, board or fabrication file changed.
 
 **The parts of the bring-up aids were checked too, but by the person who drew their symbols.** Someone else should repeat it
-before an order: STM32C031C6T6 (DS13867 Rev 4, LQFP48), SN74AUP2G17DCK (SCES750A p1), SN74LVC3G17DCU (SCES470F p3),
-TS3USB30EDGS (SCDS255H p3, package p22 to p24) and DMG2302UK (DS38439 Rev. 2-2). `check_pinouts.py` holds their tables as well.
+before an order: STM32C031C6T6 (DS13867 Rev 4, LQFP48), SN74AUP2G17DCK (SCES750A p1), the second TLV6700DDC (U45, as U5 above), SN74LVC3G17DCU (SCES470F p3),
+SN74CB3Q3125PW (SCDS143E p3) and DMG2302UK (DS38439 Rev. 2-2). `check_pinouts.py` holds their tables as well.
 
 ## Checks, 2026-12-27
 
@@ -154,18 +157,19 @@ TS3USB30EDGS (SCDS255H p3, package p22 to p24) and DMG2302UK (DS38439 Rev. 2-2).
 |---|---|
 | `kicad-cli` 10.0.9 electrical rules, all severities, both boards | 0 violations, nothing waived |
 | `kct` 0.37.0 `erc`, both boards | 0 errors, 0 warnings |
-| `hardware/check_safety.py` | Passes. It checks that the lights, headers and practice target stay off the safety nets, and that 5.5 V on all test headers lifts `VT` to 0.93 V at most. It reads KiCad's netlist, checks the rules above and every daughterboard contact, then works out which outputs are on in 1024 combinations of supplies, controls and faults |
-| `python3 -m unittest discover -s hardware -p test_check_safety.py` | Passes: 12 tests. Each wires a bring-up part wrongly in a copy of the netlist, for example a header straight on `OUT_OK` or a practice switch that ignores `OUT_EN`, and `check_safety.py` must reject it |
+| `hardware/check_safety.py` | Passes. It compares every control net, line and target net with the exact list of pins and resistors in `hardware/exact_nets.txt`, checks each part's supply pins, finds connectors by footprint, and that 5.5 V on all test headers lifts `VT` to 0.93 V at most. It reads KiCad's netlist, checks the rules above and every daughterboard contact, then works out which outputs are on in 1024 combinations of supplies, controls and faults |
+| `python3 -m unittest discover -s hardware -p test_check_safety.py` | Passes: 23 tests, 93 wiring faults. Each is made in a copy of the netlist, for example a row transistor on `TW_EN`, a header on `ARM`, a resistor from U41 to `UV_IN`, a light the wrong way round or a buffer without ground, and `check_safety.py` must reject it |
 | Deliberate wiring faults | `check_safety.py` caught all eleven first tried, and six more aimed at the supply isolation and the analog current limit. Ten more were aimed at the result lines, the shared `UIO4`-`UIO7` controls and the receivers. Two got past, both on receiver enables, so a check for those was added and now catches them |
 | `hardware/sim/reference.py --check` | Within 50 mV of the lower supply from 1.61 to 5.42 V. With one signal switch, the target pin stays within 0.26 V of `VT` while `VT` falls from 5 V in 10 µs |
-| `hardware/sim/two_way_path.py --check` | All 252 cases within limits. Both SWDIO edges are checked at the receiving pin with a 150 MHz clock divided by 7 through 4 V and by 9 above 4 V |
+| `hardware/sim/two_way_path.py --check` | All 252 cases within limits. Both SWDIO edges are checked at the receiving pin with a 150 MHz clock divided by 9 through 4 V and by 10 above 4 V |
 | `python3 -m unittest discover -s hardware -p test_two_way_path.py` | Checks the clock dividers and rejects insufficient send setup, late replies and missing edges (requires ngspice) |
 | `hardware/generate_schematics.py --check` | Files are up to date |
-| `hardware/check_pinouts.py`, added 2026-12-28 | Passes: 14 ordering codes and 159 pins, 40 contacts on two symbols and two footprints, 356 checks. It reads the netlists, the symbol libraries and the footprint files, and compares them with the tables in the script, which were copied from the datasheets as recorded above. Thirteen deliberate faults were each caught: a pin moved to another package's numbering (twice), an open-drain output drawn as push-pull, a wrong footprint on two parts, a renamed contact in each symbol and in `contacts.csv`, a contact missing from a symbol, a daughterboard edge numbered from the bottom, a pad added at contact 40, and a slot contact moved one row or left out |
+| `hardware/check_pinouts.py`, added 2026-12-28 | Passes: 14 ordering codes and 163 pins, 40 contacts on two symbols and two footprints, 357 checks. It reads the netlists, the symbol libraries and the footprint files, and compares them with the tables in the script, which were copied from the datasheets as recorded above. Thirteen deliberate faults were each caught: a pin moved to another package's numbering (twice), an open-drain output drawn as push-pull, a wrong footprint on two parts, a renamed contact in each symbol and in `contacts.csv`, a contact missing from a symbol, a daughterboard edge numbered from the bottom, a pad added at contact 40, and a slot contact moved one row or left out |
 
 **Limits of these checks**
 
-- The rule checks and `check_safety.py` cover connections, not timing or layout.
+- The rule checks and `check_safety.py` cover connections, not timing or layout. `exact_nets.txt` was taken from the netlist and
+  then read through, so it guards against later changes more than against a mistake that was in the design on that day.
 - The reference simulation uses simple amplifier and switch models, not the maker's.
 - **A faster fall of `VT` is not covered.** In the same model, a fall in 1 µs puts the target pin up to 1.3 V above `VT`.
 - The symbols drawn in this repo, their footprints and the daughterboard contacts were checked against the datasheets on

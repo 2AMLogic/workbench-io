@@ -12,7 +12,7 @@ their revisions at the end; "p6" means page 6 of the PDF. Speeds are calculated.
 | Level shifters, sending and receiving | 7 × SN74LV4T125, four buffers each with its own enable | SN74LXC1T45, one per line. It has no enable pin, so the lock-out would need redesigning |
 | Lines that change direction mid-message (I2C, SWDIO) | PCA9306 | LSF0102 |
 | Output enable | SN74LVC1G38 on each sending buffer, SN74LVC07A for the shared lock-out | SN74LVC2G38, if TI confirms its output may exceed its supply |
-| Target voltage check | TLV6700 window comparator | Two comparators and a reference |
+| Target voltage check, and a second one for the light | TLV6700 window comparator | Two comparators and a reference |
 | Protection | Series resistors, and TPD4E05U06 arrays at the connector | Another array rated for 5.5 V working voltage |
 | DAC and buffer | DAC80502, TLV9062 buffer, TMUX1511 switch | MCP4822 (12 bits). On 5 V it needs 3.5 V to read a high (p6), so its control lines would need shifting up from 3.3 V |
 | Lights and practice target | STM32C031C6T6, a Cortex-M0+ in LQFP-48 | Another 48-pin Cortex-M0+ with 5 V tolerant pins. The pin table would change |
@@ -39,9 +39,9 @@ emulator pin ─┬─► sending buffer (powered by VT) ── 220 Ω ─┬─
 - **I2C and SWDIO go through the PCA9306,** a switch that passes both ways without a direction signal. An amplifier sets
   its reference to `VT` or 3.3 V, whichever is lower, so the higher side is not passed to the lower one (simulated for `VT`
   falls no faster than 10 µs). The enable pin
-  is biased from 5 V through 200 kΩ, which keeps the 0.6 V margin the part needs (p5). Pull-ups are 3 kΩ on the
+  is biased from 5 V through 200 kΩ, which keeps the 0.6 V margin the part needs (p5). Pull-ups are 2.2 kΩ on the
   emulator side, through a diode, and 2.7 kΩ on the target side. On the target side they are fed by two spare sending buffers, so they are locked out with everything else. For
-  SWD the controller switches in another 3.9 kΩ on the emulator side of `UIO3`.
+  SWD the controller switches in another 6.8 kΩ on the emulator side of `UIO3`.
 - **One path at a time on `UIO3`, and never a receiver together with the two-way path.** Only the controller's software
   prevents that. In SWD, `UIO2` (SWCLK) uses its sending buffer while `UIO3` uses the two-way path. That is safe, because
   both paths then carry the same signal.
@@ -125,17 +125,21 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
 | Bus | 1.8 V | 3.3 V | 5 V | Limited by |
 |---|---|---|---|---|
 | SPI, send only | 12.5 MHz | 12.5 MHz | 12.5 MHz | the emulator |
-| SPI, with replies | 9 MHz | 10 MHz | 10 MHz | round trip of 55, 49 and 47 ns in half a clock |
+| SPI, with replies | 7.5 MHz | 8 MHz | 8.5 MHz | round trip of 65, 59 and 57 ns in half a clock |
 | JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns |
-| SWD, switch / request / write | 2.38 MHz | 2.38 MHz | 1.85 MHz | 9 emulator cycles per SWCLK period |
-| SWD, line reset / idle (peak SWCLK) | 5.36 MHz | 5.36 MHz | 4.17 MHz | 4 emulator cycles per period. Use this rate to check the target's maximum SWCLK |
-| I2C, 400 kHz | yes | yes | yes | rise time up to 294 ns with 100 pF on the target, against a 300 ns limit |
+| SWD, switch / request / write | 1.85 MHz | 1.85 MHz | 1.67 MHz | 9 emulator cycles per SWCLK period |
+| SWD, line reset / idle (peak SWCLK) | 4.17 MHz | 4.17 MHz | 3.75 MHz | 4 emulator cycles per period. Use this rate to check the target's maximum SWCLK |
+| I2C, 400 kHz | yes | yes | yes | rise time up to 265 ns with 80 pF on the target and its cable, against a 300 ns limit |
 | UART, 1 Mbaud | yes | yes | yes | |
 
+- **SPI replies.** The round trip is SCLK's sending buffer (p7 at 30 pF), 220 Ω into 30 pF (8 ns to 70%), 20 ns for the target,
+  2 ns into the receiver, the receiving buffer, 10 ns for capture and 5.0 ns of flight over board, cable and adapter. The receiver
+  drives `UIO2`, which has 46 pF on it, more than the 30 pF its delay is given for. Continuing the step from 15 to 30 pF
+  (p7) gives 7.5 ns instead of 6.5 ns, an estimate. SPI runs at 6.25 MHz in this firmware, half a clock of 80 ns.
 - **The fastest shipped SPI program (12.5 MHz) is too fast for replies.** The controller supplies the emulator's clock,
   so a slower clock fixes it without changing a program: 25 MHz gives 6.25 MHz SPI.
-- **SWD clock selection.** For the simulated target voltages, use a 150 MHz controller clock divided by 7 through
-  4 V (21.43 MHz core) and by 9 above 4 V (16.67 MHz core). The controller firmware must select the divider before
+- **SWD clock selection.** For the simulated target voltages, use a 150 MHz controller clock divided by 9 through
+  4 V (16.67 MHz core) and by 10 above 4 V (15 MHz core). The controller firmware must select the divider before
   starting SWD and slow it further for the target's clock or setup-time limits. For example, a 2 MHz SWCLK maximum
   requires a core clock of at most 8 MHz even during reset.
 - **The first ACK bit sets the reply deadline.** The target can drive it on the turnaround rise. The probe issues
@@ -144,10 +148,13 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
   [Pinned SWD program](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/267ac84e199e9c166766bb65046255d6f75231f1/firmware/asm/swd_probe.asm#L195-L206)
 - **Reply timing estimate.** Reserve 21 ns for outbound SWCLK at all rails. This uses the largest listed
   SN74LV4T125 delay at 30 pF (13 ns at 1.8 V, p7) plus 8 ns for 220 Ω into 30 pF to reach 70%.
-  Applying the same allowance between and outside the listed rails is a design assumption. With 20 ns for the
-  target and 10 ns for capture, the simulated SWDIO return path gets two core cycles minus 51 ns. That leaves
-  42.33 ns at divide-by-7 and 69 ns at divide-by-9. The worst falling reply takes 35.69 ns at 1.8 V, leaving
-  6.64 ns at divide-by-7, and 36.77 ns at 1.71 V, leaving 5.56 ns. At 50 MHz the fixed allowances alone exceed the sample interval.
+  Applying the same allowance between and outside the listed rails is a design assumption. Add 20 ns for the
+  target, 10 ns for capture and 5.0 ns of flight: SWCLK out and SWDIO back, each over the board, 200 mm of cable and the
+  adapter. The simulated return path gets two core cycles minus 56.0 ns, which is 64.0 ns at divide-by-9 and 77.3 ns at
+  divide-by-10. The worst reply takes 50.1 ns through 4 V, leaving 13.9 ns, and 44.5 ns above it, leaving 32.8 ns.
+  At 50 MHz the fixed allowances alone exceed the sample interval.
+- **Slower than first planned.** An earlier version divided by 7 and 9. That left out the flight time and used
+  25 pF for the emulator's side, a figure without a source. With the itemised 46 pF the reply no longer fits in divide-by-7.
 - **Sending SWDIO** has two core cycles from the data change to the rising SWCLK output. The simulation reserves
   20 ns of those cycles for target setup and takes no credit for delay on SWCLK. Compare the time left after the
   slower data edge with the target's own setup requirement. The PSoC 4200 requires a quarter of the SWCLK period
@@ -160,23 +167,40 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
 
 [`hardware/sim/two_way_path.py`](../hardware/sim/two_way_path.py) runs 252 cases in ngspice: seven target voltages, sending
 and replying, push-pull and pull-down only, with the switch's threshold and gain varied. The model includes the pull-up diode, the target pull-up buffer's
-output resistance, the 100 kΩ pull-down on the receiving line and 7 pF for the [bring-up parts](#lights-practice-target-and-test-headers). Worst results with 270 Ω, over all target voltages
+output resistance, the 100 kΩ pull-down on the receiving line and the capacitance below. Worst results with 270 Ω, over all target voltages
 unless stated:
 
 | | Result | Limit |
 |---|---|---|
 | Highest voltage on the emulator side | 3.32 V | 3.465 V (ECP5 p57) |
 | Highest voltage on the target side | `VT` | `VT` + 0.3 V |
-| Low level reaching the emulator, SWD | 0.587 V | 0.8 V (ECP5 p57) |
-| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 32.27 / 31.04 ns | 73.33 ns each |
-| SWDIO send at 5 V, rise / fall | 77.05 / 26.03 ns | 100 ns each |
-| SWDIO send at 5.42 V, rise / fall | 96.07 / 25.96 ns | 100 ns each |
-| SWDIO reply at 1.71–4 V, worst rise / fall to 2.0 / 0.8 V | 36.54 / 36.77 ns | 42.33 ns each |
-| SWDIO reply at 5–5.42 V, worst rise / fall | 8.07 / 34.87 ns | 69 ns each |
-| I2C rise time | 294.3 ns | 300 ns |
+| Low level reaching the emulator, SWD | 0.585 V | 0.8 V (ECP5 p57) |
+| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 32.9 / 32.3 ns | 100 ns each |
+| SWDIO send at 5 V, rise / fall | 77.7 / 26.7 ns | 113.3 ns each |
+| SWDIO send at 5.42 V, rise / fall | 96.8 / 26.6 ns | 113.3 ns each |
+| SWDIO reply at 1.71–4 V, worst rise / fall to 2.0 / 0.8 V | 50.1 / 48.6 ns | 64.0 ns each |
+| SWDIO reply at 5–5.42 V, worst rise / fall | 9.8 / 44.5 ns | 77.3 ns each |
+| I2C rise time, 80 pF on the target side | 265 ns | 300 ns |
 
-The slowest send edges leave 61.06 ns of setup across the 1.71–4 V cases, 42.95 ns at 5 V and 23.93 ns at 5.42 V.
-At 5.42 V that leaves 3.93 ns beyond the 20 ns design allowance.
+The slowest send edge at 5.42 V leaves 16.6 ns beyond the 20 ns design allowance for target setup.
+
+**Capacitance on the emulator's side of one line, 46 pF:**
+
+| Part | Used | From |
+|---|---:|---|
+| Emulator pin | 8.0 pF | ECP5 I/O, maximum (p54). The chip's own pads have no published figure |
+| Emulator board | 5.0 pF | assumed, half of it the adapter's track |
+| Sending buffer U10, input | 1.6 pF | SN74LV4T125, typical (p6) |
+| Receiving buffer U26, output off | 4.8 pF | SN74LV4T125, typical (p6) |
+| PCA9306, this side | 6.2 pF | half of its 12.5 pF maximum when on (p6). The other half is on the target side |
+| Practice switch U43, off | 5.0 pF | SN74CB3Q3125, maximum (p5) |
+| Light buffer U42, input | 1.5 pF | SN74AUP2G17, typical (p5) |
+| Slot contact and pads | 2.0 pF | assumed |
+| Track | 11.6 pF | 122 mm, the longer of `UIO2` and `UIO3` in [layout.md](layout.md), at 0.095 pF/mm (calculated for 0.15 mm track 0.2 mm above its plane) |
+
+Datasheet maximums are used where one is given. **Typical and assumed values make up 15 pF, so the total can be higher.** For I2C the
+target and its cable may have 80 pF together, not 100 pF as an earlier version said. A 200 mm ribbon cable takes about 20 pF
+of that (assumed 100 pF/m). A target has to sink about 2.9 mA at 5.42 V (calculated), and I2C asks devices for 3 mA.
 
 The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6). The model uses the same 112 Ω
 target pull-up buffer resistance at 4.0 V and 5.42 V as at 5 V. Both are estimates because the SN74LV4T125
@@ -214,19 +238,22 @@ and simulated. Nothing has been measured.**
 | Array of 24 lights, light frames, practice target | STM32C031C6T6 | 20 mA per pin and 80 mA in all (p41). Reads high from 0.7 × supply, 5 pF per pin (p65). 5 V tolerant pins accept up to 4 V above the supply (p41). Pins are analog inputs after reset (p31) |
 | Buffer from `UIO2` and `UIO3` to the array and headers | SN74AUP2G17 | 1.5 pF input, no current without power (p5) |
 | Buffer from `OUT_OK`, `OUT_EN` and `RST_N` to lights and headers | SN74LVC3G17 | At most 10 µA without power, 0.4 V low at 16 mA (p5) |
-| Practice switch | TS3USB30E | 2.7 to 4.3 V supply, reads high from 1.3 V, 2 pF when off, 22.5 Ω, ±2 µA leakage (p5). Pins accept 5.25 V without power (p4) |
+| Practice switch | SN74CB3Q3125, two switches in series per line | 2.3 to 3.6 V supply, reads high from 2 V, pins take -0.5 to 7 V whatever the supply (p4). 5 pF at most when off, at most 8 Ω each, 1 µA unpowered (p5) |
+| Comparator behind `TARGET OK` | TLV6700, a second one | Inputs up to 6.5 V (p4), sinks 3 to 5 mA at 0.25 V (p5). It sinks 3.5 mA to hold the light off |
 | Row transistors | DMG2302UK | 20 V, fully on at 2.5 V gate drive, 0.12 Ω (p2) |
 | Blue, green, red and amber lights | Kingbright APT1608LVBC/D, LZGCK, LSECK-J3-PRV and SYCK | 20 mA or more each. Red drops 1.5 to 2.1 V at 2 mA; blue and green 2.2 to 3.0 V (p2) |
 
 - **Light currents.** The array is scanned one row in three. A light takes 7.3 mA at most, a row 58 mA. The hardware lights
   take 1.7 to 7.3 mA each from this board's own rails. No light takes current from `VT`.
 - **The fast lines.** `UIO2` and `UIO3` carry I2C and SWD and have little timing to spare. A 1 kΩ tap to the
-  microcontroller plus a header with a jumper cap on it failed the simulation: I2C rose in 364 ns against 300 ns, and the SWD
-  reply took 54.7 ns against 42.3 ns. So a buffer with a 1.5 pF input sits between them. The emulator-side pull-up went
-  from 3.3 to 3 kΩ, and the extra SWD pull-up from 2.7 to 3.9 kΩ, to keep every limit with 7 pF more on the line.
-  The spare time for an SWD reply still fell from 9.48 to 5.56 ns.
+  microcontroller plus a header with a jumper cap on it failed an earlier simulation. So a buffer with a 1.5 pF input sits between
+  them. The light buffer and the practice switch add 6.5 pF, and the emulator-side pull-up went from 3.3 to 2.2 kΩ to pay for it.
 - **The other lines** are seen through 1 kΩ, so the microcontroller's 5 pF pin hardly loads them. `UO0` to `UO7` and `UIO7`
-  use the controller's existing 470 Ω monitor resistors.
+  use the controller's existing 470 Ω monitor resistors. `UO3` has 1 kΩ more, since the controller can drive that line too.
+- **Programming a blank microcontroller.** Its built-in loader drives `PA9` (AN2606 p65), which reaches `SWCLK` through 440 Ω. The probe
+  comes in through 100 Ω, so its low arrives as 0.61 V and its high as 2.69 V, against limits of 0.99 and 2.31 V (p65).
+  `RST` on `J22` allows connect-under-reset, which avoids the contest. The loader also pulls `PB6` and `PB7` up, so those two
+  drive lights and watch no line.
 - **Header `UIO2` and `UIO3` show the buffer's output:** the logic level, not the shape of the edge. Probe the slot for that.
 
 ### Test headers
@@ -237,7 +264,8 @@ Two pins at 0.1 inch: the signal, then `GND`. For a meter, a scope or a logic an
 |---|---|---|
 | `+5V`, `+3V3`, `DVDD` | 10 kΩ | A jumper cap takes 0.55 mA at most. A 10 MΩ meter reads 0.1% low |
 | `VT`, `AN1` | 100 kΩ | A voltage here must not look like a target. A 10 MΩ meter reads 1% low. `AN1` is the analog buffer's output, before the switches |
-| `CLK`, `UIO0`, `UIO1`, `UIO7`, `UO0` | 1 kΩ | A jumper cap takes 3.5 mA at most from the line, which keeps its logic level |
+| `CLK`, `UIO7`, `UO0` | 1 kΩ | A jumper cap takes 3.5 mA at most from the line, which keeps its logic level |
+| `UIO0`, `UIO1` | 100 Ω, after the light's 1 kΩ | One tap on the line serves the light and the header. A jumper cap turns the light off |
 | `UIO2`, `UIO3`, `RST_N`, `OUT_OK`, `OUT_EN` | 1 kΩ, after a buffer | The header is on the buffer's output and cannot drive the line |
 
 **No voltage from 0 to 5.5 V on a header can turn outputs on.** `OUT_OK`, `OUT_EN` and `RST_N` cannot be driven from
@@ -246,12 +274,31 @@ their headers, because each is behind a buffer that passes one way only. The oth
 0.93 V at most, with 1% resistors. Outputs need more than 1.61 V. `check_safety.py` works this out from the netlist. No header
 reaches the analog-type pads `GPIO40` to `GPIO47`.
 
+**A voltage on a header can damage parts while this board has no power.** Keep signal sources off the headers then. A resistor
+limits current, but these pins draw almost none, so the whole voltage arrives:
+
+| Header | Reaches | Highest voltage without power | With power |
+|---|---|---:|---:|
+| `CLK` | controller | 3.63 V | 5.5 V |
+| `UIO7`, `UO0` | controller and `U41` | 3.63 V | 5.5 V |
+| `UIO0`, `UIO1`, `UIO2`, `UIO3` | `U41` | 4.0 V | 5.5 V |
+| `LIGHTS SWD` | `U41` | 4.0 V | 4.0 V |
+| `DVDD` | the controller's 1.1 V core, through 10 kΩ | 1.21 V | 1.21 V |
+
+- RP2350: 5.5 V with its 3.3 V supply present and 3.63 V with none. The core supply takes 1.21 V at most (p1336).
+- STM32C031: supply plus 4.0 V (DS13867 p41), so 4.0 V when it is off. Pins with an internal pull resistor on
+  take 4.0 V at any time (p41, note 2), and the programming pins have one.
+- `check_safety.py` works out from the netlist which headers reach a microcontroller pin, and fails if that list changes.
+  The other headers end at a buffer's output, a rail or the analog buffer.
+
 ### Practice switch
 
 `U43` joins the microcontroller to `UIO2` and `UIO3` only when `OUT_EN` is low **and** the microcontroller drives
-`SEL_PRAC` high. `OUT_EN` is wired to the switch's own enable pin, so firmware cannot override it. By default an 8.2 kΩ
-resistor parks the switch on contacts that go nowhere. Without 3.3 V the switch leaks at most 2 µA. A blank
-STM32C031 starts its own loader, which may drive `PA9`; the parked switch and 220 Ω resistors cover that.
+`PRAC_OFF` low. Each line passes two switches in series, one for each signal. `OUT_EN` is wired to the first, so firmware
+cannot override it. An 8.2 kΩ resistor holds `PRAC_OFF` high until the firmware runs. Without 3.3 V the switch leaks at most
+1 µA (p5), and its pins still accept 5.5 V, so an Icepi Zero that is powered first does no harm. An earlier choice, the TS3USB30E,
+allows only its supply plus 0.3 V as soon as it has any supply (SCDS255H p4), which a powered Icepi Zero would exceed while 3.3 V rises.
+A blank STM32C031 starts its own loader, which may drive `PA9`; the open switch and 220 Ω resistors cover that.
 
 ## Target connector
 
@@ -323,10 +370,10 @@ The circuits are in [schematics.md](schematics.md).
 | [MCP4822](https://ww1.microchip.com/downloads/en/DeviceDoc/20002249B.pdf) | DS20002249B |
 | [TLV9062](https://www.ti.com/lit/ds/symlink/tlv9062.pdf) | SBOS839N, July 2026. Runs from 1.8 to 5.5 V (p10) |
 | [TMUX1511](https://www.ti.com/lit/ds/symlink/tmux1511.pdf) | SCDS390B, March 2025. Passes up to twice its supply, 5.5 V at most (p4) |
-| [STM32C031C6](https://www.st.com/resource/en/datasheet/stm32c031c6.pdf) | DS13867 Rev 4. Reference manual RM0490 Rev 6 |
+| [STM32C031C6](https://www.st.com/resource/en/datasheet/stm32c031c6.pdf) | DS13867 Rev 4. Reference manual RM0490 Rev 6. Loader: AN2606 Rev 71 |
 | [SN74AUP2G17](https://www.ti.com/lit/ds/symlink/sn74aup2g17.pdf) | SCES750A, May 2010 |
 | [SN74LVC3G17](https://www.ti.com/lit/ds/symlink/sn74lvc3g17.pdf) | SCES470F |
-| [TS3USB30E](https://www.ti.com/lit/ds/symlink/ts3usb30e.pdf) | SCDS255H, November 2026 |
+| [SN74CB3Q3125](https://www.ti.com/lit/ds/symlink/sn74cb3q3125.pdf) | SCDS143E, September 2026 |
 | [DMG2302UK](https://www.diodes.com/assets/Datasheets/DMG2302UK.pdf) | DS38439 Rev. 2-2, January 2016 |
 | Kingbright APT1608LVBC/D, APT1608LZGCK, APT1608LSECK-J3-PRV, APT1608SYCK | DSAN8390 V.7B, DSAN8392 V.8B, DSAN8387 V.6A, DSAD0931 V.19B |
 | [TPS3808](https://www.ti.com/lit/ds/symlink/tps3808.pdf) | SBVS050N, August 2026 |

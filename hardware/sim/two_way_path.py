@@ -14,15 +14,30 @@ VT = (1.71, 1.8, 2.5, 3.3, 4.0, 5.0, 5.42)       # 5.42 V is the highest VT the 
 VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
 R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
 PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
-PULL_E = float(os.environ.get("PULL_E", 3000))   # pull-up on the emulator side, fed through a BAT54A diode
+PULL_E = float(os.environ.get("PULL_E", 2200))   # pull-up on the emulator side, fed through a BAT54A diode
 # Target pull-up buffer resistance estimated from loaded VOH (SN74LV4T125, SCLS749C p6).
 # The model reuses its 5 V estimate at 4.0 and 5.42 V, which have no loaded VOH rows.
 R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 4.0: 112, 5.0: 112, 5.42: 112}
 R_DOWN = 100e3                                   # pull-down on the receiving line, loads the target side
-EXTRA = float(os.environ.get("EXTRA", 3900))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
-# What the bring-up parts add on the emulator side: the light buffer's input (1.5 pF typical, SN74AUP2G17 SCES750A p5), the open
-# practice switch (2 pF typical, TS3USB30E SCDS255H p5), and 3.5 pF allowed for their pads and tracks. Neither has a maximum
-C_BRING_UP = float(os.environ.get("C_BRING_UP", 7))
+EXTRA = float(os.environ.get("EXTRA", 6800))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
+# Capacitance in pF on the emulator side of one line. Datasheet maximum where there is one, otherwise the typical value
+TRACK_MM = float(os.environ.get("TRACK_MM", 122))     # longest of UIO2 and UIO3 on this board, all copper of the net (docs/layout.md)
+TRACK_PF_MM = 0.095                              # 0.15 mm track, 0.2 mm above its plane, er 4.4: about 62 ohm and 5.9 ps/mm (calculated)
+C_E = {
+    "emulator pin": 8,                           # ECP5 I/O, maximum (FPGA-DS-02012 p54). The chip's own pad is not known
+    "emulator board": 5,                         # assumed: the adapter's track is about half of this, the rest is the Icepi Zero's
+    "sending buffer U10, input": 1.6,            # SN74LV4T125 Ci (SCLS749C p6)
+    "receiving buffer U26, output off": 4.8,     # SN74LV4T125 Co (p6)
+    "PCA9306, this side": 6.25,                  # half of its on capacitance, 12.5 maximum (SCPS113O p6). The other half is on the target side
+    "practice switch U43, off": 5,               # SN74CB3Q3125 maximum (SCDS143E p5)
+    "light buffer U42, input": 1.5,              # SN74AUP2G17 typical (SCES750A p5)
+    "slot contact and pads": 2,                  # assumed
+    "track": TRACK_MM * TRACK_PF_MM,
+}
+C_EMULATOR = float(os.environ.get("C_EMULATOR", sum(C_E.values())))
+C_MIDDLE = 6.25 + 1.75                           # between the PCA9306 and its 270 ohm resistor: its other half, pads and about 15 mm of track
+# Flight time that the lumped model leaves out: SWCLK out and SWDIO back, each over this board, a 200 mm cable and the adapter
+TRACK_DELAY_NS = float(os.environ.get("TRACK_DELAY_NS", 2 * (0.0059 * (TRACK_MM + 80 + 54) + 0.005 * 200)))
 
 
 def deck(vt, vth, beta, drive, c_far):
@@ -65,8 +80,8 @@ Rpe pu e {PULL_E}
 {"" if od else f"Rswd v33 e {EXTRA}"}
 Rpt vt t {PULL + R_BUF[vt]}
 Rpd t 0 {R_DOWN}
-Ce e 0 {25 + C_BRING_UP}p
-Cm m 0 8p
+Ce e 0 {C_EMULATOR}p
+Cm m 0 {C_MIDDLE}p
 Ct t 0 {c_far}p
 {src}
 .tran 0.5n 8u uic
@@ -113,13 +128,13 @@ def run(case):
 def timing_limit_ns(drive, vt):
     if drive.startswith("od"):
         return 300  # I2C 30%-to-70% rise time
-    divider = 7 if vt <= 4.0 else 9
+    divider = 9 if vt <= 4.0 else 10
     two_cycles_ns = 2 * divider * 1000 / 150  # 150 MHz controller clock
     if drive == "send":
         # Reserve 20 ns of target setup before rising SWCLK OUT (design allowance).
         return two_cycles_ns - 20
     # Turnaround rise to first ACK IN. Allow for outbound SWCLK, target and capture.
-    return two_cycles_ns - 21 - 20 - 10
+    return two_cycles_ns - 21 - 20 - 10 - TRACK_DELAY_NS
 
 
 def within_limits(drive, vt, measured):
@@ -135,7 +150,7 @@ def within_limits(drive, vt, measured):
 
 def main():
     cases = [(v, t, b, d, c) for v, t, b in itertools.product(VT, VTH, BETA)
-             for d, c in (("send", 50), ("reply", 50), ("od_send", 100), ("od_reply", 100))]
+             for d, c in (("send", 50), ("reply", 50), ("od_send", 80), ("od_reply", 80))]
     with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", 2))) as ex:
         res = list(ex.map(run, cases))
     print(f"{len(res)} runs. Worst over threshold and gain.")

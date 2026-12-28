@@ -7,6 +7,7 @@ static light_parser_t parser;
 static lights_t requested;
 static lights_source_t source;
 static unsigned frames;
+static uint32_t last_byte_us;
 
 void lights_init(void) {
     light_forget(&parser);
@@ -54,7 +55,8 @@ bool lights_send(lights_t l) {
 
 void lights_poll(void) {
     lights_t l;
-    for (int n = 0, byte; n < 64 && (byte = io_light_byte()) != LIGHT_NO_BYTE; n++) {
+    int n = 0;
+    for (int byte; n < 64 && (byte = io_light_byte()) != LIGHT_NO_BYTE; n++) {
         if (byte == LIGHT_BAD_BYTE) light_forget(&parser);
         // The controller's own flag cannot come from the emulator
         else if (light_parse(&parser, (uint8_t)byte, &l) && !(l.state & LIGHT_CONTROLLER)) {
@@ -63,6 +65,9 @@ void lights_poll(void) {
             frames++;
         }
     }
+    // Bytes that waited here may be older than they look, so only an empty line counts as a gap
+    if (n) last_byte_us = io_time_us();
+    else if (io_time_us() - last_byte_us > LIGHT_GAP_MS * 1000) light_forget(&parser);
 }
 
 lights_t lights_requested(void) { return requested; }

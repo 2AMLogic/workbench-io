@@ -22,7 +22,7 @@ static void begin(void) {
 
 static void end(const char *test) { check(violations == 0, test, "a safety rule was broken"); }
 
-static bool slow_enough(double vt) { return clock_divider >= (vt > 4.0 ? 9 : 7); }   // docs/parts.md, "Speed"
+static bool slow_enough(double vt) { return clock_divider >= (vt > 4.0 ? 10 : 9); }   // docs/parts.md, "Speed"
 
 // Drives the DAC's pins as the firmware does, to show that the board model catches a bad write
 static void dac_frame(uint8_t reg, uint16_t data) {
@@ -42,7 +42,7 @@ int main(void) {
     begin();
     check(board_time_us() >= 30000, "start-up", "did not wait for the supplies");
 
-    const int want[BUS_COUNT] = {[BUS_SPI] = 6, [BUS_JTAG] = 3, [BUS_SWD] = 7, [BUS_I2C] = 3, [BUS_UART] = 3};
+    const int want[BUS_COUNT] = {[BUS_SPI] = 6, [BUS_JTAG] = 3, [BUS_SWD] = 9, [BUS_I2C] = 3, [BUS_UART] = 3};
     for (int bus = 0; bus < BUS_COUNT; bus++) {
         begin();
         check(board_all_off(), "every bus", "something is on after start-up");
@@ -63,7 +63,7 @@ int main(void) {
             faults.gain = 1 + e / 100.0;
             check(session_start(BUS_SWD, program, 4, false) == SESSION_OK, "SWD clock", "did not start");
             check(slow_enough(board_vt()), "SWD clock", "too fast for the voltage");
-            if (mv <= 3630) check(clock_divider == 7, "SWD clock", "slowed down on a 3.3 V supply");
+            if (mv <= 3630) check(clock_divider == 9, "SWD clock", "slowed down on a 3.3 V supply");
             end("SWD clock");
         }
 
@@ -452,7 +452,21 @@ int main(void) {
     check(lights_frames() == 1 && lights_requested().state == (LIGHT_PASS | LIGHT_CONTROLLER) && board_lights().state == (LIGHT_PASS | LIGHT_CONTROLLER),
           "lights", "the emulator's verdict was lost at the stop");
     end("lights");
-    // The emulator cannot use the controller's flags
+    // A gap ends a frame that has begun. Bytes that only waited for a late poll are not a gap
+    for (int gap = 0; gap < 3; gap++) {
+        begin();
+        session_start(BUS_I2C, program, 4, false);
+        light_build((lights_t){LIGHT_I2C, LIGHT_PASS}, frame);
+        for (int i = 0; i < LIGHT_FRAME_BYTES; i++) {
+            if (i == 2 && gap == 1) for (int ms = 0; ms < 3; ms++) io_wait_us(1000), session_poll();   // an idle line
+            board_light_byte(frame[i]);
+            if (i == 2 && gap == 2) io_wait_us(5000);                                                   // the controller is busy
+            session_poll();
+        }
+        check(lights_frames() == (gap == 1 ? 0 : 1), "lights", "wrong about a gap inside a frame");
+        end("lights");
+    }
+    // The controller ignores its own flags when they come from the emulator. The light microcontroller cannot tell who sent them
     begin();
     session_start(BUS_I2C, program, 4, false);
     light_build((lights_t){LIGHT_I2C, LIGHT_PRACTICE | LIGHT_CONTROLLER}, frame);
@@ -460,6 +474,20 @@ int main(void) {
     session_poll();
     check(lights_frames() == 0 && !board_practice(), "lights", "a controller frame was taken from the emulator, or joined the practice target");
     end("lights");
+    // So a program that forges them asks for the practice target. OUT_EN keeps it off while outputs are on. When OUT_EN falls by
+    // itself it may join, with every output already off, until the controller sees the fault and sends its own frame
+    begin();
+    session_start(BUS_I2C, program, 4, false);
+    for (int i = 0; i < LIGHT_FRAME_BYTES; i++) board_light_byte(frame[i]);
+    check(board_out_en() && !board_practice(), "forged practice", "joined with the outputs on");
+    faults.vt = 0;
+    for (int ms = 0; ms < 20 && board_out_en(); ms++) io_wait_us(1000);
+    board_buffers_t left;
+    board_buffers(&left);
+    check(!board_out_en() && board_practice() && !left.two_way, "forged practice", "the board model no longer shows the case");
+    for (int i = 0; i < BOARD_LINES; i++) check(!left.send[i], "forged practice", "joined with a sending buffer on");
+    check(session_poll() == SESSION_FAULT && !board_practice() && board_all_off(), "forged practice", "still joined after the fault was handled");
+    end("forged practice");
     begin();
     io_put(PIN_RST_N, true);
     int before = board_light_frames();

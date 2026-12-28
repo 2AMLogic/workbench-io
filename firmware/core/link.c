@@ -79,8 +79,8 @@ static void run(const char *args) {
         if (d < 0) return format_error("bad_program");
         program[i / 4] = (uint16_t)(program[i / 4] << 4) | (uint16_t)d;
     }
-    bus = (bus_t)b;
-    if (practice && bus != BUS_I2C && bus != BUS_SWD) return format_error("bad_practice");
+    if (practice && b != BUS_I2C && b != BUS_SWD) return format_error("bad_practice");
+    bus = (bus_t)b;   // only now: a refused command leaves a running program, and its name, alone
     session_result_t r = practice ? session_practice(bus, program, (int)(digits / 4)) : session_start(bus, program, (int)(digits / 4), trigger);
     if (r == SESSION_OK) return format_status();
     why = r;
