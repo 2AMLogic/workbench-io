@@ -13,7 +13,7 @@
 
 #define STROBE (PIN_UIO7_MON - PIN_UO0_MON)   // counted from the first input pin, UO0_MON
 
-static uint8_t captured[CAPTURE_MAX];
+static volatile uint8_t captured[CAPTURE_TRANSFERS];   // DMA writes this buffer while the CPU reads the completed prefix
 static int capture_dma;
 static uint capture_program;
 
@@ -46,12 +46,12 @@ void io_capture_start(void) {
     channel_config_set_read_increment(&d, false);
     channel_config_set_write_increment(&d, true);
     channel_config_set_dreq(&d, pio_get_dreq(pio0, 0, false));
-    dma_channel_configure((uint)capture_dma, &d, captured, &pio0->rxf[0], CAPTURE_MAX, true);
+    dma_channel_configure((uint)capture_dma, &d, captured, &pio0->rxf[0], CAPTURE_TRANSFERS, true);
     pio_sm_set_enabled(pio0, 0, true);
 }
 
-int io_capture_count(void) {
-    return CAPTURE_MAX - (int)(dma_channel_hw_addr((uint)capture_dma)->transfer_count & DMA_CH0_TRANS_COUNT_COUNT_BITS);
+int io_capture_remaining(void) {
+    return (int)(dma_channel_hw_addr((uint)capture_dma)->transfer_count & DMA_CH0_TRANS_COUNT_COUNT_BITS);
 }
 
 uint8_t io_capture_byte(int index) { return captured[index]; }

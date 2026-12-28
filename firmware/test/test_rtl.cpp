@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
     check(session_start(BUS_SPI, sender, sizeof sender / sizeof *sender) == SESSION_OK, "a program that sends results starts");
     board_clock(100);
     session_stop();
-    check(io_capture_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
+    check(session_result_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
     check(violations == 0, "no safety rule was broken");
     return failed != 0;
 }

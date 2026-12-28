@@ -15,8 +15,8 @@ static bool level[PIN_COUNT], output[PIN_COUNT];
 static bool out_en, core_clock, was_on[PIN_COUNT];
 static double now, sense, two_way_since;
 static int load_edges;
-static uint8_t captured[CAPTURE_MAX];
-static int capture_count;
+static uint8_t captured[CAPTURE_TRANSFERS];
+static int remaining;
 
 static void need(bool ok, const char *what) {
     if (ok) return;
@@ -40,7 +40,7 @@ static bool out_ok(void) {   // comparator window from docs/parts.md, in its mid
     return board_vt() > 1.66 && board_vt() < 5.36 && net(PIN_ARM) && net(PIN_RST_N) && !net(PIN_C_UI7);
 }
 
-static bool capturing;
+static bool capturing, strobe_high;
 
 bool board_all_off(void) {
     if (out_en || net(PIN_SEL_TW) || net(PIN_SEL_AN) || output[PIN_SWD_PU] || clock_divider || capturing) return false;
@@ -103,7 +103,7 @@ void board_reset(void) {
     now = sense = 0;
     two_way_since = -1;
     clock_divider = violations = armings = load_edges = 0;
-    capture_count = 0;
+    remaining = 0;   // DMA transfer count register reset value
     out_en = core_clock = rules_quiet = capturing = false;
     emulator_reset();
     settle();
@@ -152,18 +152,29 @@ void io_clock_start(int divider) {
 }
 
 void board_clock(int cycles) {
-    static bool strobe;
     for (int i = 0; i < cycles && clock_divider; i++) {
         clock_level(true);
         clock_level(false);
-        if (emulator_strobe() && !strobe && capturing && capture_count < CAPTURE_MAX) captured[capture_count++] = emulator_uo();
-        strobe = emulator_strobe();
+        bool high = emulator_strobe();
+        if (high && !strobe_high) board_strobe(emulator_uo());
+        strobe_high = high;
     }
 }
 
-void io_capture_start(void) { capture_count = 0; capturing = true; }
+void board_strobe(uint8_t byte) {
+    if (capturing && remaining) {
+        captured[CAPTURE_TRANSFERS - remaining] = byte;
+        remaining--;
+    }
+}
+
+void io_capture_start(void) {
+    remaining = CAPTURE_TRANSFERS;
+    strobe_high = false;   // a fresh PIO wait for high, with the released strobe pulled low
+    capturing = true;
+}
 void io_capture_stop(void) { capturing = false; }
-int io_capture_count(void) { return capture_count; }
+int io_capture_remaining(void) { return remaining; }
 uint8_t io_capture_byte(int index) { return captured[index]; }
 
 void io_clock_stop(void) {

@@ -146,6 +146,7 @@ def main_board(n):
         mon = f"{x}_MON"
         need(n.resistors(mon) == [(x, "470")], "backfeed", f"{mon} is not {x} behind 470 ohm")
         need({r for r, p in n.nets.get(mon, ()) if r[0] != "R"} == {"U1"}, "backfeed", f"{mon} does not go to the controller alone")
+    need(("GND", "4.7k") in n.resistors("UIO7"), "strobe", "UIO7 needs its 4.7k idle pull-down for RP2350-E9")
     # Receivers: each is held off by a pull-up until the controller turns its own enable on
     receivers = {}
     for r in n.refs("SN74LV4T125"):
@@ -265,6 +266,12 @@ def lockout_table(n):
                 need(len(on) == want, "lock-out", f"{len(on)} outputs can be turned on, not {want}")
                 need(not outputs_on(n, v5, v33, target, in_range, high, clock), "lock-out", "an output is on with no select high")
             count += 1
+    # Energize each select alone. The four upper UIO senders must only turn on together.
+    selected = {f"SEL_{line}": {f"TX_{line}"} for line in ("UIO0", "UIO1", "UIO2", "UIO3", "UO0", "UO1", "UO2")}
+    selected.update(SEL_UIO47={f"TX_UIO{i}" for i in range(4, 8)}, SEL_TW={"two-way", "PU_UIO2", "PU_UIO3"}, SEL_AN={"analog"})
+    for sel, expected in selected.items():
+        on = outputs_on(n, True, True, True, True, good | {sel}, True)
+        need(on == expected, "selects", f"{sel} drives {sorted(on)}, expected {sorted(expected)}")
     return count
 
 

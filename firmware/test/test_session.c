@@ -139,14 +139,23 @@ int main(void) {
 
     begin();
     const uint16_t sender[] = {0xEE01, 0xEEB4, 0xEE02, 0xEE00, 0xF000};
-    check(session_start(BUS_I2C, sender, 5) == SESSION_OK && io_capture_count() == 0, "results", "did not start empty");
+    check(session_start(BUS_I2C, sender, 5) == SESSION_OK && session_result_count() == 0, "results", "did not start empty");
     board_clock(1000);
     session_stop();
     const uint8_t sent[] = {0x01, 0xB4, 0x02, 0x00};
-    check(io_capture_count() == 4, "results", "wrong number of bytes, or lost after stopping");
+    check(session_result_count() == 4, "results", "wrong number of bytes, or lost after stopping");
     for (int i = 0; i < 4; i++) check(io_capture_byte(i) == sent[i], "results", "wrong byte");
     session_start(BUS_I2C, program, 4);
-    check(io_capture_count() == 0, "results", "old bytes kept for a new program");
+    check(session_result_count() == 0, "results", "old bytes kept for a new program");
+    // Stop on a high strobe. The next capture starts with the strobe released.
+    session_start(BUS_I2C, sender, 5);
+    board_clock(1);
+    check(session_result_count() == 1, "strobe restart", "first strobe was missed");
+    session_stop();
+    session_start(BUS_I2C, sender, 5);
+    check(session_result_count() == 0, "strobe restart", "phantom byte before the first strobe");
+    board_clock(1);
+    check(session_result_count() == 1 && io_capture_byte(0) == sent[0], "strobe restart", "first byte after restarting was missed");
     end("results");
 
     begin();

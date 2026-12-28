@@ -22,7 +22,8 @@ RP2350's registers has only been compiled.**
 5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock.
 
 `session_poll()` stops everything if the hardware turned the outputs off, or if the voltage rises enough to need a slower
-clock. The hardware does not wait for it: outputs go off without the firmware.
+clock. The hardware latch cuts outputs independently for faults outside its voltage window. During a USB reply the
+controller keeps polling, including when the computer stops accepting bytes.
 
 ## Commands
 
@@ -34,12 +35,14 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 | `info` | Name, protocol version, buses and the largest program |
 | `status` | `state=running` with the bus and the emulator's clock, or `state=stopped` with the reason. Both give the target's voltage |
 | `run <bus> <program>` | Loads and starts a program: `spi`, `jtag`, `swd`, `i2c` or `uart`, then four hex digits for each word. Answers once it is running, or gives the reason it is not |
-| `result` | The bytes the program has sent, in hex. They stay readable after it stops, until the next `run` |
+| `result` | The bytes the program has sent, in hex. They stay readable after it stops, until the next successful `run` |
 | `stop` | Turns everything off |
 
 - **Sending a result:** a program puts a byte on `UO0`-`UO7`, then pulses `UIO7` high for one clock. The emulator's
   `host_txn.py` builds I2C and SWD programs that do this, and decodes the bytes. The older fixed programs, such as
-  `swd_probe`, give no pulse, so nothing is captured from them. The board stores up to 4096 bytes.
+  `swd_probe`, give no pulse, so nothing is captured from them. The board returns up to 4096 bytes. At 4096 the reply
+  has `full=1`. Only a further strobe sets `overflow=1`, which makes `Board.result()` report truncation. The CLI stops the
+  emulator clock before reading the final result. A host can also call `Board.result()` while the clock is running.
 - A running program keeps its outputs on after it finishes, until `stop`, a fault, or the computer closing the port.
 - A command that cannot be read does not disturb a running program.
 

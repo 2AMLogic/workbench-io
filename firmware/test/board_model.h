@@ -32,6 +32,7 @@ double board_vt(void);
 bool board_out_en(void);
 bool board_two_way(void);            // UIO2 and UIO3 reach the target through the two-way switch
 bool board_clock_to_target(void);    // UIO2 does, through the switch or its buffer
+void board_strobe(uint8_t byte);    // a rising UIO7 with this byte on UO0-UO7
 void board_clock(int cycles);    // runs the emulator's clock, if the firmware has started it
 bool board_all_off(void);        // no output to the target, no receiver and no capture is on
 
