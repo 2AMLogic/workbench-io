@@ -201,9 +201,12 @@ The eight `UIO` lines add up to 782, 919 and 816 mm, with 24, 44 and 41 layer ch
 
 **`UIO0` to `UIO3`, `UIO5` and `UIO7` are now at most 7 mm longer than before the aids, or shorter.** `UIO4` and `UIO6` are 20 and
 23 mm longer, `UO2` 37 mm, `UO1` 16 mm and `C_CLK` 12 mm. At 5.9 ps/mm (calculated) the worst of these is 0.2 ns. Most lines still change layers more
-often than before: the board carries 111 more footprints. The table above shows how far the nearest ground via is.
+often than before: the board carries 113 more footprints. The table above shows how far the nearest ground via is.
 This respin took six router runs with different seeds and priorities. One finished and is used here. The other five were stopped
 early, with 8 to 25 connections still open, so a better routing may exist.
+
+R194 and R195 came after that run. A script split `OUT_OK` and `OUT_EN` beside the controller in `main-board.ses`, and no other track
+moved. A new run of `route_boards.py` replaces this.
 
 <!-- adapter-returns:begin -->
 The adapter routes the same lines from the Icepi Zero socket to the edge contacts, with 1 kΩ in each
@@ -225,7 +228,7 @@ version and timestamps.
 | Gerbers | `kicad-cli pcb export gerbers --layers <copper, paste, silk, mask, Edge.Cuts> --no-x2 --disable-aperture-macros --subtract-soldermask` |
 | Drill files | `kicad-cli pcb export drill --format excellon --excellon-units mm --excellon-separate-th` |
 | Placement | `kicad-cli pcb export pos --format csv --units mm --side both` |
-| Bill of materials | `kicad-cli sch export bom --group-by Value,Footprint` |
+| Bill of materials | `kicad-cli sch export bom --group-by Value,Tolerance,Footprint,MPN`. Seven 0.1% resistors set the voltage windows and have their own rows |
 | Renders | `kicad-cli pcb render --side top` and `--side bottom` |
 
 These files are for review until Robb approves an order. The slot `J2` has no part to buy: solder the

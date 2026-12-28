@@ -1,13 +1,15 @@
 # What is allowed on each control net, line and target net of the main board: pins, then | and each resistor's other end and value.
 # check_safety.py compares the exported netlist with this file, both ways. The list was taken from the netlist on 2026-12-28 and read
-# through against docs/schematics.md. When the board changes, change these lines by hand and say why. Do not copy a new netlist over them.
+# through against docs/schematics.md. The analog nets and the controller's 2.2k resistors were added later the same day. When the board changes, change these lines by hand and say why. Do not copy a new netlist over them.
 
 # Lock-out
 ARM: U1.57 U6.1 | GND 8.2k
 ARM_CLK: U1.58 U9.1 | GND 8.2k
-OUT_OK: U1.54 U5.1 U5.6 U6.2 U6.4 U6.6 U6.8 U7.4 U8.2 | +3V3 4.7k  OUT_OK_TAP 1k
+OUT_OK: U5.1 U5.6 U6.2 U6.4 U6.6 U6.8 U7.4 U8.2 | +3V3 4.7k  OUT_OK_MCU 2.2k  OUT_OK_TAP 1k
+OUT_OK_MCU: U1.54 | OUT_OK 2.2k
 OUT_OK_B: U8.4 U9.6
-OUT_EN: U1.53 U6.11 U9.5 U11.1 U12.1 U13.1 U14.1 U16.1 U17.1 U18.1 U19.1 U21.1 U22.1 U23.1 U24.1 U33.1 U33.4 | GND 10k  OUT_EN_SW 1k  OUT_EN_TAP 1k
+OUT_EN: U6.11 U9.5 U11.1 U12.1 U13.1 U14.1 U16.1 U17.1 U18.1 U19.1 U21.1 U22.1 U23.1 U24.1 U33.1 U33.4 | GND 10k  OUT_EN_MCU 2.2k  OUT_EN_SW 1k  OUT_EN_TAP 1k
+OUT_EN_MCU: U1.53 | OUT_EN 2.2k
 UV_IN: C31.1 U5.3 | GND 10k  VT 31.6k
 OV_IN: C32.1 U5.4 | GND 10k  VT 124k
 RST_N: J2.4 U1.17 U6.3 | GND 8.2k  RST_N_TAP 1k
@@ -145,6 +147,18 @@ T_UO0: J3.19 U36.1 | TX_UO0 220
 T_UO1: J3.23 U36.4 | TX_UO1 220
 T_UO2: J4.7 U37.5 | TX_UO2 220
 T_VT: F2.1 J3.1 U38.1 U38.2 U38.4 U38.5
+
+# Analog outputs, from the DAC to the series resistors of T_AN1 and T_AN2
+AMP_A: U32.3 | DAC_A 100k
+AMP_B: U32.5 | DAC_B 100k
+BUF_A: U32.1 U32.2 U33.2 | TP_AN1 100k
+BUF_B: U32.6 U32.7 U33.5
+DAC_A: U31.2 | AMP_A 100k
+DAC_B: U31.9 | AMP_B 100k
+MID_A: U33.3 U33.9
+MID_B: U33.6 U33.12
+SW_A: U33.8 | T_AN1 270
+SW_B: U33.11 | T_AN2 270
 
 # Light microcontroller, and the comparator behind TARGET OK
 COL0: U41.13 | COL0_A 150

@@ -155,6 +155,28 @@ class Faults(unittest.TestCase):
     def test_target_ok_that_shows_something_else(self):
         self.each((("R168", 1, "OUT_OK_LIGHT"), ("U45", 3, "SHOW_OV"), ("U45", 1, "OUT_OK")), self.move, "bring-up")
 
+    def test_extra_part_on_the_analog_path(self):
+        nets = ("SW_A", "SW_B", "MID_A", "MID_B", "BUF_A", "BUF_B")
+        self.each(nets, lambda net: self.move("U41", 41, net), "exact nets")
+        self.each(nets, lambda net: self.add("R999", "1k", "", net, "+3V3"), "exact nets")
+        self.each((("MID_A", "SW_A"), ("MID_B", "SW_B")), lambda a, b: self.add("R999", "0", "", a, b), "exact nets")
+
+    def test_part_on_the_wrong_supply(self):
+        parts = [("U41", 6), ("U41", 5), ("U1", 5), ("U1", 50), ("U1", 59), ("U5", 5), ("U6", 14), ("U9", 8), ("U11", 5), ("U26", 14), ("U39", 14), ("U45", 5)]
+        self.each([(ref, pin, rail) for ref, pin in parts for rail in ("+5V", "VT", "GND")], self.move, "supplies")
+        self.each([(ref, pin, rail) for ref, pin in (("U10", 14), ("U32", 8), ("U33", 14)) for rail in ("+3V3", "+5V")], self.move, "supplies")
+        self.each((("U40", 6, "+3V3"), ("U1", 32, "+3V3"), ("U5", 2, "+3V3")), self.move, "supplies")
+
+    def test_window_resistor_of_ordinary_tolerance(self):
+        def ordinary(ref):
+            self.n.tolerance.pop(ref)
+        self.each(("R42", "R43", "R44", "R45", "R191", "R192", "R193"), ordinary, "tolerance")
+        self.each((("R42", "1%"), ("R193", "1%")), lambda ref, value: self.n.tolerance.update({ref: value}), "tolerance")
+
+    def test_controller_that_can_hold_the_lockout_open(self):
+        self.each((("U1", 54, "OUT_OK"), ("U1", 53, "OUT_EN")), self.move, "rule 1", "exact nets")
+        self.each(("R194", "R195"), lambda ref: self.n.val.update({ref: "1k"}), "rule 1", "exact nets")
+
     def test_adapter_without_the_light_line_resistor(self):
         self.n = check.Net(f"{HERE}/icepi-adapter/icepi-adapter.kicad_sch")
         check.adapter(self.n)

@@ -169,6 +169,8 @@ def main_board(lib):
     for num in pins:
         m = re.match(r"GPIO(\d+)", names[num])
         nets[num] = CTRL[int(m[1])] if m else fixed[names[num]]
+        if nets[num] in ("OUT_OK", "OUT_EN"):
+            nets[num] += "_MCU"                          # behind 2.2k
     b.u("MCU_RaspberryPi:RP2350B", nets, "RP2350B", ref="U1", margin=25.4)
     s.column()
     s.heading("Core supply, as in the RP2350 hardware design guide")
@@ -236,6 +238,8 @@ def main_board(lib):
     b.u("workbench_io:SN74LVC1G38", {"1": "UI7", "2": "UI7", "4": "OUT_OK", "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
     b.c("+3V3", "100nF")
     b.pull("ARM"); b.pull("ARM_CLK"); b.pull("SEL_TW")
+    # The controller only reads these two. If its firmware drives them high by mistake, U5 and U9 still win
+    b.r("OUT_OK_MCU", "OUT_OK", "2.2k", ref="R194"); b.r("OUT_EN_MCU", "OUT_EN", "2.2k", ref="R195")
     s.column()
     s.heading("OUT_EN: set by a new ARM_CLK edge, cleared by OUT_OK low")
     b.u("74xGxx:74LVC1G17", {"1": None, "2": "OUT_OK", "3": "GND", "4": "OUT_OK_B", "5": "+3V3"}, "SN74LVC1G17DBV", footprint="Package_TO_SOT_SMD:SOT-23-5")

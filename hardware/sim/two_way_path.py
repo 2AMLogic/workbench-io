@@ -35,13 +35,33 @@ C_E = {
     "track": TRACK_MM * TRACK_PF_MM,
 }
 C_EMULATOR = float(os.environ.get("C_EMULATOR", sum(C_E.values())))
+# The same for this board's part of the target side, per line: millimetres of T_ net, then of its TX_ and RX_ stubs (measured from the board file)
+TARGET_MM = {"UIO2": (62, 9 + 31), "UIO3": (79, 10 + 21)}
+C_T = {line: {
+    "sending buffer U10, output off": 4.8,       # SN74LV4T125 Co, typical (p6)
+    "receiving buffer U26, input": 1.6,          # SN74LV4T125 Ci, typical (p6)
+    "ESD array U34": 0.5,                        # TPD4E05U06 typical (SLVSBO7O p7)
+    "connector J3 and pads": 2,                  # assumed
+    "track to the connector": t * TRACK_PF_MM,
+    "track to the buffers": stub * TRACK_PF_MM,  # behind 220 ohm, counted as if it were not
+} for line, (t, stub) in TARGET_MM.items()}
+C_BOARD = float(os.environ.get("C_BOARD", max(sum(c.values()) for c in C_T.values())))     # the worse line stands for both
+# What the user may add: target pin, cable and adapter together
+LOAD_SWD = float(os.environ.get("LOAD_SWD", 35))
+LOAD_I2C = float(os.environ.get("LOAD_I2C", 60))
+MARGIN = 0.05                                    # part of every timing limit that must stay unused
 C_MIDDLE = 6.25 + 1.75                           # between the PCA9306 and its 270 ohm resistor: its other half, pads and about 15 mm of track
 # Flight time that the lumped model leaves out: SWCLK out and SWDIO back, each over this board, a 200 mm cable and the adapter
 TRACK_DELAY_NS = float(os.environ.get("TRACK_DELAY_NS", 2 * (0.0059 * (TRACK_MM + 80 + 54) + 0.005 * 200)))
 
 
-def deck(vt, vth, beta, drive, c_far):
-    """drive: 'send' emulator pushes, 'reply' target pushes, 'od_send'/'od_reply' pull low only."""
+# SWCLK out: SN74LV4T125's largest delay (13 ns at 1.8 V, 30 pF, p7), then 220 ohm into UIO2's load, to 70%.
+# The path through the two-way switch is off but still attached: at most 6 pF (SCPS113O p6) and 1.5 pF of track
+CLOCK_OUT_NS = 13 + 0.220 * 1.2 * (sum(C_T["UIO2"].values()) + 7.5 + LOAD_SWD)
+
+
+def deck(vt, vth, beta, drive, c_load):
+    """c_load: pF outside this board, on top of C_BOARD. drive: 'send' emulator pushes, 'reply' target pushes, 'od_send'/'od_reply' pull low only."""
     ref = min(vt, 3.3)
     hi = 3.3 if "send" in drive else vt
     node = "e" if "send" in drive else "t"
@@ -82,7 +102,7 @@ Rpt vt t {PULL + R_BUF[vt]}
 Rpd t 0 {R_DOWN}
 Ce e 0 {C_EMULATOR}p
 Cm m 0 {C_MIDDLE}p
-Ct t 0 {c_far}p
+Ct t 0 {C_BOARD + c_load}p
 {src}
 .tran 0.5n 8u uic
 .control
@@ -134,7 +154,7 @@ def timing_limit_ns(drive, vt):
         # Reserve 20 ns of target setup before rising SWCLK OUT (design allowance).
         return two_cycles_ns - 20
     # Turnaround rise to first ACK IN. Allow for outbound SWCLK, target and capture.
-    return two_cycles_ns - 21 - 20 - 10 - TRACK_DELAY_NS
+    return two_cycles_ns - CLOCK_OUT_NS - 20 - 10 - TRACK_DELAY_NS
 
 
 def within_limits(drive, vt, measured):
@@ -142,7 +162,7 @@ def within_limits(drive, vt, measured):
     if drive in ("send", "reply"):
         edge_ns = max(edge_ns, measured["fall"])
     low_limit = 0.8 if "reply" in drive else 0.3 * vt
-    return (edge_ns <= timing_limit_ns(drive, vt)
+    return (edge_ns <= (1 - MARGIN) * timing_limit_ns(drive, vt)
             and measured["low"] <= low_limit
             and measured["emax"] <= 3.465
             and measured["tmax"] <= vt + 0.3)
@@ -150,10 +170,13 @@ def within_limits(drive, vt, measured):
 
 def main():
     cases = [(v, t, b, d, c) for v, t, b in itertools.product(VT, VTH, BETA)
-             for d, c in (("send", 50), ("reply", 50), ("od_send", 80), ("od_reply", 80))]
+             for d, c in (("send", LOAD_SWD), ("reply", LOAD_SWD), ("od_send", LOAD_I2C), ("od_reply", LOAD_I2C))]
     with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", 2))) as ex:
         res = list(ex.map(run, cases))
-    print(f"{len(res)} runs. Worst over threshold and gain.")
+    print(f"{len(res)} runs. Worst over threshold and gain. This board's own load on the target side is {C_BOARD:.1f} pF.")
+    print(f"External load: {LOAD_SWD:.0f} pF for SWD (send, reply), {LOAD_I2C:.0f} pF for I2C (od_). Limits: send {timing_limit_ns('send', 4):.1f} and "
+          f"{timing_limit_ns('send', 5):.1f} ns, reply {timing_limit_ns('reply', 4):.1f} and {timing_limit_ns('reply', 5):.1f} ns up to and above 4 V, I2C 300 ns; "
+          f"{MARGIN:.0%} of each must stay free.")
     print(f"{'case':9}{'VT':>6}{'rise ns':>9}{'to 70% ns':>11}{'fall ns':>9}{'low V':>8}{'emulator max V':>16}{'target max V':>14}")
     bad = []
     for d in ("send", "reply", "od_send", "od_reply"):

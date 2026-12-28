@@ -287,6 +287,7 @@ def bring_up(b, p, ylane):
         p.two(ref, 75.6 + 2.1 * (k // 2), 71.2 + 1.1 * (k % 2), "R")
     # hardware lights, beside the lock-out. The 1k taps sit at the safety nets
     p.ic("U44", 84.6, 10.8, 0, hide=True); p.two("C62", 84.6, 13.0, "L")
+    p.two("R194", 51.0, 12.2, "L"); p.two("R195", 53.35, 19.35, "T")     # between the controller and the safety nets it reads
     p.two("R186", 63.4, 3.1, "L"); p.two("R187", 69.0, 9.5, "L"); p.two("R188", 71.1, 9.5, "L")
     # the comparator behind TARGET OK, on the VT plane
     p.ic("U45", 77.0, 76.2, 0, hide=True); p.two("C63", 73.8, 76.2, "B")

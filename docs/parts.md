@@ -77,6 +77,10 @@ Sending buffers are enabled only while one shared signal, `OUT_OK`, is high. It 
 | `UI7` (program mode) high | A program is loading, so `UI7` is kept for loading and never reaches the target |
 | Run signal low | Icepi Zero stand-in only: its header pin 18 is low until a program runs |
 
+**A firmware fault cannot override the voltage check.** The controller reads `OUT_OK` through 2.2 kΩ. If its firmware drove that pin
+high by mistake, U5 would have to sink 2.4 mA with the pull-up included (calculated), and it holds 0.25 V at 3 mA (p5). Connected directly, the
+pin could have beaten U5. `OUT_EN` has the same resistor against the latch, which holds 0.55 V at 24 mA (SCES794G p7).
+
 `OUT_OK` does not enable anything by itself. It clears a latch, SN74LVC1G74, whose output is `OUT_EN`. The latch is set
 only by a new arming pulse from the controller while `OUT_OK` is high.
 
@@ -89,7 +93,8 @@ The latch stays cleared until the controller arms again, so outputs do not come 
 
 With 0.1% resistors, outputs are allowed once `VT` passes 1.64 to 1.68 V and stop before it falls below 1.60 V. The upper
 limit is between 5.30 and 5.42 V, so a 5 V supply that is 5% high still works. These are calculated from the comparator's threshold range (p5). With 1% resistors the
-upper limit could pass the buffers' 5.5 V rating, so do not substitute them.
+upper limit could pass the buffers' 5.5 V rating, so do not substitute them. They are R42 to R45, and R191 to R193 for the `TARGET OK`
+light. The parts list gives them rows of their own with `0.1%` under Tolerance. An empty cell means an ordinary 1% part.
 
 ## Safety rules
 
@@ -119,23 +124,26 @@ That is a drive strength, not a damage limit, and we have not found a published 
 
 ## Speed
 
-Calculated with worst-case buffer delays (p7), a 30 pF target load, 20 ns for the target to answer and 10 ns for the
-emulator to capture. The last two are assumptions. The SWD and I2C rows use the simulation below.
+Calculated with worst-case buffer delays (p7), 20 ns for the target to answer and 10 ns for the emulator to capture. The last
+two are assumptions. The SWD and I2C rows use the simulation below. **Every row holds only up to an external load: 35 pF on each line
+for SPI, JTAG and SWD, 60 pF for I2C.** That is the target's pin, the cable and any adapter together. A 200 mm ribbon cable takes about
+20 pF of it (assumed 100 pF/m). This board's own 19 pF is counted on top. At least 5% of each limit stays free.
 
 | Bus | 1.8 V | 3.3 V | 5 V | Limited by |
 |---|---|---|---|---|
 | SPI, send only | 12.5 MHz | 12.5 MHz | 12.5 MHz | the emulator |
-| SPI, with replies | 7.5 MHz | 8 MHz | 8.5 MHz | round trip of 65, 59 and 57 ns in half a clock |
-| JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns |
-| SWD, switch / request / write | 1.85 MHz | 1.85 MHz | 1.67 MHz | 9 emulator cycles per SWCLK period |
+| SPI, with replies | 6.25 MHz | 7 MHz | 7 MHz | round trip of 74, 67 and 65 ns in half a clock, with at most 35 pF of cable and target |
+| JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns; the round trip takes 74 ns at 1.8 V, with at most 35 pF of cable and target |
+| SWD, switch / request / write | 1.85 MHz | 1.85 MHz | 1.67 MHz | 9 emulator cycles per SWCLK period. At most 35 pF of cable and target |
 | SWD, line reset / idle (peak SWCLK) | 4.17 MHz | 4.17 MHz | 3.75 MHz | 4 emulator cycles per period. Use this rate to check the target's maximum SWCLK |
-| I2C, 400 kHz | yes | yes | yes | rise time up to 265 ns with 80 pF on the target and its cable, against a 300 ns limit |
+| I2C, 400 kHz | yes | yes | yes | rise time up to 264 ns with at most 60 pF of cable and target, against a 300 ns limit |
 | UART, 1 Mbaud | yes | yes | yes | |
 
-- **SPI replies.** The round trip is SCLK's sending buffer (p7 at 30 pF), 220 Ω into 30 pF (8 ns to 70%), 20 ns for the target,
+- **SPI replies.** The round trip is SCLK's sending buffer (p7 at 30 pF), 220 Ω into 62 pF (16 ns to 70%), 20 ns for the target,
   2 ns into the receiver, the receiving buffer, 10 ns for capture and 5.0 ns of flight over board, cable and adapter. The receiver
   drives `UIO2`, which has 46 pF on it, more than the 30 pF its delay is given for. Continuing the step from 15 to 30 pF
-  (p7) gives 7.5 ns instead of 6.5 ns, an estimate. SPI runs at 6.25 MHz in this firmware, half a clock of 80 ns.
+  (p7) gives 7.5 ns instead of 6.5 ns, an estimate. The 62 pF are 35 pF outside, 19 pF of this board and 8 pF of the two-way path, which
+  is off but attached. The target must drive as much on `UIO2` within its 20 ns. SPI runs at 6.25 MHz in this firmware, half a clock of 80 ns.
 - **The fastest shipped SPI program (12.5 MHz) is too fast for replies.** The controller supplies the emulator's clock,
   so a slower clock fixes it without changing a program: 25 MHz gives 6.25 MHz SPI.
 - **SWD clock selection.** For the simulated target voltages, use a 150 MHz controller clock divided by 9 through
@@ -146,12 +154,12 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
   the falling SWCLK `OUT` one cycle later and samples with `IN` on the next cycle. At the original 50 MHz that is
   only 40 ns, even though the request/write rate is 5.56 MHz and reset/idle reach 12.5 MHz.
   [Pinned SWD program](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/267ac84e199e9c166766bb65046255d6f75231f1/firmware/asm/swd_probe.asm#L195-L206)
-- **Reply timing estimate.** Reserve 21 ns for outbound SWCLK at all rails. This uses the largest listed
-  SN74LV4T125 delay at 30 pF (13 ns at 1.8 V, p7) plus 8 ns for 220 Ω into 30 pF to reach 70%.
+- **Reply timing estimate.** Reserve 29 ns for outbound SWCLK at all rails. This uses the largest listed
+  SN74LV4T125 delay at 30 pF (13 ns at 1.8 V, p7) plus 16 ns for 220 Ω into 61 pF to reach 70%.
   Applying the same allowance between and outside the listed rails is a design assumption. Add 20 ns for the
   target, 10 ns for capture and 5.0 ns of flight: SWCLK out and SWDIO back, each over the board, 200 mm of cable and the
-  adapter. The simulated return path gets two core cycles minus 56.0 ns, which is 64.0 ns at divide-by-9 and 77.3 ns at
-  divide-by-10. The worst reply takes 50.1 ns through 4 V, leaving 13.9 ns, and 44.5 ns above it, leaving 32.8 ns.
+  adapter. The simulated return path gets two core cycles minus 64.1 ns, which is 55.9 ns at divide-by-9 and 69.2 ns at
+  divide-by-10. The worst reply takes 50.4 ns through 4 V, leaving 5.5 ns (10%), and 44.9 ns above it, leaving 24.3 ns.
   At 50 MHz the fixed allowances alone exceed the sample interval.
 - **Slower than first planned.** An earlier version divided by 7 and 9. That left out the flight time and used
   25 pF for the emulator's side, a figure without a source. With the itemised 46 pF the reply no longer fits in divide-by-7.
@@ -167,22 +175,22 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
 
 [`hardware/sim/two_way_path.py`](../hardware/sim/two_way_path.py) runs 252 cases in ngspice: seven target voltages, sending
 and replying, push-pull and pull-down only, with the switch's threshold and gain varied. The model includes the pull-up diode, the target pull-up buffer's
-output resistance, the 100 kΩ pull-down on the receiving line and the capacitance below. Worst results with 270 Ω, over all target voltages
-unless stated:
+output resistance, the 100 kΩ pull-down on the receiving line and the capacitance below. Outside the board it assumes 35 pF for SWD and 60 pF for I2C. Worst results
+with 270 Ω, over all target voltages unless stated:
 
 | | Result | Limit |
 |---|---|---|
 | Highest voltage on the emulator side | 3.32 V | 3.465 V (ECP5 p57) |
 | Highest voltage on the target side | `VT` | `VT` + 0.3 V |
 | Low level reaching the emulator, SWD | 0.585 V | 0.8 V (ECP5 p57) |
-| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 32.9 / 32.3 ns | 100 ns each |
-| SWDIO send at 5 V, rise / fall | 77.7 / 26.7 ns | 113.3 ns each |
-| SWDIO send at 5.42 V, rise / fall | 96.8 / 26.6 ns | 113.3 ns each |
-| SWDIO reply at 1.71–4 V, worst rise / fall to 2.0 / 0.8 V | 50.1 / 48.6 ns | 64.0 ns each |
-| SWDIO reply at 5–5.42 V, worst rise / fall | 9.8 / 44.5 ns | 77.3 ns each |
-| I2C rise time, 80 pF on the target side | 265 ns | 300 ns |
+| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 35.5 / 34.6 ns | 100 ns each |
+| SWDIO send at 5 V, rise / fall | 83.8 / 28.6 ns | 113.3 ns each |
+| SWDIO send at 5.42 V, rise / fall | 104.2 / 28.5 ns | 113.3 ns each |
+| SWDIO reply at 1.71–4 V, worst rise / fall to 2.0 / 0.8 V | 50.4 / 48.9 ns | 55.9 ns each |
+| SWDIO reply at 5–5.42 V, worst rise / fall | 9.9 / 44.9 ns | 69.2 ns each |
+| I2C rise time | 264 ns | 300 ns |
 
-The slowest send edge at 5.42 V leaves 16.6 ns beyond the 20 ns design allowance for target setup.
+The slowest send edge at 5.42 V leaves 9.1 ns (8%) beyond the 20 ns design allowance for target setup.
 
 **Capacitance on the emulator's side of one line, 46 pF:**
 
@@ -198,9 +206,24 @@ The slowest send edge at 5.42 V leaves 16.6 ns beyond the 20 ns design allowance
 | Slot contact and pads | 2.0 pF | assumed |
 | Track | 11.6 pF | 122 mm, the longer of `UIO2` and `UIO3` in [layout.md](layout.md), at 0.095 pF/mm (calculated for 0.15 mm track 0.2 mm above its plane) |
 
-Datasheet maximums are used where one is given. **Typical and assumed values make up 15 pF, so the total can be higher.** For I2C the
-target and its cable may have 80 pF together, not 100 pF as an earlier version said. A 200 mm ribbon cable takes about 20 pF
-of that (assumed 100 pF/m). A target has to sink about 2.9 mA at 5.42 V (calculated), and I2C asks devices for 3 mA.
+Datasheet maximums are used where one is given. **Typical and assumed values make up 15 pF, so the total can be higher.**
+
+**Capacitance of this board on the target's side:**
+
+| Part | `UIO2` | `UIO3` | From |
+|---|---:|---:|---|
+| Sending buffer U10, output off | 4.8 pF | 4.8 pF | SN74LV4T125, typical (p6) |
+| Receiving buffer U26, input | 1.6 pF | 1.6 pF | SN74LV4T125, typical (p6) |
+| ESD array U34 | 0.5 pF | 0.5 pF | TPD4E05U06, typical (p7) |
+| Connector J3 and pads | 2.0 pF | 2.0 pF | assumed |
+| Track to the connector | 5.9 pF | 7.5 pF | 62 and 79 mm at 0.095 pF/mm |
+| Tracks to the two buffers | 3.8 pF | 2.9 pF | 40 and 31 mm. They sit behind 220 Ω but are counted in full |
+| **Total** | **18.6 pF** | **19.4 pF** | The simulation uses 19.4 pF for both |
+
+The other half of the PCA9306 and 15 mm of track, 8 pF together, sit between the switch and its 270 Ω resistor. Earlier versions left this
+board's own load out and allowed 50 pF for SWD and 80 pF for I2C, so those figures were too high.
+
+A target has to sink about 2.9 mA at 5.42 V (calculated), and I2C asks devices for 3 mA.
 
 The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6). The model uses the same 112 Ω
 target pull-up buffer resistance at 4.0 V and 5.42 V as at 5 V. Both are estimates because the SN74LV4T125

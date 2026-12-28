@@ -26,7 +26,11 @@ def netlist(sch):
     need(not twice, "references", f"used by two parts: {twice}")
     need(len(comps) == len(re.findall(r'\(comp\s*\(ref "', s)), "references", "a part has no footprint")
     values, footprints = {r: v for r, v, _ in comps}, {r: f for r, _, f in comps}
-    supply = {(r, p): name for r, p, name in re.findall(r'\(node\s*\(ref "([^"]+)"\)\s*\(pin "([^"]+)"\)\s*\(pinfunction "([^"]*)"\)\s*\(pintype "power_in', s)}
+    tolerance = dict(re.findall(r'\(comp \(ref "([^"]+)"\)(?:(?!\(comp ).)*?\(field \(name "Tolerance"\) "([^"]*)"\)', re.sub(r"\s*\n\s*", " ", s)))
+    # Supply pins by name as well as by type: hidden duplicates and references such as VREF+ are not typed as power inputs
+    supply = {(r, p): name for r, p, name, kind in re.findall(
+        r'\(node\s*\(ref "([^"]+)"\)\s*\(pin "([^"]+)"\)\s*\(pinfunction "([^"]*)"\)\s*\(pintype "([^"]*)"', s)
+        if kind.startswith("power_in") or re.match(r"[A-Z_]*(VDD|VCC)|VREF\+", name)}
     nets, seen = {}, set()
     for chunk in re.split(r"\(net\s", s[s.index("(nets"):])[1:]:
         name = re.search(r'\(name "([^"]*)"\)', chunk)[1].lstrip("/")
@@ -35,12 +39,12 @@ def netlist(sch):
             need(x not in seen, "references", f"{x} is on two nets")
         seen |= nodes
         nets[name] = nodes
-    return values, footprints, supply, nets
+    return values, footprints, tolerance, supply, nets
 
 
 class Net:
     def __init__(self, sch):
-        self.val, self.fp, self.supply, self.nets = netlist(sch)
+        self.val, self.fp, self.tolerance, self.supply, self.nets = netlist(sch)
         self.of = {p: n for n, ps in self.nets.items() for p in ps}
 
     def pin(self, ref, p):
@@ -81,7 +85,7 @@ def exact_nets():
 
 # U1 pins 49 to 58 are GPIO40-47, the analogue pads: IOVDD + 0.5 V at most, so only 3.3 V logic of this board may reach them
 ADC_PADS = ("49", "52", "53", "54", "55", "56", "57", "58")
-ADC_NETS = {"RXOE_UI", "SEL_TW", "OUT_EN", "OUT_OK", "VT_SENSE", "LED_STATUS", "ARM", "ARM_CLK"}
+ADC_NETS = {"RXOE_UI", "SEL_TW", "OUT_EN_MCU", "OUT_OK_MCU", "VT_SENSE", "LED_STATUS", "ARM", "ARM_CLK"}
 RECEIVERS = {**{f"UIO{i}": f"RXOE_UIO{i}" for i in range(4)}, **{f"UIO{i}": "RXOE_UIO47" for i in range(4, 8)},
              **{f"UI{i}": "RXOE_UI" for i in (1, 2, 4)}}                 # line to the emulator -> enable of its receiver
 ANALOG_MAX_A = 0.025                  # TMUX1511 continuous current per channel (SCDS390B p4)
@@ -99,6 +103,11 @@ HEADERS = {"J7": ("+5V", "10k"), "J8": ("+3V3", "10k"), "J9": ("DVDD", "10k"), "
 OTHER_CONNECTORS = {"J1", "J2", "J3", "J4", "J5", "J6", "JP1", "JP2", "J22"}      # USB, slot, target, trigger, debug, stand-in, programming
 # Headers whose voltage reaches a microcontroller pin through resistors only. docs/parts.md gives the limits without power
 HEADERS_ON_PINS = {"J11": {"U1"}, "J15": {"U41"}, "J16": {"U41"}, "J17": {"U41"}, "J18": {"U41"}, "J19": {"U1", "U41"}, "J20": {"U1", "U41"}, "J22": {"U41"}}
+# The rail each part must run from. A part that is not listed fails, and so does a supply pin on another rail
+SUPPLY = {"VT": {"U10", "U15", "U20", "U25", "U32", "U33"}, "+5V": {"U3", "U30", "U31", "U40"},
+          "+3V3": {"J2", "U1", "U4", *(f"U{n}" for n in (5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 26, 27, 28, 39, 41, 42, 43, 44, 45))}}
+CORE = {"DVDD": "DVDD", "VREG_AVDD": "VREG_AVDD"}      # the controller's core supply, and its filtered regulator supply
+WINDOW_NETS = ("UV_IN", "OV_IN", "SHOW_UV", "SHOW_OV")  # their resistors set the voltage window and must be 0.1% parts
 RAILS = {"GND", "+3V3", "+5V", "VT", "DVDD", "VBUS"}
 LIGHT_ROWS = [["UIO%d" % n for n in range(8)], ["UO%d" % n for n in range(8)], ["I2C", "SPI", "SWD", "JTAG", "UART", "BUSY", "PASS", "FAIL"]]
 HEADER_MAX = 5.5                      # volts anyone may put on a test header
@@ -126,8 +135,10 @@ def main_board(n):
             need(on == "VT", "rule 1", f"spare gate {r}.{y} is not tied off")
             continue
         need(("VT", "22k") in n.resistors(on), "rule 1", f"{on} has no pull-up to VT")
-        need("OUT_EN" in nand.get(on, ()) and len(nand[on]) == 2, "rule 1", f"{on} does not depend on OUT_EN")
-        sel = (nand[on] - {"OUT_EN"}).pop()
+        need("OUT_EN" in nand.get(on, ()) and len(nand.get(on, ())) == 2, "rule 1", f"{on} does not depend on OUT_EN")
+        sel = next(iter(nand.get(on, set()) - {"OUT_EN"}), None)
+        if sel is None:
+            continue
         need(("GND", "8.2k") in n.resistors(sel), "rule 1", f"{sel} has no pull-down")
         need({p for p in n.nets[on] if p[0][0] == "U"} <= {(g[0], g[2]) for g in send} | {(u, "4") for u in n.refs("SN74LVC1G38")}, "rule 1", f"{on} has another driver")
         reached |= {t for t, v in n.resistors(out)}
@@ -140,6 +151,13 @@ def main_board(n):
         follow[n.pin(lvc, y)].add(n.pin(lvc, a))
     need(follow["OUT_OK"] == {"ARM", "RST_N", "RUN_OK", "STANDIN_RST_N"}, "rule 1", f"OUT_OK follows {follow['OUT_OK']}")
     need(follow["TW_EN"] == {"OUT_EN", "SEL_TW"}, "rule 1", f"TW_EN follows {follow['TW_EN']}")
+    # The controller reads both nets through a resistor. Firmware that drives OUT_OK high must still lose against U5, the weakest
+    # part that pulls it low: 3 mA at 0.25 V (SNVSAV2B p5). U9 holds OUT_EN with 24 mA
+    for net in ("OUT_OK", "OUT_EN"):
+        r = [ohms(v) for t, v in n.resistors(net) if t == f"{net}_MCU"]
+        up = sum(1 / (0.99 * ohms(v)) for t, v in n.resistors(net) if t == "+3V3")
+        need(len(r) == 1 and "U1" not in {x for x, _ in n.nets[net]} and 3.465 * (1 / (0.99 * r[0]) + up) <= 0.003, "rule 1",
+             f"the controller could hold {net} high against the lock-out")
     inv = [r for r in n.refs("SN74LVC1G38") if n.pin(r, 4) == "OUT_OK"]
     need([{n.pin(r, 1), n.pin(r, 2)} for r in inv] == [{"UI7"}], "rule 1", "UI7 does not pull OUT_OK low")
     for x, v in (("ARM", "8.2k"), ("RST_N", "8.2k"), ("ARM_CLK", "8.2k"), ("SEL_TW", "8.2k"), ("SEL_AN", "8.2k"), ("UI7", "8.2k"), ("RUN_OK", "47k"), ("STANDIN_RST_N", "47k"), ("OUT_EN", "10k")):
@@ -245,12 +263,20 @@ def exact(n):
         got = {x for x in n.nets.get(net, ()) if not re.match(r"R\d", x[0])}
         need(got == pins, "exact nets", f"{net} has other pins: {sorted(got ^ pins)}")
         need(sorted(n.resistors(net)) == resistors, "exact nets", f"{net} has resistors {sorted(n.resistors(net))}, not {resistors}")
-    control = {x for x in n.nets if re.match(r"(ARM|SEL_|OE_|RXOE_|TW_|OUT_|T_|TX_|RX_|PRAC_|LIGHT_|SHOW_|REF_|VT_|RUN_OK|STANDIN|RST_N|UI7$|CLK$|UIO\d|UO\d|COL\d$|ROW\d|VT$|UV_IN|OV_IN)", x)}
+    control = {x for x in n.nets if re.match(r"(ARM|SEL_|OE_|RXOE_|TW_|OUT_|T_|TX_|RX_|SW_|MID_|BUF_|AMP_|DAC_[AB]$|PRAC_|LIGHT_|SHOW_|REF_|VT_|RUN_OK|STANDIN|RST_N|UI7$|CLK$|UIO\d|UO\d|COL\d$|ROW\d|VT$|UV_IN|OV_IN)", x)}
     need(control == set(want), "exact nets", f"only on one side: {sorted(control ^ set(want))}")
     for (ref, pin), name in n.supply.items():
         net = n.pin(ref, pin) or "unconnected"
-        need(net in RAILS or name.startswith("VREG") or ref == "U1", "supplies", f"{ref} pin {pin} ({name}) is on {net}")
-        need(net == "GND" or name not in ("GND", "VSS", "V-"), "supplies", f"{ref} pin {pin} ({name}) is on {net}")
+        kind = re.sub(r"_\w?\d+$", "", name)
+        rails = [rail for rail, refs in SUPPLY.items() if ref in refs]
+        if "GND" in kind or kind in ("VSS", "V-"):
+            rails = ["GND"]
+        elif ref == "U1" and kind in CORE:
+            rails = [CORE[kind]]
+        need([net] == rails, "supplies", f"{ref} pin {pin} ({name}) is on {net}, not {rails}")
+    for net in WINDOW_NETS:
+        for ref in sorted({r for r, _ in n.nets[net] if re.match(r"R\d", r)}):
+            need(n.tolerance.get(ref) == "0.1%", "tolerance", f"{ref} on {net} is not marked 0.1%")
 
 
 def reached(n, net):
@@ -352,7 +378,7 @@ def practice_joined(n, level, v33, high):
 
 
 def analog_switch(n):
-    return next(r for r in n.refs("TMUX1511") if n.pin(r, 14) == "VT")
+    return next((r for r in n.refs("TMUX1511") if n.pin(r, 3) == "MID_A"), "U33")      # by its wiring, so that a wrong supply is reported
 
 
 def outputs_on(n, v5, v33, target, in_range, high, clock, level=None):

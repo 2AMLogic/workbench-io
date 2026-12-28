@@ -62,7 +62,7 @@ there and not in the PCB file.
 | `U31` DAC80502DRX | 2.60 × 2.60 × 0.80, maximum package dimensions | [TI DRX0010A drawing, 4223856/B, January 2020, p. 1](https://www.ti.com/lit/ml/mpss105a/mpss105a.pdf#page=1) |
 
 Results below use KiCad and its 3D model library version 10.0.9 with CadQuery 2.6.1. The STEP export includes all
-359 footprints that have model entries.
+361 footprints that have model entries.
 
 | Check | Result |
 |---|---|
