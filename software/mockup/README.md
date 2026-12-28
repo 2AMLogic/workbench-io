@@ -21,5 +21,5 @@ the command log and the voltage slider are imitated in the page.
 
 | File | |
 |---|---|
-| `record.py` | Makes `recordings.js` again. Needs the emulator with its `host_txn.py`, and Verilator |
+| `record.py` | Makes `recordings.js` again. Needs a git clone of the emulator with its `host_txn.py`, and Verilator. It writes the clone's commit into the recordings, and the page shows it |
 | `test_mockup.mjs` | Runs every request, refusal and voltage case in Chrome. Needs Node and `playwright-core` |

@@ -46,7 +46,7 @@ canvas{display:block;width:100%;height:250px;margin-top:10px;touch-action:pan-y;
 </style>
 </head>
 <body>
-<p class="note">Mockup. No board exists yet. The waveforms and answers were recorded from a simulation of the emulator's real design.</p>
+<p class="note">Mockup. No board exists yet. The waveforms and answers were recorded from a simulation of the emulator's real design, at emulator commit <span id="commit"></span>.</p>
 <header>
   <h1>workbench-io</h1>
   <div>Target voltage<b id="vt"></b></div>
@@ -110,7 +110,7 @@ let tab = 'i2c', rec = null, blocks = [], view = [0, 1], mark = null, hover = nu
 // The bus and clock of the current run, fixed when the target's voltage is measured, as in the firmware. Null before that
 let live = null;
 
-// Limits from docs/parts.md and firmware/core/session.c: outputs work from about 1.7 to 5.3 V, and SWD slows above 3.8 V
+// Outputs work from about 1.7 to 5.3 V, inside the trip range in docs/parts.md. SWD slows above 3.8 V, as in firmware/core/session.c
 const volts = () => +$('volts').value, inRange = () => volts() >= 1.7 && volts() <= 5.3;
 const bus = () => tab === 'program' ? $('f-bus').value : tab;
 const clock = b => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 9 : 7}[b]);
@@ -387,6 +387,7 @@ const sizes = new ResizeObserver(draw); sizes.observe(canvas);
 const theme = new MutationObserver(draw); theme.observe(document.documentElement, {attributes: true});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);
 show('i2c');
+$('commit').textContent = RECORDED_WITH;
 rec = RECORDINGS[0]; blocks = decodeI2c(rec.wires); view = [0, rec.end]; finish(rec); $('log').replaceChildren(); log('Ready. Showing the first recorded request.');
 }
 </script>

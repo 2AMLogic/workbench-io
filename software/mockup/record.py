@@ -3,7 +3,7 @@
 
   make -C firmware build/rtl.stamp EMULATOR=<path>, then: record.py <emulator clone>     writes recordings.js
 """
-import hashlib, json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../firmware/test"))
@@ -26,6 +26,8 @@ class Recorder(test_targets.TargetTest):
 
 def main():
     test_targets.EMULATOR = sys.argv[1]
+    # The exact emulator commit, ending in -dirty when its tracked files have local changes
+    commit = subprocess.check_output(["git", "-C", sys.argv[1], "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"], text=True).strip()
     out = []
     for name, bus, target, volts, form, args, shape in REQUESTS:
         r = Recorder()
@@ -44,12 +46,11 @@ def main():
         if bytes(b for _, b in results) != got:
             sys.exit("the trace and the board disagree")
         end = max(wires[-1][0], results[-1][0]) + 40
-        out.append(dict(name=name, bus=bus, form=form, wires=wires, results=results, end=end, ok=code == 0, decoded=text.strip()))
+        out.append(dict(name=name, bus=bus, form=form, wires=wires, results=results, end=end, ok=code == 0))
         print(name, len(wires), "changes,", end, "cycles,", got.hex(" ")[:40], "|", text.strip()[:150])
-    tool = hashlib.sha256(open(os.path.join(sys.argv[1], "firmware/tools/host_txn.py"), "rb").read()).hexdigest()[:12]
     with open(os.path.join(HERE, "recordings.js"), "w") as f:
         f.write("// Written by record.py. Each wire entry is [clock cycle, clock wire, data wire, who drives data: 0 pull-up, 1 emulator, 2 target].\n")
-        f.write(f"const RECORDED_WITH = {json.dumps('host_txn.py ' + tool)};\nconst RECORDINGS = [\n")
+        f.write(f"const RECORDED_WITH = {json.dumps(commit)};\nconst RECORDINGS = [\n")
         f.write(",\n".join(json.dumps(x, separators=(",", ":")) for x in out) + "\n];\n")
 
 

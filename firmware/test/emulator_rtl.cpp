@@ -10,6 +10,8 @@ double sc_time_stamp() { return 0; }
 
 Vemu *emu;
 static FILE *trace;
+static int traced_wires = -1;      // the last wire state written; -1 writes the next one
+static bool traced_strobe;
 static long cycle;       // emulator clocks since the program started
 static int driver;       // who holds UIO3: 0 = pull-up, 1 = emulator, 2 = target
 
@@ -54,16 +56,14 @@ extern "C" void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
     bool rising = clk && !emu->clk;
     emu->clk = clk;
     settle_wires();
-    static int last = -1;
-    static bool strobed;
-    if (!rst_n || (ui & 0x80)) cycle = 0, last = -1, strobed = false;
+    if (!rst_n || (ui & 0x80)) cycle = 0, traced_wires = -1, traced_strobe = false;
     else if (rising && trace) {
         int now = (emu->uio_in >> 2 & 3) | driver << 2;
-        if (now != last) fprintf(trace, "%ld w %d %d %d\n", cycle, now & 1, now >> 1 & 1, driver);
-        last = now;
+        if (now != traced_wires) fprintf(trace, "%ld w %d %d %d\n", cycle, now & 1, now >> 1 & 1, driver);
+        traced_wires = now;
         bool strobe = emulator_strobe();
-        if (strobe && !strobed) fprintf(trace, "%ld r %d\n", cycle, emu->uo_out);
-        strobed = strobe;
+        if (strobe && !traced_strobe) fprintf(trace, "%ld r %d\n", cycle, emu->uo_out);
+        traced_strobe = strobe;
         fflush(trace);
         cycle++;
     }
@@ -74,6 +74,7 @@ extern "C" bool emulator_strobe(void) { return emu->uio_oe & emu->uio_out & 0x80
 extern "C" bool emulator_target(const char *name) { return target_select(name); }
 extern "C" bool emulator_trace(const char *path) {
     if (trace) fclose(trace);
+    traced_wires = -1, traced_strobe = false;
     return (trace = fopen(path, "w"));
 }
 extern "C" uint32_t emulator_peek(uint32_t address) { return target_peek(address); }

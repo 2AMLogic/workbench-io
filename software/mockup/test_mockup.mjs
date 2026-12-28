@@ -18,6 +18,7 @@ const volts = v => page.$eval('#volts', (e, v) => { e.value = v; e.dispatchEvent
 const shot = async name => shots && page.screenshot({ path: path.join(shots, name + '.png'), fullPage: true });
 
 await shot('start');
+check(/^[0-9a-f]{40}(-dirty)?$/.test(await text('commit')), 'the page names the emulator commit that was recorded');
 const expected = { i2c: ['0xE1  0xE8  0xEF  0xF6', 'Written', 'No device answered'], swd: ['0xCAFE1235', 'Written', 'The chip refused'] };
 for (const [bus, answers] of Object.entries(expected)) {
   await page.click('#t-' + bus);
