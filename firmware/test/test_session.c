@@ -460,6 +460,20 @@ int main(void) {
     session_poll();
     check(lights_frames() == 0 && !board_practice(), "lights", "a controller frame was taken from the emulator, or joined the practice target");
     end("lights");
+    // A silence longer than 2 ms ends a frame that has begun. test_lights.c gives the panel the same split
+    for (int gap_us = 1000; gap_us <= 50000; gap_us += 49000) {
+        begin();
+        session_start(BUS_I2C, program, 4, false);
+        light_build((lights_t){LIGHT_SWD, LIGHT_PASS}, frame);
+        for (int i = 0; i < LIGHT_FRAME_BYTES; i++) {
+            if (i == 2)
+                for (int us = 0; us < gap_us; us += 100) io_wait_us(100), session_poll();
+            board_light_byte(frame[i]);
+            session_poll();
+        }
+        check(lights_frames() == (gap_us < LIGHT_GAP_US), "lights", "the controller misjudged a gap inside a frame");
+        end("lights");
+    }
     begin();
     io_put(PIN_RST_N, true);
     int before = board_light_frames();

@@ -8,6 +8,7 @@
 
 #define LIGHT_BAUD 115200
 #define LIGHT_START 0xC5
+#define LIGHT_GAP_US 2000           // a longer silence ends a frame that has begun, at both receivers
 #define LIGHT_FRAME_BYTES 4
 enum { LIGHT_I2C = 1, LIGHT_SPI = 2, LIGHT_SWD = 4, LIGHT_JTAG = 8, LIGHT_UART = 16, LIGHT_PROTOCOLS = 31 };
 // PRACTICE and CONTROLLER belong to the controller. A program in the emulator leaves both 0, and so cannot join the practice target

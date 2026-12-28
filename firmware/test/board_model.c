@@ -296,6 +296,8 @@ static void pass(double us) {
     update();
 }
 
+uint32_t io_micros(void) { return (uint32_t)(uint64_t)now; }
+
 void io_wait_us(uint32_t us) {
     double end = now + us, step = faults.vt_next_at_us;
     if (step > now && step < end) pass(step - now);

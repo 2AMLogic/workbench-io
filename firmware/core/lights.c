@@ -7,6 +7,7 @@ static light_parser_t parser;
 static lights_t requested;
 static lights_source_t source;
 static unsigned frames;
+static uint32_t heard_us;       // when a poll last found a byte
 
 void lights_init(void) {
     light_forget(&parser);
@@ -54,7 +55,8 @@ bool lights_send(lights_t l) {
 
 void lights_poll(void) {
     lights_t l;
-    for (int n = 0, byte; n < 64 && (byte = io_light_byte()) != LIGHT_NO_BYTE; n++) {
+    int n = 0;
+    for (int byte; n < 64 && (byte = io_light_byte()) != LIGHT_NO_BYTE; n++) {
         if (byte == LIGHT_BAD_BYTE) light_forget(&parser);
         // The controller's own flag cannot come from the emulator
         else if (light_parse(&parser, (uint8_t)byte, &l) && !(l.state & LIGHT_CONTROLLER)) {
@@ -63,6 +65,9 @@ void lights_poll(void) {
             frames++;
         }
     }
+    // Bytes carry no time of arrival, so only a poll that finds nothing can tell that the line has been quiet
+    if (n) heard_us = io_micros();
+    else if (io_micros() - heard_us > LIGHT_GAP_US) light_forget(&parser);
 }
 
 lights_t lights_requested(void) { return requested; }

@@ -85,6 +85,18 @@ int main(void) {
         check(shows(&p, LIGHT_SPI, LIGHT_BUSY) == (how == 2), "gap or break");
     }
 
+    // The same split as test_session.c gives the controller: 1 ms inside a frame is kept, 50 ms is not
+    for (int gap_ms = 1; gap_ms <= 50; gap_ms += 49) {
+        panel_init(&p);
+        light_build((lights_t){LIGHT_SWD, LIGHT_PASS}, frame);
+        for (int i = 0; i < LIGHT_FRAME_BYTES; i++) {
+            if (i == 2)
+                for (int ms = 0; ms < gap_ms; ms++) panel_tick(&p, 0, 0);
+            panel_byte(&p, frame[i]);
+        }
+        check(shows(&p, LIGHT_SWD, LIGHT_PASS) == (gap_ms == 1), "the panel misjudged a gap inside a frame");
+    }
+
     // Row 2 is protocol and result, in the order of the silkscreen
     panel_init(&p);
     check(!panel_row(&p, 0) && !panel_row(&p, 1) && !panel_row(&p, 2), "dark at power-up");

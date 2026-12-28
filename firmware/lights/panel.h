@@ -7,7 +7,7 @@
 #define PANEL_ROWS 3
 #define PANEL_LINES 16              // UIO0-UIO7, then UO0-UO7
 #define FLICKER_MS 50               // a change shows as this long inverted, then this long normal
-#define FRAME_GAP_MS 2
+#define FRAME_GAP_MS (LIGHT_GAP_US / 1000)
 
 typedef struct {
     light_parser_t parser;
