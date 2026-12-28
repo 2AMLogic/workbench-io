@@ -43,6 +43,7 @@ uint8_t emulator_uo(void);
 bool emulator_strobe(void);      // UIO7 driven high
 bool emulator_target(const char *name);     // attach a target from targets.h. The simple model has none
 uint32_t emulator_peek(uint32_t address);   // look into its memory
+bool emulator_trace(const char *path);      // write the target's two wires to a file while programs run
 
 #ifdef __cplusplus
 }
