@@ -9,7 +9,7 @@ RP2350's registers has only been compiled.**
 | `core/` | The logic, in plain C. `session.c` is the whole start sequence, `link.c` reads the commands |
 | `host/` | `workbench_io.py`, the tool for the computer. Python only, macOS and Linux |
 | `rp2350/` | Pins, clock output and voltage measurement on the real chip |
-| `test/` | A simulated main board that checks the [firmware rules](../docs/schematics.md) on every pin change, and the tests |
+| `test/` | A simulated main board that checks the [firmware rules](../docs/schematics.md) on every pin change, simulated I2C, SWD, SPI, JTAG and UART targets, and the tests |
 
 ## How a program starts
 
@@ -101,7 +101,7 @@ result data on the trigger line, but a program that sends results cannot have tr
 |---|---|
 | `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. Then the Python tool against the firmware and the simulated board, through a virtual serial port. Needs a C compiler and Python |
 | `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, captures the bytes of a small program, then turns on an analog channel with no program. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at `267ac84` |
-| `make test-targets EMULATOR=<path>` | Whole I2C and SWD reads and writes. The emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. Needs `host_txn.py`, which is in the emulator's [pull request 1047](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/pull/1047), checked at `012de2c` |
+| `make test-targets EMULATOR=<path>` | Whole transactions with simulated targets. I2C and SWD: the emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. SPI, JTAG and UART: the shipped `spi_mode0` to `spi_mode3`, `jtag_probe`, `uart_tx` and `uart_rx` images run unchanged, and the tests look at what each target received and at the emulator's output pins. Each SPI mode's MOSI bursts, echoed MISO byte and 2-cycle SCLK half-periods; the tap's reset, IDCODE and BYPASS scans bit by bit on `UO`, with 1-cycle TCK pulses; the UART frames, their 50 cycles per bit, and a byte coming back through `UI1`. Each bus must also fail when the target is removed, the board's buffers are backwards or its data wires are swapped, and the UART tests must fail with a wrong emulator clock. Needs the emulator's `host_txn.py` and `firmware/build/*.hex`, checked at `012de2c` |
 | `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1 |
 
 ## Known limits
@@ -109,7 +109,10 @@ result data on the trigger line, but a program that sends results cannot have tr
 - **SWD reads and writes may fail on real chips.** The emulator's program skips three steps that Arm's specification asks
   for, so the simulated target that follows the specification refuses it. That test is marked as an expected failure. Only
   a lenient target passes. See the [emulator issue](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/issues/1060).
-- The simulated targets answer at once and have perfect edges. They do not test signal timing.
+- The simulated targets answer at once and have perfect edges. They do not test signal timing. The SPI and JTAG targets
+  check setup times only to one emulator cycle, and they ignore the lines until the emulator's clock starts, so the
+  levels the buffers drive before a program configures its pins are not checked.
+- The UART target keeps real time at 1 Mbaud, so a wrong emulator clock is caught. A baud error of a few percent is not.
 - The USB part and the capture hardware (PIO and DMA) are compiled only. It uses the Raspberry Pi SDK's USB identity, so the board still needs its own.
 - **The 4% measurement error is an assumption.** It has to cover the 3.3 V supply, the divider resistors and the converter.
 - SWD targets with a low clock limit or a long setup time need a slower clock or another program. Neither can be chosen yet.

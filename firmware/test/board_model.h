@@ -11,6 +11,9 @@ extern "C" {
 
 #define ANALOG_CHANNELS 2
 
+// A fault in the board's wiring that the tests can inject
+enum { WIRING_OK, WIRING_REVERSED, WIRING_SWAPPED };
+
 typedef struct {
     double vt, vt_next;          // target voltage, and the voltage it steps to
     double vt_next_at_us;        // when, or negative for never
@@ -20,7 +23,22 @@ typedef struct {
     int stuck_uo;                // -1 = none, or a UO pin that is stuck
     bool stuck_high;             // at this level
     bool latch_broken;           // the output latch never sets
+    int wiring;                  // WIRING_*, see emulator_rtl.cpp
+    int slow_clock;              // 1 = none, else the emulator's clock is this many times slower than the firmware set it
 } board_faults_t;
+
+// The connector's lines to the target, as the buffers see them: 0-7 = T_UIO0-7, 8-10 = T_UO0-2, 11 = T_UI1, 12 = T_UI2,
+// 13 = T_UI4
+#define BOARD_LINES 14
+
+// Which buffers are on. A sending buffer takes the emulator's pin to the target, a receiver brings the target's line
+// back. Neither is on unless the outputs are armed.
+typedef struct {
+    bool send[BOARD_LINES];
+    bool receive[BOARD_LINES];   // a receiver exists for UIO0-7 and for UI1, UI2 and UI4 together; the rest is 0
+    bool two_way;                // the PCA9306 joins UIO2 and UIO3 to the target
+    bool pull_up;                // the 2.7 kohm pull-ups on the target side of UIO2 and UIO3
+} board_buffers_t;
 
 extern board_faults_t faults;
 extern int violations;           // rule violations so far, each one printed
@@ -32,10 +50,13 @@ void board_reset(void);
 double board_time_us(void);
 double board_vt(void);
 bool board_out_en(void);
-bool board_two_way(void);            // UIO2 and UIO3 reach the target through the two-way switch
-bool board_clock_to_target(void);    // UIO2 does, through the switch or its buffer
+void board_buffers(board_buffers_t *b);
 void board_strobe(uint8_t byte);    // a rising UIO7 with this byte on UO0-UO7
 void board_clock(int cycles);    // runs the emulator's clock, if the firmware has started it
+int board_cycles(void);          // emulator cycles since the firmware started the clock
+// The emulator's outputs, UO and the UIO it drives, at every cycle since the clock started where either changed
+int board_trace_len(void);
+uint32_t board_trace(int index); // cycle << 16 | UIO << 8 | UO
 bool board_all_off(void);        // no output to the target, no receiver and no capture is on
 int board_analog_mv(int channel);    // 1 or 2: the voltage on the analog output, -1 when it is disconnected
 uint16_t board_dac_code(int channel);   // what the DAC's register holds for that channel. It keeps it through a controller reset
@@ -46,9 +67,12 @@ int board_trigger_in(void);      // the level the trigger input passes, -1 when 
 void emulator_reset(void);
 void emulator_eval(bool clk, bool rst_n, uint8_t ui);
 uint8_t emulator_uo(void);
+uint8_t emulator_uio(void);     // the UIO pins the emulator drives
 bool emulator_strobe(void);      // UIO7 driven high
 bool emulator_target(const char *name);     // attach a target from targets.h. The simple model has none
-uint32_t emulator_peek(uint32_t address);   // look into its memory
+bool emulator_send(uint8_t byte);           // the target starts a transmission, where it can
+int emulator_contention(void);    // the lines the board and the target drove at once since the clock started, as a bitmask
+uint32_t emulator_peek(uint32_t address);   // look into the target
 
 #ifdef __cplusplus
 }
