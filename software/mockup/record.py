@@ -13,9 +13,10 @@ REQUESTS = [   # name, bus, target, volts, what the user typed, host_txn.py argu
     ("Read four bytes", "i2c", "i2c", 3.3, {"address": "0x50", "write": "0x20", "read": 4}, ["--address", "0x50", "--write", "0x20", "--read", "4"], ["--read", "4"]),
     ("Write two bytes", "i2c", "i2c", 3.3, {"address": "0x50", "write": "0x20 0xA5 0x3C", "read": 0}, ["--address", "0x50", "--write", "0x20", "0xA5", "0x3C", "--read", "0"], ["--read", "0"]),
     ("Nobody at this address", "i2c", "i2c", 3.3, {"address": "0x51", "write": "0x20", "read": 1}, ["--address", "0x51", "--write", "0x20", "--read", "1"], ["--read", "1"]),
-    ("Read a word", "swd", "swd-lenient", 3.3, {"op": "read", "address": "0x20000004"}, ["read", "--address", "0x20000004"], ["--op", "read"]),
-    ("Write a word", "swd", "swd-lenient", 3.3, {"op": "write", "address": "0x20000008", "value": "0x12345678"}, ["write", "--address", "0x20000008", "--value", "0x12345678"], ["--op", "write"]),
-    ("Address the chip refuses", "swd", "swd-lenient", 3.3, {"op": "read", "address": "0x30000000"}, ["read", "--address", "0x30000000"], ["--op", "read"]),
+    ("Connect", "swd", "swd", 3.3, {"op": "connect"}, ["connect"], ["--op", "connect"]),
+    ("Read a word", "swd", "swd", 3.3, {"op": "read", "address": "0x20000004"}, ["read", "--address", "0x20000004"], ["--op", "read"]),
+    ("Write a word", "swd", "swd", 3.3, {"op": "write", "address": "0x20000008", "value": "0x12345678"}, ["write", "--address", "0x20000008", "--value", "0x12345678"], ["--op", "write"]),
+    ("Address the chip refuses", "swd", "swd", 3.3, {"op": "read", "address": "0x30000000"}, ["read", "--address", "0x30000000"], ["--op", "read"]),
 ]
 
 
@@ -33,6 +34,8 @@ def main():
         with tempfile.TemporaryDirectory() as t:
             r.control(f"vt {volts}")
             r.attach(target)
+            if bus == "swd" and args != ["connect"]:
+                r.swd_connect()                       # not recorded: the trace starts after it
             if r.control(f"trace {t}/trace") != "1":
                 sys.exit(f"the simulated board cannot write {t}/trace")
             got = r.run_program(bus, *args)

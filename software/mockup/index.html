@@ -281,9 +281,9 @@ const field = (id, label, value, extra = '') => `<label for="f-${id}">${label}</
 function form(r) {
   const f = r?.form;
   $('form').innerHTML = tab === 'i2c' ? field('address', 'Device address', f.address) + field('write', 'Bytes to write first', f.write) + field('read', 'Bytes to read', f.read, 'inputmode="numeric"')
-    : tab === 'swd' ? `<label for="f-op">Action</label><select id="f-op"><option value="read">Read a word</option><option value="write">Write a word</option></select>` + field('address', 'Address', f.address) + `<div id="valuebox">${field('value', 'Value', f.value ?? '0x00000000')}</div>`
+    : tab === 'swd' ? `<label for="f-op">Action</label><select id="f-op"><option value="connect">Connect</option><option value="read">Read a word</option><option value="write">Write a word</option></select>` + `<div id="addressbox">${field('address', 'Address', f.address ?? '0x20000004')}</div><div id="valuebox">${field('value', 'Value', f.value ?? '0x00000000')}</div>`
     : `<label for="f-bus">Bus</label><select id="f-bus">${['spi', 'jtag', 'uart', 'i2c', 'swd'].map(b => `<option value="${b}">${b.toUpperCase()}</option>`).join('')}</select><label for="f-code">Assembled program, one word per line</label><textarea id="f-code" rows="7" spellcheck="false">1080\nA000\n1800\n14A5\nA600\nA300\nAB00\nF000</textarea>`;
-  if (tab === 'swd') { $('f-op').value = f.op; const v = () => $('valuebox').hidden = $('f-op').value === 'read'; $('f-op').onchange = v; v(); }
+  if (tab === 'swd') { $('f-op').value = f.op; const v = () => { $('valuebox').hidden = $('f-op').value !== 'write'; $('addressbox').hidden = $('f-op').value === 'connect'; }; $('f-op').onchange = v; v(); }
   if (tab === 'program') $('f-bus').onchange = () => { status(); wiring(); };
 }
 const list = () => RECORDINGS.filter(r => r.bus === tab);
@@ -311,10 +311,10 @@ function request() {   // returns the matching recording, or throws a reason. Li
     if (w.length > 16 || r > 16) throw 'At most 16 bytes each way';
     same = f => Number(f.address) === a && f.read === r && String(bytes(f.write)) === String(w);
   } else {
-    const op = $('f-op').value, a = n('address'), v = op === 'write' ? n('value') : 0;
+    const op = $('f-op').value, a = op === 'connect' ? 0 : n('address'), v = op === 'write' ? n('value') : 0;
     if (a % 4 || a > 0xFFFFFFFF) throw 'The address must be a 32-bit multiple of 4';
     if (v > 0xFFFFFFFF) throw 'The value must fit in 32 bits';
-    same = f => f.op === op && Number(f.address) === a && (op === 'read' || Number(f.value) === v);
+    same = f => f.op === op && (op === 'connect' || Number(f.address) === a) && (op !== 'write' || Number(f.value) === v);
   }
   const r = list().find(r => same(r.form));
   if (!r) throw 'This mockup can only replay the recorded requests. Choose one from the list.';
@@ -343,7 +343,7 @@ async function run() {
   $('result').textContent = '…'; $('rnote').textContent = '';
   if (r) {
     const f = r.form;
-    log('host_txn.py ' + (b === 'i2c' ? `i2c --address ${f.address} --write ${f.write} --read ${f.read}` : `swd ${f.op} --address ${f.address}` + (f.op === 'write' ? ` --value ${f.value}` : '')) + ' --out program.hex', true);
+    log('host_txn.py ' + (b === 'i2c' ? `i2c --address ${f.address} --write ${f.write} --read ${f.read}` : `swd ${f.op}` + (f.op === 'connect' ? '' : ` --address ${f.address}`) + (f.op === 'write' ? ` --value ${f.value}` : '')) + ' --out program.hex', true);
   }
   log(`workbench_io.py run ${b} program.hex`, true);
   steps(0); await wait(450); if (me !== job) return;
@@ -368,9 +368,9 @@ function finish(r) {
   log('ok state=stopped reason=stopped'); log('result=' + got.map(v => hex(v, 2).toLowerCase()).join(' '));
   const f = r.form, word = data.slice(0, 32).reduceRight((v, b) => v * 2 + b, 0);
   $('result').textContent = !r.ok ? (r.bus === 'i2c' ? 'No device answered' : 'The chip refused')
-    : r.bus === 'i2c' ? (data.length ? data.map(v => '0x' + hex(v, 2)).join('  ') : 'Written') : f.op === 'read' ? '0x' + hex(word, 8) : 'Written';
+    : r.bus === 'i2c' ? (data.length ? data.map(v => '0x' + hex(v, 2)).join('  ') : 'Written') : f.op === 'read' ? '0x' + hex(word, 8) : f.op === 'connect' ? 'Connected' : 'Written';
   $('rnote').textContent = !r.ok ? (r.bus === 'i2c' ? `Nothing acknowledged address ${f.address}.` : `It answered FAULT for address ${f.address}.`)
-    : `Took ${time(r.results.at(-1)[0])} at ${shownClock.toFixed(1)} MHz.` + (r.bus === 'swd' && f.op === 'read' ? ' Parity is correct.' : '');
+    : `Took ${time(r.results.at(-1)[0])} at ${shownClock.toFixed(1)} MHz.` + (f.op === 'read' ? ' Parity is correct.' : f.op === 'connect' ? ' Debug power is on.' : '');
 }
 $('run').onclick = run; $('off').onclick = () => { stop('stopped'); if ($('result').textContent === 'Running' || $('result').textContent === '…') { $('result').textContent = 'Stopped'; $('rnote').textContent = ''; } };
 $('volts').oninput = () => {

@@ -18,7 +18,7 @@ const volts = v => page.$eval('#volts', (e, v) => { e.value = v; e.dispatchEvent
 const shot = async name => shots && page.screenshot({ path: path.join(shots, name + '.png'), fullPage: true });
 
 await shot('start');
-const expected = { i2c: ['0xE1  0xE8  0xEF  0xF6', 'Written', 'No device answered'], swd: ['0xCAFE1235', 'Written', 'The chip refused'] };
+const expected = { i2c: ['0xE1  0xE8  0xEF  0xF6', 'Written', 'No device answered'], swd: ['Connected', '0xCAFE1235', 'Written', 'The chip refused'] };
 for (const [bus, answers] of Object.entries(expected)) {
   await page.click('#t-' + bus);
   for (const [i, answer] of answers.entries()) {
@@ -26,6 +26,7 @@ for (const [bus, answers] of Object.entries(expected)) {
     await run();
     check(await text('result') === answer && await text('outtext') === 'Off', `${bus} request ${i + 1}: ${answer}, outputs off afterwards`);
     if (i === 0) await shot(bus);
+    if (answer === 'Connected') check(await page.isHidden('#f-address') && await page.isHidden('#f-value'), 'connect asks for no address or value');
   }
 }
 for (const [value, why] of [['0x20000002', 'multiple of 4'], ['zz', 'not a number'], ['0x20000010', 'only replay']]) {

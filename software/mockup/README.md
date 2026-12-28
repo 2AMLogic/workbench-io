@@ -2,7 +2,7 @@
 
 Open `index.html` in a browser. It needs no server, network or board.
 
-**This is a mockup, not the control software.** It replays six transactions recorded from the simulated board, with the
+**This is a mockup, not the control software.** It replays seven transactions recorded from the simulated board, with the
 emulator's real design inside. The waveforms, answers and times come from that recording. The steps before and after a run,
 the command log and the voltage slider are imitated in the page.
 
@@ -13,8 +13,8 @@ the command log and the voltage slider are imitated in the page.
 | Change the target's voltage: the outputs stay off outside the safe range, and SWD slows above 3.8 V | Imitated, with the limits in the firmware |
 | Load any program and turn it off again | Imitated. The program is not run |
 
-- The SWD recordings use a target that answers without a proper connection sequence. See the first known limit in
-  [firmware/README.md](../../firmware/README.md).
+- Each SWD read and write was recorded from a target that was already connected. In the page you can choose them without
+  connecting first; a real target would refuse.
 - Analog output and the trigger are not in the mockup. The firmware does not control them yet.
 
 ## Files

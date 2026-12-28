@@ -80,10 +80,15 @@ class TargetTest(unittest.TestCase):
         bits = got[1:64:2]
         return got[-1], sum(b << i for i, b in enumerate(bits)), self.decode("swd", got, "--op", "read")[0]
 
+    def swd_connect(self):
+        got = self.run_program("swd", "connect")
+        self.assertEqual(self.decode("swd", got, "--op", "connect")[0], 0, got.hex(" "))
+
     def swd_works(self, name):
         for volts in (3.3, 5.0):                  # the two SWD clocks
             self.control(f"vt {volts}")
             self.attach(name)
+            self.swd_connect()
             for a in (0x20000004, 0x200000FC):
                 self.assertEqual(self.swd_read(a), (0, SWD(a), 0))
             self.assertEqual(self.run_program("swd", "write", "--address", "0x20000008", "--value", "0x80000001"), b"\x02\x00")
@@ -93,11 +98,19 @@ class TargetTest(unittest.TestCase):
     def test_swd_lenient_target(self):
         self.swd_works("swd-lenient")
 
-    @unittest.expectedFailure
     def test_swd(self):
-        """host_txn.py does not read DPIDR after the line reset, request debug power or set the access size:
-        https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/issues/1060"""
         self.swd_works("swd")
+
+    def test_swd_needs_connect(self):
+        self.attach("swd")
+        read = ["swd", "read", "--address", "0x20000004"]
+        self.assertEqual(self.run_program(*read), b"\x02\x11")          # FAULT: no debug power yet
+        self.swd_connect()                                              # also clears the error that left behind
+        self.assertEqual(self.swd_read(0x20000004), (0, SWD(0x20000004), 0))
+        self.assertEqual(self.run_program("swd", "read", "--address", "0x30000000"), b"\x02\x11")
+        self.assertEqual(self.run_program(*read), b"\x02\x11")          # the error stays until the next connect
+        self.swd_connect()
+        self.assertEqual(self.swd_read(0x20000004), (0, SWD(0x20000004), 0))
 
     def test_swd_errors(self):
         self.attach("swd-lenient")
