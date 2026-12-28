@@ -2,15 +2,21 @@
 
 Run with python3 -m unittest discover -s hardware -p test_layout.py.
 """
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 import json
 import re
+import sys
 import unittest
 
 import pcbnew
 
+import export_fab
 from export_fab import fabrication_content
 from generate_boards import MODELS, ROOT, Board, Rules, board_matches, place_board, version_mismatches
 from route_boards import rules_for_router
@@ -106,6 +112,63 @@ class FabricationTest(unittest.TestCase):
             self.assertEqual(fabrication_content(path), expected)
             path.write_bytes(b"; DRILL file KiCad 10.0.9 date today\nX1Y3\n")
             self.assertNotEqual(fabrication_content(path), expected)
+
+
+class ExportCheckTest(unittest.TestCase):
+    VIEWS = ["docs/images/icepi-adapter-bottom.png", "docs/images/icepi-adapter-top.png",
+             "docs/images/main-board-bottom.png", "docs/images/main-board-top.png"]
+
+    def export(self, root, *argv, render_fails=False):
+        commands, report = [], StringIO()
+
+        def kicad(*cmd):
+            commands.append(cmd)
+            if cmd[2] == "render" and render_fails:
+                raise CalledProcessError(1, cmd)
+            if cmd[2] == "render" or cmd[3] == "bom":
+                Path(cmd[cmd.index("--output") + 1]).touch()
+
+        with patch.object(export_fab, "ROOT", root), patch.object(export_fab, "run", kicad), \
+                patch.object(sys, "argv", ["export_fab.py", *argv]), redirect_stdout(report):
+            status = export_fab.main()
+        return status, report.getvalue().strip(), [cmd for cmd in commands if cmd[2] == "render"]
+
+    def current_tree(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.export(root)
+        return root
+
+    def sizes(self, renders):
+        return [tuple(cmd[cmd.index(flag) + 1] for flag in ("--width", "--height")) for cmd in renders]
+
+    def test_export_writes_full_size_views_to_the_tracked_paths(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _, _, renders = self.export(root)
+            self.assertEqual(self.sizes(renders), [("2000", "1400")] * 4)
+            self.assertEqual(sorted(p.relative_to(root).as_posix() for p in (root / "docs/images").glob("*.png")), self.VIEWS)
+
+    def test_check_passes_on_a_current_tree_with_small_renders(self):
+        root = self.current_tree()
+        status, report, renders = self.export(root, "--check")
+        self.assertEqual((status, report), (0, "All fabrication checksums and BOMs are up to date."))
+        self.assertEqual(self.sizes(renders), [("200", "140")] * 4)
+
+    def test_check_names_a_missing_view_and_stale_files(self):
+        root = self.current_tree()
+        (root / self.VIEWS[0]).unlink()
+        (root / "hardware/main-board/bom.csv").write_text("stale\n", encoding="utf-8")
+        (root / "hardware/fab-checksums.json").write_text("stale\n", encoding="utf-8")
+        status, report, _ = self.export(root, "--check")
+        self.assertEqual(status, 1)
+        self.assertEqual(report, "Out of date: hardware/main-board/bom.csv, docs/images/icepi-adapter-bottom.png, "
+                                 "hardware/fab-checksums.json")
+
+    def test_check_fails_when_a_render_fails(self):
+        with self.assertRaises(CalledProcessError):
+            self.export(self.current_tree(), "--check", render_fails=True)
 
 
 class ModelOverrideTest(unittest.TestCase):
