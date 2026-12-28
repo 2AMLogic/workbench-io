@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Generate the housing of the main board and check it against the board's 3D model.
 
-  python3 housing.py [--check]   writes base, lid and slot cover as STEP and STL, and the pictures in docs/images
+  python3 housing.py [--check]   checks the fit and, without --check, writes the housing files and pictures
 
-Needs CadQuery 2.6.1 and KiCad 10's kicad-cli. Millimetres. Board coordinates are KiCad's: x to the right, y down from the
-top left corner, so CAD y = -board y. z = 0 is the top of the board.
+Needs CadQuery 2.6.1, KiCad 10's kicad-cli and its 3D model library. Millimetres. Board coordinates are KiCad's:
+x to the right, y down from the top left corner, so CAD y = -board y. z = 0 is the top of the board.
 """
-import re, subprocess, sys, tempfile
+import os
+import re
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import cadquery as cq
@@ -27,6 +31,10 @@ CABLES = (107.9, 7.8, W + 9, 72.9)  # open to the top and the right, over J3 and
 BOTTOM, CEILING = -PCB - UNDER, OVER
 
 
+def footprints(text):
+    return re.findall(r"\n\t\(footprint .*?\n\t\)", text, re.S)
+
+
 def positions():
     """Reference -> board position, read from the KiCad board so that the housing follows the layout."""
     text = BOARD.read_text(encoding="utf-8")
@@ -36,7 +44,7 @@ def positions():
     if (round(max(x for x, _ in edge) - x0, 3), round(max(y for _, y in edge) - y0, 3)) != (W, H):
         raise SystemExit("the board outline is not 120 x 80")
     out = {}
-    for block in re.findall(r"\n\t\(footprint .*?\n\t\)", text, re.S):
+    for block in footprints(text):
         at = re.search(r"\n\t\t\(at ([\d.-]+) ([\d.-]+)", block)
         out[re.search(r'"Reference" "([^"]+)"', block)[1]] = (float(at[1]) - x0, float(at[2]) - y0)
     return out
@@ -55,7 +63,7 @@ def shell(grow, z0, z1, r):
 
 
 def usb(at):
-    """A plug's plastic body can be 12.35 x 6.5, and the receptacle's centre is 1.63 above the board."""
+    """13.4 x 7.4 opening for the plug overmold. See docs/housing.md for dimensions and sources."""
     return box(at[0] - 6.7, -9, at[0] + 6.7, 0.2, 1.63 - 3.7, 1.63 + 3.7)
 
 
@@ -154,30 +162,79 @@ def cables(at):
 
 
 def board_model():
-    with tempfile.TemporaryDirectory() as t:
-        subprocess.run(["kicad-cli", "pcb", "export", "step", "--subst-models", "-f", "-o", f"{t}/b.step", str(BOARD)], check=True, capture_output=True)
-        solid = cq.importers.importStep(f"{t}/b.step")
-    b = solid.val().BoundingBox()
-    pcb = max(solid.solids().vals(), key=lambda s: s.BoundingBox().xlen * s.BoundingBox().ylen).BoundingBox()
-    if abs(pcb.xlen - W) > 0.1 or abs(pcb.ylen - H) > 0.1:
-        raise SystemExit("could not find the bare board in the 3D model")
-    return solid.translate((-pcb.xmin, -pcb.ymax, -pcb.zmax)), b
+    expected = sum("\n\t\t(model " in block for block in footprints(BOARD.read_text(encoding="utf-8")))
+    if not expected:
+        raise SystemExit("The board has no footprint 3D models to check.")
+    with tempfile.TemporaryDirectory() as directory:
+        step = Path(directory) / "board.step"
+        try:
+            result = subprocess.run(
+                ["kicad-cli", "pcb", "export", "step", "--subst-models", "-o", str(step), str(BOARD)],
+                capture_output=True, text=True, errors="replace", env={**os.environ, "LC_ALL": "C"},
+            )
+        except FileNotFoundError:
+            raise SystemExit("Install KiCad 10's kicad-cli to check the housing.") from None
+        diagnostics = "\n".join(output.strip() for output in (result.stdout, result.stderr) if output.strip())
+        if result.returncode:
+            raise SystemExit(f"KiCad STEP export failed (exit {result.returncode}).\n{diagnostics}")
+        # KiCad can exit successfully with missing models. A multi-solid package
+        # can make the total solid count look complete even with a footprint missing.
+        if "Could not add 3D model" in diagnostics:
+            raise SystemExit(
+                "KiCad STEP export omitted footprint models. Install kicad-packages3d and check "
+                f"KICAD10_3DMODEL_DIR and the board's model paths.\n{diagnostics}"
+            )
+        try:
+            board = cq.importers.importStep(str(step))
+        except ValueError as error:
+            raise SystemExit(f"Could not import the board STEP: {error}\n{diagnostics}") from None
+
+    # The export contains the bare PCB plus at least one solid per modeled footprint.
+    count = board.solids().size() - 1
+    if count < expected:
+        raise SystemExit(
+            f"KiCad STEP contains {max(0, count)} component solids for {expected} modeled footprints. "
+            f"Check the board's 3D models and KICAD10_3DMODEL_DIR.\n{diagnostics}"
+        )
+    pcb, _ = split_board(board)
+    bounds = pcb.BoundingBox()
+    if abs(bounds.xlen - W) > 0.1 or abs(bounds.ylen - H) > 0.1:
+        raise SystemExit(f"Could not find the bare board in the 3D model.\n{diagnostics}")
+    return board.translate((-bounds.xmin, -bounds.ymax, -bounds.zmax))
+
+
+def split_board(board):
+    solids = board.solids().vals()
+    pcb = max(solids, key=lambda s: s.BoundingBox().xlen * s.BoundingBox().ylen)
+    return pcb, [s for s in solids if s is not pcb]
 
 
 def nearest(part, solids):
-    """Smallest distance to any of the solids. Boxes come first: a solid is never closer than its box."""
-    def gap(s):
-        a, b = part.BoundingBox(), s.BoundingBox()
-        return sum(max(getattr(a, k + "min") - getattr(b, k + "max"), getattr(b, k + "min") - getattr(a, k + "max"), 0) ** 2 for k in "xyz") ** 0.5
+    """Smallest solid-to-solid distance, pruning face comparisons by bounding box."""
+    if not solids:
+        raise ValueError("Clearance requires at least one solid to compare.")
+
+    def gap(a, b):
+        dx = max(a.xmin - b.xmax, b.xmin - a.xmax, 0)
+        dy = max(a.ymin - b.ymax, b.ymin - a.ymax, 0)
+        dz = max(a.zmin - b.zmax, b.zmin - a.zmax, 0)
+        return (dx * dx + dy * dy + dz * dz) ** 0.5
+
+    bounds = part.BoundingBox()
+    faces = [(face, face.BoundingBox()) for face in part.Faces()]
+    candidates = [(solid, solid.BoundingBox()) for solid in solids]
     best = float("inf")
-    flat = [(f, f.BoundingBox()) for f in part.Faces()]
-    for s in sorted(solids, key=gap):
-        if gap(s) >= best:
+    for solid, other in sorted(candidates, key=lambda candidate: gap(bounds, candidate[1])):
+        if gap(bounds, other) >= best:
             break
-        b = s.BoundingBox()
-        for f, a in flat:                                       # only the faces whose box could be closer
-            if sum(max(getattr(a, k + "min") - getattr(b, k + "max"), getattr(b, k + "min") - getattr(a, k + "max"), 0) ** 2 for k in "xyz") ** 0.5 < best:
-                best = min(best, f.distance(s))
+        # Face distances alone miss a solid entirely enclosed by another solid.
+        if bounds.isInside(other) and part.isInside(solid.Vertices()[0].Center()):
+            return 0.0
+        if other.isInside(bounds) and solid.isInside(part.Vertices()[0].Center()):
+            return 0.0
+        for face, face_bounds in faces:
+            if gap(face_bounds, other) < best:
+                best = min(best, face.distance(solid))
     return best
 
 
@@ -190,19 +247,16 @@ def overlap(a, b):
 
 
 def check(at, parts, board):
-    """Returns the lines of the report. Stops at the first thing that does not fit."""
+    """Report the result of each fit check."""
     lines = []
 
     def need(ok, text):
         lines.append(("ok    " if ok else "FAIL  ") + text)
-    solids = board.solids().vals()
-    pcb = max(solids, key=lambda s: s.BoundingBox().xlen * s.BoundingBox().ylen)
-    fitted = [s for s in solids if s is not pcb]
+    pcb, fitted = split_board(board)
     for name in ("base", "lid", "cover"):
         part = parts[name]
         need(part.solids().size() == 1 and part.val().isValid(), f"{name}: one valid solid")
-        near = nearest(part.val(), fitted)
-        need(sum(overlap(part, cq.Workplane(s)) for s in fitted if s.BoundingBox().zlen > 2) < 0.01, f"{name}: does not overlap a part taller than 2 mm")
+        near = min(nearest(solid, fitted) for solid in part.solids().vals())
         need(near >= CLEAR, f"{name}: nearest part on the board is {near:.2f} mm away, at least {CLEAR} wanted")
     need(overlap(parts["base"], cq.Workplane(pcb)) + overlap(parts["lid"], cq.Workplane(pcb)) < 0.01, "the bare board fits between base and lid")
     for a, b in (("base", "lid"), ("lid", "cover")):
@@ -270,9 +324,9 @@ def render(parts, board, at, path, exploded):
 
 
 def main():
+    board = board_model()
     at = positions()
     parts = {"base": base(at), "lid": lid(at), "cover": cover()}
-    board, _ = board_model()
     lines = check(at, parts, board)
     b = [p.val().BoundingBox() for p in parts.values()]
     size = [max(getattr(x, k + "max") for x in b) - min(getattr(x, k + "min") for x in b) for k in "xyz"]
