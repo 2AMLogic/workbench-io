@@ -17,10 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 HERE = str(ROOT / "hardware")
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from kicpcb import Board, Netlist, Rules  # noqa: E402
+from generate_schematics import HEADERS, LIGHTS  # noqa: E402
 import pcbnew  # noqa: E402
 
 MM = pcbnew.ToMM
 PLANES = {"GND": 2, "+3V3": 3, "VT": 3}             # main board: net -> layer of its zone
+SIZE = (120.0, 90.0)                                # main board, mm
 VT_STRIP = (72.0, 16.0, 84.0, 78.0)                 # x0, y0, x1, y1 of the VT zone on layer 3
 POWER_NETS = ["+5V", "VBUS", "VT", "T_VT", "DVDD", "VREG_LX", "VREG_AVDD"]
 WIDTH = {"VBUS": 0.5}                               # the other supply tracks use the Power class, 0.3 mm
@@ -101,9 +103,9 @@ class Placer:
 def main_board(nl):
     rules = Rules(layers=4, pth=PTH, hole_to_hole=0.45, hole=0.19, via_drill=0.2, via_dia=0.45)
     b = Board("main-board", nl, rules, {"emulator_daughterboard": f"{HERE}/daughterboard/emulator_daughterboard.pretty"})
-    b.outline(120, 80, radius=3)
+    b.outline(*SIZE, radius=3)
     p = Placer(b)
-    for i, (x, y) in enumerate(((4, 4), (116, 4), (4, 76), (116, 76)), 1):
+    for i, (x, y) in enumerate(((4, 4), (116, 4), (4, SIZE[1] - 4), (116, SIZE[1] - 4)), 1):
         b.add(f"H{i}", "MountingHole:MountingHole_3.2mm_M3", x, y).Reference().SetVisible(False)
 
     # --- emulator slot: contacts 1-20 on the right, beside the controller and its series resistors
@@ -166,7 +168,6 @@ def main_board(nl):
     for ref, y in (("U20", centre("UO2", "UO1", "UO0", "PU2")), ("U15", centre("UIO7", "UIO6", "UIO5", "UIO4")),
                    ("U10", centre("UIO3", "UIO2", "UIO1", "UIO0")), ("U25", ylane["UI1"])):
         p.ic(ref, 76, y, 0); p.ref(ref, 76, y)
-    p.ic("D1", 85.0, 12.5, 270, hide=True); p.two("R13", 85.0, 15.3, "B"); p.ic("D2", 87.0, 12.5, 270, hide=True); p.two("R14", 87.0, 15.3, "B")
     for sig, y in ylane.items():
         parts = PARTS.get(sig, ())
         if "gate" in parts:
@@ -189,7 +190,7 @@ def main_board(nl):
         p.two(ref, x, ylane[sig] + 1.45, "R")
     for ref, sig in (("C42", "PU2"), ("C43", "UIO3"), ("C44", "UIO2")):
         p.two(ref, 59.0, ylane[sig] + 1.0, "B")
-    p.two("C45", 68.5, ylane["UIO4"] + 2.9, "B"); p.two("C46", 70.0, ylane["UIO1"] + 1.9, "B"); p.two("C47", 68.5, ylane["UI4"] + 2.9, "B")
+    p.two("C45", 70.0, ylane["UIO4"] + 2.9, "B"); p.two("C46", 70.0, ylane["UIO1"] + 1.9, "B"); p.two("C47", 68.5, ylane["UI4"] + 2.9, "B")
 
     # --- two-way switch and its reference, between the lanes and the protection
     p.two("R123", 91.0, ylane["UIO2"] + 1.6, "R"); p.two("R124", 91.0, ylane["UIO3"] + 1.6, "R")
@@ -213,6 +214,7 @@ def main_board(nl):
     p.two("R129", 89.0, 72.3, "R"); p.two("R130", 93.6, 68.5, "L")
     p.two("C55", 97.5, 65.5, "B"); p.two("C56", 99.0, 65.5, "B"); p.two("R131", 101.5, 65.5, "L")
     p.two("R132", 104.0, 75.0, "R"); p.two("R133", 104.0, 77.3, "R")
+    bring_up(b, p, ylane)
     missing = [ref for ref in nl.comps if ref not in b.parts]
     if missing:
         raise SystemExit(f"not placed: {missing}")
@@ -227,8 +229,72 @@ def main_board(nl):
     for layer, side in ((0, "top"), (1, "bottom")):       # joins vias only: the pads already reach the plane
         b.zone("GND", layer, name=f"GND {side}", connection=pcbnew.ZONE_CONNECTION_NONE)
     b.stitch_nets = [n for n in FAST if n != "CLK"] + ["CLK", "C_CLK"] + [f"C_UI{n}" for n in range(8)]
-    b.text("workbench-io main board  -  design only, not built or tested", 40, 77.5, size=1.2)
+    b.text("workbench-io main board  -  design only, not built or tested", 36, 88.75, size=1.0)
     return b, rules
+
+
+LIGHT_X, LIGHT_PITCH, LIGHT_Y = 17.5, 5.2, (73.0, 77.0, 81.0)      # first light, spacing, and the three rows the microcontroller drives
+POWER_LIGHTS = [("D29", "R166", "5V"), ("D30", "R167", "3V3"), ("D31", "R168", "TARGET\nOK"), ("D2", "R14", "OUTPUTS\nON"), ("D32", "R169", "EMU\nRUN"),
+                ("D1", "R13", "STATUS")]
+POWER_Y, POWER_PITCH = 86.2, 7.28
+HEADER_ROWS = [(["J10", "J13", "J14", "J12"], 85.3, 6.4, 3.0),       # headers, first x, spacing, y of pin 1
+               (["J7", "J8", "J9", "J11", "J20", "J15", "J16", "J17", "J18", "J19", "J21"], 64.9, 4.5, 82.0)]
+
+
+def bring_up(b, p, ylane):
+    """Lights, their microcontroller, the practice switch and the test headers. Resistors on fast lines sit at the line."""
+    # lights: three rows of eight, then the supply and safety lights
+    refs = iter(range(5, 29))
+    for row, y in zip(LIGHTS, LIGHT_Y):
+        for k, name in enumerate(row):
+            x = LIGHT_X + LIGHT_PITCH * k
+            p.ic(f"D{next(refs)}", x, y, 180, hide=True)
+            b.text(name, x, y - 1.75)
+    for k, (d, r, name) in enumerate(POWER_LIGHTS):
+        x = LIGHT_X + POWER_PITCH * k
+        p.ic(d, x, POWER_Y, 180, hide=True); p.two(r, x + 2.75, POWER_Y, "R")
+        lines = name.split("\n")
+        for i, line in enumerate(lines):
+            b.text(line, x, POWER_Y - 1.75 - 1.4 * (len(lines) - 1 - i))
+    for heading, x, y in (("LINES", 9.6, (LIGHT_Y[0] + LIGHT_Y[1]) / 2 - 0.8), ("PROTOCOL", 9.6, LIGHT_Y[2] - 0.8), ("RESULT", 59.0, LIGHT_Y[2]),
+                          ("POWER", 11.5, POWER_Y - 1.2)):
+        b.text(heading, x, y, size=1.2, thickness=0.2)
+    # their microcontroller
+    p.ic("U41", 45.4, 56.8, 0); p.ref("U41", 45.4, 56.8)
+    p.two("C57", 39.4, 57.2, "B"); p.two("C58", 41.6, 50.4, "L"); p.two("C59", 39.4, 59.6, "T")
+    for k in range(8):                                        # columns
+        p.two(f"R{157 + k}", 49.2 + 2.1 * (k % 4), 64.6 + 1.1 * (k // 4), "L")
+    p.two("R165", 51.0, 67.6, "L")
+    for q, r, x, y in (("Q1", "R154", 60.6, 73.0), ("Q2", "R155", 60.6, 77.0), ("Q3", "R156", 57.6, 67.9)):
+        p.ic(q, x, y, 0, hide=True)
+        p.two(r, *((x + 2.6, y) if q != "Q3" else (53.4, 67.6)), "T" if q != "Q3" else "L")
+    p.ic("J22", 38.6, 65.8, 90, hide=True); b.text("LIGHTS SWD", 41.1, 68.1)
+    for k, pin in enumerate(("CK", "G", "IO")):
+        b.text(pin, 38.6 + 2.54 * k, 63.75)
+    p.two("R147", 41.0, 62.5, "R"); p.two("R148", 43.2, 62.5, "R")
+    # taps on the lines
+    for ref, sig in (("R142", "UIO0"), ("R143", "UIO1"), ("R144", "UIO4"), ("R145", "UIO5"), ("R146", "UIO6")):
+        p.two(ref, 59.0, ylane[sig] + 2.2, "R")
+    for ref, sig in (("R178", "UIO0"), ("R179", "UIO1"), ("R182", "UIO7"), ("R183", "UO0")):
+        p.two(ref, 61.3, ylane[sig] + 1.6, "L")
+    p.two("R174", 33.3, 23.4, "L")
+    p.ic("U42", 61.4, (ylane["UIO2"] + ylane["UIO3"]) / 2, 180, hide=True); p.two("C60", 64.0, 51.4, "L"); p.two("R180", 64.0, 50.2, "L"); p.two("R181", 66.1, 50.2, "L")
+    # practice switch and its resistors
+    p.ic("U43", 65.4, 47.4, 0, hide=True); p.two("C61", 64.4, 44.6, "L")
+    for k, ref in enumerate(("R150", "R151", "R152", "R153")):
+        p.two(ref, 42.2 + 2.1 * k, 48.4, "R")
+    p.two("R149", 66.6, 44.6, "L")
+    # hardware lights, beside the lock-out
+    p.ic("U44", 84.6, 10.8, 0, hide=True); p.two("C62", 84.6, 13.0, "L")
+    # test headers
+    for refs, x0, pitch, y in HEADER_ROWS:
+        for k, ref in enumerate(refs):
+            x = x0 + pitch * k
+            p.ic(ref, x, y, 0, hide=True)
+            b.text(HEADERS[ref][0], x, y - 2.1); b.text("G", x, y + 4.7)
+    for ref, x in (("R173", 88.5), ("R176", 91.7), ("R177", 98.1), ("R175", 102.9)):
+        p.two(ref, x, 9.4, "L")
+    p.two("R170", 64.9, 78.6, "L"); p.two("R171", 69.4, 78.6, "L"); p.two("R172", 37.4, 14.9, "L"); p.two("R184", 98.5, 75.4, "R")
 
 
 def power_path(b):

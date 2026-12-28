@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "light_frame.h"
+
 #define PROGRAM_WORDS 256
 #define ANALOG_CHANNELS 2
 #define ANALOG_MAX_MV 5000           // the DAC's range on its 2.5 V reference at gain 2 (DAC80502 SBAS793A p21, p31)
@@ -29,6 +31,14 @@ void session_init(void);              // call once, first. Everything off, then 
 session_result_t session_start(bus_t bus, const uint16_t *program, int words, bool trigger);
 session_result_t session_poll(void);  // call often. SESSION_OK while a program or an analog output is on; stops everything on any other result
 void session_stop(void);
+
+// Runs an I2C or SWD program against the light microcontroller, the board's own practice target. The outputs to the target
+// connector are never armed, so the hardware keeps them off, and no target voltage is needed.
+session_result_t session_practice(bus_t bus, const uint16_t *program, int words);
+bool session_practising(void);
+
+// Shows lights on request. SESSION_BAD_REQUEST while a program or an analog output is on: the line belongs to the emulator then
+session_result_t session_lights(lights_t l);
 
 // Sets analog channel 1 or 2 to so many millivolts, 0 to turn that channel off, and closes the switch once the DAC holds
 // both channels. With no program running, the outputs are armed first. With one running, a refusal leaves it alone.

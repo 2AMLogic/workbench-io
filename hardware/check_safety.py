@@ -2,7 +2,8 @@
 """Test the exported netlists against the safety rules in docs/concept.md. Needs kicad-cli.
 
 This reads the netlist KiCad exports, not the generator's tables, so a drawing mistake shows up here.
-It checks connections, then works out which outputs are on for every combination of supplies, controls and faults. It does not check timing, voltages or the layout.
+It checks connections, then works out which outputs are on for every combination of supplies, controls and faults, and how far a voltage on a
+test header can lift the target supply. It does not check timing or the layout. test_check_safety.py proves that it catches faults.
 """
 import collections, csv, itertools, os, re, subprocess, sys, tempfile
 
@@ -66,6 +67,17 @@ RECEIVERS = {**{f"UIO{i}": f"RXOE_UIO{i}" for i in range(4)}, **{f"UIO{i}": "RXO
 ANALOG_MAX_A = 0.025                  # TMUX1511 continuous current per channel (SCDS390B p4)
 VT_MAX = 5.42                         # highest voltage at which outputs may be on
 
+
+LIGHT_MCU = "U41"
+LINES_SEEN = [f"UIO{i}" for i in range(8)] + [f"UO{i}" for i in range(8)]
+MCU_NETS = {"+3V3", "GND", "LIGHT_NRST", "LIGHT_SWDIO", "LIGHT_SWCLK", "PRAC_SCL", "PRAC_SDA", "SEL_PRAC", "UIO7_MON", *(f"UO{i}_MON" for i in range(8)),
+            *(f"UIO{i}_SENSE" for i in range(7)), *(f"COL{i}" for i in range(8)), *(f"ROW{i}_G" for i in range(3))}
+SAFETY_NETS = {"OUT_OK": {"U1", "U5", "U6", "U7", "U8", "U44"}, "OUT_EN": {"U1", "U6", "U9", "U33", "U43", "U44"}}   # besides the select gates
+SAFETY_LIGHTS = {"D29": "+5V", "D30": "+3V3", "D31": "OUT_OK_LIGHT", "D2": "OUT_EN_LIGHT", "D32": "RST_N_LIGHT"}
+HEADERS = {"J7": ("+5V", "10k"), "J8": ("+3V3", "10k"), "J9": ("DVDD", "10k"), "J10": ("VT", "100k"), "J11": ("CLK", "1k"), "J12": ("RST_N_LIGHT", "1k"),
+           "J13": ("OUT_OK_LIGHT", "1k"), "J14": ("OUT_EN_LIGHT", "1k"), "J15": ("UIO0", "1k"), "J16": ("UIO1", "1k"), "J17": ("UIO2_SENSE", "1k"),
+           "J18": ("UIO3_SENSE", "1k"), "J19": ("UIO7", "1k"), "J20": ("UO0", "1k"), "J21": ("BUF_A", "100k")}
+HEADER_MAX = 5.5                      # volts anyone may put on a test header
 
 GATES = {"3": ("2", "1"), "6": ("5", "4"), "8": ("9", "10"), "11": ("12", "13")}   # output -> (input, enable)
 
@@ -145,7 +157,7 @@ def main_board(n):
     for x in [f"UO{i}" for i in range(8)] + ["UIO7"]:
         mon = f"{x}_MON"
         need(n.resistors(mon) == [(x, "470")], "backfeed", f"{mon} is not {x} behind 470 ohm")
-        need({r for r, p in n.nets.get(mon, ()) if r[0] != "R"} == {"U1"}, "backfeed", f"{mon} does not go to the controller alone")
+        need({r for r, p in n.nets.get(mon, ()) if r[0] != "R"} == {"U1", LIGHT_MCU}, "backfeed", f"{mon} does not go to the controller and the light microcontroller alone")
     need(("GND", "4.7k") in n.resistors("UIO7"), "strobe", "UIO7 needs its 4.7k idle pull-down for RP2350-E9")
     # Receivers: each is held off by a pull-up until the controller turns its own enable on
     receivers = {}
@@ -159,7 +171,7 @@ def main_board(n):
     need(len(iso) == 1 and [n.pin(iso[0], p) for p in (1, 2, 3, 14)] == ["+3V3", "VT_DIV", "VT_SENSE", "+3V3"], "backfeed", "VT_SENSE is not cut off without 3.3 V")
     need({r for r, p in n.nets["VT_SENSE"] if r[0] != "C"} == {"U1", iso[0]}, "backfeed", "something else drives VT_SENSE")
     for x, pad in (("UIO2", "1"), ("UIO3", "2")):
-        up = [t for t, v in n.resistors(x) if v == "3.3k"]
+        up = [t for t, v in n.resistors(x) if v == "3k"]
         need(len(up) == 1 and ("D4", pad) in n.nets.get(up[0], ()) and n.val["D4"] == "BAT54A" and n.pin("D4", 3) == "+3V3", "backfeed", f"{x} pull-up has no diode")
         need(not any(t == "+3V3" for t, v in n.resistors(x)), "backfeed", f"{x} has a resistor straight to 3.3 V")
 
@@ -182,6 +194,8 @@ def main_board(n):
     need(len(feeds) == 1 and {n.pin(next(iter(feeds))[0], p) for p in (1, 2)} == {"VT", "T_VT"}, "rule 5", "VT feed is wrong")
     need(not any(t in ("+3V3", "+5V") for t, v in n.resistors("VT") + n.resistors("T_VT")), "rule 5", "VT is joined to a host supply")
 
+    bring_up(n, lim)
+
     # Contacts
     names = {"3V3": "+3V3"}
     for c in csv.DictReader(open(f"{HERE}/daughterboard/contacts.csv")):
@@ -194,18 +208,88 @@ def main_board(n):
     return lim
 
 
+def ohms(value):
+    return float(value.replace("k", "e3")) if "k" in value else float(value)
+
+
+def bring_up(n, lim):
+    """The lights, the practice target and the test headers must not reach a safety net, and must not reach the target."""
+    parts = lambda net: {r for r, p in n.nets.get(net, ()) if not re.match(r"R\d", r)}
+    # Safety nets go only to the parts that need them. No light, header or microcontroller pin
+    nands = set(n.refs("SN74LVC1G38"))
+    for net, allowed in SAFETY_NETS.items():
+        extra = parts(net) - allowed - nands
+        need(not extra, "bring-up", f"{net} reaches {sorted(extra)}")
+        need(n.resistors(net) == [("+3V3", "4.7k")] if net == "OUT_OK" else n.resistors(net) == [("GND", "10k")], "bring-up", f"{net} has resistors {n.resistors(net)}")
+    buf = n.refs("SN74LVC3G17")
+    need(len(buf) == 1 and [(n.pin(buf[0], a), n.pin(buf[0], y)) for a, y in ((1, 7), (3, 5), (6, 2))] ==
+         [(x, f"{x}_LIGHT") for x in ("OUT_OK", "OUT_EN", "RST_N")] and n.pin(buf[0], 8) == "+3V3", "bring-up", "the light buffer is wired wrongly")
+    for x in ("OUT_OK", "OUT_EN", "RST_N"):
+        need(parts(f"{x}_LIGHT") == set(buf), "bring-up", f"{x}_LIGHT reaches {parts(f'{x}_LIGHT') - set(buf)}")
+    for d, source in SAFETY_LIGHTS.items():
+        need(n.pin(d, 1) == "GND" and [t for t, _ in n.resistors(n.pin(d, 2))] == [source], "bring-up", f"{d} does not show {source}")
+    lit = [d for d in n.val if re.match(r"D\d", d) and "VT" in {n.pin(d, 1), n.pin(d, 2), *(t for t, _ in n.resistors(n.pin(d, 2) or ""))}]
+    need(not lit, "rule 5", f"{lit} would take current from the target")
+
+    # The light microcontroller: only its own nets, only resistors or an input buffer to the lines, and dark until its firmware runs
+    got = {net for (r, _), net in n.of.items() if r == LIGHT_MCU and not net.startswith("unconnected")}
+    need(got == MCU_NETS, "bring-up", f"{LIGHT_MCU} differs on {sorted(got ^ MCU_NETS)}")
+    for line in LINES_SEEN:
+        need(LIGHT_MCU not in parts(line), "bring-up", f"{line} reaches {LIGHT_MCU} without a resistor")
+    aup = n.refs("SN74AUP2G17")
+    need(len(aup) == 1 and [n.pin(aup[0], p) for p in (1, 6, 3, 4, 5)] == ["UIO2", "UIO2_SENSE", "UIO3", "UIO3_SENSE", "+3V3"], "bring-up", "the UIO2 and UIO3 buffer is wired wrongly")
+    for i in (0, 1, 4, 5, 6):
+        need((f"UIO{i}", "1k") in n.resistors(f"UIO{i}_SENSE") and parts(f"UIO{i}_SENSE") == {LIGHT_MCU}, "bring-up", f"UIO{i}_SENSE is wrong")
+    for i in range(3):
+        need(("GND", "10k") in n.resistors(f"ROW{i}_G"), "bring-up", f"ROW{i}_G has no pull-down")
+
+    # Practice target: one switch, off while OUT_EN is high, and parked on an open contact until the firmware selects it
+    sw = n.refs("TS3USB30E")
+    want = {4: "UIO2", 6: "UIO3", 9: "OUT_EN", 1: "SEL_PRAC", 3: "PRAC_UIO2", 7: "PRAC_UIO3", 10: "+3V3", 5: "GND"}
+    need(len(sw) == 1 and all(n.pin(sw[0], p) == net for p, net in want.items()), "practice", "the practice switch is wired wrongly")
+    need(all((n.pin(sw[0], p) or "unconnected").startswith("unconnected") for p in (2, 8)), "practice", "the parked side of the switch is connected")
+    need(("GND", "8.2k") in n.resistors("SEL_PRAC") and parts("SEL_PRAC") == {LIGHT_MCU, sw[0]}, "practice", "SEL_PRAC has no pull-down, or another driver")
+    for net in ("PRAC_UIO2", "PRAC_UIO3"):
+        need(parts(net) == {sw[0]} and all(ohms(v) >= 200 for _, v in n.resistors(net)), "practice", f"{net} is wrong")
+
+    # Test headers: one resistor each, from a net on the list, and GND on pin 2
+    lifted = []
+    for ref, (source, value) in HEADERS.items():
+        tap = n.pin(ref, 1)
+        need(n.pin(ref, 2) == "GND", "headers", f"{ref} pin 2 is {n.pin(ref, 2)}")
+        need(parts(tap) == {ref} and n.resistors(tap) == [(source, value)], "headers", f"{ref} is {n.resistors(tap)} and {sorted(parts(tap))}, not {value} to {source}")
+        for far, v in n.resistors(tap):
+            pads = {n.pin("U1", p) for p in ADC_PADS}
+            need(far not in pads and far not in SAFETY_NETS and not far.startswith(("T_", "SEL_", "ARM", "TW_")) and far not in ("RST_N", "UI7", "RUN_OK", "STANDIN_RST_N"),
+                 "headers", f"{ref} reaches {far}")
+            if far in ("VT", "BUF_A"):       # the analog buffer's output is taken as shorted to its supply, VT
+                lifted.append(ohms(v))
+    # Every header that can lift VT, at once, against the 10k bleed alone (1% parts). The other loads on VT only lower it
+    need(("GND", "10k") in n.resistors("VT"), "headers", "VT has no bleed resistor")
+    feed = 0.99 / sum(1 / r for r in lifted) if lifted else float("inf")
+    lim["header"] = HEADER_MAX * 10.1e3 / (10.1e3 + feed)
+    need(lim["header"] < lim["off"], "headers", f"{HEADER_MAX} V on the headers lifts VT to {lim['header']:.2f} V, and outputs may stay on from {lim['off']:.2f} V")
+
+
+def practice_joined(n, level, v33, high):
+    """Whether the practice target is joined to UIO2 and UIO3."""
+    sw = n.refs("TS3USB30E")[0]
+    enable, select = n.pin(sw, 9), n.pin(sw, 1)
+    return v33 and not level.get(enable, enable in high) and select in high
+
+
 def analog_switch(n):
     return next(r for r in n.refs("TMUX1511") if n.pin(r, 14) == "VT")
 
 
-def outputs_on(n, v5, v33, target, in_range, high, clock):
+def outputs_on(n, v5, v33, target, in_range, high, clock, level=None):
     """Work out which lines are driven, from the parts in the netlist. high = nets the controller or emulator holds high.
 
     The latch starts cleared, which the ARM pull-down ensures. clock = a new ARM_CLK edge arrives after everything else settles.
     """
     rail = {"+3V3": v33, "+5V": v5, "VT": target, "GND": False}
     powered = lambda r, p: rail[n.pin(r, p)]
-    level = {}
+    level = {} if level is None else level
 
     def read(net):
         if net in rail:
@@ -259,7 +343,11 @@ def lockout_table(n):
         for bits in itertools.product((False, True), repeat=5):
             high = {c for c, b in zip(controls, bits) if b}
             allowed = v33 and target and in_range and clock and high == good
-            on = outputs_on(n, v5, v33, target, in_range, high | selects, clock)
+            level = {}
+            on = outputs_on(n, v5, v33, target, in_range, high | selects, clock, level)
+            joined = practice_joined(n, level, v33, high | selects)
+            need(not (joined and on), "practice", f"the practice target is joined while {sorted(on)} are on")
+            need(joined == (v33 and not allowed), "practice", "the practice target does not follow OUT_EN")
             need(bool(on) == allowed, "lock-out", f"+5V {v5}, +3V3 {v33}, target {target}, in range {in_range}, edge {clock}, high {sorted(high)}: {sorted(on)}")
             if allowed:
                 want = 15 if v5 else 14          # the two-way switch is biased from +5 V
@@ -268,7 +356,7 @@ def lockout_table(n):
             count += 1
     # Energize each select alone. The four upper UIO senders must only turn on together.
     selected = {f"SEL_{line}": {f"TX_{line}"} for line in ("UIO0", "UIO1", "UIO2", "UIO3", "UO0", "UO1", "UO2")}
-    selected.update(SEL_UIO47={f"TX_UIO{i}" for i in range(4, 8)}, SEL_TW={"two-way", "PU_UIO2", "PU_UIO3"}, SEL_AN={"analog"})
+    selected.update(SEL_UIO47={f"TX_UIO{i}" for i in range(4, 8)}, SEL_TW={"two-way", "PU_UIO2", "PU_UIO3"}, SEL_AN={"analog"}, SEL_PRAC=set())
     for sel, expected in selected.items():
         on = outputs_on(n, True, True, True, True, good | {sel}, True)
         need(on == expected, "selects", f"{sel} drives {sorted(on)}, expected {sorted(expected)}")
@@ -300,6 +388,7 @@ if __name__ == "__main__":
     states = lockout_table(m)
     adapter(Net(f"{HERE}/icepi-adapter/icepi-adapter.kicad_sch"))
     print(f"Target voltage: on above {lim['on'][0]:.2f}-{lim['on'][1]:.2f} V, off below {lim['off']:.2f} V or above {lim['high'][0]:.2f}-{lim['high'][1]:.2f} V")
+    print(f"Test headers: {HEADER_MAX} V on all of them lifts VT to {lim['header']:.2f} V at most, below the {lim['off']:.2f} V where outputs turn off")
     print(f"Lock-out, worked out from the netlist: {states} combinations of supplies, controls and faults")
     print("Checks: " + ", ".join(f"{k} {v}" for k, v in sorted(COUNT.items())))
     print("\n".join(FAIL) if FAIL else "All passed.")

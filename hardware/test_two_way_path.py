@@ -10,7 +10,7 @@ class SWDTimingTest(unittest.TestCase):
 
     def test_late_falling_edge_fails_despite_valid_settled_low(self):
         # Increase line resistance until only the falling edge misses the sample.
-        with patch.object(sim, "R_LINE", 380):
+        with patch.object(sim, "R_LINE", 440):
             _, measured = sim.run(self.corner)
         self.assertLess(measured["low"], 0.8)
         self.assertLess(measured["rise"], 69)
@@ -18,9 +18,9 @@ class SWDTimingTest(unittest.TestCase):
         self.assertFalse(sim.within_limits("reply", 5.42, measured))
 
     def test_missing_falling_edge_fails_measurement(self):
-        # At 430 Ω the reply never reaches 0.8 V. ngspice omits "down" from its
+        # At 480 Ω the reply never reaches 0.8 V. ngspice omits "down" from its
         # measurements even when the batch process exits successfully.
-        with patch.object(sim, "R_LINE", 430):
+        with patch.object(sim, "R_LINE", 480):
             with self.assertRaisesRegex(SystemExit, "no finite down measurement"):
                 sim.run(self.corner)
 

@@ -5,20 +5,37 @@
 #                                host_txn.py builds the I2C and SWD programs, and its shipped SPI, JTAG and UART images run unchanged
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 B = build
-CORE = core/session.c core/session.h core/pins.h core/io.h test/board_model.c test/board_model.h
+CORE = core/session.c core/session.h core/lights.c core/lights.h core/light_frame.h core/pins.h core/io.h test/board_model.c test/board_model.h
 
-test: $(B)/test_session $(B)/sim_board
+test: $(B)/test_session $(B)/test_lights $(B)/sim_board
 	python3 test/check_pins.py
 	$(B)/test_session
+	$(B)/test_lights
 	python3 test/test_host.py
 
 $(B)/test_session: $(CORE) test/test_session.c test/emulator_model.c
 	mkdir -p $(B)
-	$(CC) $(CFLAGS) -o $@ core/session.c test/board_model.c test/emulator_model.c test/test_session.c -lm
+	$(CC) $(CFLAGS) -o $@ core/session.c core/lights.c test/board_model.c test/emulator_model.c test/test_session.c -lm
 
 $(B)/sim_board: $(CORE) core/link.c core/link.h test/sim_board.c test/emulator_model.c
 	mkdir -p $(B)
-	$(CC) $(CFLAGS) -o $@ core/session.c core/link.c test/board_model.c test/emulator_model.c test/sim_board.c -lm
+	$(CC) $(CFLAGS) -o $@ core/session.c core/link.c core/lights.c test/board_model.c test/emulator_model.c test/sim_board.c -lm
+
+# The light microcontroller: its portable half, tested here, and the image for the chip (make lights)
+LIGHTS = lights/panel.c lights/panel.h lights/practice.c lights/practice.h core/light_frame.h
+
+$(B)/test_lights: $(LIGHTS) test/test_lights.c
+	mkdir -p $(B)
+	$(CC) $(CFLAGS) -o $@ lights/panel.c lights/practice.c test/test_lights.c
+
+ARM = arm-none-eabi-
+lights: $(B)/lights.elf
+$(B)/lights.elf: $(LIGHTS) lights/main.c lights/stm32c031.h lights/lights.ld
+	mkdir -p $(B)
+	$(ARM)gcc -mcpu=cortex-m0plus -mthumb -std=c11 -Os -Wall -Wextra -Werror -ffreestanding -fno-tree-loop-distribute-patterns -nostdlib -ffunction-sections -Wl,--gc-sections \
+	  -T lights/lights.ld -o $@ lights/main.c lights/panel.c lights/practice.c -lgcc
+	$(ARM)objcopy -O ihex $@ $(B)/lights.hex
+	$(ARM)size $@
 
 RTL = $(EMULATOR)/src/tt_um_2amlogic_protocol_emulator.v $(addprefix $(EMULATOR)/rtl/,protocol_core.v protocol_program_memory.v \
       protocol_boot_rom.v protocol_engine_shim.v vendor/RM_IHPSG13_1P_256x16_c2_bm_bist.v vendor/RM_IHPSG13_1P_core_behavioral_bm_bist.v)
@@ -29,12 +46,12 @@ $(B)/rtl/Vemu__ALL.a: $(RTL)
 	  -Mdir $(B)/rtl $(RTL) > $(B)/verilator.log 2>&1 || (tail -20 $(B)/verilator.log; exit 1)
 
 VERILATED = $(shell verilator --getenv VERILATOR_ROOT)/include
-RTL_C = core/session.c core/link.c test/board_model.c test/targets.c test/sim_board.c
+RTL_C = core/session.c core/link.c core/lights.c test/board_model.c test/targets.c test/sim_board.c
 RTL_LINK = $(CXX) -std=c++17 -O2 -pthread -Itest -I$(B)/rtl -isystem $(VERILATED) -isystem $(VERILATED)/vltstd
 
 $(B)/rtl.stamp: $(RTL_C) $(CORE) core/link.h test/targets.h test/emulator_rtl.cpp test/test_rtl.cpp $(B)/rtl/Vemu__ALL.a
 	mkdir -p $(B)/obj && cd $(B)/obj && $(CC) $(CFLAGS) -c $(addprefix $(CURDIR)/,$(RTL_C))
-	cd $(B)/obj && ar rcs ../board.a session.o link.o board_model.o targets.o
+	cd $(B)/obj && ar rcs ../board.a session.o link.o lights.o board_model.o targets.o
 	$(RTL_LINK) -o $(B)/test_rtl test/test_rtl.cpp test/emulator_rtl.cpp $(B)/board.a $(B)/rtl/*.a
 	$(RTL_LINK) -o $(B)/sim_board_rtl $(B)/obj/sim_board.o test/emulator_rtl.cpp $(B)/board.a $(B)/rtl/*.a
 	touch $@
@@ -48,4 +65,4 @@ test-targets: $(B)/rtl.stamp
 clean:
 	rm -rf $(B)
 
-.PHONY: test test-rtl test-targets clean
+.PHONY: test lights test-rtl test-targets clean

@@ -6,9 +6,11 @@
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
+#include "hardware/uart.h"
 #include "pico/stdlib.h"
 
 #include "../core/io.h"
+#include "../core/light_frame.h"
 #include "../core/pins.h"
 
 #define STROBE (PIN_UIO7_MON - PIN_UO0_MON)   // counted from the first input pin, UO0_MON
@@ -56,6 +58,31 @@ int io_capture_remaining(void) {
 
 uint8_t io_capture_byte(int index) { return captured[index]; }
 
+// GPIO3 can be UART0's receiver. The capture state machine reads the pin all the same, whatever its function
+void io_light_listen(bool on) {
+    if (on) {
+        gpio_set_function(PIN_UO3_MON, GPIO_FUNC_UART_AUX);
+        while (uart_is_readable(uart0)) (void)uart_get_hw(uart0)->dr;
+    } else gpio_set_function(PIN_UO3_MON, GPIO_FUNC_SIO);
+}
+
+int io_light_byte(void) {
+    if (!uart_is_readable(uart0)) return LIGHT_NO_BYTE;
+    uint32_t dr = uart_get_hw(uart0)->dr;
+    return dr & (UART_UARTDR_FE_BITS | UART_UARTDR_BE_BITS | UART_UARTDR_OE_BITS) ? LIGHT_BAD_BYTE : (int)(dr & 0xFF);
+}
+
+// The edge bits stay set until they are cleared, so a pulse between two calls is not missed. No interrupt is enabled
+uint16_t io_monitor_changed(void) {
+    uint16_t changed = 0;
+    for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) {
+        uint32_t edges = (GPIO_IRQ_EDGE_FALL | GPIO_IRQ_EDGE_RISE) << (4 * (p % 8));
+        if (io_bank0_hw->intr[p / 8] & edges) changed |= (uint16_t)(1u << p);
+        io_bank0_hw->intr[p / 8] = edges;
+    }
+    return changed;
+}
+
 void io_setup(void) {
     for (int p = 0; p < PIN_COUNT; p++) {
         if (p == PIN_VT_SENSE) continue;
@@ -63,6 +90,9 @@ void io_setup(void) {
         gpio_disable_pulls(p);   // the board has its own resistors. The internal pull-downs are faulty (RP2350-E9)
     }
     capture_setup();
+    uart_init(uart0, LIGHT_BAUD);
+    uart_set_format(uart0, 8, 1, UART_PARITY_NONE);
+    gpio_set_drive_strength(PIN_UO3_MON, GPIO_DRIVE_STRENGTH_8MA);   // it may drive 470 ohm against the emulator's 0
     adc_init();
     adc_gpio_init(PIN_VT_SENSE);
     adc_select_input(PIN_VT_SENSE - ADC_BASE_PIN);

@@ -3,6 +3,7 @@
 
 #include "../core/pins.h"
 #include "../core/io.h"
+#include "../core/lights.h"
 #include "../core/session.h"
 #include "board_model.h"
 
@@ -417,6 +418,97 @@ int main(void) {
     faults.vt = 2.5;
     for (int ms = 0; ms < 70; ms++) io_wait_us(1000);
     check(violations > 0, "board model", "missed an analog output left on above VT");
+
+    // Lights. The controller may drive UO3 only while it holds the emulator in reset
+    begin();
+    check(board_light_frames() == 2 && board_lights().protocol == 0 && board_lights().state == LIGHT_CONTROLLER, "lights", "start-up does not clear them");
+    const uint8_t light_of[BUS_COUNT] = {[BUS_SPI] = LIGHT_SPI, [BUS_JTAG] = LIGHT_JTAG, [BUS_SWD] = LIGHT_SWD, [BUS_I2C] = LIGHT_I2C, [BUS_UART] = LIGHT_UART};
+    for (int bus = 0; bus < BUS_COUNT; bus++) {
+        begin();
+        int before = board_light_frames();
+        session_start(bus, program, 4, false);
+        check(board_light_frames() == before + 2, "lights", "not sent twice at a start");
+        check(board_lights().protocol == light_of[bus] && board_lights().state == (LIGHT_BUSY | LIGHT_CONTROLLER), "lights", "wrong at a start");
+        check(!board_practice(), "lights", "practice target joined in a normal run");
+        session_stop();
+        check(board_lights().protocol == light_of[bus] && board_lights().state == LIGHT_CONTROLLER, "lights", "BUSY left on after a stop");
+        end("lights");
+    }
+    begin();
+    session_start(BUS_SWD, program, 4, false);
+    faults.vt = 0;
+    session_poll();
+    check(board_lights().protocol == LIGHT_SWD && board_lights().state == (LIGHT_FAIL | LIGHT_CONTROLLER), "lights", "a fault does not show FAIL");
+    end("lights");
+    // A frame from the emulator, after result bytes on the same line, and its verdict stays after a stop
+    begin();
+    session_start(BUS_I2C, program, 4, false);
+    uint8_t frame[LIGHT_FRAME_BYTES];
+    light_build((lights_t){LIGHT_I2C, LIGHT_PASS}, frame);
+    for (int i = 0; i < 40; i++) board_light_byte(i * 37 & 0xFF), session_poll();
+    board_light_byte(LIGHT_BAD_BYTE);
+    for (int i = 0; i < LIGHT_FRAME_BYTES; i++) board_light_byte(frame[i]);
+    session_stop();
+    check(lights_frames() == 1 && lights_requested().state == (LIGHT_PASS | LIGHT_CONTROLLER) && board_lights().state == (LIGHT_PASS | LIGHT_CONTROLLER),
+          "lights", "the emulator's verdict was lost at the stop");
+    end("lights");
+    // The emulator cannot use the controller's flags
+    begin();
+    session_start(BUS_I2C, program, 4, false);
+    light_build((lights_t){LIGHT_I2C, LIGHT_PRACTICE | LIGHT_CONTROLLER}, frame);
+    for (int i = 0; i < LIGHT_FRAME_BYTES; i++) board_light_byte(frame[i]);
+    session_poll();
+    check(lights_frames() == 0 && !board_practice(), "lights", "a controller frame was taken from the emulator, or joined the practice target");
+    end("lights");
+    begin();
+    io_put(PIN_RST_N, true);
+    int before = board_light_frames();
+    check(!lights_send((lights_t){0, LIGHT_TEST}) && board_light_frames() == before, "lights", "sent with the emulator out of reset");
+    end("lights");
+    begin();
+    check(session_lights((lights_t){0, LIGHT_TEST}) == SESSION_OK && board_lights().state == (LIGHT_TEST | LIGHT_CONTROLLER), "lights", "test not shown");
+    check(session_lights((lights_t){0, LIGHT_PASS | LIGHT_FAIL}) == SESSION_BAD_REQUEST, "lights", "PASS with FAIL was accepted");
+    check(session_lights((lights_t){LIGHT_I2C, LIGHT_PRACTICE}) == SESSION_BAD_REQUEST, "lights", "joined the practice target without a run");
+    session_start(BUS_SPI, program, 4, false);
+    check(session_lights((lights_t){0, 0}) == SESSION_BAD_REQUEST && session_running_divider(), "lights", "accepted while running");
+    end("lights");
+
+    // Practice: no target voltage needed, never armed, no receiver, and over as soon as anything else begins
+    for (int bus = 0; bus < BUS_COUNT; bus++) {
+        begin();
+        faults.vt = bus % 2 ? 0 : 3.3;
+        bool allowed = bus == BUS_I2C || bus == BUS_SWD;
+        check(session_practice(bus, program, 4) == (allowed ? SESSION_OK : SESSION_BAD_REQUEST), "practice", "wrong answer for the bus");
+        check(board_practice() == allowed && armings == 0 && !board_out_en(), "practice", "not joined, or armed");
+        board_buffers_t b;
+        board_buffers(&b);
+        for (int i = 0; i < BOARD_LINES; i++) check(!b.send[i] && !b.receive[i], "practice", "a buffer is on");
+        check(!b.two_way, "practice", "the two-way switch is on");
+        if (allowed) {
+            for (int ms = 0; ms < 20; ms++) io_wait_us(1000), check(session_poll() == SESSION_OK, "practice", "stopped");
+            check(session_analog(1, 1000) == SESSION_BAD_REQUEST && armings == 0, "practice", "analog armed the outputs");
+            session_stop();
+        }
+        check(!board_practice() && board_all_off(), "practice", "still joined after a stop");
+        end("practice");
+    }
+    begin();
+    session_practice(BUS_I2C, program, 4);
+    check(session_start(BUS_I2C, program, 4, false) == SESSION_OK && !board_practice() && !session_practising(), "practice", "a normal run did not end it");
+    session_stop();
+    faults.flip_bit = 5;
+    check(session_practice(BUS_SWD, program, 4) == SESSION_LOAD_FAILED && !board_practice(), "practice", "still joined after a failed load");
+    end("practice");
+    begin();                                                     // the board model catches a receiver turned on during practice
+    session_practice(BUS_I2C, program, 4);
+    rules_quiet = true;
+    io_put(PIN_RXOE_UIO2, false);
+    check(violations > 0, "practice", "the model missed a receiver");
+    begin();                                                     // and the light line driven while the emulator runs
+    session_start(BUS_SPI, program, 4, false);
+    rules_quiet = true;
+    io_dir(PIN_UO3_MON, true);
+    check(violations > 0, "lights", "the model missed UO3 driven against a running emulator");
 
     printf("%d checks passed, %d failed\n", passed, failed);
     return failed != 0;

@@ -14,12 +14,15 @@ VT = (1.71, 1.8, 2.5, 3.3, 4.0, 5.0, 5.42)       # 5.42 V is the highest VT the 
 VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
 R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
 PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
-PULL_E = float(os.environ.get("PULL_E", 3300))   # pull-up on the emulator side, fed through a BAT54A diode
+PULL_E = float(os.environ.get("PULL_E", 3000))   # pull-up on the emulator side, fed through a BAT54A diode
 # Target pull-up buffer resistance estimated from loaded VOH (SN74LV4T125, SCLS749C p6).
 # The model reuses its 5 V estimate at 4.0 and 5.42 V, which have no loaded VOH rows.
 R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 4.0: 112, 5.0: 112, 5.42: 112}
 R_DOWN = 100e3                                   # pull-down on the receiving line, loads the target side
-EXTRA = float(os.environ.get("EXTRA", 2700))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
+EXTRA = float(os.environ.get("EXTRA", 3900))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
+# What the bring-up parts add on the emulator side: the light buffer's input (1.5 pF typical, SN74AUP2G17 SCES750A p5), the open
+# practice switch (2 pF typical, TS3USB30E SCDS255H p5), and 3.5 pF allowed for their pads and tracks. Neither has a maximum
+C_BRING_UP = float(os.environ.get("C_BRING_UP", 7))
 
 
 def deck(vt, vth, beta, drive, c_far):
@@ -62,7 +65,7 @@ Rpe pu e {PULL_E}
 {"" if od else f"Rswd v33 e {EXTRA}"}
 Rpt vt t {PULL + R_BUF[vt]}
 Rpd t 0 {R_DOWN}
-Ce e 0 25p
+Ce e 0 {25 + C_BRING_UP}p
 Cm m 0 8p
 Ct t 0 {c_far}p
 {src}

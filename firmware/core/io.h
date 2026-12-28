@@ -21,4 +21,10 @@ void io_capture_stop(void);
 int io_capture_remaining(void);       // outstanding DMA transfers, zero at power-up
 uint8_t io_capture_byte(int index);
 
+// The light line, UO3. While listening, the pin is a serial input. Otherwise it is an ordinary pin
+enum { LIGHT_NO_BYTE = -1, LIGHT_BAD_BYTE = -2 };   // nothing waiting; a break, or a byte with a bad stop bit
+void io_light_listen(bool on);        // turning it on forgets what was waiting
+int io_light_byte(void);
+uint16_t io_monitor_changed(void);    // UO0-UO7 and UIO7, bits 0-8: which have changed since the last call
+
 #endif

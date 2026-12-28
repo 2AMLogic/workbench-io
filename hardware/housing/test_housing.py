@@ -53,7 +53,7 @@ class BoardModelTests(unittest.TestCase):
             self.skipTest(f"needs KiCad's 3D model library, not found at {library}: {str(error).splitlines()[0]}")
         at = housing.positions()
         x, y = at["D1"]
-        # A rib from the side of the light well intrudes over the LED.
+        # A rib from the side of the light window intrudes over the LED.
         rib = housing.box(x - 0.3, y - 0.3, x + 0.3, y + 2.8, 0.5, 2.6)
         parts = {
             "base": housing.base(at),

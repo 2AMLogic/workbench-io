@@ -7,6 +7,9 @@
                                       load and run, set the trigger lines and an analog channel if asked, stop, print the
                                       result. Default 0.1 s
   workbench_io.py [--port PORT] analog CH MV [--seconds S]   set one analog channel in millivolts, wait, turn it off
+  workbench_io.py [--port PORT] run i2c|swd PROGRAM.hex --practice    use the board's own practice target. Target outputs stay off
+  workbench_io.py [--port PORT] lights                    what the lights were asked to show, and the UO lines
+  workbench_io.py [--port PORT] lights off | test | i2c,busy,pass,...    show these, while nothing runs
   workbench_io.py [--port PORT] stop
 
 The result is printed as result=, in hex. The emulator's host_txn.py builds programs that send one, and decodes it.
@@ -74,6 +77,15 @@ class Board:
     def stop(self):
         return self.ask("stop")
 
+    def lights(self, show=None):
+        """What the lights were asked to show. Nothing measures the lights themselves. With show, asks for "off" or for names
+        joined by commas: i2c, spi, swd, jtag, uart, busy, pass, fail, test. Refused while a program or analog output is on."""
+        return self.ask("lights" + (f" {show}" if show else ""))
+
+    def practice(self, bus, words):
+        """Run an I2C or SWD program against the light microcontroller. The outputs to the target connector stay off."""
+        return self.ask(f"run {bus} " + "".join(f"{w:04x}" for w in words) + " practice")
+
     def run(self, bus, words, trigger=False):
         """Load a program and start it. It runs until stop(), a fault, or the port closes. With trigger, the trigger lines
         are on for this program only; if it then sends a result byte, the board stops everything (reason trigger_result), though
@@ -129,13 +141,18 @@ def main():
     r.add_argument("bus", choices=BUSES)
     r.add_argument("program")
     r.add_argument("--seconds", type=float, default=0.1)
+    r.add_argument("--practice", action="store_true", help="use the board's own practice target, with the outputs off")
     r.add_argument("--trigger", action="store_true", help="turn on the trigger lines for this program")
     r.add_argument("--analog", nargs=2, type=int, metavar=("CHANNEL", "MILLIVOLTS"), help="set an analog channel once the program runs")
+    lamps = sub.add_parser("lights")
+    lamps.add_argument("show", nargs="?", help="off, test, or names joined by commas")
     a = sub.add_parser("analog")
     a.add_argument("channel", type=int, choices=ANALOG_CHANNELS)
     a.add_argument("millivolts", type=int)
     a.add_argument("--seconds", type=float, default=0.1)
     args = p.parse_args()
+    if args.command == "run" and args.practice and (args.trigger or args.analog or args.bus not in ("i2c", "swd")):
+        p.error("--practice is for i2c and swd, without --trigger or --analog")
     show = lambda d: print(" ".join(f"{k}={v}" for k, v in d.items()))
     try:
         words = read_program(args.program) if args.command == "run" else None
@@ -152,10 +169,13 @@ def main():
                     raise BoardError(f"stopped early: {after['reason']}")
                 show(board.stop())
                 return 0
+            if args.command == "lights":
+                show(board.lights(args.show))
+                return 0
             if args.command != "run":
                 show(getattr(board, args.command)())
                 return 0
-            show(board.run(args.bus, words, trigger=args.trigger))
+            show(board.practice(args.bus, words) if args.practice else board.run(args.bus, words, trigger=args.trigger))
             if args.analog:
                 try:
                     show(board.analog(*args.analog, during_run=True))
