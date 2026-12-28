@@ -7,7 +7,7 @@ static light_parser_t parser;
 static lights_t requested;
 static lights_source_t source;
 static unsigned frames;
-static uint32_t last_byte_us;
+static uint32_t heard_us;       // when a poll last found a byte
 
 void lights_init(void) {
     light_forget(&parser);
@@ -65,9 +65,9 @@ void lights_poll(void) {
             frames++;
         }
     }
-    // Bytes that waited here may be older than they look, so only an empty line counts as a gap
-    if (n) last_byte_us = io_time_us();
-    else if (io_time_us() - last_byte_us > LIGHT_GAP_MS * 1000) light_forget(&parser);
+    // Bytes carry no time of arrival, so only a poll that finds nothing can tell that the line has been quiet
+    if (n) heard_us = io_micros();
+    else if (io_micros() - heard_us > LIGHT_GAP_US) light_forget(&parser);
 }
 
 lights_t lights_requested(void) { return requested; }

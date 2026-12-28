@@ -79,7 +79,7 @@ uint16_t io_monitor_changed(void) {
         uint32_t edges = (GPIO_IRQ_EDGE_FALL | GPIO_IRQ_EDGE_RISE) << (4 * (p % 8));
         uint32_t seen = io_bank0_hw->intr[p / 8] & edges;
         if (seen) changed |= (uint16_t)(1u << p);
-        io_bank0_hw->intr[p / 8] = seen;   // only what was seen: an edge after the read stays for the next call
+        io_bank0_hw->intr[p / 8] = seen;          // clear only what was read: a later edge waits for the next call
     }
     return changed;
 }
@@ -104,7 +104,7 @@ void io_dir(int pin, bool output) { gpio_set_dir(pin, output); }
 bool io_get(int pin) { return gpio_get(pin); }
 uint16_t io_read_vt(void) { return adc_read(); }
 void io_wait_us(uint32_t us) { busy_wait_us(us); }
-uint32_t io_time_us(void) { return time_us_32(); }
+uint32_t io_micros(void) { return time_us_32(); }
 
 // C_CLK is GPIO21, which is clock output 0. Its enable bit starts and stops it without a short pulse, so the pin is
 // handed over while the output is stopped. DC50 gives a 50% duty cycle for the odd dividers.

@@ -79,10 +79,13 @@ static void run(const char *args) {
         if (d < 0) return format_error("bad_program");
         program[i / 4] = (uint16_t)(program[i / 4] << 4) | (uint16_t)d;
     }
-    if (practice && b != BUS_I2C && b != BUS_SWD) return format_error("bad_practice");
-    bus = (bus_t)b;   // only now: a refused command leaves a running program, and its name, alone
-    session_result_t r = practice ? session_practice(bus, program, (int)(digits / 4)) : session_start(bus, program, (int)(digits / 4), trigger);
-    if (r == SESSION_OK) return format_status();
+    bus_t asked = (bus_t)b;
+    if (practice && asked != BUS_I2C && asked != BUS_SWD) return format_error("bad_practice");
+    session_result_t r = practice ? session_practice(asked, program, (int)(digits / 4)) : session_start(asked, program, (int)(digits / 4), trigger);
+    if (r == SESSION_OK) {
+        bus = asked;   // a refused request must not rename a running program
+        return format_status();
+    }
     why = r;
     format_error(RESULT_NAME[r]);
 }

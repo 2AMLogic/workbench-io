@@ -14,7 +14,7 @@ void panel_byte(panel_t *p, uint8_t byte) {
 void panel_break(panel_t *p) { light_forget(&p->parser); }
 
 void panel_tick(panel_t *p, uint16_t level, uint16_t changed) {
-    if (p->quiet_ms <= LIGHT_GAP_MS && ++p->quiet_ms > LIGHT_GAP_MS) light_forget(&p->parser);
+    if (p->quiet_ms <= LIGHT_GAP_US / 1000 && ++p->quiet_ms > LIGHT_GAP_US / 1000) light_forget(&p->parser);
     for (int i = 0; i < PANEL_LINES; i++) {
         uint16_t bit = (uint16_t)(1u << i);
         if (p->flicker[i]) p->flicker[i]--;

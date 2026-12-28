@@ -202,8 +202,8 @@ The eight `UIO` lines add up to 782, 919 and 816 mm, with 24, 44 and 41 layer ch
 **`UIO0` to `UIO3`, `UIO5` and `UIO7` are now at most 7 mm longer than before the aids, or shorter.** `UIO4` and `UIO6` are 20 and
 23 mm longer, `UO2` 37 mm, `UO1` 16 mm and `C_CLK` 12 mm. At 5.9 ps/mm (calculated) the worst of these is 0.2 ns. Most lines still change layers more
 often than before: the board carries 111 more footprints. The table above shows how far the nearest ground via is.
-Six router runs with different seeds and priorities were tried on this placement. One finished; five were stopped with connections
-still open.
+This respin took six router runs with different seeds and priorities. One finished and is used here. The other five were stopped
+early, with 8 to 25 connections still open, so a better routing may exist.
 
 <!-- adapter-returns:begin -->
 The adapter routes the same lines from the Icepi Zero socket to the edge contacts, with 1 kΩ in each

@@ -10,7 +10,7 @@ void io_dir(int pin, bool output);
 bool io_get(int pin);
 uint16_t io_read_vt(void);            // VT_SENSE, 12 bits, 4095 = 3.3 V
 void io_wait_us(uint32_t us);
-uint32_t io_time_us(void);            // wraps around
+uint32_t io_micros(void);             // free-running, wraps
 void io_clock_start(int divider);     // C_CLK = 150 MHz / divider, starting from low without a short pulse
 void io_clock_stop(void);             // C_CLK back to an ordinary output, low
 

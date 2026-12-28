@@ -358,6 +358,11 @@ class HostTest(unittest.TestCase):
         self.refused("run swd f000", "no_target")
         self.assertEqual(self.board.lights()["on"], "swd,fail")
 
+    def test_a_refused_request_keeps_the_running_bus(self):
+        self.board.run("swd", [0xF000])
+        self.refused("run spi f000 practice", "bad_practice")
+        self.assertEqual(self.board.status()["bus"], "swd")
+
     def test_lights_report_the_result_lines(self):
         self.board.lights()
         self.board.run("i2c", [0xEE81, 0xEE00])
