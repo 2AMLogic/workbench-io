@@ -51,7 +51,9 @@ the PCB file. The check prints KiCad's export diagnostics if models fail to load
 component solids as footprints with a model entry.
 
 The KiCad model library lacks the exact package models for `U1` and `U31`. The PCB references local STEP clearance
-envelopes centred on those two footprints and seated on the board surface.
+envelopes centred on those two footprints and seated on the board surface. The board generator,
+[`hardware/generate_boards.py`](../hardware/generate_boards.py), writes these two model paths (`MODELS`), so change them
+there and not in the PCB file.
 
 | Part | Envelope | Source |
 |---|---|---|

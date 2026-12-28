@@ -12,7 +12,7 @@ import unittest
 import pcbnew
 
 from export_fab import fabrication_content
-from generate_boards import Board, Rules, board_matches, version_mismatches
+from generate_boards import MODELS, ROOT, Board, Rules, board_matches, place_board, version_mismatches
 from route_boards import rules_for_router
 
 
@@ -106,6 +106,15 @@ class FabricationTest(unittest.TestCase):
             self.assertEqual(fabrication_content(path), expected)
             path.write_bytes(b"; DRILL file KiCad 10.0.9 date today\nX1Y3\n")
             self.assertNotEqual(fabrication_content(path), expected)
+
+
+class ModelOverrideTest(unittest.TestCase):
+    def test_generator_writes_the_local_clearance_models(self):
+        with TemporaryDirectory() as tmp:
+            board, _ = place_board("main-board", Path(tmp))
+        for ref, filename in MODELS.items():
+            self.assertEqual([m.m_Filename for m in board.parts[ref].Models()], ["${KIPRJMOD}/models/" + filename])
+            self.assertTrue((ROOT / "hardware/main-board/models" / filename).is_file(), filename)
 
 
 class BoardCheckTest(unittest.TestCase):

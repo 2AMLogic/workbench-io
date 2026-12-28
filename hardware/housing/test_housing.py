@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 from subprocess import CompletedProcess
 import unittest
 from unittest.mock import patch
@@ -42,7 +44,13 @@ class BoardModelTests(unittest.TestCase):
         self.assertEqual(housing.nearest(wall, [component]), 0)
 
     def test_lid_to_led_collision_is_detected(self):
-        board = housing.board_model()
+        try:
+            board = housing.board_model()
+        except SystemExit as error:
+            library = Path(os.environ.get("KICAD10_3DMODEL_DIR", "/usr/share/kicad/3dmodels"))
+            if library.is_dir():
+                raise
+            self.skipTest(f"needs KiCad's 3D model library, not found at {library}: {str(error).splitlines()[0]}")
         at = housing.positions()
         x, y = at["D1"]
         # A rib from the side of the light well intrudes over the LED.
