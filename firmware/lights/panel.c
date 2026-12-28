@@ -8,7 +8,11 @@ void panel_byte(panel_t *p, uint8_t byte) {
     if (!light_parse(&p->parser, byte, &l)) return;
     p->shown = l;
     // By convention only the controller sets these flags. Nothing here can tell who sent a frame
-    if (l.state & LIGHT_CONTROLLER) p->practice = l.state & LIGHT_PRACTICE && (l.protocol == LIGHT_I2C || l.protocol == LIGHT_SWD) ? l.protocol : 0;
+    if (l.state & LIGHT_CONTROLLER) {
+        bool asked = l.state & LIGHT_PRACTICE && (l.protocol == LIGHT_I2C || l.protocol == LIGHT_SWD);
+        p->practice = asked && p->allow_practice ? l.protocol : 0;
+        p->refused = asked && !p->allow_practice;
+    }
 }
 
 void panel_break(panel_t *p) { light_forget(&p->parser); }
@@ -28,7 +32,7 @@ void panel_tick(panel_t *p, uint16_t level, uint16_t changed) {
 
 uint8_t panel_row(const panel_t *p, int row) {
     if (p->shown.state & LIGHT_TEST) return 0xFF;
-    if (row == 2) return (uint8_t)((p->shown.protocol & LIGHT_PROTOCOLS) | (p->shown.state & (LIGHT_BUSY | LIGHT_PASS | LIGHT_FAIL)) << 5);
+    if (row == 2) return (uint8_t)((p->shown.protocol & LIGHT_PROTOCOLS) | (p->shown.state & (LIGHT_BUSY | LIGHT_PASS | LIGHT_FAIL)) << 5 | (p->refused ? LIGHT_FAIL << 5 : 0));
     uint8_t on = 0;
     for (int c = 0; c < 8; c++) {
         int line = row * 8 + c;

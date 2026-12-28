@@ -177,6 +177,26 @@ class Faults(unittest.TestCase):
         self.each((("U1", 54, "OUT_OK"), ("U1", 53, "OUT_EN")), self.move, "rule 1", "exact nets")
         self.each(("R194", "R195"), lambda ref: self.n.val.update({ref: "1k"}), "rule 1", "exact nets")
 
+    def test_brownout_during_practice(self):
+        good = check.option_bits()
+        check.brownout(self.n, {}, good)
+        self.assertEqual(check.FAIL, [])
+
+        def broken(what, bits=good, change=lambda: None):
+            with self.subTest(what):
+                self.setUp()
+                change()
+                check.brownout(self.n, {}, bits)
+                self.assertTrue([f for f in check.FAIL if f.startswith("brown-out:")], check.FAIL)
+        pull = self.resistor("PRAC_OFF", "+3V3")
+        bulk = sorted({r for r, _ in self.good.nets["+3V3"] if r[0] == "C" and self.good.val[r] == "10uF"})
+        broken("factory option bytes", 0x1E00)
+        for level in range(3):
+            broken(f"falling level {level + 1}", 0x0700 | level << 11)
+        broken("no pull-up", change=lambda: self.move(pull, 1 if self.n.pin(pull, 1) == "+3V3" else 2, "GND"))
+        broken("weak pull-up", change=lambda: self.n.val.update({pull: "100k"}))
+        broken("no bulk capacitors", change=lambda: [self.n.val.update({r: "100nF"}) for r in bulk])
+
     def test_adapter_without_the_light_line_resistor(self):
         self.n = check.Net(f"{HERE}/icepi-adapter/icepi-adapter.kicad_sch")
         check.adapter(self.n)

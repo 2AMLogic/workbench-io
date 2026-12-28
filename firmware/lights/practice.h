@@ -8,6 +8,12 @@
 
 #define PRACTICE_ADDRESS 0x2A       // 7 bits
 
+// Option bits that must be set in FLASH_OPTR (RM0490 p85): BORF_LEV and BORR_LEV at level 4, and BOR_EN. The part then resets when its
+// supply falls to 2.70-2.90 V (DS13867 p43), and PRAC_OFF goes high while the practice switch still works, which it does down to 2.3 V.
+// The factory leaves BOR_EN at 0. hardware/check_safety.py reads this line
+#define BOR_OPTION_BITS 0x1F00u
+static inline bool practice_guarded(uint32_t flash_optr) { return (flash_optr & BOR_OPTION_BITS) == BOR_OPTION_BITS; }
+
 typedef struct {
     uint8_t reg;                    // counts up after each byte
     bool reg_known;                 // the first byte of a write is the register

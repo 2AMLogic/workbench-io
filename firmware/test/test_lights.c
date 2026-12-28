@@ -19,6 +19,22 @@ static void send(panel_t *p, uint8_t protocol, uint8_t state) {
 }
 static bool shows(const panel_t *p, uint8_t protocol, uint8_t state) { return p->shown.protocol == protocol && p->shown.state == state; }
 
+// The 3.3 V supply sags during practice. The part runs until its reset threshold, taken at the lowest value it may have (DS13867 p42-43),
+// and holds PRAC_OFF low until then. Returns whether the switch is still asked to join below its own 2.3 V minimum.
+static bool joined_below_2v3(uint32_t optr, bool firmware_checks) {
+    static const int falling_mv[] = {1950, 2100, 2400, 2700};
+    int reset_mv = optr >> 8 & 1 ? falling_mv[optr >> 11 & 3] : 1880;
+    panel_t p;
+    panel_init(&p);
+    p.allow_practice = !firmware_checks || practice_guarded(optr);
+    send(&p, LIGHT_SWD, LIGHT_PRACTICE | LIGHT_CONTROLLER);
+    for (int mv = 3300; mv > 0; mv -= 10) {
+        if (mv < reset_mv) panel_init(&p);
+        if (p.practice && mv < 2300) return true;
+    }
+    return false;
+}
+
 int main(void) {
     panel_t p;
     uint8_t frame[LIGHT_FRAME_BYTES];
@@ -137,6 +153,11 @@ int main(void) {
     send(&p, LIGHT_I2C, LIGHT_PRACTICE);
     check(!p.practice && shows(&p, 0, 0), "the emulator cannot ask for practice");
     send(&p, LIGHT_I2C, LIGHT_PRACTICE | LIGHT_CONTROLLER);
+    check(!p.practice && panel_row(&p, 2) == (1 | 128), "practice without the brown-out reset is refused, and FAIL shows it");
+    send(&p, LIGHT_I2C, LIGHT_BUSY | LIGHT_CONTROLLER);
+    check(panel_row(&p, 2) == (1 | 32), "the next frame clears the refusal");
+    p.allow_practice = true;
+    send(&p, LIGHT_I2C, LIGHT_PRACTICE | LIGHT_CONTROLLER);
     check(p.practice == LIGHT_I2C, "practice I2C");
     send(&p, LIGHT_I2C, LIGHT_PASS);
     check(p.practice == LIGHT_I2C && p.shown.state == LIGHT_PASS, "a frame from the emulator leaves practice on");
@@ -146,6 +167,16 @@ int main(void) {
     check(p.practice == LIGHT_SWD, "practice SWD");
     send(&p, LIGHT_SWD, LIGHT_BUSY | LIGHT_CONTROLLER);
     check(!p.practice, "a normal run ends practice");
+
+    // Brown-out: only level 4 with BOR_EN set lets practice start, so the switch never works below 2.3 V. 0xFEAA is the factory value
+    check(!practice_guarded(0x3FFFFEAA) && practice_guarded(0x3FFFFFAA), "factory option bytes, and the same with BOR_EN");
+    for (uint32_t bits = 0; bits < 32; bits++) {
+        uint32_t optr = 0x3FFFE0AA | bits << 8;
+        check(practice_guarded(optr) == (bits == 31), "option bits");
+        check(!joined_below_2v3(optr, true), "the practice target stayed joined below 2.3 V");
+    }
+    // The same without the firmware's check must fail, or this test proves nothing
+    check(joined_below_2v3(0x3FFFFEAA, false) && joined_below_2v3(0x3FFFEFAA, false) && !joined_below_2v3(0x3FFFFFAA, false), "the sag model catches a missing reset");
 
     // The practice target's registers
     practice_t t = {0};

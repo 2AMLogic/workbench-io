@@ -12,6 +12,8 @@ typedef struct {
     light_parser_t parser;
     lights_t shown;                 // the last valid frame
     uint8_t practice;               // LIGHT_I2C, LIGHT_SWD, or 0 while the practice target must stay off the lines
+    bool allow_practice;            // off after panel_init. main.c sets it only if the brown-out reset is on
+    bool refused;                   // practice was asked for and not allowed: FAIL lights until the controller's next frame
     uint8_t quiet_ms;
     uint16_t level;                 // the lines, one bit each
     uint16_t resting;               // the level each line had when its flicker began

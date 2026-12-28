@@ -10,6 +10,7 @@
 #define RCC_IOPENR REG(0x40021034)
 #define RCC_APBENR1 REG(0x4002103C)
 #define FLASH_ACR REG(0x40022000)
+#define FLASH_OPTR REG(0x40022020)
 
 enum { PORT_A = 0, PORT_B = 1, PORT_C = 2, PORT_D = 3, PORT_F = 5 };
 #define GPIO(port, offset) REG(0x50000000 + 0x400 * (port) + (offset))

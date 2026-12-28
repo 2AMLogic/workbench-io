@@ -5,7 +5,7 @@ This reads the netlist KiCad exports, not the generator's tables, so a drawing m
 It checks connections, then works out which outputs are on for every combination of supplies, controls and faults, and how far a voltage on a
 test header can lift the target supply. It does not check timing or the layout. test_check_safety.py proves that it catches faults.
 """
-import collections, csv, itertools, os, re, subprocess, sys, tempfile
+import collections, csv, itertools, math, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAIL, COUNT = [], collections.Counter()
@@ -367,14 +367,59 @@ def bring_up(n, lim):
     need(lim["header"] < lim["off"], "headers", f"{HEADER_MAX} V on the headers lifts VT to {lim['header']:.2f} V, and outputs may stay on from {lim['off']:.2f} V")
 
 
-def practice_joined(n, level, v33, high):
-    """Whether the practice target is joined to a line: 3.3 V present, and both switches in series on, which means both enables low."""
+# The practice switch works from 2.3 V (SCDS143E p4). U41's brown-out reset must release PRAC_OFF before 3.3 V falls that far.
+SWITCH_MIN = 2.3
+BOR_FALL_MIN = (1.95, 2.10, 2.40, 2.70)   # lowest falling threshold of levels 1 to 4 (DS13867 p43)
+PDR_FALL_MIN = 1.88                       # the reset that is always there (p42)
+LOAD_A = 1.0                              # fastest fall: the input is gone and the board still draws the regulator's full rating,
+CAP_LEFT = 0.5                            # from half the marked capacitance (assumed, for tolerance and DC bias). The input's own is ignored
+PRAC_OFF_PF = 25                          # U41 5 pF, two switch inputs of 3.5 pF, 42 mm of track, rounded up
+PRAC_OFF_LEAK = 12.1e-6                   # U41 10.07 uA (p65), two switch inputs of 1 uA (SCDS143E p5)
+RESET_US = 5                              # wanted for U41's reset to act. ST gives no figure, so this is a design choice
+
+
+def option_bits():
+    """The option bits the light microcontroller's firmware insists on before it joins the practice target."""
+    text = open(f"{HERE}/../firmware/lights/practice.h", encoding="utf-8").read()
+    return int(re.search(r"#define BOR_OPTION_BITS 0x([0-9A-F]+)u", text)[1], 16)
+
+
+def reset_below(bits):
+    """The lowest supply at which U41 may still run and hold PRAC_OFF low."""
+    return BOR_FALL_MIN[bits >> 11 & 3] if bits >> 8 & 1 else PDR_FALL_MIN
+
+
+def brownout(n, lim, bits):
+    """3.3 V falls during practice, with OUT_EN low: the second switch must be off before U43 leaves its range, and in time."""
+    level = {"OUT_EN": False}
+    for mv in range(3300, 0, -10):
+        joined = practice_joined(n, level, mv / 1000, set(), reset_below(bits))
+        need(not joined if mv / 1000 < SWITCH_MIN else joined or mv / 1000 < reset_below(bits), "brown-out", f"the practice switch is {'on' if joined else 'off'} at {mv / 1000} V")
+    farad = CAP_LEFT * sum(float(n.val[r][:-2]) * {"u": 1e-6, "n": 1e-9, "p": 1e-12}[n.val[r][-2]] for r, _ in n.nets["+3V3"] if re.match(r"C\d", r))
+    slew = LOAD_A / farad                                                    # V/s
+    need(slew <= 1e5, "brown-out", f"3.3 V can fall faster than U41 allows, 10 us/V (DS13867 p42): {slew / 1e6:.2f} V/us")
+    r = sum(1.01 * ohms(v) for t, v in n.resistors("PRAC_OFF") if t == "+3V3") or float("inf")
+    rise = 0
+    for rail, high in ((2.7, 2.0), (SWITCH_MIN, 1.7)):                       # the switch's high level, above and below 2.7 V
+        top = rail - r * PRAC_OFF_LEAK
+        rise = max(rise, r * PRAC_OFF_PF * 1e-12 * math.log(top / (top - high))) if top > high else float("inf")
+    left = (reset_below(bits) - SWITCH_MIN) / slew - rise - 12e-9            # 12 ns: the switch turns off (SCDS143E p6)
+    lim["brown-out"] = reset_below(bits), farad, slew, rise, left
+    need(left >= RESET_US * 1e-6, "brown-out", f"only {left * 1e6:.1f} us for U41's reset to act")
+
+
+def practice_joined(n, level, volts, high, runs_from=0):
+    """Whether the practice target is joined to a line: 3.3 V present, and both switches in series on, which means both enables low.
+
+    volts = the 3.3 V supply. Below runs_from U41 is in reset, its pins are open, and the pull-up decides PRAC_OFF."""
+    if volts < runs_from and any(t == "+3V3" for t, _ in n.resistors("PRAC_OFF")):
+        high = high | {"PRAC_OFF"}
     sw = n.refs("SN74CB3Q3125")[0]
 
     def is_high(net):
         through = n.behind(net) if net not in level and net not in high else None    # a tap follows its safety net
         return level.get(net, net in high) or bool(through) and level.get(through, through in high) and through != "+3V3"
-    return v33 and any(not is_high(n.pin(sw, a)) and not is_high(n.pin(sw, b)) for a, b in ((1, 13), (4, 10)))
+    return volts > 0 and any(not is_high(n.pin(sw, a)) and not is_high(n.pin(sw, b)) for a, b in ((1, 13), (4, 10)))
 
 
 def analog_switch(n):
@@ -444,8 +489,8 @@ def lockout_table(n):
             allowed = v33 and target and in_range and clock and high == good
             level = {}
             on = outputs_on(n, v5, v33, target, in_range, high | selects, clock, level)
-            joined = practice_joined(n, level, v33, high | selects)          # PRAC_OFF low: the firmware always asks
-            need(not practice_joined(n, level, v33, high | selects | {"PRAC_OFF"}), "practice", "the practice target is joined without being asked for")
+            joined = practice_joined(n, level, 3.3 * v33, high | selects)          # PRAC_OFF low: the firmware always asks
+            need(not practice_joined(n, level, 3.3 * v33, high | selects | {"PRAC_OFF"}), "practice", "the practice target is joined without being asked for")
             need(not (joined and on), "practice", f"the practice target is joined while {sorted(on)} are on")
             need(joined == (v33 and not allowed), "practice", "the practice target does not follow OUT_EN")
             need(bool(on) == allowed, "lock-out", f"+5V {v5}, +3V3 {v33}, target {target}, in range {in_range}, edge {clock}, high {sorted(high)}: {sorted(on)}")
@@ -486,10 +531,14 @@ if __name__ == "__main__":
     need([m.pin("J6", i) for i in (1, 2, 3)] == ["RUN_OK", "GND", "STANDIN_RST_N"], "adapter", "main board run header order")
     lim = main_board(m)
     states = lockout_table(m)
+    brownout(m, lim, option_bits())
     adapter(Net(f"{HERE}/icepi-adapter/icepi-adapter.kicad_sch"))
     print(f"Target voltage: on above {lim['on'][0]:.2f}-{lim['on'][1]:.2f} V, off below {lim['off']:.2f} V or above {lim['high'][0]:.2f}-{lim['high'][1]:.2f} V")
     print(f"Test headers: {HEADER_MAX} V on all of them lifts VT to {lim['header']:.2f} V at most, below the {lim['off']:.2f} V where outputs turn off")
     print("Headers that reach a microcontroller pin through resistors only: " + ", ".join(f"{m.val[r]} ({r}: {' '.join(sorted(u))})" for r, u in sorted(lim["on pins"].items(), key=lambda x: int(x[0][1:])) if u))
+    v, farad, slew, rise, left = lim["brown-out"]
+    print(f"3.3 V failing during practice: U41 resets at {v:.2f} V or above, the switch works to {SWITCH_MIN} V. At {LOAD_A:.0f} A from {farad * 1e6:.0f} uF that is "
+          f"{(v - SWITCH_MIN) / slew * 1e6:.1f} us. PRAC_OFF rises in {rise * 1e6:.2f} us, which leaves {left * 1e6:.1f} us for the reset to act")
     print(f"Lock-out, worked out from the netlist: {states} combinations of supplies, controls and faults")
     print("Checks: " + ", ".join(f"{k} {v}" for k, v in sorted(COUNT.items())))
     print("\n".join(FAIL) if FAIL else "All passed.")

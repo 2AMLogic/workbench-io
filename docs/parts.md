@@ -323,6 +323,31 @@ cannot override it. An 8.2 kΩ resistor holds `PRAC_OFF` high until the firmware
 allows only its supply plus 0.3 V as soon as it has any supply (SCDS255H p4), which a powered Icepi Zero would exceed while 3.3 V rises.
 A blank STM32C031 starts its own loader, which may drive `PA9`; the open switch and 220 Ω resistors cover that.
 
+**If 3.3 V fails during a practice session,** `OUT_EN` is already low, so only `PRAC_OFF` can open the switch, and `U43` is specified down to
+2.3 V. `U41`'s brown-out reset does it. Its firmware refuses practice unless that option is on
+([how to set it](../firmware/README.md#programming-the-light-microcontroller)).
+
+| Step | Value | From |
+|---|---:|---|
+| `U41` resets when its supply falls to | 2.70 V at the lowest, 2.81 V typical, 2.90 V at most | level 4, DS13867 p43. Level 3 may wait until 2.40 V, too close |
+| Its pins let go | at reset | A brown-out reset sets every register to its reset value (RM0490 p118). `PC6` is then analog, without a pull resistor (p188, p189) |
+| `R149` pulls `PRAC_OFF` high | 0.31 µs | 8.2 kΩ into 25 pF, up to 2.0 V, or 1.7 V below a 2.7 V supply (SCDS143E p4). 12 µA of leakage costs 0.1 V |
+| The switch opens | 12 ns | SCDS143E p6 |
+| Fastest fall assumed | 47 mV/µs | 1 A, the regulator's rating, from 21 µF. That is half of the 42.5 µF on the rail, for tolerance and DC bias |
+| Time from 2.70 to 2.3 V | 8.5 µs | calculated |
+| **Left for the reset to act** | **8.2 µs** | calculated |
+
+When 3.3 V comes back, `U41` starts again at 3.00 V or below (p43), under the 3.23 V the rail has at its lowest. Practice is then off until the
+controller asks again.
+
+**ST gives no response time for this reset,** in neither the datasheet nor the manual, so the last row cannot be compared with a limit. The voltages
+close with 0.40 V to spare. The time is a calculation with one unknown, to be measured on the first board. A short circuit on 3.3 V can fall faster than
+this, and faster than the 10 µs/V that `U41` allows (p42). If the reset came late, no part would leave its ratings: with its supply at 0 V `U41` accepts 4.0 V
+and the switch 7 V, while the emulator drives 3.3 V through 220 Ω.
+
+If a measurement shows the reset is too slow, the smallest hardware fix is two parts: feed `U43` and `R149` through a Schottky diode with 10 µF of
+their own. At the switch's 1 mA (p5) and `R149`'s 0.4 mA, that holds them above 2.3 V for about 2 ms instead of 8.5 µs.
+
 ## Target connector
 
 26-way box header. Every even pin is `GND`, beside its signal in the ribbon cable.

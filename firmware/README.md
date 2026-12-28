@@ -116,6 +116,10 @@ arms the outputs.
 
 A frame from the controller selects it, and the next `run` or `stop` parks it again.
 
+**It needs the brown-out reset option**, set when the part is [programmed](#programming-the-light-microcontroller). The firmware reads the
+option at start. If it is not set, the practice target never joins, and `FAIL` lights when a frame asks for it. The link has no way back, so
+the controller cannot tell: the program runs and gets no answer.
+
 **An emulator program can forge that frame.** The switch still stays open while `OUT_EN` is high, so it cannot disturb a normal
 run. If `OUT_EN` then falls by itself, the practice target may join `UIO2` and `UIO3` until the controller sees the fault
 and sends its own frame. All outputs to the target are off by then. A receiver that is still on can drive against the practice
@@ -128,6 +132,11 @@ target through 220 Ω, which is harmless.
 connect-under-reset: a blank part starts ST's own loader, which drives `PA9`, and `PA9` meets `CK` through 440 Ω. The probe's
 100 Ω wins (0.61 V for a low, against a limit of 0.99 V, calculated), but reset avoids the contest. Until it is programmed the array is
 dark: its pins are inputs, and resistors hold the rows and the practice switch off. The five hardware lights work anyway.
+
+**Also set the brown-out reset, once per part.** In the option bytes (`FLASH_OPTR`, RM0490 p83-85) set `BOR_EN` = 1, with `BORF_LEV` = 3 and
+`BORR_LEV` = 3, which is level 4. New parts have both levels at 3 already and `BOR_EN` at 0 (p66). Bits 12 to 8 then read `11111`. Leave the
+other options alone. Do it on a steady supply, because a failure on the way can lock the part (p68), then switch the power off and on so
+the options load. The lights work without this, but the practice target stays off. [Why](../docs/parts.md#practice-switch).
 
 ### What the emulator still needs
 

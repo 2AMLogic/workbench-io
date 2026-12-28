@@ -118,6 +118,7 @@ static void setup(void) {
 _Noreturn static void run(void) {
     setup();
     panel_init(&panel);
+    panel.allow_practice = practice_guarded(FLASH_OPTR);  // the options as loaded at the last power-on reset
     uint32_t last = 0;
     for (;;) {
         uint32_t status = USART2_ISR;
