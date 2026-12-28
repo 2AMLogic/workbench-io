@@ -155,7 +155,8 @@ def main_board(nl):
     # --- lanes: gate, receiver, sender, then the resistors towards the target. Lane order follows the controller's
     # select pins (top to bottom: UO2 .. UO0, UIO7, UIO6, UIO5 .. UIO0), so the select lines never cross.
     ylane = dict(zip(LANES, LANE_Y))
-    centre = lambda *names: sum(ylane[n] for n in names) / len(names)
+    # KiCad truncates to integer nanometres. Round the mean to that grid before placing the footprint.
+    centre = lambda *names: round(sum(ylane[n] for n in names) / len(names), 6)
     for ref, y in (("U27", centre("UIO7", "UIO6", "UIO5", "UIO4")), ("U26", centre("UIO3", "UIO2", "UIO1", "UIO0")), ("U28", centre("UI1", "UI2", "UI4"))):
         p.ic(ref, 67.5, y, 0); p.ref(ref, 67.5, y - (3.75 if ref != "U28" else 3.4))
     for ref, y in (("U20", centre("UO2", "UO1", "UO0", "PU2")), ("U15", centre("UIO7", "UIO6", "UIO5", "UIO4")),

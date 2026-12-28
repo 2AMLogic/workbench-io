@@ -55,7 +55,9 @@ also feed up to 0.3 mA into each through 10 kΩ, so remove them.
 ## Results from the emulator
 
 Programs send result bytes on `UO0`-`UO7` with a strobe on `UIO7`. All nine lines go to neighbouring controller pins. While a
-program loads, the same pins show the emulator's checksum, so the controller can check every word.
+program loads, the same pins show the emulator's checksum, so the controller can check every word. R38 pulls the released
+strobe low. Its 4.7 kΩ in series with the 470 Ω monitor resistor gives GPIO8 a 5.17 kΩ path to ground, within the
+8.2 kΩ limit for RP2350 A2. [RP2350 datasheet, erratum E9](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf#page=1359)
 
 ## Rules for the controller's firmware
 

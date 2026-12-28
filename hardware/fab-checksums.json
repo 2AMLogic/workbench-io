@@ -23,12 +23,12 @@
   "hardware/main-board/fab/main-board-F_Mask.gts": "a4e69485b59b975c09159596580599b182fec0995d72aa7e17169d70efdd5842",
   "hardware/main-board/fab/main-board-F_Paste.gtp": "f8482f68d71dae4fae86c860e249dea353b3c2b0bf6de4672b3c23f3f0d0e67f",
   "hardware/main-board/fab/main-board-F_Silkscreen.gto": "f41ddf7ea350d9de233a5780c136e894b45bb1c3b7de17465c53bcf591dcdcec",
-  "hardware/main-board/fab/main-board-In1_GND.g1": "49e7d796e201a6e0efbfb628434cd40197eccef6a0d23effd8fd57db783d680a",
-  "hardware/main-board/fab/main-board-In2_PWR.g2": "788e525fac2462414126a213135942fd289c1a4e81e572bd8ff74f4f11ca738a",
+  "hardware/main-board/fab/main-board-In1_GND.g1": "e6b956e8432bae4304a63fc96fbe724d78958d21a6e8f01aa44c9749bddb3bf9",
+  "hardware/main-board/fab/main-board-In2_PWR.g2": "32fb68aa5222495eb16f398c171cb5200183bf3c99b6c534b54e170fa1ac1c13",
   "hardware/main-board/fab/main-board-NPTH-drl_map.gbr": "4efcd940f19ec7f2bd45622b28371d5cb9626c4823be69c2b443f865f37fadae",
   "hardware/main-board/fab/main-board-NPTH.drl": "8057654a390700fd13a2ec9df53acfe3dc0be9d0a9b8b074dc3fb26b0c92fe94",
   "hardware/main-board/fab/main-board-PTH-drl_map.gbr": "bbbeb328d4edcecd206ac5601bf073cdfd28aafe1eb0117f048b2519f62927a9",
   "hardware/main-board/fab/main-board-PTH.drl": "030d6df7b9ea8b6126484f0d7bdd78dd196ab8eeb164c17cb279a0d3ad1ab602",
   "hardware/main-board/fab/main-board-job.gbrjob": "40550d10a896e2a1e92af2f70e447ba85727fbe35531e2f9b8419e565fddcaee",
-  "hardware/main-board/fab/main-board-positions.csv": "10e331a4470b184d43a8000ff7b6b6d2ebedcc692114793dede66f4d257959af"
+  "hardware/main-board/fab/main-board-positions.csv": "b06254a5c86b95b57cf2baed328f07cf7ee31cccda2032d6310668456da7e61b"
 }
