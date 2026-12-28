@@ -49,7 +49,7 @@ int main(void) {
     for (;;) {
         struct pollfd fds[2] = {{port, link_ready() ? POLLIN : 0, 0}, {0, POLLIN, 0}};
         poll(fds, 2, 1);
-        char buf[512], name[16], path[256];
+        char buf[1200], name[16];
         unsigned address;
         if (fds[0].revents & POLLIN) {
             char c;
@@ -61,7 +61,12 @@ int main(void) {
             if (sscanf(buf, "vt %lf", &faults.vt) == 1) printf("set\n");
             else if (sscanf(buf, "target %15s", name) == 1) printf("%d\n", emulator_target(name));
             else if (sscanf(buf, "peek %x", &address) == 1) printf("%x\n", emulator_peek(address));
-            else if (sscanf(buf, "trace %255s", path) == 1) printf("%d\n", emulator_trace(path));
+            else if (!strncmp(buf, "trace ", 6)) {        // the rest of the line is the path, spaces included
+                char *end = strchr(buf, '\n');
+                if (end) *end = 0;
+                else for (int c; (c = getchar()) != '\n' && c != EOF;) {}
+                printf("%d\n", end && buf[6] ? emulator_trace(buf + 6) : 0);
+            }
             else if (sscanf(buf, "tx %d", &tx_budget) == 1) printf("set\n");
             else if (strcmp(buf, "tx?\n") == 0) printf("%d\n", tx_budget);
             else if (sscanf(buf, "strobes %d", &n) == 1) {

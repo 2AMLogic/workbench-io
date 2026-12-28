@@ -103,13 +103,17 @@ const STEPS = ['Load and check the program', 'Measure the target', 'Turn outputs
 const VREF = [1, 'VT', "The target's own supply"], WIRES = {
   i2c: [VREF, [7, 'UIO2', 'SCL'], [9, 'UIO3', 'SDA'], [8, 'GND', 'Ground']],
   swd: [VREF, [7, 'UIO2', 'SWCLK'], [9, 'UIO3', 'SWDIO'], [8, 'GND', 'Ground']],
-  program: [VREF, [3, 'UIO0', 'Set by the program'], [5, 'UIO1', 'Set by the program'], [7, 'UIO2', 'Set by the program'], [9, 'UIO3', 'Set by the program'], [2, 'GND', 'Ground']]};
+  spi: [VREF, [3, 'UIO0', 'CS'], [5, 'UIO1', 'MOSI'], [7, 'UIO2', 'MISO'], [9, 'UIO3', 'SCLK'], [8, 'GND', 'Ground']],
+  jtag: [VREF, [3, 'UIO0', 'TMS'], [5, 'UIO1', 'TDI'], [7, 'UIO2', 'TDO'], [9, 'UIO3', 'TCK'], [8, 'GND', 'Ground']],
+  uart: [VREF, [19, 'UO0', "TX, to the target's RX"], [21, 'UI1', "RX, from the target's TX"], [20, 'GND', 'Ground']]};
 let tab = 'i2c', rec = null, blocks = [], view = [0, 1], mark = null, hover = null, running = false, timer = 0, head = null, shownClock = 50;
+// The bus and clock of the current run, fixed when the target's voltage is measured, as in the firmware. Null before that
+let live = null;
 
 // Limits from docs/parts.md and firmware/core/session.c: outputs work from about 1.7 to 5.3 V, and SWD slows above 3.8 V
 const volts = () => +$('volts').value, inRange = () => volts() >= 1.7 && volts() <= 5.3;
 const bus = () => tab === 'program' ? $('f-bus').value : tab;
-const clock = () => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 9 : 7}[bus()]);
+const clock = (b = bus()) => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 9 : 7}[b]);
 
 function log(text, cmd) {
   const p = document.createElement(cmd ? 'b' : 'span');
@@ -134,8 +138,9 @@ function power(on) {
 }
 function status() {
   $('vt').textContent = volts() < .3 ? 'None' : volts().toFixed(1) + ' V' + (inRange() ? '' : volts() < 1.7 ? ', too low' : ', too high');
-  $('clk').textContent = clock().toFixed(1) + ' MHz';
+  $('clk').textContent = (live ? live.clock : clock()).toFixed(1) + ' MHz';
 }
+function wiring() { $('wiring').innerHTML = WIRES[bus()].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join(''); }
 
 // ---- decode the recorded wires into labelled blocks: [from, to, text, kind]
 function decodeI2c(w) {
@@ -233,7 +238,7 @@ function draw() {
 const time = c => { const ns = c / shownClock * 1e3; return Math.abs(ns) >= 1e3 ? (ns / 1e3).toFixed(3) + ' µs' : ns.toFixed(0) + ' ns'; };
 function readout() {
   const block = hover !== null && blocks.find(([f, t]) => hover >= f && hover <= t);
-  $('read').textContent = !rec ? '' : hover === null ? 'Point at the waveform to measure. Click to set a starting point. Drag to move.' :
+  $('read').textContent = !rec ? '' : hover === null ? 'Point at the waveform to measure. Click to set a starting point, or tap two places. Drag to move.' :
     `${time(hover)}, clock cycle ${hover}` + (mark !== null ? `. From the mark: ${time(hover - mark)}, ${hover - mark} cycles` : '') + (block ? `. ${block[2]}` : '');
 }
 function setView(a, b) {
@@ -242,17 +247,27 @@ function setView(a, b) {
 }
 function zoom(k, at) { if (!rec) return; at ??= (view[0] + view[1]) / 2; setView(at - (at - view[0]) * k, at + (view[1] - at) * k); }
 const cycleAt = e => { const r = canvas.getBoundingClientRect(); return Math.round(Math.min(Math.max(view[0] + (e.clientX - r.left - 62) / (r.width - 68) * (view[1] - view[0]), 0), rec.end)); };
-let drag = null;
-canvas.onpointerdown = e => { if (rec) { drag = {x: e.clientX, v: [...view], moved: false}; canvas.setPointerCapture(e.pointerId); } };
+let drag = null, second = false;   // second: the next tap ends a measurement
+canvas.onpointerdown = e => { if (rec) { drag = {x: e.clientX, v: [...view], moved: false, hover}; canvas.setPointerCapture(e.pointerId); } };
 canvas.onpointermove = e => {
   if (!rec) return;
   if (drag && Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
   if (drag?.moved) { const d = (drag.x - e.clientX) / (canvas.clientWidth - 68) * (drag.v[1] - drag.v[0]); setView(drag.v[0] + d, drag.v[1] + d); }
   hover = cycleAt(e); draw(); readout();
 };
-canvas.onpointerup = e => { if (rec && drag && !drag.moved) { mark = cycleAt(e); draw(); readout(); } drag = null; };
-canvas.onpointercancel = () => drag = null;
-canvas.onpointerleave = () => { hover = null; draw(); readout(); };
+// A mouse measures from its last click to the pointer. A finger has no pointer, so two taps measure from the first to the second
+canvas.onpointerup = e => {
+  if (rec && drag) {
+    const touch = e.pointerType !== 'mouse', at = cycleAt(e);
+    if (drag.moved) { if (touch) hover = drag.hover; }
+    else if (!touch) mark = at;
+    else { hover = at; if (mark === null || !second) { mark = at; second = true; } else second = false; }
+    draw(); readout();
+  }
+  drag = null;
+};
+canvas.onpointercancel = () => { if (drag) { hover = drag.hover; draw(); readout(); } drag = null; };
+canvas.onpointerleave = e => { if (e.pointerType === 'mouse') { hover = null; draw(); readout(); } };
 canvas.addEventListener('wheel', e => { if (rec && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); zoom((e.deltaY || e.deltaX) > 0 ? 1.25 : .8, cycleAt(e)); } }, {passive: false});
 canvas.onkeydown = e => {
   if (!rec) return;
@@ -269,7 +284,7 @@ function form(r) {
     : tab === 'swd' ? `<label for="f-op">Action</label><select id="f-op"><option value="read">Read a word</option><option value="write">Write a word</option></select>` + field('address', 'Address', f.address) + `<div id="valuebox">${field('value', 'Value', f.value ?? '0x00000000')}</div>`
     : `<label for="f-bus">Bus</label><select id="f-bus">${['spi', 'jtag', 'uart', 'i2c', 'swd'].map(b => `<option value="${b}">${b.toUpperCase()}</option>`).join('')}</select><label for="f-code">Assembled program, one word per line</label><textarea id="f-code" rows="7" spellcheck="false">1080\nA000\n1800\n14A5\nA600\nA300\nAB00\nF000</textarea>`;
   if (tab === 'swd') { $('f-op').value = f.op; const v = () => $('valuebox').hidden = $('f-op').value === 'read'; $('f-op').onchange = v; v(); }
-  if (tab === 'program') $('f-bus').onchange = status;
+  if (tab === 'program') $('f-bus').onchange = () => { status(); wiring(); };
 }
 const list = () => RECORDINGS.filter(r => r.bus === tab);
 function show(name) {
@@ -279,7 +294,7 @@ function show(name) {
   $('examples').hidden = tab === 'program'; $('wave').hidden = tab === 'program';
   $('example').replaceChildren(...list().map((r, i) => new Option(r.name, i)));
   form(list()[0]);
-  $('wiring').innerHTML = WIRES[tab].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  wiring();
   say(tab === 'program' ? 'Load any program written for the emulator. It runs until you turn it off.' : '');
   $('result').textContent = '—'; $('rnote').textContent = 'Press Run.';
   steps(-1); status(); power(false); draw(); readout();
@@ -308,7 +323,7 @@ function request() {   // returns the matching recording, or throws a reason. Li
 const wait = ms => new Promise(r => timer = setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : ms));
 let job = 0;
 function stop(reason) {
-  job++; clearTimeout(timer); running = false; head = null; power(false);
+  job++; clearTimeout(timer); running = false; live = null; head = null; power(false); status();
   if (reason !== 'stopped') {
     steps(3, true); log('status', true); log(`ok state=stopped reason=${reason} vt_mv=${Math.round(volts() * 1000)}`);
     say(reason === 'fault' ? 'The target left the safe range, so the board turned its outputs off.' : 'The voltage rose above 3.8 V, which needs a slower SWD clock. Run it again.', true);
@@ -324,7 +339,7 @@ async function run() {
     } else r = request();
   } catch (e) { say(String(e), true); return; }
   const me = ++job, b = bus();
-  say(''); rec = null; blocks = []; mark = hover = null; running = true; power(false); draw(); readout();
+  say(''); rec = null; blocks = []; mark = hover = null; running = true; live = null; power(false); draw(); readout();
   $('result').textContent = '…'; $('rnote').textContent = '';
   if (r) {
     const f = r.form;
@@ -339,9 +354,9 @@ async function run() {
     say(volts() < 1.7 ? 'No target voltage. Connect VT and power the target.' : 'The target voltage is too high.', true);
     log('error: no_target'); return;
   }
-  steps(2); shownClock = clock(); await wait(350); if (me !== job) return;
+  steps(2); shownClock = clock(); live = {bus: b, clock: shownClock}; await wait(350); if (me !== job) return;
   power(true); steps(3);
-  log(`ok state=running bus=${b} clock_khz=${Math.floor(clock() * 1000)} vt_mv=${Math.round(volts() * 1000)}`);
+  log(`ok state=running bus=${b} clock_khz=${Math.floor(live.clock * 1000)} vt_mv=${Math.round(volts() * 1000)}`);
   if (!r) { $('result').textContent = 'Running'; $('rnote').textContent = 'The outputs stay on until you turn them off. This mockup does not simulate your program.'; return; }
   rec = r; blocks = b === 'i2c' ? decodeI2c(r.wires) : decodeSwd(r.wires); view = [0, r.end];
   for (let k = 0; k <= 20; k++) { head = r.end * k / 20; draw(); await wait(40); if (me !== job) return; }
@@ -349,7 +364,7 @@ async function run() {
 }
 function finish(r) {
   const got = r.results.map(x => x[1]), data = got.filter((_, i) => i % 2 && got[i - 1] === 1);
-  running = false; power(false); steps(5); draw(); readout();
+  running = false; live = null; power(false); status(); steps(5); draw(); readout();
   log('ok state=stopped reason=stopped'); log('result=' + got.map(v => hex(v, 2).toLowerCase()).join(' '));
   const f = r.form, word = data.slice(0, 32).reduceRight((v, b) => v * 2 + b, 0);
   $('result').textContent = !r.ok ? (r.bus === 'i2c' ? 'No device answered' : 'The chip refused')
@@ -359,10 +374,10 @@ function finish(r) {
 }
 $('run').onclick = run; $('off').onclick = () => { stop('stopped'); if ($('result').textContent === 'Running' || $('result').textContent === '…') { $('result').textContent = 'Stopped'; $('rnote').textContent = ''; } };
 $('volts').oninput = () => {
-  const was = shownClock; status();
-  if (!running) return;
+  status();
+  if (!live) return;                                  // before the measurement only the new voltage counts
   if (!inRange()) { stop('fault'); $('result').textContent = 'Stopped'; $('rnote').textContent = ''; }
-  else if (bus() === 'swd' && clock() < was) { stop('voltage_changed'); $('result').textContent = 'Stopped'; $('rnote').textContent = ''; }
+  else if (live.bus === 'swd' && clock('swd') < live.clock) { stop('voltage_changed'); $('result').textContent = 'Stopped'; $('rnote').textContent = ''; }
 };
 $('copy').onclick = () => navigator.clipboard.writeText($('log').textContent).then(() => $('copy').textContent = 'Copied', () => $('copy').textContent = 'Copy failed').then(() => setTimeout(() => $('copy').textContent = 'Copy', 1500));
 for (const t of ['i2c', 'swd', 'program']) $('t-' + t).onclick = () => show(t);

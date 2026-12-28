@@ -33,14 +33,16 @@ def main():
         with tempfile.TemporaryDirectory() as t:
             r.control(f"vt {volts}")
             r.attach(target)
-            assert r.control(f"trace {t}/trace") == "1"
+            if r.control(f"trace {t}/trace") != "1":
+                sys.exit(f"the simulated board cannot write {t}/trace")
             got = r.run_program(bus, *args)
             code, text = r.decode(bus, got, *shape)
             r.tearDown()
             lines = [x.split() for x in open(f"{t}/trace")]
         wires = [[int(v) for v in (c, *x)] for c, k, *x in lines if k == "w"]
         results = [[int(c), int(x[0])] for c, k, *x in lines if k == "r"]
-        assert bytes(b for _, b in results) == got, "the trace and the board disagree"
+        if bytes(b for _, b in results) != got:
+            sys.exit("the trace and the board disagree")
         end = max(wires[-1][0], results[-1][0]) + 40
         out.append(dict(name=name, bus=bus, form=form, wires=wires, results=results, end=end, ok=code == 0, decoded=text.strip()))
         print(name, len(wires), "changes,", end, "cycles,", got.hex(" ")[:40], "|", text.strip()[:150])

@@ -51,12 +51,13 @@ extern "C" void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
     emu->rst_n = rst_n;
     emu->ui_in = ui;
     settle_wires();       // inputs settle before the edge
+    bool rising = clk && !emu->clk;
     emu->clk = clk;
     settle_wires();
     static int last = -1;
     static bool strobed;
     if (!rst_n || (ui & 0x80)) cycle = 0, last = -1, strobed = false;
-    else if (clk && trace) {
+    else if (rising && trace) {
         int now = (emu->uio_in >> 2 & 3) | driver << 2;
         if (now != last) fprintf(trace, "%ld w %d %d %d\n", cycle, now & 1, now >> 1 & 1, driver);
         last = now;
