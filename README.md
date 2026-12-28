@@ -15,6 +15,7 @@ runs the same design on an FPGA.
 
 - [docs/concept.md](docs/concept.md): what it does, how it is built, open questions and build order
 - [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
+- [firmware/](firmware/README.md): the main board's controller code, tested in simulation only
 - [docs/parts.md](docs/parts.md): main board parts, safety lock-out and calculated speeds
 - [docs/schematics.md](docs/schematics.md): schematics, how each safety rule is met, and the checks
 - [docs/layout.md](docs/layout.md): board placement, design rules, ground returns, and what is still missing

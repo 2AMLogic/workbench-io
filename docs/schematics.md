@@ -61,6 +61,10 @@ These are not enforced in hardware:
 3. Turn receiving buffers on only when `OUT_OK` is high. With the stand-in, that also proves the Icepi Zero has power.
 4. Keep the DAC at zero until `VT` is in range.
 5. Wait 30 ms after start-up, for U40, and 1 ms after turning on the two-way switch.
+6. Measure `VT` only after `OUT_OK` has been high for 50 ms. The filter on `VT_SENSE` settles with a 5 ms time constant
+   (50 kΩ and 100 nF), so a target that was just plugged in reads too low.
+
+[`firmware/`](../firmware/README.md) follows them, and its simulated board checks 1 to 5 on every pin change.
 
 **Jumpers JP1 and JP2:** fit both for a chip or FPGA daughterboard. Remove both for the Icepi Zero stand-in, and connect the
 adapter's J3 to the main board's J6. If they are left on, a connected adapter still wins. With no cable, the run signal
