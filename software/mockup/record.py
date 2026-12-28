@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Record the transactions the mockup replays, from the simulated board with the emulator's real design inside.
 
-  make -C firmware build/rtl.stamp EMULATOR=<path>, then: record.py <emulator clone>     writes recordings.js
+  python3 record.py <emulator clone>     builds the RTL simulator and writes recordings.js
 """
-import json, os, subprocess, sys, tempfile
+import json, subprocess, sys, tempfile
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "../../firmware/test"))
+HERE = Path(__file__).resolve().parent
+FIRMWARE = HERE.parents[1] / "firmware"
+sys.path.insert(0, str(FIRMWARE / "test"))
 import test_targets
 
 REQUESTS = [   # name, bus, target, volts, what the user typed, host_txn.py arguments, arguments for decoding
@@ -24,23 +26,25 @@ class Recorder(test_targets.TargetTest):
         pass
 
 
-def main():
-    test_targets.EMULATOR = sys.argv[1]
-    # The exact emulator commit, ending in -dirty when its tracked files have local changes
-    commit = subprocess.check_output(["git", "-C", sys.argv[1], "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"], text=True).strip()
+def record(emulator, simulator):
     out = []
     for name, bus, target, volts, form, args, shape in REQUESTS:
         r = Recorder()
-        r.setUp()
+        r.emulator = emulator
+        r.simulator = simulator
         with tempfile.TemporaryDirectory() as t:
-            r.control(f"vt {volts}")
-            r.attach(target)
-            if r.control(f"trace {t}/trace") != "1":
-                sys.exit(f"the simulated board cannot write {t}/trace")
-            got = r.run_program(bus, *args)
-            code, text = r.decode(bus, got, *shape)
-            r.tearDown()
-            lines = [x.split() for x in open(f"{t}/trace")]
+            trace = Path(t) / "trace"
+            r.setUp()
+            try:
+                r.control(f"vt {volts}")
+                r.attach(target)
+                if r.control(f"trace {trace}") != "1":
+                    sys.exit(f"the simulated board cannot write {trace}")
+                got = r.run_program(bus, *args)
+                code, text = r.decode(bus, got, *shape)
+            finally:
+                r.tearDown()
+            lines = [line.split() for line in trace.read_text().splitlines()]
         wires = [[int(v) for v in (c, *x)] for c, k, *x in lines if k == "w"]
         results = [[int(c), int(x[0])] for c, k, *x in lines if k == "r"]
         if bytes(b for _, b in results) != got:
@@ -48,7 +52,29 @@ def main():
         end = max(wires[-1][0], results[-1][0]) + 40
         out.append(dict(name=name, bus=bus, form=form, wires=wires, results=results, end=end, ok=code == 0))
         print(name, len(wires), "changes,", end, "cycles,", got.hex(" ")[:40], "|", text.strip()[:150])
-    with open(os.path.join(HERE, "recordings.js"), "w") as f:
+    return out
+
+
+def main():
+    emulator = Path(sys.argv[1]).resolve()
+    commit = subprocess.check_output(
+        ["git", "-C", emulator, "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"],
+        text=True,
+    ).strip()
+    build_root = FIRMWARE / "build"
+    build_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="record-", dir=build_root) as tmp:
+        build = Path(tmp)
+        # Give Make relative, space-free paths to the new build and the selected checkout.
+        (build / "emulator").symlink_to(emulator, target_is_directory=True)
+        rel = build.relative_to(FIRMWARE)
+        subprocess.run(
+            ["make", f"B={rel}", f"EMULATOR={rel}/emulator", f"{rel}/rtl.stamp"],
+            cwd=FIRMWARE, check=True,
+        )
+        out = record(emulator, build / "sim_board_rtl")
+
+    with (HERE / "recordings.js").open("w") as f:
         f.write("// Written by record.py. Each wire entry is [clock cycle, clock wire, data wire, who drives data: 0 pull-up, 1 emulator, 2 target].\n")
         f.write(f"const RECORDED_WITH = {json.dumps(commit)};\nconst RECORDINGS = [\n")
         f.write(",\n".join(json.dumps(x, separators=(",", ":")) for x in out) + "\n];\n")

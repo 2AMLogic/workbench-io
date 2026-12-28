@@ -15,8 +15,10 @@ SWD = lambda a: 0xCAFE0000 + ((a >> 2) & 63) * 0x1235
 
 
 class TargetTest(unittest.TestCase):
+    simulator = os.path.join(HERE, "../build/sim_board_rtl")
+
     def setUp(self):
-        self.sim = subprocess.Popen([os.path.join(HERE, "../build/sim_board_rtl")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.sim = subprocess.Popen([self.simulator], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.board = Board(self.sim.stdout.readline().strip())
 
     def tearDown(self):
@@ -38,7 +40,7 @@ class TargetTest(unittest.TestCase):
         return int(self.control(f"peek {address:x}"), 16)
 
     def run_program(self, bus, *request):
-        args = [sys.executable, os.path.join(EMULATOR, "firmware/tools/host_txn.py"), bus, *map(str, request)]
+        args = [sys.executable, os.path.join(self.emulator, "firmware/tools/host_txn.py"), bus, *map(str, request)]
         words = [int(w, 16) for w in subprocess.run(args, capture_output=True, text=True, check=True).stdout.split()]
         self.board.run(bus, words)
         end, got = time.monotonic() + 20, b""
@@ -49,7 +51,7 @@ class TargetTest(unittest.TestCase):
         return got
 
     def decode(self, bus, got, *shape):
-        args = [sys.executable, os.path.join(EMULATOR, "firmware/tools/host_txn.py"), "decode", bus, *map(str, shape), "--bytes", got.hex(" ")]
+        args = [sys.executable, os.path.join(self.emulator, "firmware/tools/host_txn.py"), "decode", bus, *map(str, shape), "--bytes", got.hex(" ")]
         r = subprocess.run(args, capture_output=True, text=True)
         return r.returncode, r.stdout + r.stderr
 
@@ -115,5 +117,5 @@ class TargetTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    EMULATOR = sys.argv.pop(1)
+    TargetTest.emulator = sys.argv.pop(1)
     unittest.main()

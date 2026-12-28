@@ -27,6 +27,13 @@ for (const [bus, answers] of Object.entries(expected)) {
     await run();
     check(await text('result') === answer && await text('outtext') === 'Off', `${bus} request ${i + 1}: ${answer}, outputs off afterwards`);
     if (i === 0) await shot(bus);
+    if (bus === 'swd' && i === 0) {
+      await page.fill('#f-address', '0x20000010'); await run();
+      check((await text('msg')).includes('only replay') && await text('result') === 'Not run' &&
+        await text('rnote') === '', 'a refused SWD read clears the preceding word, elapsed time and parity');
+      const blank = await page.$eval('#c', c => !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v));
+      check(blank && await text('read') === '', 'a refused read clears the preceding waveform and measurements');
+    }
   }
 }
 for (const [value, why] of [['0x20000002', 'multiple of 4'], ['zz', 'not a number'], ['0x20000010', 'only replay']]) {
@@ -64,6 +71,7 @@ for (const [v, mhz, khz] of [['5', '16.7', 16666], ['3.3', '21.4', 21428]]) {
   await page.waitForFunction(() => document.getElementById('outtext').textContent === 'On');
   check(await text('clk') === mhz + ' MHz' && (await text('log')).includes(`bus=swd clock_khz=${khz} `),
     `SWD at ${v} V uses ${mhz} MHz after selecting UART while loading`);
+  check(await text('wtitle') === 'Wiring for next run (UART)', 'the selected UART wiring is labeled for the next run');
   await volts('3.4');
   check(await text('outtext') === 'On' && await text('clk') === mhz + ' MHz',
     `SWD keeps its ${mhz} MHz clock when the voltage changes to 3.4 V`);
