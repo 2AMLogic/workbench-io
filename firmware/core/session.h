@@ -6,24 +6,37 @@
 #include <stdint.h>
 
 #define PROGRAM_WORDS 256
+#define ANALOG_CHANNELS 2
+#define ANALOG_MAX_MV 5000           // the DAC's range on its 2.5 V reference at gain 2 (DAC80502 SBAS793A p21, p31)
 
 typedef enum { BUS_SPI, BUS_JTAG, BUS_SWD, BUS_I2C, BUS_UART, BUS_COUNT } bus_t;
 
 typedef enum {
     SESSION_OK,
-    SESSION_BAD_REQUEST,   // unknown bus, or a program that is empty or too long
+    SESSION_BAD_REQUEST,   // unknown bus, a program that is empty or too long, or an unknown analog channel
     SESSION_LOAD_FAILED,   // the emulator's checksum did not match
     SESSION_NO_TARGET,     // no steady target voltage in range
     SESSION_NOT_ARMED,     // the output latch did not set
     SESSION_FAULT,         // the hardware turned the outputs off while running
     SESSION_VT_CHANGED,    // the target's voltage now needs a slower clock
+    SESSION_ANALOG_RANGE,  // an analog setting above the DAC's range
+    SESSION_ANALOG_VT,     // the target's voltage is too low for an analog setting: below 1.8 V, or below the channel
+    SESSION_TRIGGER_RESULT,// the program sent a result byte while trigger out was on
     SESSION_STOPPED,       // nothing is running
 } session_result_t;
 
 void session_init(void);              // call once, first. Everything off, then waits for the supplies
-session_result_t session_start(bus_t bus, const uint16_t *program, int words);
-session_result_t session_poll(void);  // call often. SESSION_OK while running; stops everything on any other result
+session_result_t session_start(bus_t bus, const uint16_t *program, int words, bool trigger);
+session_result_t session_poll(void);  // call often. SESSION_OK while a program or an analog output is on; stops everything on any other result
 void session_stop(void);
+
+// Sets analog channel 1 or 2 to so many millivolts, 0 to turn that channel off, and closes the switch once the DAC holds
+// both channels. With no program running, the outputs are armed first. With one running, a refusal leaves it alone.
+session_result_t session_analog(int channel, uint32_t mv);
+void session_analog_off(void);        // both channels. A running program is not stopped
+bool session_analog_on(void);
+uint32_t session_analog_mv(int channel);   // 0 when the channel is off
+bool session_trigger_out(void);       // the trigger lines are on for the running program
 
 uint32_t session_vt_mv(void);                    // the target's voltage, measured now
 int session_clock_divider(bus_t bus, uint32_t measured_mv);

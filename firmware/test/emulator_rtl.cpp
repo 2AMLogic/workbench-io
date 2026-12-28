@@ -76,6 +76,7 @@ static void settle_wires() {
             if (drives[n] >= 0) target[wire(n)] = drives[n];
             if (target_pull_up(n)) pull[wire(n)] = true;
         }
+        if (faults.trigger_in >= 0) target[13] = (int8_t)faults.trigger_in;
         for (int n = 0; n < BOARD_LINES; n++) {
             line[n] = (int8_t)resolve(board[n], target[n], pull[n], n >= 8 && n < 11 ? -1 : 0);
             if (board[n] >= 0 && target[n] >= 0 && board[n] != target[n]) contention |= 1 << n;
@@ -88,7 +89,8 @@ static void settle_wires() {
         // Back to the emulator
         uint8_t uio = 0, ui = ui_now;
         for (int n = 0; n < 8; n++) uio |= (uint8_t)(own[n] ? emu->uio_out >> n & 1 : back[n] ? line[n] == 1 : pulled_up(n)) << n;
-        if (bufs.receive[11]) ui = ui & ~2 | (line[11] == 1) << 1;
+        for (int j = 0; j < 3; j++)   // UI1, UI2 and UI4 from the connector
+            if (bufs.receive[11 + j]) ui = (uint8_t)((ui & ~(1 << ui_pin[j])) | (line[11 + j] == 1) << ui_pin[j]);
         if (uio == emu->uio_in && ui == emu->ui_in) return;
         emu->uio_in = uio;
         emu->ui_in = ui;

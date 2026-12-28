@@ -1,6 +1,6 @@
 // The firmware and the simulated board behind a virtual serial port, for test_host.py. Prints the port's name, then
 // takes test controls on standard input: "vt <volts>" changes the target, "unplug" is the computer going away,
-// "off?" asks whether every output is off. For test_targets.py: "target <name>" and "peek <address> [<count>]" look
+// "off?" asks whether every output is off, "trigin <0|1>" drives the trigger input. For test_targets.py: "target <name>" and "peek <address> [<count>]" look
 // at the simulated target, "wiring <ok|reversed|swapped>" breaks the board's wiring, "slow <n>" makes the emulator's
 // clock n times slower than the firmware set it, "cycles <n>" runs the clock, "pins?" shows its outputs and the lines
 // fought over, "trace" shows its outputs over time, and "send <byte>" makes the target transmit.
@@ -62,6 +62,7 @@ int main(void) {
             int n, count = 1;
             unsigned byte;
             if (sscanf(buf, "vt %lf", &faults.vt) == 1) printf("set\n");
+            else if (sscanf(buf, "trigin %d", &n) == 1) faults.trigger_in = n != 0, printf("set\n");
             else if (sscanf(buf, "target %15s", name) == 1) printf("%d\n", emulator_target(name));
             else if (sscanf(buf, "peek %x %d", &address, &count) >= 1) {
                 if (count < 1 || count > 256) count = 1;
@@ -87,7 +88,9 @@ int main(void) {
             else if (sscanf(buf, "strobes %d", &n) == 1) {
                 for (int i = 0; i < n; i++) board_strobe((uint8_t)i);
                 printf("sent\n");
-            } else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does
+            } else if (strcmp(buf, "an?\n") == 0) printf("%d %d\n", board_analog_mv(1), board_analog_mv(2));   // -1 is disconnected
+            else if (strcmp(buf, "trig?\n") == 0) printf("%d %d\n", board_trigger_out(), board_trigger_in());
+            else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does
             else printf("%d\n", board_all_off());
             fflush(stdout);
         }

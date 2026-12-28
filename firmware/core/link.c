@@ -13,7 +13,8 @@ static const char *const BUS_NAME[BUS_COUNT] = {
 static const char *const RESULT_NAME[] = {
     [SESSION_OK] = "ok", [SESSION_BAD_REQUEST] = "bad_request", [SESSION_LOAD_FAILED] = "load_failed",
     [SESSION_NO_TARGET] = "no_target", [SESSION_NOT_ARMED] = "not_armed", [SESSION_FAULT] = "fault",
-    [SESSION_VT_CHANGED] = "voltage_changed", [SESSION_STOPPED] = "stopped"};
+    [SESSION_VT_CHANGED] = "voltage_changed", [SESSION_ANALOG_RANGE] = "analog_range", [SESSION_ANALOG_VT] = "analog_vt",
+    [SESSION_TRIGGER_RESULT] = "trigger_result", [SESSION_STOPPED] = "stopped"};
 
 static char line[LINE_MAX_CHARS + 1];
 // Keep one complete reply until the transport accepts it. A live result is a single snapshot.
@@ -24,11 +25,21 @@ static bool too_long;
 static bus_t bus;
 static session_result_t why = SESSION_STOPPED;   // why nothing is running
 
+static const char *channel(int n) {   // an analog channel's setting, as status reports it
+    static char text[ANALOG_CHANNELS][12];
+    uint32_t mv = session_analog_mv(n);
+    if (mv) snprintf(text[n - 1], sizeof text[n - 1], "%lu", (unsigned long)mv);
+    else strcpy(text[n - 1], "off");
+    return text[n - 1];
+}
+
 static void format_status(void) {
     unsigned long mv = session_vt_mv();
     int divider = session_running_divider();
-    if (divider) snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu\n", BUS_NAME[bus], 150000 / divider, mv);
-    else snprintf(reply, sizeof reply, "ok state=stopped reason=%s vt_mv=%lu\n", RESULT_NAME[why], mv);
+    if (divider) snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu an1=%s an2=%s trigger=%s\n", BUS_NAME[bus], 150000 / divider, mv,
+                          channel(1), channel(2), session_trigger_out() ? "on" : "off");
+    else if (session_analog_on()) snprintf(reply, sizeof reply, "ok state=analog vt_mv=%lu an1=%s an2=%s trigger=off\n", mv, channel(1), channel(2));
+    else snprintf(reply, sizeof reply, "ok state=stopped reason=%s vt_mv=%lu an1=off an2=off trigger=off\n", RESULT_NAME[why], mv);
 }
 
 static void format_error(const char *name) {
@@ -42,7 +53,7 @@ static int hex_digit(char c) {
     return -1;
 }
 
-// "<bus> <program>", four hex digits for each word. A command that cannot be read leaves a running program alone.
+// "<bus> <program> [trigger]", four hex digits for each word. A command that cannot be read leaves a running program alone.
 static void run(const char *args) {
     static uint16_t program[PROGRAM_WORDS];
     int b = 0;
@@ -50,7 +61,9 @@ static void run(const char *args) {
     while (b < BUS_COUNT && (strlen(BUS_NAME[b]) != name || strncmp(args, BUS_NAME[b], name) != 0)) b++;
     if (b == BUS_COUNT) return format_error("unknown_bus");
     const char *hex = args + name + (args[name] == ' ');
-    size_t digits = strlen(hex);
+    size_t digits = strcspn(hex, " ");
+    bool trigger = hex[digits] && strcmp(hex + digits, " trigger") == 0;   // the trigger lines, for this program only
+    if (!trigger && hex[digits]) return format_error("bad_program");
     if (digits == 0 || digits % 4 || digits > PROGRAM_WORDS * 4) return format_error("bad_program");
     for (size_t i = 0; i < digits; i++) {
         int d = hex_digit(hex[i]);
@@ -58,9 +71,41 @@ static void run(const char *args) {
         program[i / 4] = (uint16_t)(program[i / 4] << 4) | (uint16_t)d;
     }
     bus = (bus_t)b;
-    session_result_t r = session_start(bus, program, (int)(digits / 4));
+    session_result_t r = session_start(bus, program, (int)(digits / 4), trigger);
     if (r == SESSION_OK) return format_status();
     why = r;
+    format_error(RESULT_NAME[r]);
+}
+
+// Stops everything if a fault, the voltage or a result byte calls for it, and keeps the reason
+static void poll(void) {
+    session_result_t r = session_poll();
+    if (r != SESSION_OK && r != SESSION_STOPPED) why = r;
+}
+
+// "<channel> <millivolts> [run]" sets analog channel 1 or 2, "off" turns both off. With "run", the setting belongs to the
+// running program: if that has stopped, nothing is turned on and the answer is the reason it stopped
+static void analog(const char *args) {
+    if (strcmp(args, "off") == 0) return session_analog_off(), format_status();
+    long channel, mv;
+    int used = 0;
+    if (sscanf(args, "%ld%*[ ]%ld%n", &channel, &mv, &used) != 2 || channel < 1 || channel > ANALOG_CHANNELS || mv < 0)
+        return format_error("bad_analog");
+    const char *rest = args + used;
+    bool during_run = strcmp(rest, " run") == 0;
+    if (!during_run && rest[strspn(rest, " ")]) return format_error("bad_analog");
+    if (mv > ANALOG_MAX_MV) return format_error("analog_range");
+    if (during_run) {
+        poll();   // a result byte or a fault may be waiting
+        if (!session_running_divider()) return format_error(RESULT_NAME[why]);
+    }
+    session_result_t r = session_analog((int)channel, (uint32_t)mv);
+    if (r == SESSION_OK) {
+        // Analog alone replaces whatever stopped before, so turning it off later reports "stopped"
+        if (session_analog_on() && !session_running_divider()) why = SESSION_STOPPED;
+        return format_status();
+    }
+    if (!session_running_divider() && !session_analog_on()) why = r;   // otherwise the refusal left what is on alone
     format_error(RESULT_NAME[r]);
 }
 
@@ -88,6 +133,7 @@ static void command(void) {
         why = SESSION_STOPPED;
         format_status();
     } else if (strncmp(line, "run ", 4) == 0) run(line + 4);
+    else if (strncmp(line, "analog ", 7) == 0) analog(line + 7);
     else format_error("unknown_command");
 }
 
@@ -111,8 +157,7 @@ void link_receive(char c) {
 bool link_ready(void) { return sent == reply_size; }
 
 void link_poll(void) {
-    session_result_t r = session_poll();
-    if (r != SESSION_OK && r != SESSION_STOPPED) why = r;
+    poll();
     if (!link_ready()) sent += link_write(reply + sent, reply_size - sent);
 }
 

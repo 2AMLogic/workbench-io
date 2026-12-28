@@ -1,4 +1,5 @@
-// Runs the session code with the emulator's real design in the simulated board: load a program, then watch SWD come out.
+// Runs the session code with the emulator's real design in the simulated board: load a program, watch SWD come out, then
+// turn on an analog channel with no program.
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -30,12 +31,12 @@ int main(int argc, char **argv) {
         board_reset();
         session_init();
         faults.flip_bit = bit;
-        check(session_start(BUS_SWD, image.data(), image.size()) == SESSION_LOAD_FAILED && !armings, "a corrupted program is refused");
+        check(session_start(BUS_SWD, image.data(), image.size(), false) == SESSION_LOAD_FAILED && !armings, "a corrupted program is refused");
     }
 
     board_reset();
     session_init();
-    check(session_start(BUS_SWD, image.data(), image.size()) == SESSION_OK, "swd_probe loads and starts");
+    check(session_start(BUS_SWD, image.data(), image.size(), false) == SESSION_OK, "swd_probe loads and starts");
     check(emu->uio_oe == 0 && emu->uo_out == 0, "the program has not run before the clock starts");
 
     // Now clock it as the controller's clock output would
@@ -71,10 +72,42 @@ int main(int argc, char **argv) {
 
     // LDI R0,0x80; WCTL UIO_DIR,R0; LDI R2,0; then for 0xA5 and 0x5A: LDI R1,byte; OUT UO_OUT,R1; strobe high; strobe low
     const uint16_t sender[] = {0x1080, 0xA000, 0x1800, 0x14A5, 0xA600, 0xA300, 0xAB00, 0x145A, 0xA600, 0xA300, 0xAB00, 0xF000};
-    check(session_start(BUS_SPI, sender, sizeof sender / sizeof *sender) == SESSION_OK, "a program that sends results starts");
+    check(session_start(BUS_SPI, sender, sizeof sender / sizeof *sender, false) == SESSION_OK, "a program that sends results starts");
     board_clock(100);
     session_stop();
     check(session_result_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
     check(violations == 0, "no safety rule was broken");
+
+    // Trigger out is UO2, which also carries the result: the pin follows the byte until a poll sees its strobe
+    check(session_start(BUS_SPI, sender, sizeof sender / sizeof *sender, true) == SESSION_OK, "it starts with trigger out");
+    bool edge_first = false;
+    session_result_t stopped = SESSION_OK;
+    for (int cycle = 0; cycle < 100 && stopped == SESSION_OK; cycle++) {
+        board_clock(1);
+        edge_first |= board_trigger_out() == 1 && !session_result_count();
+        stopped = session_poll();
+    }
+    check(edge_first, "bit 2 of the first result reaches the trigger output before its strobe");
+    check(stopped == SESSION_TRIGGER_RESULT && session_result_count() == 1 && board_trigger_out() < 0 && board_all_off(),
+          "the poll after that strobe disconnects it");
+
+    const uint16_t halt[] = {0xF000};
+    check(session_start(BUS_SPI, halt, 1, true) == SESSION_OK, "a halted program starts with the trigger lines");
+    for (int level : {1, 0, 1}) {
+        faults.trigger_in = level;
+        board_clock(2);
+        check((emu->ui_in >> 4 & 1) == level && board_trigger_in() == level, "the trigger input reaches the emulator's UI4");
+    }
+    session_stop();
+    faults.trigger_in = -1;
+    check(violations == 0, "no safety rule was broken");
+
+    // Analog alone: the outputs are armed with no program, so the emulator leaves reset but gets no clock
+    check(session_analog(1, 3000) == SESSION_OK && board_analog_mv(1) == 3000 && emu->uio_oe == 0 && emu->uo_out == 0,
+          "an analog channel turns on with no program, and the emulator drives nothing");
+    faults.vt = 1.7;   // inside the hardware window, so only the firmware can turn it off
+    session_result_t r = SESSION_OK;
+    for (int ms = 0; ms < 60 && r == SESSION_OK; ms++) io_wait_us(1000), r = session_poll();
+    check(r == SESSION_ANALOG_VT && board_all_off() && violations == 0, "it turns off below 1.8 V without breaking a rule");
     return failed != 0;
 }

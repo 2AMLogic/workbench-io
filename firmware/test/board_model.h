@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+#define ANALOG_CHANNELS 2
+
 // A fault in the board's wiring that the tests can inject
 enum { WIRING_OK, WIRING_REVERSED, WIRING_SWAPPED };
 
@@ -21,6 +23,7 @@ typedef struct {
     int stuck_uo;                // -1 = none, or a UO pin that is stuck
     bool stuck_high;             // at this level
     bool latch_broken;           // the output latch never sets
+    int trigger_in;              // what the target drives on the trigger input: 0, 1, or -1 for nothing
     int wiring;                  // WIRING_*, see emulator_rtl.cpp
     int slow_clock;              // 1 = none, else the emulator's clock is this many times slower than the firmware set it
 } board_faults_t;
@@ -56,6 +59,10 @@ int board_cycles(void);          // emulator cycles since the firmware started t
 int board_trace_len(void);
 uint32_t board_trace(int index); // cycle << 16 | UIO << 8 | UO
 bool board_all_off(void);        // no output to the target, no receiver and no capture is on
+int board_analog_mv(int channel);    // 1 or 2: the voltage on the analog output, -1 when it is disconnected
+uint16_t board_dac_code(int channel);   // what the DAC's register holds for that channel. It keeps it through a controller reset
+int board_trigger_out(void);     // the trigger output's level, -1 when its buffer is off
+int board_trigger_in(void);      // the level the trigger input passes, -1 when its receiver is off
 
 // The emulator, either emulator_model.c or the real design in emulator_rtl.cpp
 void emulator_reset(void);
