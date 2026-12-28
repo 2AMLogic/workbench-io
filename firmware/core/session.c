@@ -14,11 +14,14 @@
 #define EDGE_US 1
 
 // Analog outputs. The margin covers the measurement error, assumed to be 4%: a channel is accepted up to 95% of the
-// measured VT and turns off below 96% of it, so an accepted channel does not trip at once and none stays on above the
+// measured VT and turns off when it is above 96% of it, so an accepted channel does not trip at once and none stays on above the
 // target's real voltage. The buffer's 1.8 V supply (docs/parts.md) is judged with the same margins.
 #define ANALOG_MIN_MV 1800
 #define ANALOG_SET_PCT 95
 #define ANALOG_TRIP_PCT 96
+// From the last DAC frame to closing the switch. The DAC's 5 us settling time and 2 V/us slew rate are typical values only
+// (SBAS793A p7), and its output reaches the buffer through 100 kohm, so this is a wide margin, not a datasheet limit.
+#define ANALOG_SETTLE_US 1000
 #define DAC_BIT_US 1            // also gives the DAC its 160 ns CS high time and 1 us between updates (DAC80502 SBAS793A p9)
 enum { DAC_GAIN = 0x04, DAC_A = 0x08, DAC_B = 0x09 };   // SBAS793A p27
 
@@ -302,10 +305,14 @@ session_result_t session_analog(int channel, uint32_t mv) {
     }
 
     // The DAC first, then the switch: both channels hold their value when it closes, so no output jumps to an old one.
-    // docs/schematics.md rule 4: nothing is written to the DAC, and no switch closes, while the hardware says VT is out of range
-    if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
-    if (analog_on) dac_set(c, mv);
-    else for (int i = 0; i < ANALOG_CHANNELS; i++) dac_set(i, analog_mv[i]);
+    // docs/schematics.md rule 4: nothing is written to the DAC, and no switch closes, while the hardware says VT is out of range.
+    // Each frame takes about 50 us, so that is checked before every one
+    for (int i = 0; i < ANALOG_CHANNELS; i++) {
+        if (analog_on && i != c) continue;   // the switch is closed and the other channel already holds its value
+        if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
+        dac_set(i, analog_mv[i]);
+    }
+    if (!analog_on) io_wait_us(ANALOG_SETTLE_US);
     if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
     drive(PIN_SEL_AN, true);
     analog_on = true;

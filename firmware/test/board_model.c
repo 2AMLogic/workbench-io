@@ -26,6 +26,7 @@ static uint32_t shown;
 // DAC80502 (SBAS793A): registers that survive a controller reset, because it runs from 5 V and has no reset line
 static uint16_t dac_data[ANALOG_CHANNELS];
 static bool dac_gain2[ANALOG_CHANNELS], dac_pwdn[ANALOG_CHANNELS], dac_ref_div, dac_written[ANALOG_CHANNELS];
+static double dac_changed_at[ANALOG_CHANNELS];   // when each output last started to move
 static uint32_t dac_shift;
 static int dac_bits;
 static bool dac_sck, dac_cs = true, dac_frame_ok;   // dac_frame_ok: OUT_OK when the frame began, the last moment the firmware could look
@@ -88,6 +89,7 @@ static void dac_take(uint32_t frame) {
     // docs/schematics.md, "Rules for the controller's firmware", rule 4. VT may step during the 50 us frame, so the rule
     // is judged as the frame begins
     if ((reg == 0x08 || reg == 0x09) && data) need(dac_frame_ok, "DAC set before VT was in range");
+    if ((reg == 0x08 || reg == 0x09) && dac_data[reg - 0x08] != data) dac_changed_at[reg - 0x08] = now;
     if (reg == 0x08 || reg == 0x09) dac_data[reg - 0x08] = data, dac_written[reg - 0x08] = true;
     else if (reg == 0x03) dac_pwdn[0] = data & 1, dac_pwdn[1] = data >> 1 & 1;   // REF-PWDWN is not modelled
     else if (reg == 0x04) dac_gain2[0] = data & 1, dac_gain2[1] = data >> 1 & 1, dac_ref_div = data >> 8 & 1;
@@ -131,6 +133,8 @@ static void update(void) {
     bool sel_an = net(PIN_SEL_AN);
     if (!sel_an && last_sel_an) dac_written[0] = dac_written[1] = false;   // a new closure needs fresh values, whatever the DAC still holds
     if (sel_an && !last_sel_an) need(dac_written[0] && dac_written[1], "analog switch closed before both DAC channels were written");
+    if (sel_an && !last_sel_an)   // 5 us is the typical settling time, SBAS793A p7
+        need(now - dac_changed_at[0] >= 5 && now - dac_changed_at[1] >= 5, "analog switch closed while a DAC output was settling");
     last_sel_an = sel_an;
     if (out_en && sel_an) {   // VT_SENSE settles with 5 ms, so the firmware has ten time constants to react
         double lowest = 1.8;   // the analog buffer's lowest supply, docs/parts.md
@@ -174,7 +178,7 @@ void board_reset(void) {
     memset(level, 0, sizeof level);
     memset(output, 0, sizeof output);
     memset(was_on, 0, sizeof was_on);
-    faults = (board_faults_t){.vt = 3.3, .vt_next_at_us = -1, .gain = 1, .flip_bit = -1, .stuck_uo = -1};
+    faults = (board_faults_t){.vt = 3.3, .vt_next_at_us = -1, .gain = 1, .flip_bit = -1, .stuck_uo = -1, .trigger_in = -1};
     now = sense = 0;
     two_way_since = analog_bad_since = -1;
     clock_divider = violations = armings = load_edges = 0;
@@ -182,6 +186,7 @@ void board_reset(void) {
     out_en = core_clock = rules_quiet = capturing = false;
     dac_defaults();   // the DAC's own power-on reset. A controller reset is session_init() alone and does not reach here
     memset(dac_written, 0, sizeof dac_written);
+    dac_changed_at[0] = dac_changed_at[1] = -1000;
     dac_shift = 0, dac_bits = 0, dac_sck = false, dac_cs = true;
     emulator_reset();
     settle();
@@ -192,7 +197,7 @@ int board_analog_mv(int channel) {
 }
 uint16_t board_dac_code(int channel) { return dac_data[channel - 1]; }
 int board_trigger_out(void) { return out_en && net(PIN_SEL_UO2) ? emulator_uo() >> 2 & 1 : -1; }
-int board_trigger_in(void) { return net(PIN_RXOE_UI) ? -1 : 0; }   // the receiver passes the target's line, which nothing drives here
+int board_trigger_in(void) { return net(PIN_RXOE_UI) ? -1 : faults.trigger_in == 1; }   // an undriven line is pulled low
 
 void io_put(int pin, bool high) {
     level[pin] = high;

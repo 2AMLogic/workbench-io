@@ -287,6 +287,21 @@ int main(void) {
     check(session_poll() == SESSION_OK && session_analog_on(), "analog above VT", "tripped while VT is still above the channel");
     end("analog above VT");
 
+    // The target disappears inside channel 1's frame, with channel 2 the first to be turned on: its frame is not sent
+    begin();
+    session_start(BUS_I2C, halt, 1, false);
+    faults.vt_next = 0;
+    faults.vt_next_at_us = board_time_us() + 20;
+    check(session_analog(2, 1000) == SESSION_FAULT && board_all_off() && !board_dac_code(2), "analog loses the target in a frame", "channel 2 was still written");
+    end("analog loses the target in a frame");
+
+    // Channel 2 still holds 3000 mV in the DAC: the switch waits for it to settle at 0 V
+    begin();
+    session_analog(2, 3000);
+    session_stop();
+    check(session_analog(1, 1000) == SESSION_OK && board_analog_mv(2) == 0, "analog settles", "channel 2 is not at 0 V");
+    end("analog settles");
+
     // After a stop or a reset the next enable starts from zero, although the DAC still holds the old value
     begin();
     session_analog(1, 2500);
@@ -378,6 +393,15 @@ int main(void) {
     rules_quiet = true;
     io_put(PIN_SEL_AN, true);
     check(violations > 0, "board model", "missed an analog switch closed before the DAC was written");
+    begin();   // the switch closed straight after a frame that moved an output
+    session_analog(1, 1000);
+    session_stop();
+    session_start(BUS_I2C, halt, 1, false);
+    rules_quiet = true;
+    dac_frame(0x08, 0);
+    dac_frame(0x09, 0);
+    io_put(PIN_SEL_AN, true);
+    check(violations > 0, "board model", "missed an analog switch closed while the DAC was settling");
     begin();   // armed while the analog switch is closed
     session_analog(1, 1000);
     rules_quiet = true;

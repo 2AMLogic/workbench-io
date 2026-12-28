@@ -23,6 +23,7 @@ typedef struct {
     int stuck_uo;                // -1 = none, or a UO pin that is stuck
     bool stuck_high;             // at this level
     bool latch_broken;           // the output latch never sets
+    int trigger_in;              // what the target drives on the trigger input: 0, 1, or -1 for nothing
     int wiring;                  // WIRING_*, see emulator_rtl.cpp
     int slow_clock;              // 1 = none, else the emulator's clock is this many times slower than the firmware set it
 } board_faults_t;

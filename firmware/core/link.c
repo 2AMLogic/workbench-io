@@ -77,17 +77,35 @@ static void run(const char *args) {
     format_error(RESULT_NAME[r]);
 }
 
-// "<channel> <millivolts>" sets analog channel 1 or 2, "off" turns both off
+// Stops everything if a fault, the voltage or a result byte calls for it, and keeps the reason
+static void poll(void) {
+    session_result_t r = session_poll();
+    if (r != SESSION_OK && r != SESSION_STOPPED) why = r;
+}
+
+// "<channel> <millivolts> [run]" sets analog channel 1 or 2, "off" turns both off. With "run", the setting belongs to the
+// running program: if that has stopped, nothing is turned on and the answer is the reason it stopped
 static void analog(const char *args) {
     if (strcmp(args, "off") == 0) return session_analog_off(), format_status();
     long channel, mv;
     int used = 0;
-    if (sscanf(args, "%ld %ld %n", &channel, &mv, &used) != 2 || used != (int)strlen(args) || channel < 1 || channel > ANALOG_CHANNELS || mv < 0)
+    if (sscanf(args, "%ld%*[ ]%ld%n", &channel, &mv, &used) != 2 || channel < 1 || channel > ANALOG_CHANNELS || mv < 0)
         return format_error("bad_analog");
+    const char *rest = args + used;
+    bool during_run = strcmp(rest, " run") == 0;
+    if (!during_run && rest[strspn(rest, " ")]) return format_error("bad_analog");
     if (mv > ANALOG_MAX_MV) return format_error("analog_range");
+    if (during_run) {
+        poll();   // a result byte or a fault may be waiting
+        if (!session_running_divider()) return format_error(RESULT_NAME[why]);
+    }
     session_result_t r = session_analog((int)channel, (uint32_t)mv);
-    if (r == SESSION_OK) return format_status();
-    if (!session_running_divider()) why = r;   // with a program running, the refusal left it alone
+    if (r == SESSION_OK) {
+        // Analog alone replaces whatever stopped before, so turning it off later reports "stopped"
+        if (session_analog_on() && !session_running_divider()) why = SESSION_STOPPED;
+        return format_status();
+    }
+    if (!session_running_divider() && !session_analog_on()) why = r;   // otherwise the refusal left what is on alone
     format_error(RESULT_NAME[r]);
 }
 
@@ -139,8 +157,7 @@ void link_receive(char c) {
 bool link_ready(void) { return sent == reply_size; }
 
 void link_poll(void) {
-    session_result_t r = session_poll();
-    if (r != SESSION_OK && r != SESSION_STOPPED) why = r;
+    poll();
     if (!link_ready()) sent += link_write(reply + sent, reply_size - sent);
 }
 

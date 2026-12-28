@@ -78,6 +78,30 @@ int main(int argc, char **argv) {
     check(session_result_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
     check(violations == 0, "no safety rule was broken");
 
+    // Trigger out is UO2, which also carries the result: the pin follows the byte until a poll sees its strobe
+    check(session_start(BUS_SPI, sender, sizeof sender / sizeof *sender, true) == SESSION_OK, "it starts with trigger out");
+    bool edge_first = false;
+    session_result_t stopped = SESSION_OK;
+    for (int cycle = 0; cycle < 100 && stopped == SESSION_OK; cycle++) {
+        board_clock(1);
+        edge_first |= board_trigger_out() == 1 && !session_result_count();
+        stopped = session_poll();
+    }
+    check(edge_first, "bit 2 of the first result reaches the trigger output before its strobe");
+    check(stopped == SESSION_TRIGGER_RESULT && session_result_count() == 1 && board_trigger_out() < 0 && board_all_off(),
+          "the poll after that strobe disconnects it");
+
+    const uint16_t halt[] = {0xF000};
+    check(session_start(BUS_SPI, halt, 1, true) == SESSION_OK, "a halted program starts with the trigger lines");
+    for (int level : {1, 0, 1}) {
+        faults.trigger_in = level;
+        board_clock(2);
+        check((emu->ui_in >> 4 & 1) == level && board_trigger_in() == level, "the trigger input reaches the emulator's UI4");
+    }
+    session_stop();
+    faults.trigger_in = -1;
+    check(violations == 0, "no safety rule was broken");
+
     // Analog alone: the outputs are armed with no program, so the emulator leaves reset but gets no clock
     check(session_analog(1, 3000) == SESSION_OK && board_analog_mv(1) == 3000 && emu->uio_oe == 0 && emu->uo_out == 0,
           "an analog channel turns on with no program, and the emulator drives nothing");

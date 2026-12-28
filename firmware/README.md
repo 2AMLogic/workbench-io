@@ -40,6 +40,7 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 | `status` | `state=running` with the bus and the emulator's clock, `state=analog` when only an analog output is on, or `state=stopped` with the reason. All three give the target's voltage, both analog channels as `an1=` and `an2=` (millivolts, or `off`) and `trigger=on` or `off` |
 | `run <bus> <program> [trigger]` | Loads and starts a program: `spi`, `jtag`, `swd`, `i2c` or `uart`, then four hex digits for each word. `trigger` also turns on the trigger lines for this program. Answers once it is running, or gives the reason it is not |
 | `analog <channel> <millivolts>` | Sets analog channel `1` or `2` and connects it. Answers like `status`, or refuses with `bad_analog`, `analog_range` or `analog_vt` |
+| `analog <channel> <millivolts> run` | The same, only while a program is running. Otherwise it turns nothing on and answers `error` with the reason the program stopped. `workbench_io.py run --analog` uses this |
 | `analog off` | Disconnects both analog channels. A running program keeps running |
 | `result` | The bytes the program has sent, in hex. They stay readable after it stops, until the next successful `run` |
 | `stop` | Turns everything off |
@@ -65,14 +66,15 @@ SBAS793A, April 2020, as listed in [parts.md](../docs/parts.md).
   to 0 V. `status` reports a 0 V channel as `off`. Only `analog off`, or both channels at 0 V, disconnects them.
 - **The DAC is written first, then the switch closes.** Both channels are written whenever analog turns on, so an output
   never shows an earlier value. The DAC has no reset line and keeps its registers while its own 5 V stays up (p22), so the
-  firmware writes zero to both channels at start-up and assumes nothing.
+  firmware writes zero to both channels at start-up and assumes nothing. It waits 1 ms after the last frame before closing
+  the switch. The datasheet gives only typical values for settling (5 µs) and slew rate (2 V/µs, p7), so this is a margin.
 - **Analog turns off with everything else.** `stop`, a fault, a new `run`, the computer closing the port and a reset all
   open the switch and forget the settings. The next `analog` command finds the other channel at 0 V.
 - **With no program running,** `analog` arms the outputs first, as a run does but without loading a program: it waits for
   the target's voltage to be steady, then sets the latch. `status` then says `state=analog`.
 - **Limits.** A setting is refused with `analog_vt` above 95% of the measured target voltage, or when that reads below
-  1.895 V. While analog is on, it turns off, with reason `analog_vt`, when the voltage falls below 96% of a setting or below
-  1.875 V. The buffer needs 1.8 V, and these margins cover a measurement that reads up to 4% high, so no channel stays on
+  1.895 V. While analog is on, it turns off, with reason `analog_vt`, when the voltage falls below a setting divided by 0.96 (3125 mV
+  for a 3000 mV setting) or below 1.875 V. The buffer needs 1.8 V, and these margins cover a measurement that reads up to 4% high, so no channel stays on
   above the target's real voltage. `analog_range` is a setting above 5000 mV, the top of the DAC's range.
 - **The firmware reports what it commanded.** The DAC's read-back is not wired, so `status` cannot see its output.
 - **DAC setup.** Gain 2 on both channels, the internal 2.5 V reference and no reference divider give 0 to 5 V. That is also
@@ -91,9 +93,10 @@ with `stop` and faults like every other output. `UI4` shares its receiver with `
 driving all three before the receiver is enabled, as UART already does for `UI1`.
 
 **Trigger out is bit 2 of the result byte**, so a program cannot use both. The firmware stops everything, with reason
-`trigger_result`, at the first result byte a program sends while trigger out is on. A logic analyzer therefore never sees
-result data on the trigger line, but a program that sends results cannot have trigger out at all. The emulator's
-`host_txn.py` builds such programs.
+`trigger_result`, when a poll finds that a program has sent a result byte while trigger out is on. That is after the fact:
+the trigger output follows bit 2 of the result from the moment the program writes it, so **result bits can make edges on the
+trigger line** until that poll. Do not trust a trigger edge from a run that ended with `trigger_result`. A program that
+sends results cannot have trigger out. The emulator's `host_txn.py` builds such programs.
 
 ## Tests
 
@@ -125,4 +128,5 @@ result data on the trigger line, but a program that sends results cannot have tr
 - **A request made within a few milliseconds of a change in the target's voltage is judged on the old value**, because
   `VT_SENSE` is filtered with 5 ms. Starting a program, or turning analog on from off, waits for the filter first. Changing a
   channel that is already on does not.
-- **A program that sends results cannot have trigger out.** The board stops it with `trigger_result`.
+- **A program that sends results cannot have trigger out.** The board stops it with `trigger_result`, after result bits may
+  already have made edges on the trigger output.

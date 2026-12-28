@@ -193,7 +193,7 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.board.status()["an1"], "off")
 
     def test_analog_refused(self):
-        for command, why in (("analog 0 100", "bad_analog"), ("analog x 100", "bad_analog"), ("analog 1", "bad_analog"), ("analog 1 2500 1", "bad_analog"),
+        for command, why in (("analog 0 100", "bad_analog"), ("analog x 100", "bad_analog"), ("analog 1", "bad_analog"), ("analog 1 2500 1", "bad_analog"), ("analog 1+500", "bad_analog"), ("analog 1 500run", "bad_analog"),
                              ("analog 1 2500V", "bad_analog"), ("analog 1 -5", "bad_analog"), ("analog 1 999999999999", "analog_range"), ("analog 999999999999 1", "bad_analog"),
                              ("analog 1 5001", "analog_range"), ("analog 1 3300", "analog_vt"), ("analog 1 3200", "analog_vt")):
             self.refused(command, why)
@@ -273,6 +273,36 @@ class HostTest(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(self.board.result(), bytes.fromhex("0102"))
         self.assertEqual(self.board.status()["state"], "running")
+
+    def test_analog_for_a_run_that_has_stopped(self):
+        self.board.run("i2c", [0xEE01, 0xEE02], trigger=True)
+        self.wait_until(self.all_off)
+        self.refused("analog 1 1000 run", "trigger_result")
+        self.assertEqual(self.analog(), (-1, -1))
+        self.assertEqual(self.board.status()["reason"], "trigger_result")
+        with tempfile.NamedTemporaryFile("w", suffix=".hex") as f:
+            f.write("ee01\nee02\n")
+            f.flush()
+            r = subprocess.run([sys.executable, TOOL, "--port", self.port, "run", "i2c", f.name, "--trigger", "--analog", "1", "1000",
+                                "--seconds", "0"], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stderr), (1, "error: stopped early: trigger_result\n"))
+        self.assertEqual(self.analog(), (-1, -1))
+
+    def test_analog_off_after_a_refusal(self):
+        self.board.analog(1, 1000)
+        self.refused("analog 2 4500", "analog_vt")
+        self.assertEqual(self.board.analog_off()["reason"], "stopped")
+
+    def test_analog_zero_command_line(self):
+        r = subprocess.run([sys.executable, TOOL, "--port", self.port, "analog", "1", "0", "--seconds", "0"], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertEqual(self.analog(), (-1, -1))
+
+    def test_trigger_input(self):
+        self.board.run("spi", [0xF000], trigger=True)
+        for level in (1, 0):
+            self.control(f"trigin {level}")
+            self.assertEqual(self.trigger(), (0, level))
 
     def test_analog_and_trigger_command_line(self):
         with tempfile.NamedTemporaryFile("w", suffix=".hex") as f:

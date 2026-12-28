@@ -72,11 +72,11 @@ These are not enforced in hardware:
    (50 kΩ and 100 nF), so a target that was just plugged in reads too low.
 7. Close the analog switch only after both DAC channels have been written since it last opened, and never arm while it is
    closed. A fault clears `OUT_EN` in hardware but not `SEL_AN`, so the firmware opens the switch itself.
-8. Keep analog off unless the measured `VT` is at least 1.895 V, and turn it off when `VT` falls below 96% of a channel's
-   setting or below 1.875 V. The buffer needs 1.8 V ([parts.md](parts.md)). The margins cover the measurement error, which
+8. Keep analog off unless the measured `VT` is at least 1.895 V, and turn it off when a channel's setting is above 96% of `VT`
+   (`VT` below 3125 mV for 3000 mV) or `VT` is below 1.875 V. The buffer needs 1.8 V ([parts.md](parts.md)). The margins cover the measurement error, which
    is assumed to be 4%.
-9. Turn the trigger lines on only for a program that asked for them, and stop at its first result byte: `UO2` is bit 2 of
-   the result.
+9. Turn the trigger lines on only for a program that asked for them, and stop when a poll finds its first result byte: `UO2` is
+   bit 2 of the result, so the trigger output can change before that poll.
 
 [`firmware/`](../firmware/README.md) follows them, and its simulated board checks 1 to 5 and 7 on every pin change, and 8
 within the settling time of `VT_SENSE`.

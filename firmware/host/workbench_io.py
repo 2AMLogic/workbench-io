@@ -13,7 +13,8 @@ The result is printed as result=, in hex. The emulator's host_txn.py builds prog
 PROGRAM.hex has one 16-bit word in hex on each line, as the emulator's assembler writes it. Outputs turn off when the
 port closes, so a program cannot be left running after this tool exits. Analog turns off with the program: stop, a fault
 and the port closing all turn everything off, and a new run starts with analog off. A program that sends results cannot
-keep the trigger output, because UO2 is bit 2 of every result byte: the board stops with reason trigger_result.
+keep the trigger output, because UO2 is bit 2 of every result byte: the board stops with reason trigger_result, after
+result bits may already have made edges on the trigger output.
 """
 import argparse, glob, os, select, sys, termios, time, tty
 
@@ -75,14 +76,16 @@ class Board:
 
     def run(self, bus, words, trigger=False):
         """Load a program and start it. It runs until stop(), a fault, or the port closes. With trigger, the trigger lines
-        are on for this program only; if it then sends a result byte, the board stops everything (reason trigger_result)."""
+        are on for this program only; if it then sends a result byte, the board stops everything (reason trigger_result), though
+        the trigger output follows bit 2 of that byte until it does."""
         return self.ask(f"run {bus} " + "".join(f"{w:04x}" for w in words) + (" trigger" if trigger else ""))
 
-    def analog(self, channel, millivolts):
+    def analog(self, channel, millivolts, during_run=False):
         """Set analog channel 1 or 2, in millivolts, and answer like status(). 0 turns that channel off; analog turns off
         when both channels are. A refusal raises BoardError and changes nothing: analog_range above 5000 mV, analog_vt for
-        more than the target's voltage allows."""
-        return self.ask(f"analog {channel} {millivolts}")
+        more than the target's voltage allows. With during_run, the board sets the channel only while a program is running, and
+        otherwise raises BoardError with the reason it stopped."""
+        return self.ask(f"analog {channel} {millivolts}" + (" run" if during_run else ""))
 
     def analog_off(self):
         """Turn both analog channels off. A running program keeps running."""
@@ -138,7 +141,10 @@ def main():
         words = read_program(args.program) if args.command == "run" else None
         with Board(args.port or find_port()) as board:
             if args.command == "analog":
-                show(board.analog(args.channel, args.millivolts))
+                first = board.analog(args.channel, args.millivolts)
+                show(first)
+                if first["state"] != "analog":   # 0 V with nothing on leaves the outputs disconnected
+                    return 0
                 time.sleep(args.seconds)
                 after = board.status()
                 show(after)
@@ -151,7 +157,11 @@ def main():
                 return 0
             show(board.run(args.bus, words, trigger=args.trigger))
             if args.analog:
-                show(board.analog(*args.analog))
+                try:
+                    show(board.analog(*args.analog, during_run=True))
+                except BoardError:
+                    if board.status()["state"] == "running":
+                        raise   # the setting was refused. Otherwise the run has ended, and its reason is reported below
             time.sleep(args.seconds)
             after = board.status()
             show(after)
