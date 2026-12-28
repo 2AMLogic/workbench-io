@@ -1,6 +1,9 @@
 // The firmware and the simulated board behind a virtual serial port, for test_host.py. Prints the port's name, then
-// takes test controls on standard input: "vt <volts>" changes the target, "unplug" is the computer going
-// away, "off?" asks whether every output is off. "target <name>" and "peek <address>" are for test_targets.py.
+// takes test controls on standard input: "vt <volts>" changes the target, "unplug" is the computer going away,
+// "off?" asks whether every output is off. For test_targets.py: "target <name>" and "peek <address> [<count>]" look
+// at the simulated target, "wiring <ok|reversed|swapped>" breaks the board's wiring, "slow <n>" makes the emulator's
+// clock n times slower than the firmware set it, "cycles <n>" runs the clock, "pins?" shows its outputs and the lines
+// fought over, "trace" shows its outputs over time, and "send <byte>" makes the target transmit.
 #define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
@@ -56,11 +59,30 @@ int main(void) {
         }
         if (fds[1].revents) {
             if (!fgets(buf, sizeof buf, stdin)) return violations != 0;
-            int n;
+            int n, count = 1;
+            unsigned byte;
             if (sscanf(buf, "vt %lf", &faults.vt) == 1) printf("set\n");
             else if (sscanf(buf, "target %15s", name) == 1) printf("%d\n", emulator_target(name));
-            else if (sscanf(buf, "peek %x", &address) == 1) printf("%x\n", emulator_peek(address));
-            else if (sscanf(buf, "tx %d", &tx_budget) == 1) printf("set\n");
+            else if (sscanf(buf, "peek %x %d", &address, &count) >= 1) {
+                if (count < 1 || count > 256) count = 1;
+                for (int i = 0; i < count; i++) printf(i ? " %x" : "%x", emulator_peek(address + (unsigned)i));
+                printf("\n");
+            } else if (sscanf(buf, "wiring %15s", name) == 1) {
+                int w = !strcmp(name, "ok") ? WIRING_OK : !strcmp(name, "reversed") ? WIRING_REVERSED : !strcmp(name, "swapped") ? WIRING_SWAPPED : -1;
+                if (w >= 0) faults.wiring = w;
+                printf("%d\n", w >= 0);
+            } else if (sscanf(buf, "slow %d", &n) == 1) faults.slow_clock = n < 1 ? 1 : n, printf("set\n");
+            else if (sscanf(buf, "cycles %d", &n) == 1) board_clock(n < 0 ? 0 : n), printf("%d\n", board_cycles());
+            else if (sscanf(buf, "send %x", &byte) == 1) printf("%d\n", emulator_send((uint8_t)byte));
+            else if (strcmp(buf, "pins?\n") == 0) printf("%x %x %x\n", emulator_uo(), emulator_uio(), emulator_contention());
+            else if (strcmp(buf, "trace\n") == 0) {
+                printf("%d", board_cycles());
+                for (int i = 0; i < board_trace_len(); i++) {
+                    uint32_t e = board_trace(i);
+                    printf(" %x:%x:%x", e >> 16, e >> 8 & 0xFF, e & 0xFF);
+                }
+                printf("\n");
+            } else if (sscanf(buf, "tx %d", &tx_budget) == 1) printf("set\n");
             else if (strcmp(buf, "tx?\n") == 0) printf("%d\n", tx_budget);
             else if (sscanf(buf, "strobes %d", &n) == 1) {
                 for (int i = 0; i < n; i++) board_strobe((uint8_t)i);
