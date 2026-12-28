@@ -60,8 +60,8 @@ emulator pin ─┬─► sending buffer (powered by VT) ── 220 Ω ─┬─
 | `UO0` | | | | | TX, send | fixed |
 | `UI1` | | | | | RX, receive | fixed |
 
-No emulator program has to change. `UO1` and `UI2` are a spare output and input, `UO2` is trigger out and `UI4` is trigger
-in. While `UI1`, `UI2` or `UI4` is used from the target, the controller leaves its own pin on that line undriven.
+These pin assignments work with the shipped programs. `UO1` and `UI2` are a spare output and input, `UO2` is trigger out
+and `UI4` is trigger in. While `UI1`, `UI2` or `UI4` is used from the target, the controller leaves its own pin on that line undriven.
 
 ## The lock-out
 
@@ -147,9 +147,11 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
   target and 10 ns for capture, the simulated SWDIO return path gets two core cycles minus 51 ns. That leaves
   42.33 ns at divide-by-7 and 69 ns at divide-by-9. At 1.8 V the worst falling reply takes 31.95 ns, leaving
   10.38 ns at divide-by-7. At 50 MHz the fixed allowances alone exceed the sample interval.
-- **Sending SWDIO** has two core cycles from the data change to the rising SWCLK output. The time left after the
-  simulated crossing must cover the target's setup requirement. The PSoC 4200 asks for a quarter period (SID215),
-  while the program gives at most two ninths on request/write bits. That target needs a changed program.
+- **Sending SWDIO** has two core cycles from the data change to the rising SWCLK output. The simulation reserves
+  20 ns of those cycles for target setup and takes no credit for delay on SWCLK. Compare the time left after the
+  slower data edge with the target's own setup requirement. The PSoC 4200 requires a quarter of the SWCLK period
+  (SID215, PDF p33). The shipped request/write loop gives at most two ninths of a period, so this target needs
+  a different instruction sequence even at a slower clock.
 - The Icepi Zero stand-in needs a slower SPI program for replies and a slower core clock in its FPGA design for SWD.
   The FPGA's SWDIO thresholds are 2.0 V high and 0.8 V low (ECP5 p57). The chip's thresholds still need verification.
 
@@ -165,15 +167,19 @@ unless stated:
 | Highest voltage on the emulator side | 3.32 V | 3.465 V (ECP5 p57) |
 | Highest voltage on the target side | `VT` | `VT` + 0.3 V |
 | Low level reaching the emulator, SWD | 0.652 V | 0.8 V (ECP5 p57) |
-| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 31.87 / 31.03 ns | 93.33 ns each |
-| SWDIO send at 5 V, rise / fall | 76.63 / 25.84 ns | 120 ns each |
-| SWDIO send at 5.42 V, rise / fall | 95.67 / 25.77 ns | 120 ns each |
+| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 31.87 / 31.03 ns | 73.33 ns each |
+| SWDIO send at 5 V, rise / fall | 76.63 / 25.84 ns | 100 ns each |
+| SWDIO send at 5.42 V, rise / fall | 95.67 / 25.77 ns | 100 ns each |
 | SWDIO reply at 1.71–4 V, worst rise / fall to 2.0 / 0.8 V | 26.73 / 32.85 ns | 42.33 ns each |
 | SWDIO reply at 5–5.42 V, worst rise / fall | 6.98 / 32.41 ns | 69 ns each |
 | I2C rise time | 290 ns | 300 ns |
 
-TI publishes no model we could use, so the switch is a simple transistor fitted to the datasheet's on-resistance table
-(p6). This supports the design. It does not replace measuring the first board.
+The slowest send edges leave 61.46 ns of setup across the 1.71–4 V cases, 43.37 ns at 5 V and 24.33 ns at 5.42 V.
+At 5.42 V that leaves 4.33 ns beyond the 20 ns design allowance.
+
+The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6). The model uses the same 112 Ω
+target pull-up buffer resistance at 4.0 V and 5.42 V as at 5 V. Both are estimates because the SN74LV4T125
+datasheet (p6) gives no loaded high-output voltage at either rail. The path still needs measuring on the first board.
 
 ## Analog outputs
 
@@ -234,8 +240,8 @@ The circuits are in [schematics.md](schematics.md).
 
 1. Whether the 1 A regulator is enough, once the daughterboard's current is known.
 2. The chip's damage limit for current into `UIO2` and `UIO3`, and the voltage it reads as high.
-3. SWD at 5 V has only been simulated. It matters because some chips run at nothing lower, such as TI's
-   [MSPM0H3216](https://www.ti.com/lit/ds/symlink/mspm0h3216.pdf) (4.5 to 5.5 V).
+3. Measure SWD on a nominal 5 V target. TI specifies 4.5 to 5.5 V for the MSPM0H3216 (p33). A 5 V supply at +5%
+   (5.25 V) is inside the board's voltage window. The upper trip is 5.30–5.42 V, so the board cannot arm at 5.5 V.
 4. Measuring the PCA9306 path on the first board. The tracking reference is our own arrangement, not a circuit from its
    datasheet.
 
@@ -259,3 +265,5 @@ The circuits are in [schematics.md](schematics.md).
 | [BAT54A](https://www.diodes.com/assets/Datasheets/ds11005.pdf) | DS11005 Rev. 35-2 |
 | [ECP5](https://www.latticesemi.com/view_document?document_id=50461) | FPGA-DS-02012-3.4, September 2025 |
 | [RP2350](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) | as downloaded 2026-12-27 |
+| [MSPM0H3216](https://www.ti.com/lit/ds/slasfb9b/slasfb9b.pdf#page=33) | SLASFB9B, March 2026. Recommended supply range, §7.3 (p33) |
+| [PSoC 4200](https://www.infineon.com/assets/row/public/documents/30/49/infineon-psoc-4-psoc-4200-family-datasheet-programmable-system-on-chip-psoc-datasheet-datasheet-en.pdf?fileId=0a7fd5f7-20ab-4e92-aa59-dd986fb97a11#page=33) | 001-87197 Rev. \*L, March 2024. SWD input setup, Table 32, SID215 (printed p32, PDF p33) |

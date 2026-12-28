@@ -15,7 +15,9 @@ VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 
 R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
 PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
 PULL_E = float(os.environ.get("PULL_E", 3300))   # pull-up on the emulator side, fed through a BAT54A diode
-R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 4.0: 112, 5.0: 112, 5.42: 112}   # output resistance of the buffer feeding the target pull-up (SN74LV4T125 VOH, p6)
+# Target pull-up buffer resistance estimated from loaded VOH (SN74LV4T125, SCLS749C p6).
+# The model reuses its 5 V estimate at 4.0 and 5.42 V, which have no loaded VOH rows.
+R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 4.0: 112, 5.0: 112, 5.42: 112}
 R_DOWN = 100e3                                   # pull-down on the receiving line, loads the target side
 EXTRA = float(os.environ.get("EXTRA", 2700))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
 
@@ -85,7 +87,10 @@ def run(case):
         p = os.path.join(d, "a.cir")
         with open(p, "w") as netlist:
             netlist.write(text)
-        result = subprocess.run(["ngspice", "-b", p], capture_output=True, text=True, cwd=d, check=True)
+        result = subprocess.run(["ngspice", "-b", p], capture_output=True, text=True, cwd=d)
+    if result.returncode:
+        diagnostic = result.stderr.strip() or result.stdout.strip()
+        raise SystemExit(f"ngspice exited {result.returncode} for {case}\n{diagnostic[-1500:]}")
     m = {k: float(v) for k, v in re.findall(r"^(up|down|mid|chip|low|emax|tmax)\s*=\s*([-\d.e+]+)", result.stdout, re.M)}
     required = {"up", "chip", "low", "emax", "tmax", "down" if down is not None else "mid"}
     missing = sorted(k for k in required if k not in m or not math.isfinite(m[k]))
@@ -108,7 +113,8 @@ def timing_limit_ns(drive, vt):
     divider = 7 if vt <= 4.0 else 9
     two_cycles_ns = 2 * divider * 1000 / 150  # 150 MHz controller clock
     if drive == "send":
-        return two_cycles_ns  # data OUT to rising SWCLK OUT
+        # Reserve 20 ns of target setup before rising SWCLK OUT (design allowance).
+        return two_cycles_ns - 20
     # Turnaround rise to first ACK IN. Allow for outbound SWCLK, target and capture.
     return two_cycles_ns - 21 - 20 - 10
 
