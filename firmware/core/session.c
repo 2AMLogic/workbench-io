@@ -97,6 +97,8 @@ int session_clock_divider(bus_t bus, uint32_t measured_mv) {
     return measured_mv > SWD_SLOW_ABOVE_MV ? SETUP[bus].slow_divider : SETUP[bus].divider;
 }
 
+int session_running_divider(void) { return running ? running_divider : 0; }
+
 static void clock_edge(void) {
     io_wait_us(EDGE_US);
     io_put(PIN_C_CLK, true);
