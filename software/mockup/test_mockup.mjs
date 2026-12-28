@@ -50,6 +50,35 @@ await page.click('#run');
 await page.waitForFunction(() => document.getElementById('outtext').textContent === 'On');
 await page.click('#off');
 check(await text('outtext') === 'Off', 'Turn off works');
+// The bus and clock belong to the run, not to the form
+await volts('3.3'); await page.click('#run');
+await page.waitForFunction(() => document.getElementById('outtext').textContent === 'On');
+await page.selectOption('#f-bus', 'spi');
+check(await text('clk') === '21.4 MHz', 'choosing another bus does not change the running clock');
+await volts('5');
+check(await text('outtext') === 'Off' && (await text('msg')).includes('3.8 V'), 'SWD still stops after another bus is chosen');
+await page.reload(); await page.click('#t-program'); await page.selectOption('#f-bus', 'swd');
+await page.click('#run'); await volts('3.4');
+await page.waitForFunction(() => document.getElementById('outtext').textContent === 'On');
+check((await text('log')).includes('vt_mv=3400') && !(await text('log')).includes('voltage_changed'), 'a small change while loading is measured, not an error');
+await page.click('#off');
+await page.click('#run'); await volts('0'); await page.waitForFunction(() => !document.getElementById('run').disabled);
+check(await text('result') === 'Not run' && !(await text('log')).includes('reason=fault'), 'a target lost while loading is not run');
+await volts('3.3');
+const wired = { spi: '3 CS 5 MOSI 7 MISO 9 SCLK 8', jtag: '3 TMS 5 TDI 7 TDO 9 TCK 8', uart: '19 TX 21 RX 20', i2c: '7 SCL 9 SDA 8', swd: '7 SWCLK 9 SWDIO 8' };
+for (const [bus, want] of Object.entries(wired)) {
+  await page.selectOption('#f-bus', bus);
+  const got = await page.$$eval('#wiring tr', rows => rows.slice(1).map(r => r.cells[0].textContent + (r.cells[1].textContent === 'GND' ? '' : ' ' + r.cells[2].textContent.split(',')[0])).join(' '));
+  check(got === want, `${bus} wiring: ${got}`);
+}
+{
+  const touch = await browser.newPage({ viewport: { width: 400, height: 900 }, hasTouch: true });
+  await touch.goto(page.url()); await touch.locator('#c').scrollIntoViewIfNeeded();
+  const box = await touch.locator('#c').boundingBox(), tap = x => touch.touchscreen.tap(box.x + x, box.y + 60), read = () => touch.textContent('#read');
+  await tap(120); const first = await read(); await tap(220); const both = await read(); await tap(260);
+  check(/mark: 0/.test(first) && / [1-9]\d* cycles/.test(both) && /mark: 0/.test(await read()), `two taps measure, a third starts again: ${both}`);
+  await touch.close();
+}
 for (const width of [400, 720]) for (const colorScheme of ['light', 'dark']) {
   await page.emulateMedia({ colorScheme }); await page.setViewportSize({ width, height: 900 }); await page.click('#t-i2c'); await volts('3.3'); await run();
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} px, ${colorScheme}: no sideways scrolling`);
