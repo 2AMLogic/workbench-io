@@ -4,7 +4,7 @@ simulated board, the emulator's real design runs it against a simulated target, 
 
   test_targets.py <emulator clone>
 """
-import os, subprocess, sys, time, unittest
+import os, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../host"))
@@ -55,6 +55,14 @@ class TargetTest(unittest.TestCase):
 
     def i2c(self, address, write=(), read=0):
         return self.run_program("i2c", "--address", address, *(["--write", *write] if write else []), "--read", read)
+
+    def test_trace_requires_path(self):
+        self.assertEqual(self.control("trace"), "0")
+        self.assertEqual(self.control("trace "), "0")
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "trace with spaces")
+            self.assertEqual(self.control(f"trace {path}"), "1")
+            self.assertTrue(os.path.isfile(path))
 
     def test_i2c_read(self):
         self.attach("i2c")

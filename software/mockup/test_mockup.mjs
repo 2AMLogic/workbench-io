@@ -56,6 +56,17 @@ await page.selectOption('#f-bus', 'spi');
 check(await text('clk') === '21.4 MHz', 'choosing another bus does not change the running clock');
 await volts('5');
 check(await text('outtext') === 'Off' && (await text('msg')).includes('3.8 V'), 'SWD still stops after another bus is chosen');
+for (const [v, mhz, khz] of [['5', '16.7', 16666], ['3.3', '21.4', 21428]]) {
+  await page.reload(); await page.click('#t-program');
+  await volts(v); await page.selectOption('#f-bus', 'swd'); await page.click('#run');
+  await page.selectOption('#f-bus', 'uart');
+  await page.waitForFunction(() => document.getElementById('outtext').textContent === 'On');
+  check(await text('clk') === mhz + ' MHz' && (await text('log')).includes(`bus=swd clock_khz=${khz} `),
+    `SWD at ${v} V uses ${mhz} MHz after selecting UART while loading`);
+  await volts('3.4');
+  check(await text('outtext') === 'On' && await text('clk') === mhz + ' MHz',
+    `SWD keeps its ${mhz} MHz clock when the voltage changes to 3.4 V`);
+}
 await page.reload(); await page.click('#t-program'); await page.selectOption('#f-bus', 'swd');
 await page.click('#run'); await volts('3.4');
 await page.waitForFunction(() => document.getElementById('outtext').textContent === 'On');

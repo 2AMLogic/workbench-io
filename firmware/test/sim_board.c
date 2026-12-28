@@ -61,6 +61,7 @@ int main(void) {
             if (sscanf(buf, "vt %lf", &faults.vt) == 1) printf("set\n");
             else if (sscanf(buf, "target %15s", name) == 1) printf("%d\n", emulator_target(name));
             else if (sscanf(buf, "peek %x", &address) == 1) printf("%x\n", emulator_peek(address));
+            else if (!strcmp(buf, "trace\n") || !strcmp(buf, "trace")) printf("0\n");
             else if (!strncmp(buf, "trace ", 6)) {        // the rest of the line is the path, spaces included
                 char *end = strchr(buf, '\n');
                 if (end) *end = 0;

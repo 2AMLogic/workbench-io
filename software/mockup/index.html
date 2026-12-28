@@ -113,7 +113,7 @@ let live = null;
 // Limits from docs/parts.md and firmware/core/session.c: outputs work from about 1.7 to 5.3 V, and SWD slows above 3.8 V
 const volts = () => +$('volts').value, inRange = () => volts() >= 1.7 && volts() <= 5.3;
 const bus = () => tab === 'program' ? $('f-bus').value : tab;
-const clock = (b = bus()) => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 9 : 7}[b]);
+const clock = b => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 9 : 7}[b]);
 
 function log(text, cmd) {
   const p = document.createElement(cmd ? 'b' : 'span');
@@ -138,7 +138,7 @@ function power(on) {
 }
 function status() {
   $('vt').textContent = volts() < .3 ? 'None' : volts().toFixed(1) + ' V' + (inRange() ? '' : volts() < 1.7 ? ', too low' : ', too high');
-  $('clk').textContent = (live ? live.clock : clock()).toFixed(1) + ' MHz';
+  $('clk').textContent = (live ? live.clock : clock(bus())).toFixed(1) + ' MHz';
 }
 function wiring() { $('wiring').innerHTML = WIRES[bus()].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join(''); }
 
@@ -354,7 +354,9 @@ async function run() {
     say(volts() < 1.7 ? 'No target voltage. Connect VT and power the target.' : 'The target voltage is too high.', true);
     log('error: no_target'); return;
   }
-  steps(2); shownClock = clock(); live = {bus: b, clock: shownClock}; await wait(350); if (me !== job) return;
+  steps(2);
+  shownClock = clock(b); live = {bus: b, clock: shownClock}; status();
+  await wait(350); if (me !== job) return;
   power(true); steps(3);
   log(`ok state=running bus=${b} clock_khz=${Math.floor(live.clock * 1000)} vt_mv=${Math.round(volts() * 1000)}`);
   if (!r) { $('result').textContent = 'Running'; $('rnote').textContent = 'The outputs stay on until you turn them off. This mockup does not simulate your program.'; return; }
