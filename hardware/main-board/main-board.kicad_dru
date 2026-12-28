@@ -4,3 +4,8 @@
 		(condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'")
 		(constraint clearance (min 0.28mm))
 	)
+	# JLCPCB asks for 0.2 mm between via holes. The 0.45 mm default is for the holes of pads
+	(rule "Via hole to via hole"
+		(condition "A.Type == 'Via' && B.Type == 'Via'")
+		(constraint hole_to_hole (min 0.25mm))
+	)
