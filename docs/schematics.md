@@ -87,11 +87,37 @@ would wrongly read as good.
 | BAT54A, second one | Stops the Icepi Zero feeding the 3.3 V rail | as above |
 | TMUX1511, second one | Cuts the voltage measurement off while 3.3 V is down | [parts.md](parts.md) |
 | [AP7361C-33E](https://www.diodes.com/assets/Datasheets/AP7361C.pdf) | 3.3 V supply. 1 A, 2.2 to 6 V input (p4) | DS37274 Rev. 5-2 |
-| USBLC6-2SC6, USB4105 | USB protection and connector | Datasheets not checked |
+| [USBLC6-2SC6](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) | USB data-line protection | DS4260 Rev. 7, December 2021 |
+| [USB4105-GF-A](https://gct.co/files/drawings/usb4105.pdf) | USB-C receptacle | GCT drawing USB4105 Rev. B, 18 December 2023 |
 | W25Q32JV, 12 MHz crystal, 3.3 µH inductor and nearby values | RP2350 core circuit | [Hardware design with RP2350](https://datasheets.raspberrypi.com/rp2350/hardware-design-with-rp2350.pdf). The guide uses the 128 Mbit flash from the same family |
 
 The regulator turns 1.7 V into heat, and its package is rated for 1.1 W at most (p4). That is about 0.6 A in ideal
 conditions, less on a real board.
+
+## Symbols against the datasheets, 2026-12-28
+
+The symbols drawn in this repo, their footprints and the daughterboard contacts were compared with the full datasheets by
+someone other than the person who drew them. **Documents only: nothing was measured, and this does not approve an
+order.** Pages are PDF pages of the datasheets as downloaded on 2026-12-28. Four of the chips number their pins
+differently in other packages (SN74LVC1G38, TLV6700, TMUX1511 and TPS3808), so each comparison is for the package named
+by the ordering code, not for the first diagram in the datasheet. [hardware/check_pinouts.py](../hardware/check_pinouts.py)
+holds the same tables and compares them with the committed symbols, footprints and both netlists, so a later change to a
+pin, a pad or a contact fails that check.
+
+| Part and ordering code | Datasheet | Pin table | Package drawing | Result |
+|---|---|---|---|---|
+| SN74LVC1G38DBV: U7, U11-U14, U16-U19, U21-U24 | SCES538H, August 2026 | p3, DBV and DCK: 1 A, 2 B, 3 GND, 4 Y, 5 VCC. A and B are inputs and Y an open-drain output. DRY and DSF have VCC on 6 | p24 DBV0005A: SOT-23, 5 leads at 0.95 mm, pins 1 to 3 down the left from pin 1 at top left and 4, 5 up the right. p17: DBV is SOT-23 with 5 pins | Pass. The symbol matches. On every instance Y drives the buffer's `OE` from `OUT_EN` and its select, except U7, which has both inputs on `UI7` and Y on `OUT_OK`. `SOT-23-5` has the same pads and pitch |
+| SN74LVC07APW: U6 | SCAS595W, October 2016 | p4: 1A 1, 1Y 2, 2A 3, 2Y 4, 3A 5, 3Y 6, GND 7, 4Y 8, 4A 9, 5Y 10, 5A 11, 6Y 12, 6A 13, VCC 14. Inputs, open-drain outputs | p27 PW0014A: TSSOP, 14 leads at 0.65 mm, pins 1 to 7 down the left and 8 to 14 up the right. p17: PW is TSSOP with 14 pins | Pass. The symbol matches. Each output follows its own input: `OUT_OK` from `ARM`, `RST_N`, `RUN_OK` and `STANDIN_RST_N`, and `TW_EN` from `OUT_EN` and `SEL_TW`. `TSSOP-14_4.4x5mm_P0.65mm` has the same pads and pitch |
+| SN74LVC1G74DCU: U9 | SCES794G, September 2021 | p4: 1 CLK, 2 D, 3 Q̅, 4 GND, 5 Q, 6 CLR̅, 7 PRE̅, 8 VCC. CLK, D, CLR̅ and PRE̅ are inputs, Q and Q̅ outputs. The same in DCT, DCU, DQE and RSE | p22 DCU0008A: VSSOP, 8 leads at 0.5 mm, pins 1 to 4 down the left and 5 to 8 up the right. p15: DCU is VSSOP with 8 pins | Pass. The symbol matches. CLK is `ARM_CLK`, D and PRE̅ are 3.3 V, CLR̅ is `OUT_OK_B`, Q is `OUT_EN` and Q̅ is open. `VSSOP-8_2.3x2mm_P0.5mm` has the same pads and pitch |
+| TLV6700DDC: U5 | SNVSAV2B, November 2019 | p3, DDC: 1 OUTA, 2 GND, 3 INA+, 4 INB-, 5 VDD, 6 OUTB. Inputs and open-drain outputs. The WSON-6 (DSE) has them the other way round: OUTB 1, VDD 2, INB- 3, INA+ 4, GND 5, OUTA 6 | p25 DDC0006A: SOT-23, 6 leads at 0.95 mm. p23: DDC is SOT-23-THIN | Pass. The symbol matches. INA+ is `UV_IN` and INB- is `OV_IN`, so OUTA goes low below the window and OUTB above it. Both outputs are on `OUT_OK`. `SOT-23-6` has the same pads and pitch |
+| TMUX1511PW: U33 and U39 | SCDS390B, March 2025 | p3, PW: 1 SEL1, 2 S1, 3 D1, 4 SEL2, 5 S2, 6 D2, 7 GND, 8 D3, 9 S3, 10 SEL3, 11 D4, 12 S4, 13 SEL4, 14 VDD. S and D are I/O, SEL inputs. The QFN and X2QFN packages number them differently | p42 PW0014A: as SN74LVC07A. p31: PW is TSSOP with 14 pins | Pass. The symbol matches. U39: S1 `VT_DIV` to D1 `VT_SENSE` with SEL1 on 3.3 V; the other three switches open. U33: `BUF_A` to `MID_A` to `SW_A` and `BUF_B` to `MID_B` to `SW_B`, switches 1 and 2 selected by `OUT_EN`, switches 3 and 4 by `SEL_AN`, VDD `VT`. Both use the TSSOP footprint above |
+| TPS3808G33DBV: U40 | SBVS050N, August 2026 | p4, DBV: 1 RESET̅, 2 GND, 3 MR̅, 4 CT, 5 SENSE, 6 VDD. SENSE and MR̅ inputs, RESET̅ open drain. The WSON (DRV) has them the other way round. p3: the G33 threshold is 3.07 V | p36 DBV0006A: SOT-23, 6 leads at 0.95 mm. p22: DBV is SOT-23 with 6 pins | Pass. The symbol matches. RESET̅ is `TW_EN`, SENSE is 3.3 V, VDD is 5 V, MR̅ and CT are open. `SOT-23-6` has the same pads and pitch |
+| PCA9306DCU: U29 | SCPS113O, September 2023 | p4, DCU: 1 GND, 2 VREF1, 3 SCL1, 4 SDA1, 5 SDA2, 6 SCL2, 7 VREF2, 8 EN. SCL and SDA are I/O, the others inputs. The same in DCT and DQE; the DSBGA (YZT) differs | p31 DCU0008A: as SN74LVC1G74. p24: DCU is VSSOP with 8 pins | Pass. The symbol matches. SCL1 `UIO2`, SDA1 `UIO3`, VREF1 `TW_REF`, SCL2 `TW_UIO2`, SDA2 `TW_UIO3`, EN and VREF2 `TW_EN`, GND. The footprint is the VSSOP above |
+| USBLC6-2SC6: U2, KiCad's symbol | ST DS4260 Rev. 7, December 2021 | p1, top view: I/O1 on 1 and 6, GND 2, I/O2 on 3 and 4, VBUS 5 | p12 SOT23-6L: 6 leads at 0.95 mm; p13 land pattern. p18: SC6 is SOT23-6L | Pass. Pin 1 `USB_DP_C` and 6 `USB_DP`, 3 `USB_DM_C` and 4 `USB_DM`, 2 GND, 5 `VBUS`. `SOT-23-6` has the same pitch |
+| USB4105-GF-A: J1, KiCad's symbol | GCT drawing USB4105 Rev. B, 18 December 2023 | Sheet 1: A1, A12, B1, B12 and the shell GND; A4, A9, B4, B9 VBUS; A5 CC1, B5 CC2; A6 Dp1, B6 Dp2; A7 Dn1, B7 Dn2; A8 SBU1, B8 SBU2 | Sheet 1, PCB layout from the component side: 12 pads in the order A1 with B12, A4 with B9, B8, A5, B7, A6, A7, B6, A8, B5, B4 with A9, B1 with A12, 3.68 mm from the board edge, two Ø0.65 mm locating holes and four shell stakes. Ordering grid: GF gold flash, A tape and reel, no suffix for the 0.95 mm stake | Pass. The symbol has the same 16 signals. A6 and B6 go to `USB_DP_C`, A7 and B7 to `USB_DM_C`, A8 and B8 are open. The footprint's pads, holes and stakes follow the drawing |
+| Emulator daughterboard contacts: J2 on both boards | No datasheet: compared with `contacts.csv` | All 40 contacts: number, signal and type in both symbols | Both footprints, `Emulator_Daughterboard_Edge` and `Emulator_Daughterboard_Slot` | Pass. The main board's symbol has the CSV's types; the adapter's is passive except the key. Contacts 1 to 20 run down the left and 21 to 40 up the right, so 1 faces 40 and 20 faces 21, in both symbols and both footprints. The edge has pads 1 to 39, the slot 1 to 40. Each slot land, 12.2 to 14.6 mm from the centre, lies under the edge's half hole at 13.0 mm, and the full holes line up at 11.43 mm |
+
+No mistake was found, so no generator, board or fabrication file changed.
 
 ## Checks, 2026-12-27
 
@@ -105,12 +131,17 @@ conditions, less on a real board.
 | `hardware/sim/two_way_path.py --check` | All 252 cases within limits. Both SWDIO edges are checked at the receiving pin with a 150 MHz clock divided by 7 through 4 V and by 9 above 4 V |
 | `python3 -m unittest discover -s hardware -p test_two_way_path.py` | Checks the clock dividers and rejects insufficient send setup, late replies and missing edges (requires ngspice) |
 | `hardware/generate_schematics.py --check` | Files are up to date |
+| `hardware/check_pinouts.py`, added 2026-12-28 | Passes: 9 ordering codes and 84 pins on 22 parts, 40 contacts on two symbols and two footprints, 321 checks. It reads the netlists, the symbol libraries and the footprint files, and compares them with the tables in the script, which were copied from the datasheets as recorded above. Thirteen deliberate faults were each caught: a pin moved to another package's numbering (twice), an open-drain output drawn as push-pull, a wrong footprint on two parts, a renamed contact in each symbol and in `contacts.csv`, a contact missing from a symbol, a daughterboard edge numbered from the bottom, a pad added at contact 40, and a slot contact moved one row or left out |
 
 **Limits of these checks**
 
 - The rule checks and `check_safety.py` cover connections, not timing or layout.
 - The reference simulation uses simple amplifier and switch models, not the maker's.
 - **A faster fall of `VT` is not covered.** In the same model, a fall in 1 µs puts the target pin up to 1.3 V above `VT`.
-- Several symbols are drawn in this repo from the datasheet pin tables. Check them again before ordering.
+- The symbols drawn in this repo, their footprints and the daughterboard contacts were checked against the datasheets on
+  2026-12-28, from the documents only, and `check_pinouts.py` repeats that comparison. It does not read the datasheets,
+  so a new datasheet revision needs the tables checked again by hand. KiCad's other library symbols, such as the buffers,
+  the inverter, the amplifiers and the DAC, were not part of that check. It compares pad numbers, sides and pitch, not
+  pad sizes with the maker's land pattern.
 - `UO3`-`UO7` reach the controller but not the target connector. Programs that drive a target with them have to wait for
   a later version.
