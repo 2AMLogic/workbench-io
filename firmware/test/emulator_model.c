@@ -40,5 +40,8 @@ void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
 
 bool emulator_strobe(void) { return started && !loading && step % 2 && memory[step / 2] >> 8 == 0xEE; }
 uint8_t emulator_uo(void) { return !started ? 0 : !loading ? memory[step / 2 % 256] & 0xFF : pins & 2 ? crc >> 8 : crc & 0xFF; }
+uint8_t emulator_uio(void) { return 0; }
 bool emulator_target(const char *name) { (void)name; return false; }
+bool emulator_send(uint8_t byte) { (void)byte; return false; }
+int emulator_contention(void) { return 0; }
 uint32_t emulator_peek(uint32_t address) { return address & 0; }
