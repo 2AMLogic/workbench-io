@@ -3,19 +3,19 @@
 
   two_way_path.py            run every case and print the worst result for each
   JOBS=8 two_way_path.py     the same with 8 simulations at a time instead of 2
-  two_way_path.py --check    also exit 1 if a limit in main() is missed (push-pull at 5 V is reported, not required)
+  two_way_path.py --check    also exit 1 if a limit in main() is missed. Sending above 4 V has the slow-clock limit
 
 TI publishes no transistor model, so each switch is a level-1 NMOS fitted to the on-resistance table in the PCA9306
 datasheet (SCPS113O p6). The threshold and gain are swept well beyond that fit. Results are only as good as the fit.
 """
 import concurrent.futures as cf, itertools, os, re, subprocess, sys, tempfile
 
-VT = (1.71, 1.8, 2.5, 3.3, 5.0)
+VT = (1.71, 1.8, 2.5, 3.3, 4.0, 5.0, 5.42)       # 4 V: the highest VT for SWD at full clock. 5.42 V: the highest VT the voltage check lets through
 VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
 R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
 PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
 PULL_E = float(os.environ.get("PULL_E", 3300))   # pull-up on the emulator side, fed through a BAT54A diode
-R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 5.0: 112}   # output resistance of the buffer feeding the target pull-up (SN74LV4T125 VOH, p6)
+R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 4.0: 112, 5.0: 112, 5.42: 112}   # output resistance of the buffer feeding the target pull-up (SN74LV4T125 VOH, p6)
 R_DOWN = 100e3                                   # pull-down on the receiving line, loads the target side
 EXTRA = float(os.environ.get("EXTRA", 2700))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
 
@@ -100,8 +100,8 @@ def main():
             w = {k: max(x[k] for x in r) for k in r[0]}
             print(f"{d:9}{v:6}{w['rise']:9.1f}{w['chip']:11.1f}{w['fall']:9.1f}{w['low']:8.3f}{w['emax']:16.3f}{w['tmax']:14.3f}")
             limit = {"send": 40, "reply": 32, "od_send": 300, "od_reply": 300}[d]
-            if d == "send" and v == 5.0:      # SWD data at 5 V is not supported, see docs/parts.md
-                continue
+            if d == "send" and v > 4.0:       # SWD above 4 V runs the emulator at a third of 50 MHz, see docs/parts.md
+                limit = 120
             if w["rise"] > limit or w["low"] > (0.8 if "reply" in d else 0.3 * v) or w["emax"] > 3.465 or w["tmax"] > v + 0.3:
                 bad.append(f"{d} at {v} V")
     print("Outside a limit: " + (", ".join(bad) or "none"))

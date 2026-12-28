@@ -126,19 +126,26 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
 | SPI, send only | 12.5 MHz | 12.5 MHz | 12.5 MHz | the emulator |
 | SPI, with replies | 9 MHz | 10 MHz | 10 MHz | round trip of 55, 49 and 47 ns in half a clock |
 | JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns |
-| SWD, shipped program | yes, 7 ns spare | yes | **no** | at 5 V, sending SWDIO takes up to 77 ns and only 40 are allowed |
+| SWD, shipped program | 5.6 MHz, 7 ns spare | 5.6 MHz | 1.9 MHz, slower clock | above 4 V, sending SWDIO takes up to 96 ns. 40 are allowed at 50 MHz, 120 at a third of that |
 | I2C, 400 kHz | yes | yes | yes | rise time up to 290 ns with 100 pF on the target, against a 300 ns limit |
 | UART, 1 Mbaud | yes | yes | yes | |
 
 - **The fastest shipped SPI program (12.5 MHz) is too fast for replies.** The controller supplies the emulator's clock,
   so a slower clock fixes it without changing a program: 25 MHz gives 6.25 MHz SPI.
-- The Icepi Zero stand-in uses its own 50 MHz clock, so it needs a slower SPI program for replies.
+- **SWD on targets above 4 V needs the emulator's clock at 16.7 MHz.** The controller makes it by dividing 150 MHz by
+  nine instead of three, so the circuit and the program stay the same. The controller's firmware must choose the clock
+  from the measured `VT` before it starts the program. Half speed is not enough: it allows 80 ns.
+  Up to 4 V the full clock is fine, so a 3.3 V supply that is 10% high needs no change.
+- **Some targets need more than a slower clock.** The PSoC 4200 datasheet asks for SWDIO a quarter of a clock before the
+  edge (SID215). The shipped program gives two ninths at most, at any speed, so that part needs a changed program.
+- The Icepi Zero stand-in uses its own 50 MHz clock, so it needs a slower SPI program for replies, and a slower clock in
+  its FPGA design for SWD above 4 V.
 - The FPGA reads 2.0 V as high (ECP5 p57). The chip's level is unverified. If it needs 70% of 3.3 V, SWD at 1.8 V would
   miss by about 3 ns and need a slightly slower clock.
 
 ### Two-way path simulation
 
-[`hardware/sim/two_way_path.py`](../hardware/sim/two_way_path.py) runs 180 cases in ngspice: five target voltages, sending
+[`hardware/sim/two_way_path.py`](../hardware/sim/two_way_path.py) runs 252 cases in ngspice: seven target voltages, sending
 and replying, push-pull and pull-down only, with the switch's threshold and gain varied. The model includes the pull-up diode, the target pull-up buffer's
 output resistance and the 100 kΩ pull-down on the receiving line. Worst results with 270 Ω, over all target voltages
 unless stated:
@@ -149,6 +156,8 @@ unless stated:
 | Highest voltage on the target side | `VT` | `VT` + 0.3 V |
 | Low level reaching the emulator, SWD | 0.65 V | 0.8 V (ECP5 p57) |
 | Sending SWDIO, up to 3.3 V targets | 21 ns | 40 ns |
+| Sending SWDIO, 4 V target | 32 ns | 40 ns |
+| Sending SWDIO, 5 V and 5.42 V targets | 77 and 96 ns | 120 ns, with the slower clock |
 | Reply on SWDIO | 27 ns | 32 ns |
 | I2C rise time | 290 ns | 300 ns |
 
@@ -214,7 +223,8 @@ The circuits are in [schematics.md](schematics.md).
 
 1. Whether the 1 A regulator is enough, once the daughterboard's current is known.
 2. The chip's damage limit for current into `UIO2` and `UIO3`, and the voltage it reads as high.
-3. SWD at 5 V is left out of the first version. A clock at one third speed would allow it.
+3. SWD at 5 V has only been simulated. It matters because some chips run at nothing lower, such as TI's
+   [MSPM0H3216](https://www.ti.com/lit/ds/symlink/mspm0h3216.pdf) (4.5 to 5.5 V).
 4. Measuring the PCA9306 path on the first board. The tracking reference is our own arrangement, not a circuit from its
    datasheet.
 

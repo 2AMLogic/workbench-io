@@ -91,7 +91,7 @@ conditions, less on a real board.
 | `hardware/check_safety.py` | Passes. It reads KiCad's netlist, checks the rules above and every daughterboard contact, then works out which outputs are on in 1024 combinations of supplies, controls and faults |
 | Deliberate wiring faults | `check_safety.py` caught all eleven first tried, and six more aimed at the supply isolation and the analog current limit |
 | `hardware/sim/reference.py --check` | Within 50 mV of the lower supply from 1.61 to 5.42 V. With one signal switch, the target pin stays within 0.26 V of `VT` while `VT` falls from 5 V in 10 µs |
-| `hardware/sim/two_way_path.py --check` | All 180 cases within limits |
+| `hardware/sim/two_way_path.py --check` | All 252 cases within limits. SWD above 4 V is held to the limit for the slower clock |
 | `hardware/generate_schematics.py --check` | Files are up to date |
 
 **Limits of these checks**
