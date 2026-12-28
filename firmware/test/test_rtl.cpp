@@ -11,36 +11,13 @@ extern "C" {
 #include "../core/session.h"
 }
 
-double sc_time_stamp() { return 0; }
-
-static Vemu *emu;
+extern Vemu *emu;   // in emulator_rtl.cpp
 static int failed;
 
 static void check(bool ok, const char *what) {
     printf("%s  %s\n", ok ? "ok  " : "FAIL", what);
     failed += !ok;
 }
-
-extern "C" void emulator_reset(void) {
-    delete emu;
-    emu = new Vemu;
-    emu->ena = 1;
-    emu->uio_in = 0x08;   // SWDIO pulled up, no target answering
-    emu->clk = 0;
-    emu->rst_n = 0;
-    emu->eval();
-}
-
-extern "C" void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
-    emu->rst_n = rst_n;
-    emu->ui_in = ui;
-    emu->eval();          // inputs settle before the edge
-    emu->clk = clk;
-    emu->eval();
-}
-
-extern "C" uint8_t emulator_uo(void) { return emu->uo_out; }
-extern "C" bool emulator_strobe(void) { return emu->uio_oe & emu->uio_out & 0x80; }
 
 int main(int argc, char **argv) {
     std::vector<uint16_t> image;
@@ -99,19 +76,5 @@ int main(int argc, char **argv) {
     session_stop();
     check(io_capture_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
     check(violations == 0, "no safety rule was broken");
-
-    // More programs from the command line, with no target attached: print what they send
-    for (int a = 2; a < argc; a++) {
-        std::vector<uint16_t> more;
-        if (!(f = fopen(argv[a], "r"))) return perror(argv[a]), 2;
-        for (unsigned w; fscanf(f, "%x", &w) == 1;) more.push_back(w);
-        fclose(f);
-        emu->uio_in = 0x0C;
-        check(session_start(BUS_I2C, more.data(), more.size()) == SESSION_OK, argv[a]);
-        board_clock(200000);
-        for (int i = 0; i < io_capture_count(); i++) printf("%02x ", io_capture_byte(i));
-        printf("\n");
-        session_stop();
-    }
     return failed != 0;
 }

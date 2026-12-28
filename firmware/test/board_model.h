@@ -30,6 +30,8 @@ void board_reset(void);
 double board_time_us(void);
 double board_vt(void);
 bool board_out_en(void);
+bool board_two_way(void);            // UIO2 and UIO3 reach the target through the two-way switch
+bool board_clock_to_target(void);    // UIO2 does, through the switch or its buffer
 void board_clock(int cycles);    // runs the emulator's clock, if the firmware has started it
 bool board_all_off(void);        // no output to the target, no receiver and no capture is on
 
@@ -38,6 +40,8 @@ void emulator_reset(void);
 void emulator_eval(bool clk, bool rst_n, uint8_t ui);
 uint8_t emulator_uo(void);
 bool emulator_strobe(void);      // UIO7 driven high
+bool emulator_target(const char *name);     // attach a target from targets.h. The simple model has none
+uint32_t emulator_peek(uint32_t address);   // look into its memory
 
 #ifdef __cplusplus
 }

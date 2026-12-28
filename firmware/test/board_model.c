@@ -33,6 +33,8 @@ static bool net(int pin) {
 double board_time_us(void) { return now; }
 double board_vt(void) { return faults.vt_next_at_us >= 0 && now >= faults.vt_next_at_us ? faults.vt_next : faults.vt; }
 bool board_out_en(void) { return out_en; }
+bool board_two_way(void) { return out_en && net(PIN_SEL_TW); }
+bool board_clock_to_target(void) { return out_en && (net(PIN_SEL_TW) || net(PIN_SEL_UIO2)); }
 
 static bool out_ok(void) {   // comparator window from docs/parts.md, in its middle
     return board_vt() > 1.66 && board_vt() < 5.36 && net(PIN_ARM) && net(PIN_RST_N) && !net(PIN_C_UI7);
