@@ -1,0 +1,41 @@
+// A simulated main board. It implements core/io.h and checks the safety rules on every pin change.
+#ifndef BOARD_MODEL_H
+#define BOARD_MODEL_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    double vt, vt_next;          // target voltage, and the voltage it steps to
+    double vt_next_at_us;        // when, or negative for never
+    double gain;                 // error of the voltage measurement, 1 = none
+    int flip_bit;                // program bit to corrupt while loading, or -1
+    int stuck_uo0;               // -1 = no, 0 or 1 = the level UO0 is stuck at
+    bool latch_broken;           // the output latch never sets
+} board_faults_t;
+
+extern board_faults_t faults;
+extern int violations;           // rule violations so far, each one printed
+extern int clock_divider;        // 0 = stopped
+extern int armings;              // times the outputs turned on
+extern bool rules_quiet;         // count violations without printing, for tests that expect one
+
+void board_reset(void);
+double board_time_us(void);
+double board_vt(void);
+bool board_out_en(void);
+bool board_all_off(void);        // no output to the target and no receiver is on
+
+// The emulator, either emulator_model.c or the real design in emulator_rtl.cpp
+void emulator_reset(void);
+void emulator_eval(bool clk, bool rst_n, uint8_t ui);
+uint8_t emulator_uo(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
