@@ -13,6 +13,15 @@
 #define VT_TIMEOUT_MS 200
 #define EDGE_US 1
 
+// Analog outputs. The margin covers the measurement error, assumed to be 4%: a channel is accepted up to 95% of the
+// measured VT and turns off below 96% of it, so an accepted channel does not trip at once and none stays on above the
+// target's real voltage. The buffer's 1.8 V supply (docs/parts.md) is judged with the same margins.
+#define ANALOG_MIN_MV 1800
+#define ANALOG_SET_PCT 95
+#define ANALOG_TRIP_PCT 96
+#define DAC_BIT_US 1            // also gives the DAC its 160 ns CS high time and 1 us between updates (DAC80502 SBAS793A p9)
+enum { DAC_GAIN = 0x04, DAC_A = 0x08, DAC_B = 0x09 };   // SBAS793A p27
+
 #define BIT(pin) (1ull << (pin))
 
 typedef struct {
@@ -36,6 +45,9 @@ static bool running;
 static bool capture_started;
 static bus_t running_bus;
 static int running_divider;
+static bool trigger_out;                 // UO2 and the UI4 receiver are on for this program
+static bool analog_on;                   // the analog switch is closed
+static uint32_t analog_mv[ANALOG_CHANNELS];   // what each channel is set to, 0 = off. The DAC holds both when the switch closes
 
 static void drive(int pin, bool high) {
     io_put(pin, high);
@@ -52,6 +64,36 @@ static bool conflicts(const bus_setup_t *s) {
     return (s->send & BIT(PIN_SEL_TW)) && (s->receive & (BIT(PIN_RXOE_UIO2) | BIT(PIN_RXOE_UIO3)));
 }
 
+// One 24-bit frame: the register, then 16 bits, most significant first. The DAC samples SDI on SCLK's falling edge and
+// takes the register when CS rises (DAC80502 SBAS793A p23).
+static void dac_write(uint8_t reg, uint16_t data) {
+    uint32_t frame = (uint32_t)reg << 16 | data;
+    io_put(PIN_DAC_CS_N, false);
+    for (int i = 23; i >= 0; i--) {
+        io_put(PIN_DAC_SDI, (frame >> i) & 1);
+        io_put(PIN_DAC_SCK, true);
+        io_wait_us(DAC_BIT_US);
+        io_put(PIN_DAC_SCK, false);
+        io_wait_us(DAC_BIT_US);
+    }
+    io_put(PIN_DAC_CS_N, true);
+    io_put(PIN_DAC_SDI, false);
+    io_wait_us(DAC_BIT_US);
+}
+
+static void dac_set(int channel, uint32_t mv) {   // channel from 0. Equation 1 with 2.5 V, no divider and gain 2 (p21)
+    uint32_t code = (mv * 65536 + ANALOG_MAX_MV / 2) / ANALOG_MAX_MV;
+    dac_write((uint8_t)(DAC_A + channel), code > 0xFFFF ? 0xFFFF : (uint16_t)code);
+}
+
+// Both channels stay below VT, and the buffer keeps its 1.8 V supply
+static bool analog_suits(uint32_t vt_mv, int pct) {
+    if (ANALOG_MIN_MV * 100 > vt_mv * pct) return false;
+    for (int c = 0; c < ANALOG_CHANNELS; c++)
+        if (analog_mv[c] * 100 > vt_mv * pct) return false;
+    return true;
+}
+
 // ARM goes low first: that alone clears the hardware latch and turns every output off.
 static void all_off(void) {
     drive(PIN_ARM, false);
@@ -60,6 +102,8 @@ static void all_off(void) {
     for (int p = PIN_SEL_UIO0; p <= PIN_SEL_UO2; p++) drive(p, false);
     drive(PIN_SEL_TW, false);
     drive(PIN_SEL_AN, false);
+    analog_on = trigger_out = false;
+    analog_mv[0] = analog_mv[1] = 0;
     io_dir(PIN_SWD_PU, false);
     io_clock_stop();
     io_capture_stop();
@@ -83,6 +127,11 @@ void session_init(void) {
     drive(PIN_SEL_RST_N, true);
     drive(PIN_ENA, true);
     io_wait_us(SUPPLY_WAIT_US);
+    // The DAC has no reset line and keeps its registers while its own 5 V stays up, so zero is written, not assumed.
+    // Gain 2 on both channels is also the power-up default (SBAS793A p31); p37 lists setting the gain before the data.
+    dac_write(DAC_GAIN, 0x0003);
+    dac_write(DAC_A, 0);
+    dac_write(DAC_B, 0);
 }
 
 void session_stop(void) {
@@ -167,10 +216,14 @@ static session_result_t stop_with(session_result_t why) {
     return why;
 }
 
-session_result_t session_start(bus_t bus, const uint16_t *program, int words) {
+session_result_t session_start(bus_t bus, const uint16_t *program, int words, bool trigger) {
     session_stop();
     if ((unsigned)bus >= BUS_COUNT || !program || words < 1 || words > PROGRAM_WORDS || conflicts(&SETUP[bus])) return SESSION_BAD_REQUEST;
-    const bus_setup_t *s = &SETUP[bus];
+    bus_setup_t s = SETUP[bus];
+    if (trigger) {   // the trigger lines: UO2's sending buffer and the UI4 receiver, which it shares with UI1 and UI2
+        s.send |= BIT(PIN_SEL_UO2);
+        s.receive |= BIT(PIN_RXOE_UI);
+    }
 
     if (!load(program, words)) return stop_with(SESSION_LOAD_FAILED);
 
@@ -178,25 +231,26 @@ session_result_t session_start(bus_t bus, const uint16_t *program, int words) {
     if (!target_is_steady()) return stop_with(SESSION_NO_TARGET);
     int divider = session_clock_divider(bus, session_vt_mv());
 
-    put_all(s->send, true);
-    if (s->swd_pull_up) drive(PIN_SWD_PU, true);
+    put_all(s.send, true);
+    if (s.swd_pull_up) drive(PIN_SWD_PU, true);
     io_put(PIN_ARM_CLK, true);
     io_wait_us(EDGE_US);
     io_put(PIN_ARM_CLK, false);
     io_wait_us(TWO_WAY_WAIT_US);
     if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_NOT_ARMED);
 
-    if (s->receive & BIT(PIN_RXOE_UI)) {   // the receiver will drive these
+    if (s.receive & BIT(PIN_RXOE_UI)) {   // the receiver will drive these
         io_dir(PIN_C_UI1, false);
         io_dir(PIN_C_UI2, false);
         io_dir(PIN_C_UI4, false);
     }
-    put_all(s->receive, false);
+    put_all(s.receive, false);
     io_wait_us(EDGE_US);
 
     running = true;
     running_bus = bus;
     running_divider = divider;
+    trigger_out = trigger;
     io_capture_start();
     capture_started = true;
     io_clock_start(divider);
@@ -204,8 +258,72 @@ session_result_t session_start(bus_t bus, const uint16_t *program, int words) {
 }
 
 session_result_t session_poll(void) {
-    if (!running) return SESSION_STOPPED;
+    if (!running && !analog_on) return SESSION_STOPPED;
     if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
-    if (session_clock_divider(running_bus, session_vt_mv()) > running_divider) return stop_with(SESSION_VT_CHANGED);
+    uint32_t mv = session_vt_mv();
+    if (running && session_clock_divider(running_bus, mv) > running_divider) return stop_with(SESSION_VT_CHANGED);
+    if (analog_on && !analog_suits(mv, ANALOG_TRIP_PCT)) return stop_with(SESSION_ANALOG_VT);
+    // UO2 is bit 2 of every result byte, so a program that sends results cannot keep the trigger line
+    if (trigger_out && session_result_count() > 0) return stop_with(SESSION_TRIGGER_RESULT);
     return SESSION_OK;
 }
+
+session_result_t session_analog(int channel, uint32_t mv) {
+    if (channel < 1 || channel > ANALOG_CHANNELS) return SESSION_BAD_REQUEST;
+    if (mv > ANALOG_MAX_MV) return SESSION_ANALOG_RANGE;
+    int c = channel - 1;
+    if (mv == 0 && analog_mv[c] == 0) return SESSION_OK;
+
+    bool armed = running || analog_on;
+    if (!armed) {   // nothing is on, as after a stop. Arm as for a program, without loading one
+        session_stop();
+        drive(PIN_RST_N, true);
+        io_put(PIN_ARM, true);
+        if (!target_is_steady()) return stop_with(SESSION_NO_TARGET);
+    } else if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) {
+        return stop_with(SESSION_FAULT);   // the hardware turned the outputs off since the last poll
+    }
+    uint32_t was = analog_mv[c];
+    analog_mv[c] = mv;
+    if (mv && !analog_suits(session_vt_mv(), ANALOG_SET_PCT)) {   // turning a channel off is always allowed
+        analog_mv[c] = was;
+        return armed ? SESSION_ANALOG_VT : stop_with(SESSION_ANALOG_VT);
+    }
+    if (!armed) {
+        io_put(PIN_ARM_CLK, true);
+        io_wait_us(EDGE_US);
+        io_put(PIN_ARM_CLK, false);
+        io_wait_us(TWO_WAY_WAIT_US);
+        if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_NOT_ARMED);
+    }
+    if (!analog_mv[0] && !analog_mv[1]) {   // the last channel went to 0 V
+        session_analog_off();
+        return SESSION_OK;
+    }
+
+    // The DAC first, then the switch: both channels hold their value when it closes, so no output jumps to an old one.
+    // docs/schematics.md rule 4: nothing is written to the DAC, and no switch closes, while the hardware says VT is out of range
+    if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
+    if (analog_on) dac_set(c, mv);
+    else for (int i = 0; i < ANALOG_CHANNELS; i++) dac_set(i, analog_mv[i]);
+    if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
+    drive(PIN_SEL_AN, true);
+    analog_on = true;
+    return SESSION_OK;
+}
+
+void session_analog_off(void) {
+    analog_mv[0] = analog_mv[1] = 0;
+    if (!running) {
+        session_stop();   // analog was the only thing on
+        return;
+    }
+    if (!analog_on) return;
+    for (int i = 0; i < ANALOG_CHANNELS; i++) dac_set(i, 0);
+    drive(PIN_SEL_AN, false);
+    analog_on = false;
+}
+
+bool session_analog_on(void) { return analog_on; }
+uint32_t session_analog_mv(int channel) { return channel >= 1 && channel <= ANALOG_CHANNELS ? analog_mv[channel - 1] : 0; }
+bool session_trigger_out(void) { return trigger_out; }

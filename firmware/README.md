@@ -19,11 +19,15 @@ RP2350's registers has only been compiled.**
 3. Wait until the target's voltage has been in range for 50 ms, then measure it.
 4. Choose the clock. SWD runs the emulator at 150 / 7 MHz, or 150 / 9 MHz when the measured voltage is above 3.8 V. The
    limits come from [pull request 12](https://github.com/2AMLogic/workbench-io/pull/12).
-5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock.
+5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock. With
+   `trigger`, the trigger lines are among them.
 
 `session_poll()` stops everything if the hardware turned the outputs off, or if the voltage rises enough to need a slower
 clock. The hardware latch cuts outputs independently for faults outside its voltage window. During a USB reply the
 controller keeps polling, including when the computer stops accepting bytes.
+
+A run starts with the analog outputs off, because loading a program clears the output latch in hardware. `analog` turns them
+on afterwards, with or without a program.
 
 ## Commands
 
@@ -33,8 +37,10 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 | Command | Answer |
 |---|---|
 | `info` | Name, protocol version, buses and the largest program |
-| `status` | `state=running` with the bus and the emulator's clock, or `state=stopped` with the reason. Both give the target's voltage |
-| `run <bus> <program>` | Loads and starts a program: `spi`, `jtag`, `swd`, `i2c` or `uart`, then four hex digits for each word. Answers once it is running, or gives the reason it is not |
+| `status` | `state=running` with the bus and the emulator's clock, `state=analog` when only an analog output is on, or `state=stopped` with the reason. All three give the target's voltage, both analog channels as `an1=` and `an2=` (millivolts, or `off`) and `trigger=on` or `off` |
+| `run <bus> <program> [trigger]` | Loads and starts a program: `spi`, `jtag`, `swd`, `i2c` or `uart`, then four hex digits for each word. `trigger` also turns on the trigger lines for this program. Answers once it is running, or gives the reason it is not |
+| `analog <channel> <millivolts>` | Sets analog channel `1` or `2` and connects it. Answers like `status`, or refuses with `bad_analog`, `analog_range` or `analog_vt` |
+| `analog off` | Disconnects both analog channels. A running program keeps running |
 | `result` | The bytes the program has sent, in hex. They stay readable after it stops, until the next successful `run` |
 | `stop` | Turns everything off |
 
@@ -48,12 +54,53 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 
 `host/workbench_io.py run swd swd_probe.hex` does the whole sequence, and can be imported as a Python module.
 
+## Analog outputs
+
+The controller drives the DAC80502 itself. **Simulation results: no board exists.** Datasheet references are DAC80502
+SBAS793A, April 2020, as listed in [parts.md](../docs/parts.md).
+
+- `analog 1 2500` sets channel 1 to 2.500 V and connects it. `analog 2 1000` sets channel 2. `analog 1 0` sets channel 1 to
+  0 V, and `analog off` disconnects both.
+- **One switch connects both channels.** While either is above 0 V, the other is connected too: at its setting, or driven
+  to 0 V. `status` reports a 0 V channel as `off`. Only `analog off`, or both channels at 0 V, disconnects them.
+- **The DAC is written first, then the switch closes.** Both channels are written whenever analog turns on, so an output
+  never shows an earlier value. The DAC has no reset line and keeps its registers while its own 5 V stays up (p22), so the
+  firmware writes zero to both channels at start-up and assumes nothing.
+- **Analog turns off with everything else.** `stop`, a fault, a new `run`, the computer closing the port and a reset all
+  open the switch and forget the settings. The next `analog` command finds the other channel at 0 V.
+- **With no program running,** `analog` arms the outputs first, as a run does but without loading a program: it waits for
+  the target's voltage to be steady, then sets the latch. `status` then says `state=analog`.
+- **Limits.** A setting is refused with `analog_vt` above 95% of the measured target voltage, or when that reads below
+  1.895 V. While analog is on, it turns off, with reason `analog_vt`, when the voltage falls below 96% of a setting or below
+  1.875 V. The buffer needs 1.8 V, and these margins cover a measurement that reads up to 4% high, so no channel stays on
+  above the target's real voltage. `analog_range` is a setting above 5000 mV, the top of the DAC's range.
+- **The firmware reports what it commanded.** The DAC's read-back is not wired, so `status` cannot see its output.
+- **DAC setup.** Gain 2 on both channels, the internal 2.5 V reference and no reference divider give 0 to 5 V. That is also
+  the power-up default (p31). A frame is the register address, then 16 bits: `0x08` and `0x09` for the two channels (p27),
+  sampled on SCLK's falling edge (p3) and taken when CS rises (p23). The code is millivolts × 65536 / 5000 (p21).
+- **The top of the range depends on the 5 V rail.** The DAC's recommended conditions allow the undivided 2.5 V reference only
+  with a supply of 5.0 V or more (p4). With less headroom its reference alarm can take the outputs to 0 V (p21, p32). USB
+  does not guarantee a 5.0 V rail and the firmware cannot measure it, so on some hosts an output may sit at 0 V. The
+  output also stays up to 0.3 V below its supply at 10 mA (p6); each analog output draws at most 2 mA.
+
+## Trigger
+
+`run` with `trigger` turns the trigger lines on for that program only. `UO2` reaches the target through its sending buffer,
+and the `UI4` receiver is enabled so the target can drive the emulator's `UI4`. Both come on only after arming, and go off
+with `stop` and faults like every other output. `UI4` shares its receiver with `UI1` and `UI2`, so the controller stops
+driving all three before the receiver is enabled, as UART already does for `UI1`.
+
+**Trigger out is bit 2 of the result byte**, so a program cannot use both. The firmware stops everything, with reason
+`trigger_result`, at the first result byte a program sends while trigger out is on. A logic analyzer therefore never sees
+result data on the trigger line, but a program that sends results cannot have trigger out at all. The emulator's
+`host_txn.py` builds such programs.
+
 ## Tests
 
 | Command | What it does |
 |---|---|
-| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. Then the Python tool against the firmware and the simulated board, through a virtual serial port. Needs a C compiler and Python |
-| `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, then captures the bytes of a small program. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at `267ac84` |
+| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. Then the Python tool against the firmware and the simulated board, through a virtual serial port. Needs a C compiler and Python |
+| `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, captures the bytes of a small program, then turns on an analog channel with no program. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at `267ac84` |
 | `make test-targets EMULATOR=<path>` | Whole I2C and SWD reads and writes. The emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. Needs `host_txn.py`, which is in the emulator's [pull request 1047](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/pull/1047), checked at `012de2c` |
 | `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1 |
 
@@ -67,4 +114,12 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 - **The 4% measurement error is an assumption.** It has to cover the 3.3 V supply, the divider resistors and the converter.
 - SWD targets with a low clock limit or a long setup time need a slower clock or another program. Neither can be chosen yet.
 - The Icepi Zero stand-in is not supported: it loads its own programs and makes its own clock.
-- The analog outputs stay off.
+- **Analog is not available on a 1.8 V target.** Its margins need a measured 1.895 V or more, and the 4% measurement error
+  they cover is an assumption, like the one for the clock.
+- **The analog range needs a 5 V rail of at least 5.0 V** (see [Analog outputs](#analog-outputs)). The firmware cannot see
+  the rail or the DAC, and reports what it commanded.
+- **An analog step takes about 50 µs per channel** and is timed by the controller, not by the emulator's exact clock.
+- **A request made within a few milliseconds of a change in the target's voltage is judged on the old value**, because
+  `VT_SENSE` is filtered with 5 ms. Starting a program, or turning analog on from off, waits for the filter first. Changing a
+  channel that is already on does not.
+- **A program that sends results cannot have trigger out.** The board stops it with `trigger_result`.

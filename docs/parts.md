@@ -197,6 +197,12 @@ The controller drives the DAC. This keeps the emulator's pins free, but analog s
 the emulator's exact clock. Two switches in series connect each output: one follows `OUT_EN`, the other is the
 controller's own choice.
 
+**The 5 V rail limits the range.** With its reference undivided, the DAC's recommended conditions need a supply of at least
+twice the 2.5 V reference, so 5.0 V or more (DAC80502 p4). With less headroom a reference alarm takes its outputs to 0 V
+(p21, p32). USB does not guarantee a 5.0 V rail, so the 0 to 5 V range is not certain on every host. The reference divider
+gives 0 to 2.5 V from a 2.7 V supply, and the output stays up to 0.3 V below its supply at 10 mA (p6). The firmware uses
+the undivided reference and cannot measure the rail ([firmware](../firmware/README.md)).
+
 ## Target connector
 
 26-way box header. Every even pin is `GND`, beside its signal in the ribbon cable.

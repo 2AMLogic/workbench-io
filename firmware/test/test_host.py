@@ -33,6 +33,20 @@ class HostTest(unittest.TestCase):
     def all_off(self):
         return self.control("off?") == "1"
 
+    def analog(self):
+        """The voltage on both analog outputs, -1 for a disconnected channel."""
+        return tuple(int(x) for x in self.control("an?").split())
+
+    def trigger(self):
+        """The trigger output's level and the trigger input's state, -1 when off."""
+        return tuple(int(x) for x in self.control("trig?").split())
+
+    def wait_until(self, condition):
+        deadline = time.monotonic() + 1
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, "the board did not react")
+            time.sleep(0.005)
+
     def refused(self, command, why):
         with self.assertRaises(BoardError) as e:
             self.board.ask(command)
@@ -150,6 +164,134 @@ class HostTest(unittest.TestCase):
                              ("run swd " + "f000" * 257, "bad_program"), ("run swd " + "f000" * 5000, "bad_line"), ("stop\0", "bad_line"), ("STOP", "unknown_command")):
             self.refused(command, why)
             self.assertEqual(self.board.status()["state"], "running", command[:20])
+
+    def test_analog_alone(self):
+        self.assertEqual(self.analog(), (-1, -1))
+        s = self.board.analog(1, 2500)
+        self.assertEqual((s["state"], s["an1"], s["an2"], s["trigger"]), ("analog", "2500", "off", "off"))
+        self.assertEqual(self.analog(), (2500, 0))   # the other channel is driven to 0 V while the switch is closed
+        self.assertFalse(self.all_off())
+        s = self.board.analog(2, 1000)
+        self.assertEqual((s["an1"], s["an2"]), ("2500", "1000"))
+        self.assertEqual(self.analog(), (2500, 1000))
+        self.board.analog(1, 0)
+        self.assertEqual(self.analog(), (0, 1000))
+        self.board.analog(2, 0)
+        self.assertEqual(self.analog(), (-1, -1))
+        self.assertTrue(self.all_off())
+        self.assertEqual(self.board.status()["state"], "stopped")
+        self.board.analog(1, 2500)
+        self.assertEqual(self.board.analog_off()["state"], "stopped")
+        self.assertTrue(self.all_off())
+        self.board.analog(1, 2500)
+        self.board.stop()
+        self.assertTrue(self.all_off())
+        self.assertEqual(self.analog(), (-1, -1))
+        self.board.analog(1, 2500)
+        self.control("unplug")
+        self.assertTrue(self.all_off())
+        self.assertEqual(self.board.status()["an1"], "off")
+
+    def test_analog_refused(self):
+        for command, why in (("analog 0 100", "bad_analog"), ("analog x 100", "bad_analog"), ("analog 1", "bad_analog"), ("analog 1 2500 1", "bad_analog"),
+                             ("analog 1 2500V", "bad_analog"), ("analog 1 -5", "bad_analog"), ("analog 1 999999999999", "analog_range"), ("analog 999999999999 1", "bad_analog"),
+                             ("analog 1 5001", "analog_range"), ("analog 1 3300", "analog_vt"), ("analog 1 3200", "analog_vt")):
+            self.refused(command, why)
+            self.assertTrue(self.all_off(), command)
+            self.assertEqual(self.board.status()["state"], "stopped", command)
+        self.board.analog(1, 1)   # arms the outputs and lets VT_SENSE settle
+        top = int(self.board.status()["vt_mv"]) * 95 // 100   # the most a channel may take: 95% of the measured VT
+        self.board.analog(2, top)
+        self.refused(f"analog 1 {top + 1}", "analog_vt")   # a refusal leaves the other channel alone
+        self.assertEqual(self.board.status()["an2"], str(top))
+        self.assertEqual(self.analog(), (1, top))
+
+    def test_analog_needs_1_8_v(self):
+        for volts, why in ((1.0, "no_target"), (1.6, "no_target"), (1.8, "analog_vt"), (1.89, "analog_vt")):
+            self.control(f"vt {volts}")
+            self.refused("analog 1 500", why)
+            self.assertTrue(self.all_off())
+        self.control("vt 1.9")
+        self.assertEqual(self.board.analog(1, 500)["an1"], "500")
+        self.assertEqual(self.analog(), (500, 0))
+        self.control("vt 5.3")
+        time.sleep(0.1)   # VT_SENSE settles with 5 ms
+        self.assertEqual(self.board.analog(1, 5000)["an1"], "5000")   # the DAC's full scale
+        self.assertEqual(self.analog(), (5000, 0))
+
+    def test_analog_with_a_program(self):
+        self.board.run("i2c", [0xF000])
+        s = self.board.analog(1, 1500)
+        self.assertEqual((s["state"], s["an1"], s["an2"]), ("running", "1500", "off"))
+        self.assertEqual(self.analog(), (1500, 0))
+        self.board.analog_off()
+        self.assertEqual(self.board.status()["state"], "running")
+        self.assertEqual(self.analog(), (-1, -1))
+        self.assertFalse(self.all_off())   # the program keeps running
+        self.board.analog(2, 2000)
+        self.assertEqual(self.analog(), (0, 2000))
+        self.board.stop()
+        self.assertTrue(self.all_off())
+        self.board.run("i2c", [0xF000])   # a new program starts with analog off
+        self.assertEqual(self.board.status()["an2"], "off")
+
+    def test_analog_loses_the_target(self):
+        for volts, why in ((0, "fault"), (1.7, "analog_vt"), (3.0, "analog_vt")):   # below 1.8 V, then below the channel
+            self.control("vt 3.3")
+            time.sleep(0.1)   # VT_SENSE settles with 5 ms, and the firmware judges a request on what it measures
+            self.board.analog(1, 3000)
+            self.control(f"vt {volts}")
+            self.wait_until(self.all_off)
+            self.assertEqual(self.board.status()["reason"], why)
+            self.assertEqual(self.analog(), (-1, -1))
+        self.board.run("i2c", [0xF000])   # the target is at 3.0 V now
+        self.board.analog(1, 1500)
+        self.control("vt 0")
+        self.wait_until(self.all_off)
+        self.assertEqual(self.board.status()["reason"], "fault")
+
+    def test_trigger(self):
+        for bus in BUSES:
+            alone = (-1, 0) if bus == "uart" else (-1, -1)   # as before: only UART's receiver is on, for UI1
+            self.board.run(bus, [0xF000])
+            self.assertEqual(self.trigger(), alone, bus)
+            s = self.board.run(bus, [0xF000], trigger=True)
+            self.assertEqual((s["state"], s["trigger"]), ("running", "on"), bus)
+            self.assertEqual(self.trigger(), (0, 0), bus)   # the halted program holds UO2 low; the input is pulled low
+            self.board.run(bus, [0xF000])   # the request was for one program
+            self.assertEqual(self.trigger(), alone, bus)
+            self.board.run(bus, [0xF000], trigger=True)
+            self.board.stop()
+            self.assertEqual(self.trigger(), (-1, -1))
+            self.assertTrue(self.all_off())
+
+    def test_trigger_stops_at_the_first_result(self):
+        self.board.run("i2c", [0xEE01, 0xEEB4, 0xEE02, 0xEE00], trigger=True)
+        self.wait_until(self.all_off)
+        self.assertEqual(self.board.status()["reason"], "trigger_result")
+        self.board.run("i2c", [0xEE01, 0xEE02])   # without trigger out, results are fine
+        time.sleep(0.05)
+        self.assertEqual(self.board.result(), bytes.fromhex("0102"))
+        self.assertEqual(self.board.status()["state"], "running")
+
+    def test_analog_and_trigger_command_line(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".hex") as f:
+            f.write("f000\n")
+            f.flush()
+            tool = lambda *a: subprocess.run([sys.executable, TOOL, "--port", self.port, *a], capture_output=True, text=True)
+            r = tool("run", "swd", f.name, "--trigger", "--analog", "1", "1000", "--seconds", "0")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            lines = r.stdout.splitlines()
+            self.assertEqual(len(lines), 5, lines)   # run, analog, status, stop, result
+            self.assertIn("trigger=on", lines[0])
+            self.assertIn("an1=1000", lines[1])
+            self.assertTrue(self.all_off())
+            r = tool("analog", "2", "2000", "--seconds", "0")
+            self.assertEqual((r.returncode, len(r.stdout.splitlines())), (0, 3), r.stderr)   # analog, status, stop
+            self.assertIn("an2=2000", r.stdout.splitlines()[0])
+            self.assertTrue(self.all_off())
+            r = tool("analog", "2", "5001")
+            self.assertEqual((r.returncode, r.stderr), (1, "error: analog_range\n"))
 
     def test_split_and_joined_lines(self):
         os.write(self.board.fd, b"sta")

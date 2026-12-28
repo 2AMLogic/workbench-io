@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+#define ANALOG_CHANNELS 2
+
 typedef struct {
     double vt, vt_next;          // target voltage, and the voltage it steps to
     double vt_next_at_us;        // when, or negative for never
@@ -35,6 +37,10 @@ bool board_clock_to_target(void);    // UIO2 does, through the switch or its buf
 void board_strobe(uint8_t byte);    // a rising UIO7 with this byte on UO0-UO7
 void board_clock(int cycles);    // runs the emulator's clock, if the firmware has started it
 bool board_all_off(void);        // no output to the target, no receiver and no capture is on
+int board_analog_mv(int channel);    // 1 or 2: the voltage on the analog output, -1 when it is disconnected
+uint16_t board_dac_code(int channel);   // what the DAC's register holds for that channel. It keeps it through a controller reset
+int board_trigger_out(void);     // the trigger output's level, -1 when its buffer is off
+int board_trigger_in(void);      // the level the trigger input passes, -1 when its receiver is off
 
 // The emulator, either emulator_model.c or the real design in emulator_rtl.cpp
 void emulator_reset(void);

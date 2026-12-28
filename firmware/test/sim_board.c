@@ -65,7 +65,9 @@ int main(void) {
             else if (sscanf(buf, "strobes %d", &n) == 1) {
                 for (int i = 0; i < n; i++) board_strobe((uint8_t)i);
                 printf("sent\n");
-            } else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does
+            } else if (strcmp(buf, "an?\n") == 0) printf("%d %d\n", board_analog_mv(1), board_analog_mv(2));   // -1 is disconnected
+            else if (strcmp(buf, "trig?\n") == 0) printf("%d %d\n", board_trigger_out(), board_trigger_in());
+            else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does
             else printf("%d\n", board_all_off());
             fflush(stdout);
         }

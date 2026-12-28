@@ -23,6 +23,18 @@ static void end(const char *test) { check(violations == 0, test, "a safety rule 
 
 static bool slow_enough(double vt) { return clock_divider >= (vt > 4.0 ? 9 : 7); }   // docs/parts.md, "Speed"
 
+// Drives the DAC's pins as the firmware does, to show that the board model catches a bad write
+static void dac_frame(uint8_t reg, uint16_t data) {
+    uint32_t frame = (uint32_t)reg << 16 | data;
+    io_put(PIN_DAC_CS_N, false);
+    for (int i = 23; i >= 0; i--) {
+        io_put(PIN_DAC_SDI, frame >> i & 1);
+        io_put(PIN_DAC_SCK, true);
+        io_put(PIN_DAC_SCK, false);
+    }
+    io_put(PIN_DAC_CS_N, true);
+}
+
 int main(void) {
     for (int i = 0; i < PROGRAM_WORDS; i++) program[i] = (uint16_t)(i * 40503u + 12345u);
 
@@ -33,12 +45,12 @@ int main(void) {
     for (int bus = 0; bus < BUS_COUNT; bus++) {
         begin();
         check(board_all_off(), "every bus", "something is on after start-up");
-        check(session_start(bus, program, 256) == SESSION_OK, "every bus", "did not start");
+        check(session_start(bus, program, 256, false) == SESSION_OK, "every bus", "did not start");
         check(clock_divider == want[bus] && armings == 1, "every bus", "wrong clock, or armed more than once");
         check(session_poll() == SESSION_OK, "every bus", "did not keep running");
         session_stop();
         check(board_all_off() && session_poll() == SESSION_STOPPED, "every bus", "something is on after stopping");
-        check(session_start(BUS_SPI, program, 10) == SESSION_OK, "every bus", "did not start a second program");
+        check(session_start(BUS_SPI, program, 10, false) == SESSION_OK, "every bus", "did not start a second program");
         end("every bus");
     }
 
@@ -48,7 +60,7 @@ int main(void) {
             begin();
             faults.vt = mv / 1000.0;
             faults.gain = 1 + e / 100.0;
-            check(session_start(BUS_SWD, program, 4) == SESSION_OK, "SWD clock", "did not start");
+            check(session_start(BUS_SWD, program, 4, false) == SESSION_OK, "SWD clock", "did not start");
             check(slow_enough(board_vt()), "SWD clock", "too fast for the voltage");
             if (mv <= 3630) check(clock_divider == 7, "SWD clock", "slowed down on a 3.3 V supply");
             end("SWD clock");
@@ -58,7 +70,7 @@ int main(void) {
     for (int i = 0; i < 5; i++) {
         begin();
         faults.vt = outside[i];
-        check(session_start(BUS_SWD, program, 4) == SESSION_NO_TARGET, "voltage out of range", "was accepted");
+        check(session_start(BUS_SWD, program, 4, false) == SESSION_NO_TARGET, "voltage out of range", "was accepted");
         check(board_all_off() && armings == 0, "voltage out of range", "outputs came on");
         end("voltage out of range");
     }
@@ -66,7 +78,7 @@ int main(void) {
     // Plug in, pull out or change the target at every point of a start
     begin();
     double t0 = board_time_us();
-    session_start(BUS_SWD, program, 4);
+    session_start(BUS_SWD, program, 4, false);
     double length = board_time_us() - t0;
     const double steps[][3] = {{0, 5, 1}, {0, 4.05, 0.96}, {0, 1.8, 1}, {3.3, 5, 1}, {3.3, 0, 1}, {5, 0, 1}};   // from, to, measurement error
     for (int s = 0; s < 6; s++)
@@ -76,7 +88,7 @@ int main(void) {
             faults.vt_next = steps[s][1];
             faults.gain = steps[s][2];
             faults.vt_next_at_us = board_time_us() + length * 1.1 * k / 400;
-            session_result_t r = session_start(BUS_SWD, program, 4);
+            session_result_t r = session_start(BUS_SWD, program, 4, false);
             // A target that was just plugged in must get the right clock from the start, not at the next poll
             if (r == SESSION_OK && steps[s][0] == 0) check(slow_enough(board_vt()), "changing target", "first clock is too fast");
             for (int ms = 0; ms < 60 && r == SESSION_OK; ms++) {
@@ -89,7 +101,7 @@ int main(void) {
         }
 
     begin();
-    session_start(BUS_SWD, program, 4);
+    session_start(BUS_SWD, program, 4, false);
     faults.vt = 5;
     session_result_t r = SESSION_OK;
     for (int ms = 0; ms < 30 && r == SESSION_OK; ms++) io_wait_us(1000), r = session_poll();
@@ -98,7 +110,7 @@ int main(void) {
 
     // One dip shorter than the time between polls: the hardware latch remembers it
     begin();
-    session_start(BUS_UART, program, 4);
+    session_start(BUS_UART, program, 4, false);
     faults.vt = 0;
     io_wait_us(50);
     faults.vt = 3.3;
@@ -109,14 +121,14 @@ int main(void) {
     for (int bit = 0; bit < 256 * 16; bit++) {
         begin();
         faults.flip_bit = bit;
-        r = session_start(BUS_SPI, program, 256);
+        r = session_start(BUS_SPI, program, 256, false);
         check(r == SESSION_LOAD_FAILED && armings == 0 && board_all_off(), "corrupted load", "was run");
         end("corrupted load");
     }
     for (int bit = 0; bit < 4 * 16; bit++) {   // a short program is padded, so all of it can be checked
         begin();
         faults.flip_bit = bit;
-        check(session_start(BUS_SPI, program, 4) == SESSION_LOAD_FAILED && armings == 0, "corrupted short load", "was run");
+        check(session_start(BUS_SPI, program, 4, false) == SESSION_LOAD_FAILED && armings == 0, "corrupted short load", "was run");
         end("corrupted short load");
     }
     for (int e = 1; e < 0x10000; e++) {        // errors that show in only one byte of the checksum
@@ -125,7 +137,7 @@ int main(void) {
         if ((crc & 0xFF) && crc >> 8) continue;
         begin();
         faults.flip_last_word = e;
-        check(session_start(BUS_SPI, program, 256) == SESSION_LOAD_FAILED && armings == 0, "corrupted last word", "was run");
+        check(session_start(BUS_SPI, program, 256, false) == SESSION_LOAD_FAILED && armings == 0, "corrupted last word", "was run");
         end("corrupted last word");
     }
     for (int pin = 0; pin < 8; pin++)
@@ -133,26 +145,26 @@ int main(void) {
             begin();
             faults.stuck_uo = pin;
             faults.stuck_high = level;
-            check(session_start(BUS_SPI, program, 4) == SESSION_LOAD_FAILED && armings == 0, "UO pin stuck", "was accepted");
+            check(session_start(BUS_SPI, program, 4, false) == SESSION_LOAD_FAILED && armings == 0, "UO pin stuck", "was accepted");
             end("UO pin stuck");
         }
 
     begin();
     const uint16_t sender[] = {0xEE01, 0xEEB4, 0xEE02, 0xEE00, 0xF000};
-    check(session_start(BUS_I2C, sender, 5) == SESSION_OK && session_result_count() == 0, "results", "did not start empty");
+    check(session_start(BUS_I2C, sender, 5, false) == SESSION_OK && session_result_count() == 0, "results", "did not start empty");
     board_clock(1000);
     session_stop();
     const uint8_t sent[] = {0x01, 0xB4, 0x02, 0x00};
     check(session_result_count() == 4, "results", "wrong number of bytes, or lost after stopping");
     for (int i = 0; i < 4; i++) check(io_capture_byte(i) == sent[i], "results", "wrong byte");
-    session_start(BUS_I2C, program, 4);
+    session_start(BUS_I2C, program, 4, false);
     check(session_result_count() == 0, "results", "old bytes kept for a new program");
     // Stop on a high strobe. The next capture starts with the strobe released.
-    session_start(BUS_I2C, sender, 5);
+    session_start(BUS_I2C, sender, 5, false);
     board_clock(1);
     check(session_result_count() == 1, "strobe restart", "first strobe was missed");
     session_stop();
-    session_start(BUS_I2C, sender, 5);
+    session_start(BUS_I2C, sender, 5, false);
     check(session_result_count() == 0, "strobe restart", "phantom byte before the first strobe");
     board_clock(1);
     check(session_result_count() == 1 && io_capture_byte(0) == sent[0], "strobe restart", "first byte after restarting was missed");
@@ -160,28 +172,227 @@ int main(void) {
 
     begin();
     faults.latch_broken = true;
-    check(session_start(BUS_SPI, program, 4) == SESSION_NOT_ARMED && board_all_off(), "latch broken", "ran anyway");
+    check(session_start(BUS_SPI, program, 4, false) == SESSION_NOT_ARMED && board_all_off(), "latch broken", "ran anyway");
     end("latch broken");
 
     begin();
-    check(session_start(BUS_SPI, program, 0) == SESSION_BAD_REQUEST, "bad request", "empty program");
-    check(session_start(BUS_SPI, program, 257) == SESSION_BAD_REQUEST, "bad request", "program too long");
-    check(session_start(BUS_COUNT, program, 4) == SESSION_BAD_REQUEST, "bad request", "unknown bus");
+    check(session_start(BUS_SPI, program, 0, false) == SESSION_BAD_REQUEST, "bad request", "empty program");
+    check(session_start(BUS_SPI, program, 257, false) == SESSION_BAD_REQUEST, "bad request", "program too long");
+    check(session_start(BUS_COUNT, program, 4, false) == SESSION_BAD_REQUEST, "bad request", "unknown bus");
     end("bad request");
 
-    // The simulated board must notice broken rules, or the tests above prove nothing
-    const int pins[][2] = {{PIN_RXOE_UI, 0}, {PIN_RXOE_UIO0, 0}, {PIN_SEL_AN, 1}, {PIN_DAC_CS_N, 0}};
+    // ---- analog outputs
+    const uint16_t halt[] = {0xF000};
+    begin();
+    check(board_analog_mv(1) < 0 && board_analog_mv(2) < 0 && !board_dac_code(1) && !board_dac_code(2), "analog start-up", "on, or the DAC not written to zero");
+
+    // Without a program: the outputs are armed first, and the DAC holds both channels before the switch closes
+    const double rails[] = {1.9, 2.5, 3.3, 5.0};
     for (int i = 0; i < 4; i++) {
+        begin();
+        faults.vt = rails[i];
+        int half = (int)(rails[i] * 500);
+        check(session_analog(1, half) == SESSION_OK && armings == 1, "analog alone", "did not turn on");
+        check(board_analog_mv(1) >= half - 1 && board_analog_mv(1) <= half + 1, "analog alone", "wrong voltage on channel 1");
+        check(board_analog_mv(2) == 0, "analog alone", "channel 2 is not driven to 0 V while the switch is closed");
+        check(session_poll() == SESSION_OK && session_analog_on(), "analog alone", "did not stay on");
+        check(session_analog(2, 300) == SESSION_OK && session_poll() == SESSION_OK && armings == 1, "analog alone", "second channel");
+        check(board_analog_mv(1) >= half - 1 && board_analog_mv(1) <= half + 1 && board_analog_mv(2) == 300, "analog alone", "setting channel 2 moved channel 1");
+        check(session_analog(1, 0) == SESSION_OK && board_analog_mv(1) == 0 && board_analog_mv(2) == 300, "analog alone", "a channel at 0 V is not driven low while the other is on");
+        check(session_analog(2, 0) == SESSION_OK && board_analog_mv(1) < 0 && board_analog_mv(2) < 0 && board_all_off(), "analog alone", "did not disconnect when both channels are 0");
+        end("analog alone");
+    }
+
+    // With a program running: nothing is armed again, the program keeps running, and stop turns analog off too
+    begin();
+    session_start(BUS_I2C, halt, 1, false);
+    check(session_analog(1, 1500) == SESSION_OK && armings == 1 && clock_divider == 3 && session_poll() == SESSION_OK, "analog with a program", "did not turn on, or armed again");
+    check(board_analog_mv(1) == 1500 && board_dac_code(1) == 19661, "analog with a program", "wrong voltage or DAC code");   // 1500 mV is (1500 x 65536 + 2500) / 5000
+    session_analog_off();
+    check(board_analog_mv(1) < 0 && clock_divider == 3 && session_poll() == SESSION_OK && !session_analog_on(), "analog with a program", "analog off stopped the program, or left analog on");
+    check(session_analog(1, 1500) == SESSION_OK, "analog with a program", "did not turn on again");
+    session_stop();
+    check(board_analog_mv(1) < 0 && board_all_off() && session_poll() == SESSION_STOPPED, "analog with a program", "something is on after stopping");
+    end("analog with a program");
+
+    // Refusals change nothing
+    begin();
+    check(session_analog(1, ANALOG_MAX_MV + 1) == SESSION_ANALOG_RANGE, "analog refused", "a setting beyond the DAC's range was accepted");
+    check(session_analog(0, 100) == SESSION_BAD_REQUEST && session_analog(3, 100) == SESSION_BAD_REQUEST, "analog refused", "an unknown channel was accepted");
+    check(board_all_off() && board_analog_mv(1) < 0, "analog refused", "something came on");
+    session_analog(1, 1);   // lets VT_SENSE settle and arms the outputs
+    uint32_t vt = session_vt_mv(), top = vt * 95 / 100;
+    check(session_analog(2, top) == SESSION_OK, "analog refused", "a channel at 95% of the measured VT was refused");
+    check(session_analog(1, top + 1) == SESSION_ANALOG_VT && session_analog(1, vt) == SESSION_ANALOG_VT, "analog refused", "a channel above 95% of the measured VT was accepted");
+    check(session_analog_mv(1) == 1 && session_analog_mv(2) == top && session_poll() == SESSION_OK, "analog refused", "a refusal changed an output");
+    end("analog refused");
+    begin();
+    faults.vt = 5.3;
+    check(session_analog(1, ANALOG_MAX_MV) == SESSION_OK && board_dac_code(1) == 65535 && board_analog_mv(1) == 5000, "analog full scale", "did not reach the DAC's full scale");
+    end("analog full scale");
+
+    // With the measurement up to 4% wrong, an accepted channel is still below the target's real voltage and does not trip at once
+    for (int e = -4; e <= 4; e += 4) {
+        begin();
+        faults.gain = 1 + e / 100.0;
+        session_analog(1, 1);
+        vt = session_vt_mv(), top = vt * 95 / 100;
+        check(session_analog(2, top) == SESSION_OK && session_analog(1, top + 1) == SESSION_ANALOG_VT, "analog margin", "the limit is not 95% of the measured VT");
+        check(top <= (uint32_t)(board_vt() * 1000), "analog margin", "an accepted channel is above the target's real voltage");
+        check(session_poll() == SESSION_OK, "analog margin", "an accepted channel tripped at once");
+        end("analog margin");
+    }
+
+    // The target's voltage sets the limits: below 1.8 V the buffer has no supply, so nothing is armed
+    const double low[] = {0, 1.6, 1.7, 1.8, 1.89};
+    for (int i = 0; i < 5; i++) {
+        begin();
+        faults.vt = low[i];
+        session_result_t r = session_analog(1, 500);
+        check(r == (low[i] > 1.66 ? SESSION_ANALOG_VT : SESSION_NO_TARGET), "analog below 1.8 V", "was accepted");
+        check(board_all_off() && armings == 0 && board_analog_mv(1) < 0, "analog below 1.8 V", "something came on");
+        end("analog below 1.8 V");
+    }
+
+    // While analog is on: a target that disappears, or a VT below the buffer's needs or below a channel, turns everything off
+    begin();
+    session_analog(1, 1000);
+    faults.vt = 0;
+    check(session_poll() == SESSION_FAULT && board_all_off(), "analog loses the target", "stayed on");
+    end("analog loses the target");
+    begin();
+    session_start(BUS_I2C, halt, 1, false);
+    session_analog(1, 1000);
+    faults.vt = 0;
+    io_wait_us(50);
+    faults.vt = 3.3;
+    io_wait_us(50);
+    check(session_poll() == SESSION_FAULT && board_all_off(), "analog loses the target", "a short dip was missed");
+    end("analog loses the target");
+    for (int i = 0; i < 2; i++) {
+        begin();
+        session_start(BUS_I2C, halt, 1, false);
+        session_analog(1, 3000);
+        faults.vt = i ? 2.9 : 1.7;   // below the channel, then below 1.8 V but still inside the hardware window
+        session_result_t r = SESSION_OK;
+        for (int ms = 0; ms < 60 && r == SESSION_OK; ms++) io_wait_us(1000), r = session_poll();
+        check(r == SESSION_ANALOG_VT && board_all_off(), "analog above VT", "stayed on");
+        end("analog above VT");
+    }
+    begin();
+    session_start(BUS_I2C, halt, 1, false);
+    session_analog(1, 3000);
+    faults.vt = 3.2;
+    io_wait_us(10000);
+    check(session_poll() == SESSION_OK && session_analog_on(), "analog above VT", "tripped while VT is still above the channel");
+    end("analog above VT");
+
+    // After a stop or a reset the next enable starts from zero, although the DAC still holds the old value
+    begin();
+    session_analog(1, 2500);
+    session_stop();
+    check(board_dac_code(1) == 32768 && board_analog_mv(1) < 0, "analog restarts at zero", "the DAC did not hold its value, or the output stayed on");
+    check(session_analog(2, 1000) == SESSION_OK && board_analog_mv(1) == 0 && board_analog_mv(2) == 1000, "analog restarts at zero", "an old value came back");
+    session_stop();
+    session_init();   // the controller resets while the DAC keeps both values
+    check(board_dac_code(1) == 0 && board_dac_code(2) == 0 && board_all_off() && !session_analog_on(), "analog restarts at zero", "the DAC kept its value through a reset");
+    session_analog(1, 500);
+    check(board_analog_mv(1) == 500 && board_analog_mv(2) == 0, "analog restarts at zero", "an old value came back after a reset");
+    end("analog restarts at zero");
+
+    // Plug in, pull out or change the target at every point of an analog start. The board model checks that the switch never
+    // closed on an unwritten channel, that VT was in range when the DAC was set, and that nothing stayed on above VT
+    begin();
+    t0 = board_time_us();
+    session_analog(1, 1500);
+    length = board_time_us() - t0;
+    const double changes[][3] = {{0, 3.3, 1}, {3.3, 5, 1}, {3.3, 1.7, 1}, {3.3, 0, 1}, {5, 1.9, 1}, {0, 1.9, 1}};
+    for (int s = 0; s < 6; s++)
+        for (int k = 0; k <= 400; k++) {
+            begin();
+            faults.vt = changes[s][0];
+            faults.vt_next = changes[s][1];
+            faults.gain = changes[s][2];
+            faults.vt_next_at_us = board_time_us() + length * 1.1 * k / 400;
+            session_result_t r = session_analog(1, 1500);
+            for (int ms = 0; ms < 60 && r == SESSION_OK; ms++) io_wait_us(1000), r = session_poll();
+            if (r == SESSION_OK) check(board_analog_mv(1) == 1500, "changing target with analog", "wrong voltage while on");
+            else check(board_all_off(), "changing target with analog", "stopped with something on");
+            end("changing target with analog");
+        }
+
+    // ---- trigger lines: off unless asked for, on only for that program, and never together with results
+    for (int b = 0; b < BUS_COUNT; b++) {
+        begin();
+        check(session_start(b, halt, 1, false) == SESSION_OK && !io_get(PIN_SEL_UO2) && board_trigger_out() < 0, "trigger off", "the trigger output came on unasked");
+        check(board_trigger_in() == (b == BUS_UART ? 0 : -1), "trigger off", "UI4 is not as it was without a request");
+        session_stop();
+        check(board_trigger_out() < 0 && board_trigger_in() < 0 && board_all_off(), "trigger off", "stayed on after stopping");
+        end("trigger off");
+        begin();
+        check(session_start(b, halt, 1, true) == SESSION_OK && armings == 1, "trigger on", "did not start");
+        check(board_trigger_out() == 0 && board_trigger_in() == 0, "trigger on", "the trigger lines are not on");
+        board_clock(1000);
+        check(session_poll() == SESSION_OK, "trigger on", "did not keep running");
+        session_stop();
+        check(board_trigger_out() < 0 && board_trigger_in() < 0 && board_all_off(), "trigger on", "stayed on after stopping");
+        end("trigger on");
+    }
+    begin();
+    session_start(BUS_SPI, halt, 1, true);
+    session_stop();
+    session_start(BUS_SPI, halt, 1, false);
+    check(!session_trigger_out() && board_trigger_out() < 0, "trigger once", "the request carried over to the next program");
+    session_stop();
+    end("trigger once");
+    // UO2 is bit 2 of every result byte, so the first result turns everything off
+    begin();
+    check(session_start(BUS_SPI, sender, 5, true) == SESSION_OK && session_poll() == SESSION_OK, "trigger with results", "did not start");
+    board_clock(1);
+    check(session_poll() == SESSION_TRIGGER_RESULT && session_result_count() == 1 && board_all_off(), "trigger with results", "kept running");
+    end("trigger with results");
+    begin();
+    session_start(BUS_I2C, sender, 5, false);
+    board_clock(1000);
+    check(session_poll() == SESSION_OK && session_result_count() == 4, "trigger with results", "results without trigger out were disturbed");
+    session_stop();
+    end("trigger with results");
+
+    // The simulated board must notice broken rules, or the tests above prove nothing
+    const int pins[][2] = {{PIN_RXOE_UI, 0}, {PIN_RXOE_UIO0, 0}};
+    for (int i = 0; i < 2; i++) {
         begin();
         rules_quiet = true;
         io_put(pins[i][0], pins[i][1]);
         check(violations > 0, "board model", "missed a broken rule");
     }
     begin();
-    session_start(BUS_SWD, program, 4);
+    session_start(BUS_SWD, program, 4, false);
     rules_quiet = true;
     io_put(PIN_RXOE_UIO3, false);
     check(violations > 0, "board model", "missed a receiver on with the two-way switch");
+
+    begin();   // the switch closed again without rewriting the DAC, which still holds the old value
+    session_analog(1, 1000);
+    session_stop();
+    rules_quiet = true;
+    io_put(PIN_SEL_AN, true);
+    check(violations > 0, "board model", "missed an analog switch closed before the DAC was written");
+    begin();   // armed while the analog switch is closed
+    session_analog(1, 1000);
+    rules_quiet = true;
+    io_put(PIN_ARM_CLK, true);
+    check(violations > 0, "board model", "missed arming with the analog switch closed");
+    begin();   // the DAC set while nothing is armed, so OUT_OK is low
+    rules_quiet = true;
+    dac_frame(0x08, 0x1234);
+    check(violations > 0, "board model", "missed a DAC set before VT was in range");
+    begin();   // analog left on above VT: with nothing polling, the firmware never reacts
+    session_analog(1, 3000);
+    rules_quiet = true;
+    faults.vt = 2.5;
+    for (int ms = 0; ms < 70; ms++) io_wait_us(1000);
+    check(violations > 0, "board model", "missed an analog output left on above VT");
 
     printf("%d checks passed, %d failed\n", passed, failed);
     return failed != 0;

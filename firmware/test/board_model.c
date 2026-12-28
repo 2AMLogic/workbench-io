@@ -13,10 +13,17 @@ bool rules_quiet;
 
 static bool level[PIN_COUNT], output[PIN_COUNT];
 static bool out_en, core_clock, was_on[PIN_COUNT];
-static double now, sense, two_way_since;
+static double now, sense, two_way_since, analog_bad_since;
 static int load_edges;
 static uint8_t captured[CAPTURE_TRANSFERS];
 static int remaining;
+
+// DAC80502 (SBAS793A): registers that survive a controller reset, because it runs from 5 V and has no reset line
+static uint16_t dac_data[ANALOG_CHANNELS];
+static bool dac_gain2[ANALOG_CHANNELS], dac_pwdn[ANALOG_CHANNELS], dac_ref_div, dac_written[ANALOG_CHANNELS];
+static uint32_t dac_shift;
+static int dac_bits;
+static bool dac_sck, dac_cs = true, dac_frame_ok;   // dac_frame_ok: OUT_OK when the frame began, the last moment the firmware could look
 
 static void need(bool ok, const char *what) {
     if (ok) return;
@@ -49,12 +56,49 @@ bool board_all_off(void) {
     return true;
 }
 
+// Equation 1 (SBAS793A p21): DAC_DATA / 2^16 x VREFIO / DIV x GAIN, with the 2.5 V internal reference
+static double dac_volts(int channel) {
+    if (dac_pwdn[channel]) return 0;
+    return dac_data[channel] / 65536.0 * 2.5 * (dac_ref_div ? 0.5 : 1) * (dac_gain2[channel] ? 2 : 1);
+}
+
+static void dac_defaults(void) {   // the power-on values, SBAS793A p30 to p33, with RSTSEL low
+    for (int c = 0; c < ANALOG_CHANNELS; c++) dac_data[c] = 0, dac_gain2[c] = true, dac_pwdn[c] = false;
+    dac_ref_div = false;
+}
+
+static void dac_take(uint32_t frame) {
+    int reg = frame >> 16;
+    uint16_t data = (uint16_t)frame;
+    // docs/schematics.md, "Rules for the controller's firmware", rule 4. VT may step during the 50 us frame, so the rule
+    // is judged as the frame begins
+    if ((reg == 0x08 || reg == 0x09) && data) need(dac_frame_ok, "DAC set before VT was in range");
+    if (reg == 0x08 || reg == 0x09) dac_data[reg - 0x08] = data, dac_written[reg - 0x08] = true;
+    else if (reg == 0x03) dac_pwdn[0] = data & 1, dac_pwdn[1] = data >> 1 & 1;   // REF-PWDWN is not modelled
+    else if (reg == 0x04) dac_gain2[0] = data & 1, dac_gain2[1] = data >> 1 & 1, dac_ref_div = data >> 8 & 1;
+    else if (reg == 0x05 && (data & 15) == 10) dac_defaults();                  // software reset, p31
+}
+
+static void dac_eval(void) {   // SDI is sampled on SCLK's falling edge and the register is taken when CS rises (p23)
+    bool sck = net(PIN_DAC_SCK), cs = net(PIN_DAC_CS_N);
+    if (!dac_cs) {
+        if (dac_sck && !sck) dac_shift = (dac_shift << 1 | net(PIN_DAC_SDI)) & 0xFFFFFF, dac_bits++;
+        if (cs) {
+            if (dac_bits == 24) dac_take(dac_shift);   // a shorter frame is discarded
+            dac_bits = 0;
+        }
+    } else if (!cs) dac_frame_ok = out_ok();
+    dac_sck = sck, dac_cs = cs;
+}
+
 static void update(void) {
-    static bool last_arm_clk;
+    static bool last_arm_clk, last_sel_an;
+    dac_eval();
     bool arm_clk = net(PIN_ARM_CLK);
     if (!out_ok()) out_en = false;
     else if (arm_clk && !last_arm_clk && !faults.latch_broken) {
         need(now >= 30000, "armed before the supplies were ready");
+        need(!net(PIN_SEL_AN), "armed with the analog switch closed");   // a later arming must not reconnect an old setting
         out_en = true;
         armings++;
     }
@@ -68,7 +112,23 @@ static void update(void) {
         was_on[p] = !net(p);
     }
     for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) need(!output[p], "driving against an emulator output");
-    need(!net(PIN_SEL_AN) && net(PIN_DAC_CS_N), "analog output touched");
+
+    bool sel_an = net(PIN_SEL_AN);
+    if (!sel_an && last_sel_an) dac_written[0] = dac_written[1] = false;   // a new closure needs fresh values, whatever the DAC still holds
+    if (sel_an && !last_sel_an) need(dac_written[0] && dac_written[1], "analog switch closed before both DAC channels were written");
+    last_sel_an = sel_an;
+    if (out_en && sel_an) {   // VT_SENSE settles with 5 ms, so the firmware has ten time constants to react
+        double lowest = 1.8;   // the analog buffer's lowest supply, docs/parts.md
+        for (int c = 0; c < ANALOG_CHANNELS; c++) if (dac_volts(c) > lowest) lowest = dac_volts(c);
+        if (board_vt() >= lowest) analog_bad_since = -1;
+        else {
+            if (analog_bad_since < 0) analog_bad_since = now;
+            if (now - analog_bad_since > 50000) {
+                need(false, "analog output left on above VT, or below 1.8 V");
+                analog_bad_since = -1;   // once per settling time, for as long as it stays on
+            }
+        }
+    } else analog_bad_since = -1;
     bool tw = out_en && net(PIN_SEL_TW);
     if (!tw) two_way_since = -1;
     else if (two_way_since < 0) two_way_since = now;
@@ -101,13 +161,23 @@ void board_reset(void) {
     memset(was_on, 0, sizeof was_on);
     faults = (board_faults_t){.vt = 3.3, .vt_next_at_us = -1, .gain = 1, .flip_bit = -1, .stuck_uo = -1};
     now = sense = 0;
-    two_way_since = -1;
+    two_way_since = analog_bad_since = -1;
     clock_divider = violations = armings = load_edges = 0;
     remaining = 0;   // DMA transfer count register reset value
     out_en = core_clock = rules_quiet = capturing = false;
+    dac_defaults();   // the DAC's own power-on reset. A controller reset is session_init() alone and does not reach here
+    memset(dac_written, 0, sizeof dac_written);
+    dac_shift = 0, dac_bits = 0, dac_sck = false, dac_cs = true;
     emulator_reset();
     settle();
 }
+
+int board_analog_mv(int channel) {
+    return out_en && net(PIN_SEL_AN) ? (int)(dac_volts(channel - 1) * 1000 + 0.5) : -1;
+}
+uint16_t board_dac_code(int channel) { return dac_data[channel - 1]; }
+int board_trigger_out(void) { return out_en && net(PIN_SEL_UO2) ? emulator_uo() >> 2 & 1 : -1; }
+int board_trigger_in(void) { return net(PIN_RXOE_UI) ? -1 : 0; }   // the receiver passes the target's line, which nothing drives here
 
 void io_put(int pin, bool high) {
     level[pin] = high;
