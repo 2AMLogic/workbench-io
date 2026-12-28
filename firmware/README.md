@@ -54,14 +54,14 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 |---|---|
 | `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. Then the Python tool against the firmware and the simulated board, through a virtual serial port. Needs a C compiler and Python |
 | `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, then captures the bytes of a small program. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at `267ac84` |
-| `make test-targets EMULATOR=<path>` | Whole I2C and SWD reads and writes. The emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. Needs `host_txn.py`, which is in the emulator's [pull request 1047](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/pull/1047), checked at `012de2c` |
+| `make test-targets EMULATOR=<path>` | Whole I2C and SWD reads and writes. The emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. Needs a `host_txn.py` with `swd connect` ([issue 1060](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/issues/1060)), checked at `232b9c1` |
 | `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1 |
 
 ## Known limits
 
-- **SWD reads and writes may fail on real chips.** The emulator's program skips three steps that Arm's specification asks
-  for, so the simulated target that follows the specification refuses it. That test is marked as an expected failure. Only
-  a lenient target passes. See the [emulator issue](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/issues/1060).
+- **Run `host_txn.py swd connect` before the first SWD read or write, and again after an error.** It turns on the target's
+  debug power. Until then a target that follows Arm's specification refuses every access. Some chips also need a different
+  access port setting (`--csw`). None of this has been tried on a real chip.
 - The simulated targets answer at once and have perfect edges. They do not test signal timing.
 - The USB part and the capture hardware (PIO and DMA) are compiled only. It uses the Raspberry Pi SDK's USB identity, so the board still needs its own.
 - **The 4% measurement error is an assumption.** It has to cover the 3.3 V supply, the divider resistors and the converter.
