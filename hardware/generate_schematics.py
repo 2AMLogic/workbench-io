@@ -192,7 +192,7 @@ def main_board(lib):
     for n in ("RST_N", "ENA", "SEL_RST_N", "SEL_INC", "UI7"):
         b.pull(n)
     for n in ("UIO0", "UIO1", "UIO4", "UIO5", "UIO6", "UIO7", "UO0", "UO1", "UO2"):
-        b.pull(n, value="100k")
+        b.pull(n, value="4.7k" if n == "UIO7" else "100k")   # GPIO8 sees the strobe pull-down through 470 ohms
 
     # --- lock-out
     s = b.sheet("lockout", "Output lock-out")

@@ -33,6 +33,7 @@ static const bus_setup_t SETUP[BUS_COUNT] = {
 };
 
 static bool running;
+static bool capture_started;
 static bus_t running_bus;
 static int running_divider;
 
@@ -68,6 +69,7 @@ static void all_off(void) {
 
 void session_init(void) {
     all_off();
+    capture_started = false;
     running = false;
     for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) io_dir(p, false);
     io_dir(PIN_OUT_EN, false);
@@ -99,6 +101,10 @@ int session_clock_divider(bus_t bus, uint32_t measured_mv) {
 }
 
 int session_running_divider(void) { return running ? running_divider : 0; }
+
+int session_result_count(void) {
+    return capture_started ? CAPTURE_TRANSFERS - io_capture_remaining() : 0;
+}
 
 static void clock_edge(void) {
     io_wait_us(EDGE_US);
@@ -192,6 +198,7 @@ session_result_t session_start(bus_t bus, const uint16_t *program, int words) {
     running_bus = bus;
     running_divider = divider;
     io_capture_start();
+    capture_started = true;
     io_clock_start(divider);
     return SESSION_OK;
 }

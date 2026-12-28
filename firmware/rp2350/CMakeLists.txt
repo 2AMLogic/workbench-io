@@ -12,4 +12,5 @@ target_compile_options(workbench_io PRIVATE -Wall -Wextra)
 target_link_libraries(workbench_io pico_stdlib hardware_adc hardware_clocks hardware_dma hardware_pio)
 pico_enable_stdio_usb(workbench_io 1)
 pico_enable_stdio_uart(workbench_io 0)
-target_compile_definitions(workbench_io PRIVATE PICO_STDIO_DEFAULT_CRLF=0)
+# The main loop services TinyUSB and the voltage monitor together, including during USB backpressure.
+target_compile_definitions(workbench_io PRIVATE PICO_STDIO_USB_ENABLE_IRQ_BACKGROUND_TASK=0)

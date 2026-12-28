@@ -2,9 +2,13 @@
 #ifndef WB_LINK_H
 #define WB_LINK_H
 
+#include <stdbool.h>
+#include <stddef.h>
+
+bool link_ready(void);               // ready for another input character
 void link_receive(char c);           // one character from the computer
 void link_poll(void);                // call often: watches the running program
 void link_reset(void);               // the computer connected or went away. Stops everything
-void link_send(const char *text);    // provided by the board: sends text to the computer
+size_t link_write(const char *data, size_t len);   // nonblocking, returns bytes accepted (possibly zero)
 
 #endif

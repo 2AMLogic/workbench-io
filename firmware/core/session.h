@@ -29,4 +29,6 @@ uint32_t session_vt_mv(void);                    // the target's voltage, measur
 int session_clock_divider(bus_t bus, uint32_t measured_mv);
 int session_running_divider(void);                // 0 when nothing is running
 
+int session_result_count(void);                   // strobes seen, saturates at CAPTURE_MAX + 1
+
 #endif

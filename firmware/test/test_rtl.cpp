@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
     check(session_start(BUS_SPI, sender, sizeof sender / sizeof *sender) == SESSION_OK, "a program that sends results starts");
     board_clock(100);
     session_stop();
-    check(io_capture_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
+    check(session_result_count() == 2 && io_capture_byte(0) == 0xA5 && io_capture_byte(1) == 0x5A, "both of its bytes are captured");
     check(violations == 0, "no safety rule was broken");
 
     // More programs from the command line, with no target attached: print what they send
@@ -109,7 +109,9 @@ int main(int argc, char **argv) {
         emu->uio_in = 0x0C;
         check(session_start(BUS_I2C, more.data(), more.size()) == SESSION_OK, argv[a]);
         board_clock(200000);
-        for (int i = 0; i < io_capture_count(); i++) printf("%02x ", io_capture_byte(i));
+        int strobes = session_result_count();
+        for (int i = 0; i < strobes && i < CAPTURE_MAX; i++) printf("%02x ", io_capture_byte(i));
+        if (strobes > CAPTURE_MAX) printf("(truncated)");
         printf("\n");
         session_stop();
     }

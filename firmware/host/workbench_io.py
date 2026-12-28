@@ -3,7 +3,7 @@
 
   workbench_io.py [--port PORT] info
   workbench_io.py [--port PORT] status
-  workbench_io.py [--port PORT] run BUS PROGRAM.hex [--seconds S]   load and run, print the result, stop. Default 0.1 s
+  workbench_io.py [--port PORT] run BUS PROGRAM.hex [--seconds S]   load and run, stop, print the result. Default 0.1 s
   workbench_io.py [--port PORT] stop
 
 The result is printed as result=, in hex. The emulator's host_txn.py builds programs that send one, and decodes it.
@@ -77,8 +77,10 @@ class Board:
         data = bytes.fromhex(r["bytes"])
         if len(data) != int(r["count"]):
             raise BoardError("the result was cut short")
-        if r["full"] == "1":
+        if r.get("overflow") == "1":
             raise BoardError(f"the program sent more than the board can store, {len(data)} bytes")
+        if "overflow" not in r and r["full"] == "1":
+            raise BoardError("the board filled its result buffer and this firmware cannot report overflow")
         return data
 
 
@@ -121,9 +123,9 @@ def main():
             show(after)
             if after["state"] != "running":
                 raise BoardError(f"stopped early: {after['reason']}")
-            data = board.result()
             show(board.stop())
-            print("result=" + data.hex(" "))
+            print("result=" + board.result().hex(" "))
+            return 0
     except (BoardError, OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

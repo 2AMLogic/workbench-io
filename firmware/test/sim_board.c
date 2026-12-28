@@ -19,13 +19,22 @@
 #include "board_model.h"
 
 static int port;
+static int tx_budget = -1;   // -1 for normal USB, otherwise how many more bytes the host will accept
 
-void link_send(const char *text) {
-    if (write(port, text, strlen(text)) < 0) perror("write");
+size_t link_write(const char *data, size_t len) {
+    if (tx_budget >= 0 && len > (size_t)tx_budget) len = (size_t)tx_budget;
+    if (!len) return 0;
+    ssize_t n = write(port, data, len);
+    if (n < 0) {
+        if (errno != EAGAIN && errno != EWOULDBLOCK) perror("write");
+        return 0;
+    }
+    if (tx_budget >= 0) tx_budget -= (int)n;
+    return (size_t)n;
 }
 
 int main(void) {
-    port = posix_openpt(O_RDWR | O_NOCTTY);
+    port = posix_openpt(O_RDWR | O_NOCTTY | O_NONBLOCK);
     if (port < 0 || grantpt(port) || unlockpt(port)) return perror("pty"), 1;
     int keep = open(ptsname(port), O_RDWR | O_NOCTTY);   // keeps the port alive between clients
     struct termios raw;
@@ -37,17 +46,23 @@ int main(void) {
     printf("%s\n", ptsname(port));
     fflush(stdout);
     for (;;) {
-        struct pollfd fds[2] = {{port, POLLIN, 0}, {0, POLLIN, 0}};
+        struct pollfd fds[2] = {{port, link_ready() ? POLLIN : 0, 0}, {0, POLLIN, 0}};
         poll(fds, 2, 1);
         char buf[512];
         if (fds[0].revents & POLLIN) {
-            ssize_t n = read(port, buf, sizeof buf);
-            for (ssize_t i = 0; i < n; i++) link_receive(buf[i]);
+            char c;
+            for (int i = 0; i < 64 && link_ready() && read(port, &c, 1) == 1; i++) link_receive(c);
         }
         if (fds[1].revents) {
             if (!fgets(buf, sizeof buf, stdin)) return violations != 0;
+            int n;
             if (sscanf(buf, "vt %lf", &faults.vt) == 1) printf("set\n");
-            else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does
+            else if (sscanf(buf, "tx %d", &tx_budget) == 1) printf("set\n");
+            else if (strcmp(buf, "tx?\n") == 0) printf("%d\n", tx_budget);
+            else if (sscanf(buf, "strobes %d", &n) == 1) {
+                for (int i = 0; i < n; i++) board_strobe((uint8_t)i);
+                printf("sent\n");
+            } else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does
             else printf("%d\n", board_all_off());
             fflush(stdout);
         }
