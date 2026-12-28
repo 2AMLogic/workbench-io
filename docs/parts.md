@@ -126,22 +126,32 @@ emulator to capture. The last two are assumptions. The SWD and I2C rows use the 
 | SPI, send only | 12.5 MHz | 12.5 MHz | 12.5 MHz | the emulator |
 | SPI, with replies | 9 MHz | 10 MHz | 10 MHz | round trip of 55, 49 and 47 ns in half a clock |
 | JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns |
-| SWD, shipped program | 5.6 MHz, 7 ns spare | 5.6 MHz | 1.9 MHz, slower clock | above 4 V, sending SWDIO takes up to 96 ns. 40 are allowed at 50 MHz, 120 at a third of that |
+| SWD, switch / request / write | 2.38 MHz | 2.38 MHz | 1.85 MHz | 9 emulator cycles per SWCLK period |
+| SWD, line reset / idle (peak SWCLK) | 5.36 MHz | 5.36 MHz | 4.17 MHz | 4 emulator cycles per period. Use this rate to check the target's maximum SWCLK |
 | I2C, 400 kHz | yes | yes | yes | rise time up to 290 ns with 100 pF on the target, against a 300 ns limit |
 | UART, 1 Mbaud | yes | yes | yes | |
 
 - **The fastest shipped SPI program (12.5 MHz) is too fast for replies.** The controller supplies the emulator's clock,
   so a slower clock fixes it without changing a program: 25 MHz gives 6.25 MHz SPI.
-- **SWD on targets above 4 V needs the emulator's clock at 16.7 MHz.** The controller makes it by dividing 150 MHz by
-  nine instead of three, so the circuit and the program stay the same. The controller's firmware must choose the clock
-  from the measured `VT` before it starts the program. Half speed is not enough: it allows 80 ns.
-  Up to 4 V the full clock is fine, so a 3.3 V supply that is 10% high needs no change.
-- **Some targets need more than a slower clock.** The PSoC 4200 datasheet asks for SWDIO a quarter of a clock before the
-  edge (SID215). The shipped program gives two ninths at most, at any speed, so that part needs a changed program.
-- The Icepi Zero stand-in uses its own 50 MHz clock, so it needs a slower SPI program for replies, and a slower clock in
-  its FPGA design for SWD above 4 V.
-- The FPGA reads 2.0 V as high (ECP5 p57). The chip's level is unverified. If it needs 70% of 3.3 V, SWD at 1.8 V would
-  miss by about 3 ns and need a slightly slower clock.
+- **SWD clock selection.** For the simulated target voltages, use a 150 MHz controller clock divided by 7 through
+  4 V (21.43 MHz core) and by 9 above 4 V (16.67 MHz core). The controller firmware must select the divider before
+  starting SWD and slow it further for the target's clock or setup-time limits. For example, a 2 MHz SWCLK maximum
+  requires a core clock of at most 8 MHz even during reset.
+- **The first ACK bit sets the reply deadline.** The target can drive it on the turnaround rise. The probe issues
+  the falling SWCLK `OUT` one cycle later and samples with `IN` on the next cycle. At the original 50 MHz that is
+  only 40 ns, even though the request/write rate is 5.56 MHz and reset/idle reach 12.5 MHz.
+  [Pinned SWD program](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/267ac84e199e9c166766bb65046255d6f75231f1/firmware/asm/swd_probe.asm#L195-L206)
+- **Reply timing estimate.** Reserve 21 ns for outbound SWCLK at all rails. This uses the largest listed
+  SN74LV4T125 delay at 30 pF (13 ns at 1.8 V, p7) plus 8 ns for 220 Ω into 30 pF to reach 70%.
+  Applying the same allowance between and outside the listed rails is a design assumption. With 20 ns for the
+  target and 10 ns for capture, the simulated SWDIO return path gets two core cycles minus 51 ns. That leaves
+  42.33 ns at divide-by-7 and 69 ns at divide-by-9. At 1.8 V the worst falling reply takes 31.95 ns, leaving
+  10.38 ns at divide-by-7. At 50 MHz the fixed allowances alone exceed the sample interval.
+- **Sending SWDIO** has two core cycles from the data change to the rising SWCLK output. The time left after the
+  simulated crossing must cover the target's setup requirement. The PSoC 4200 asks for a quarter period (SID215),
+  while the program gives at most two ninths on request/write bits. That target needs a changed program.
+- The Icepi Zero stand-in needs a slower SPI program for replies and a slower core clock in its FPGA design for SWD.
+  The FPGA's SWDIO thresholds are 2.0 V high and 0.8 V low (ECP5 p57). The chip's thresholds still need verification.
 
 ### Two-way path simulation
 
@@ -154,11 +164,12 @@ unless stated:
 |---|---|---|
 | Highest voltage on the emulator side | 3.32 V | 3.465 V (ECP5 p57) |
 | Highest voltage on the target side | `VT` | `VT` + 0.3 V |
-| Low level reaching the emulator, SWD | 0.65 V | 0.8 V (ECP5 p57) |
-| Sending SWDIO, up to 3.3 V targets | 21 ns | 40 ns |
-| Sending SWDIO, 4 V target | 32 ns | 40 ns |
-| Sending SWDIO, 5 V and 5.42 V targets | 77 and 96 ns | 120 ns, with the slower clock |
-| Reply on SWDIO | 27 ns | 32 ns |
+| Low level reaching the emulator, SWD | 0.652 V | 0.8 V (ECP5 p57) |
+| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 31.87 / 31.03 ns | 93.33 ns each |
+| SWDIO send at 5 V, rise / fall | 76.63 / 25.84 ns | 120 ns each |
+| SWDIO send at 5.42 V, rise / fall | 95.67 / 25.77 ns | 120 ns each |
+| SWDIO reply at 1.71–4 V, worst rise / fall to 2.0 / 0.8 V | 26.73 / 32.85 ns | 42.33 ns each |
+| SWDIO reply at 5–5.42 V, worst rise / fall | 6.98 / 32.41 ns | 69 ns each |
 | I2C rise time | 290 ns | 300 ns |
 
 TI publishes no model we could use, so the switch is a simple transistor fitted to the datasheet's on-resistance table

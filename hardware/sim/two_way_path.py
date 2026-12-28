@@ -3,14 +3,14 @@
 
   two_way_path.py            run every case and print the worst result for each
   JOBS=8 two_way_path.py     the same with 8 simulations at a time instead of 2
-  two_way_path.py --check    also exit 1 if a limit in main() is missed. Sending above 4 V has the slow-clock limit
+  two_way_path.py --check    also exit 1 if a receiver misses a level or timing limit
 
 TI publishes no transistor model, so each switch is a level-1 NMOS fitted to the on-resistance table in the PCA9306
 datasheet (SCPS113O p6). The threshold and gain are swept well beyond that fit. Results are only as good as the fit.
 """
-import concurrent.futures as cf, itertools, os, re, subprocess, sys, tempfile
+import concurrent.futures as cf, itertools, math, os, re, subprocess, sys, tempfile
 
-VT = (1.71, 1.8, 2.5, 3.3, 4.0, 5.0, 5.42)       # 4 V: the highest VT for SWD at full clock. 5.42 V: the highest VT the voltage check lets through
+VT = (1.71, 1.8, 2.5, 3.3, 4.0, 5.0, 5.42)       # 5.42 V is the highest VT the voltage check lets through
 VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
 R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
 PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
@@ -25,16 +25,23 @@ def deck(vt, vth, beta, drive, c_far):
     ref = min(vt, 3.3)
     hi = 3.3 if "send" in drive else vt
     node = "e" if "send" in drive else "t"
-    if drive.startswith("od"):
+    od = drive.startswith("od")
+    if od:
         src = f"Vc c 0 PWL(0 5 4u 5 4.002u 0)\nS1 {node} 0 c 0 sw\n.model sw SW(VT=2.5 VH=0.1 RON=50 ROFF=1e9)"
-        up, down = 4e-6, 0
+        up, down = 4e-6, None
     else:
-        src = f"Vd d 0 PULSE(0 {hi} 1u 2n 2n 1u 4u)\nRd d {node} 50"
+        src = f"Vd d 0 PULSE(0 {hi} 1u 2n 2n 1u 10u)\nRd d {node} 50"
         up, down = 1e-6, 2.002e-6
     far, vmax = ("t", vt) if node == "e" else ("e", 3.3)
-    od = drive.startswith("od")
-    vih = 2.0 if far == "e" and not od else 0.7 * vmax          # 2.0 V: the FPGA's input (Lattice FPGA-DS-02012 p57)
-    vil = 0.3 * vmax
+    # The FPGA's push-pull input uses absolute thresholds (ECP5 p57).
+    if not od and far == "e":
+        vih, vil = 2.0, 0.8
+    else:
+        vih, vil = 0.7 * vmax, 0.3 * vmax
+    if od:
+        second_crossing = f"meas tran mid when v({far})={vil} rise=1 td={up}"
+    else:
+        second_crossing = f"meas tran down when v({far})={vil} fall=1 td={down}"
     return f"""two-way path
 .model nfet NMOS(LEVEL=1 VTO={vth} KP={beta} LAMBDA=0.02)
 .model bat54 D(IS=7.6e-9 N=1.05 CJO=10p)
@@ -61,10 +68,9 @@ Ct t 0 {c_far}p
 .control
 run
 meas tran up when v({far})={vih} rise=1 td={up}
-meas tran mid when v({far})={vil} rise=1 td={up}
+{second_crossing}
 meas tran chip when v({far})={0.7 * vmax} rise=1 td={up}
-meas tran down when v({far})={vil} fall=1 td={down if down else 1e-9}
-meas tran low find v({far}) at={3.9e-6 if drive.startswith('od') else 0.95e-6}
+meas tran low find v({far}) at={3.9e-6 if od else 0.95e-6}
 meas tran emax max v(e) from=0.5u to=8u
 meas tran tmax max v(t) from=0.5u to=8u
 quit
@@ -77,13 +83,45 @@ def run(case):
     text, up, down = deck(*case)
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "a.cir")
-        open(p, "w").write(text)
-        out = subprocess.run(["ngspice", "-b", p], capture_output=True, text=True, cwd=d).stdout
-    m = {k: float(v) for k, v in re.findall(r"^(up|down|mid|chip|low|emax|tmax)\s*=\s*([-\d.e+]+)", out, re.M)}
-    if set(m) - {"down"} != {"up", "mid", "chip", "low", "emax", "tmax"}:
-        raise SystemExit(f"no result for {case}:\n{out[-1500:]}")
-    return case, {"rise": (m["up"] - (m["mid"] if case[3].startswith("od") else up)) * 1e9, "chip": (m["chip"] - up) * 1e9, "fall": (m.get("down", down) - down) * 1e9 if down else 0.0,
-                  "low": m["low"], "emax": m["emax"], "tmax": m["tmax"]}
+        with open(p, "w") as netlist:
+            netlist.write(text)
+        result = subprocess.run(["ngspice", "-b", p], capture_output=True, text=True, cwd=d, check=True)
+    m = {k: float(v) for k, v in re.findall(r"^(up|down|mid|chip|low|emax|tmax)\s*=\s*([-\d.e+]+)", result.stdout, re.M)}
+    required = {"up", "chip", "low", "emax", "tmax", "down" if down is not None else "mid"}
+    missing = sorted(k for k in required if k not in m or not math.isfinite(m[k]))
+    if missing:
+        raise SystemExit(f"no finite {', '.join(missing)} measurement for {case}\n{result.stderr[-1500:]}")
+    rise_start = up if down is not None else m["mid"]
+    measurements = {
+        "rise": (m["up"] - rise_start) * 1e9,
+        "chip": (m["chip"] - up) * 1e9,
+        "low": m["low"], "emax": m["emax"], "tmax": m["tmax"],
+    }
+    if down is not None:
+        measurements["fall"] = (m["down"] - down) * 1e9
+    return case, measurements
+
+
+def timing_limit_ns(drive, vt):
+    if drive.startswith("od"):
+        return 300  # I2C 30%-to-70% rise time
+    divider = 7 if vt <= 4.0 else 9
+    two_cycles_ns = 2 * divider * 1000 / 150  # 150 MHz controller clock
+    if drive == "send":
+        return two_cycles_ns  # data OUT to rising SWCLK OUT
+    # Turnaround rise to first ACK IN. Allow for outbound SWCLK, target and capture.
+    return two_cycles_ns - 21 - 20 - 10
+
+
+def within_limits(drive, vt, measured):
+    edge_ns = measured["rise"]
+    if drive in ("send", "reply"):
+        edge_ns = max(edge_ns, measured["fall"])
+    low_limit = 0.8 if "reply" in drive else 0.3 * vt
+    return (edge_ns <= timing_limit_ns(drive, vt)
+            and measured["low"] <= low_limit
+            and measured["emax"] <= 3.465
+            and measured["tmax"] <= vt + 0.3)
 
 
 def main():
@@ -98,11 +136,9 @@ def main():
         for v in VT:
             r = [x for c, x in res if c[0] == v and c[3] == d]
             w = {k: max(x[k] for x in r) for k in r[0]}
-            print(f"{d:9}{v:6}{w['rise']:9.1f}{w['chip']:11.1f}{w['fall']:9.1f}{w['low']:8.3f}{w['emax']:16.3f}{w['tmax']:14.3f}")
-            limit = {"send": 40, "reply": 32, "od_send": 300, "od_reply": 300}[d]
-            if d == "send" and v > 4.0:       # SWD above 4 V runs the emulator at a third of 50 MHz, see docs/parts.md
-                limit = 120
-            if w["rise"] > limit or w["low"] > (0.8 if "reply" in d else 0.3 * v) or w["emax"] > 3.465 or w["tmax"] > v + 0.3:
+            fall = f"{w['fall']:.2f}" if "fall" in w else "—"
+            print(f"{d:9}{v:6}{w['rise']:9.2f}{w['chip']:11.2f}{fall:>9}{w['low']:8.3f}{w['emax']:16.3f}{w['tmax']:14.3f}")
+            if not within_limits(d, v, w):
                 bad.append(f"{d} at {v} V")
     print("Outside a limit: " + (", ".join(bad) or "none"))
     if "--check" in sys.argv and bad:
