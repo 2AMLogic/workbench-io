@@ -114,7 +114,7 @@ def lid(at, labels=True):
     for k in range(7):                                          # air, over the controller and the 3.3 V regulator
         part = part.cut(box(38.5 + 4 * k, 21, 40.1 + 4 * k, 33, CEILING - 1, CEILING + TOP + 1))
     for text, x, y, size, turn in () if not labels else (
-            ("workbench-io", 72, 72, 6.0, 0), ("TARGET", 103.5, 29, 3.6, 90), ("TRIGGER + ANALOG", 103.5, 61, 2.6, 90),
+            ("workbench-io", 72, 72, 6.0, 0), ("TARGET", 103.5, 36, 3.6, 90), ("TRIGGER + ANALOG", 103.5, 61, 2.6, 90),
             ("BOOT", at["SW1"][0], at["SW1"][1] + 4, 2.6, 0), ("RESET", at["SW2"][0] + 8, at["SW2"][1], 2.6, 0),
             ("STATUS", at["D1"][0] - 7, at["D1"][1] + 8, 2.6, 0), ("OUTPUTS ON", at["D2"][0] + 7, at["D2"][1] + 8, 2.6, 0),
             ("RUN", at["J6"][0] - 6.5, at["J6"][1] + 2.5, 2.4, 0), ("DEBUG", at["J5"][0], at["J5"][1] - 4, 2.4, 0)):
