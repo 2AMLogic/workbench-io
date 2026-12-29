@@ -1,13 +1,17 @@
-// Only the emulator's serial load phase, written from its docs/info.md. It cannot run programs: instead, a word 0xEEnn
-// sends the result byte nn, a word 0xDDnn sends nn on UO3 as a light frame's byte, at 115,200 baud of the clock the
-// firmware set, and any other word does nothing. test_rtl.cpp runs the real design.
+// Only the emulator's serial load phase, with its four banks, written from its top-level RTL at the pinned commit. It runs
+// no programs: instead, in engine 0's memory, a word 0xEEnn sends the result byte nn, a word 0xDDnn sends nn on UO3 as a
+// light frame's byte, at 115,200 baud of the clock the firmware set, and any other word does nothing. The other engines
+// never run. test_rtl.cpp runs the real design.
 #include "board_model.h"
 
 static bool last_clk, started, loading;
-static uint16_t shift, crc;
-static int bits, words;
+static struct {
+    uint16_t shift, crc, memory[256];
+    int bits, words;
+} bank[4];
+static int last_bank;           // the last to take a word; its checksum is the one shown
 static uint8_t pins;
-static uint16_t memory[256];
+static uint16_t *const memory = bank[0].memory;
 static int step;
 static uint8_t serial[16];       // the bytes for UO3
 static int queued;
@@ -35,8 +39,8 @@ void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
     pins = ui;
     if (!rst_n) {
         started = loading = false;
-        shift = crc = 0;
-        bits = words = 0;
+        for (int b = 0; b < 4; b++) bank[b].shift = bank[b].crc = 0, bank[b].bits = bank[b].words = 0;
+        last_bank = 0;
         queued = 0;
     } else if (edge && !started) {
         started = true;
@@ -47,12 +51,15 @@ void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
             step = 0;
             return;
         }
-        shift = (uint16_t)(shift << 1) | (ui & 1);
-        if (++bits == 16) {
-            bits = 0;
-            if (words < 256) memory[words] = shift;
-            if (words++ < 256)
-                for (int i = 15; i >= 0; i--) crc = (uint16_t)(crc << 1) ^ (((crc >> 15) ^ (shift >> i)) & 1 ? 0x1021 : 0);
+        int b = ui >> 2 & 3;
+        bank[b].shift = (uint16_t)(bank[b].shift << 1) | (ui & 1);
+        if (++bank[b].bits == 16) {
+            uint16_t word = bank[b].shift;
+            bank[b].bits = 0;
+            if (bank[b].words == 256) return;   // a full bank takes no more
+            bank[b].memory[bank[b].words++] = word;
+            for (int i = 15; i >= 0; i--) bank[b].crc = (uint16_t)(bank[b].crc << 1) ^ (((bank[b].crc >> 15) ^ (word >> i)) & 1 ? 0x1021 : 0);
+            last_bank = b;
         }
     } else if (edge) {
         if (queued) serial_cycle++;
@@ -67,7 +74,7 @@ void emulator_eval(bool clk, bool rst_n, uint8_t ui) {
 bool emulator_strobe(void) { return started && !loading && step % 2 && memory[step / 2] >> 8 == 0xEE; }
 uint8_t emulator_uo(void) {
     if (!started) return 0;
-    if (loading) return pins & 2 ? crc >> 8 : crc & 0xFF;
+    if (loading) return pins & 2 ? bank[last_bank].crc >> 8 : bank[last_bank].crc & 0xFF;
     uint8_t uo = memory[step / 2 % 256] & 0xFF;
     return queued && clock_divider ? (uint8_t)((uo & ~8) | serial_level() << 3) : uo;
 }
@@ -77,3 +84,6 @@ bool emulator_send(uint8_t byte) { (void)byte; return false; }
 int emulator_contention(void) { return 0; }
 uint32_t emulator_peek(uint32_t address) { return address & 0; }
 bool emulator_trace(const char *path) { (void)path; return false; }
+int emulator_loaded(int b, int address) {   // the word a bank took in the last load, or -1
+    return address < bank[b].words ? bank[b].memory[address] : -1;
+}

@@ -6,6 +6,9 @@
   workbench_io.py [--port PORT] run BUS PROGRAM.hex [--trigger] [--max-khz N] [--analog CH MV] [--seconds S]
                                       load and run, set the trigger lines and an analog channel if asked, stop, print the
                                       result. Default 0.1 s
+  workbench_io.py [--port PORT] run BUS PROGRAM.hex --engine N PROGRAM.hex [--engine N PROGRAM.hex ...]
+                                      also load engines 1 to 3. PROGRAM.hex before --engine is engine 0's, which has to
+                                      enable the others and give them their pins
   workbench_io.py [--port PORT] analog CH MV [--seconds S]   set one analog channel in millivolts, wait, turn it off
   workbench_io.py [--port PORT] run i2c|swd PROGRAM.hex --practice [--max-khz N]    use the board's own practice target. Target outputs stay off
   workbench_io.py [--port PORT] lights                    what the lights were asked to show, and the UO lines
@@ -23,6 +26,7 @@ import argparse, glob, os, select, sys, termios, time, tty
 
 BUSES = ("spi", "jtag", "swd", "i2c", "uart")
 ANALOG_CHANNELS = (1, 2)
+SECONDARY_ENGINES = (1, 2, 3)
 
 
 class BoardError(Exception):
@@ -82,21 +86,32 @@ class Board:
         joined by commas: i2c, spi, swd, jtag, uart, busy, pass, fail, test. Refused while a program or analog output is on."""
         return self.ask("lights" + (f" {show}" if show else ""))
 
-    def _run(self, bus, words, mode, max_khz):
+    def _run(self, bus, words, mode, max_khz, engines=None):
         cap = "" if max_khz is None else f" max_khz={max_khz:d}"
-        return self.ask(f"run {bus} " + "".join(f"{w:04x}" for w in words) + mode + cap)
+        hex_words = lambda program: "".join(f"{w:04x}" for w in program)
+        extra = ""
+        for engine, program in (engines or {}).items():
+            if engine not in SECONDARY_ENGINES:
+                raise ValueError(f"engine {engine!r}: expected 1, 2 or 3")
+            program = list(program)
+            if not 1 <= len(program) <= 256 or not all(0 <= w <= 0xFFFF for w in program):
+                raise ValueError(f"engine {engine}: need 1 to 256 words of 16 bits")
+            extra += f" engine{engine:d}={hex_words(program)}"
+        return self.ask(f"run {bus} " + hex_words(words) + extra + mode + cap)
 
     def practice(self, bus, words, max_khz=None):
         """Run I2C or SWD against the light microcontroller with connector outputs off.
         max_khz optionally caps the emulator clock for this run (3 to 150000 kHz)."""
         return self._run(bus, words, " practice", max_khz)
 
-    def run(self, bus, words, trigger=False, max_khz=None):
+    def run(self, bus, words, trigger=False, max_khz=None, engines=None):
         """Load a program and start it. It runs until stop(), a fault, or the port closes. With trigger, the trigger lines
         are on for this program only; if it then sends a result byte, the board stops everything (reason trigger_result), though
         the trigger output follows bit 2 of that byte until it does.
-        max_khz optionally caps the emulator clock for this run (3 to 150000 kHz)."""
-        return self._run(bus, words, " trigger" if trigger else "", max_khz)
+        max_khz optionally caps the emulator clock for this run (3 to 150000 kHz).
+        words is engine 0's program. engines optionally maps 1, 2 or 3 to that engine's program. Engine 0's program has to
+        enable those engines and give them their pins. An engine left out does not run."""
+        return self._run(bus, words, " trigger" if trigger else "", max_khz, engines)
 
     def analog(self, channel, millivolts, during_run=False):
         """Set analog channel 1 or 2, in millivolts, and answer like status(). 0 turns that channel off; analog turns off
@@ -152,6 +167,8 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("bus", choices=BUSES)
     r.add_argument("program")
+    r.add_argument("--engine", nargs=2, action="append", default=[], metavar=("N", "PROGRAM.hex"),
+                   help="also load engine 1, 2 or 3; may be repeated")
     r.add_argument("--seconds", type=float, default=0.1)
     r.add_argument("--practice", action="store_true", help="use the board's own practice target, with the outputs off")
     r.add_argument("--trigger", action="store_true", help="turn on the trigger lines for this program")
@@ -166,9 +183,16 @@ def main():
     args = p.parse_args()
     if args.command == "run" and args.practice and (args.trigger or args.analog or args.bus not in ("i2c", "swd")):
         p.error("--practice is for i2c and swd, without --trigger or --analog")
+    if args.command == "run":
+        numbers = [n for n, _ in args.engine]
+        if any(n not in ("1", "2", "3") for n in numbers) or len(set(numbers)) != len(numbers):
+            p.error("--engine takes 1, 2 or 3, each once")
+        if args.practice and args.engine:
+            p.error("--practice runs engine 0 only")
     show = lambda d: print(" ".join(f"{k}={v}" for k, v in d.items()))
     try:
         words = read_program(args.program) if args.command == "run" else None
+        engines = {int(n): read_program(path) for n, path in args.engine} if args.command == "run" else {}
         with Board(args.port or find_port()) as board:
             if args.command == "analog":
                 first = board.analog(args.channel, args.millivolts)
@@ -191,7 +215,7 @@ def main():
             if args.practice:
                 show(board.practice(args.bus, words, max_khz=args.max_khz))
             else:
-                show(board.run(args.bus, words, trigger=args.trigger, max_khz=args.max_khz))
+                show(board.run(args.bus, words, trigger=args.trigger, max_khz=args.max_khz, engines=engines))
             if args.analog:
                 try:
                     show(board.analog(*args.analog, during_run=True))

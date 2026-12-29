@@ -9,7 +9,7 @@
 #include "pins.h"
 #include "session.h"
 
-#define LINE_MAX_CHARS 1100   // "run uart " and 256 words of 4 digits fit
+#define LINE_MAX_CHARS 4200   // "run uart ", four programs of 256 words of 4 digits and every option fit
 
 static const char *const BUS_NAME[BUS_COUNT] = {
     [BUS_SPI] = "spi", [BUS_JTAG] = "jtag", [BUS_SWD] = "swd", [BUS_I2C] = "i2c", [BUS_UART] = "uart"};
@@ -67,16 +67,37 @@ static int hex_digit(char c) {
     return -1;
 }
 
-// "<bus> <program> [trigger|practice] [max_khz=N]", four hex digits for each word.
+// Reads one program, four hex digits for each word. False if it is empty, too long or not hex
+static bool parse_program(const char *hex, size_t digits, uint16_t *words) {
+    if (digits == 0 || digits % 4 || digits > PROGRAM_WORDS * 4) return false;
+    for (size_t i = 0; i < digits; i++) {
+        int d = hex_digit(hex[i]);
+        if (d < 0) return false;
+        words[i / 4] = (uint16_t)(words[i / 4] << 4) | (uint16_t)d;
+    }
+    return true;
+}
+
+// "<bus> <program> [engine<n>=<program> ...] [trigger|practice] [max_khz=N]". The first program is engine 0's. n is 1 to 3,
+// each at most once and in any order
 static void run(const char *args) {
-    static uint16_t program[PROGRAM_WORDS];
+    static uint16_t words[ENGINES][PROGRAM_WORDS];
     int b = 0;
     size_t name = strcspn(args, " ");
     while (b < BUS_COUNT && (strlen(BUS_NAME[b]) != name || strncmp(args, BUS_NAME[b], name) != 0)) b++;
     if (b == BUS_COUNT) return format_error("unknown_bus");
-    const char *hex = args + name + (args[name] == ' ');
-    size_t digits = strcspn(hex, " ");
-    const char *suffix = hex + digits;
+    const char *hex[ENGINES] = {args + name + (args[name] == ' ')};
+    size_t digits[ENGINES] = {strcspn(hex[0], " ")};
+    const char *suffix = hex[0] + digits[0];
+    bool secondary = false;
+    while (strncmp(suffix, " engine", 7) == 0) {
+        int e = suffix[7] - '0';
+        if (e < 1 || e >= ENGINES || suffix[8] != '=' || hex[e]) return format_error("bad_engine");
+        hex[e] = suffix + 9;
+        digits[e] = strcspn(hex[e], " ");
+        suffix = hex[e] + digits[e];
+        secondary = true;
+    }
     bool trigger = strncmp(suffix, " trigger", 8) == 0;
     bool practice = strncmp(suffix, " practice", 9) == 0;
     if (trigger) suffix += 8;
@@ -91,17 +112,16 @@ static void run(const char *args) {
         if (*end || khz > CLOCK_SOURCE_KHZ) return format_error("bad_clock");
         max_khz = (uint32_t)khz;
     }
-    if (digits == 0 || digits % 4 || digits > PROGRAM_WORDS * 4) return format_error("bad_program");
-    for (size_t i = 0; i < digits; i++) {
-        int d = hex_digit(hex[i]);
-        if (d < 0) return format_error("bad_program");
-        program[i / 4] = (uint16_t)(program[i / 4] << 4) | (uint16_t)d;
+    program_t programs[ENGINES] = {{0}};
+    for (int e = 0; e < ENGINES; e++) {
+        if (!hex[e]) continue;
+        if (!parse_program(hex[e], digits[e], words[e])) return format_error("bad_program");
+        programs[e] = (program_t){words[e], (int)(digits[e] / 4)};
     }
     bus_t asked = (bus_t)b;
-    if (practice && asked != BUS_I2C && asked != BUS_SWD) return format_error("bad_practice");
-    int words = (int)(digits / 4);
-    session_result_t r = practice ? session_practice_capped(asked, program, words, max_khz)
-                                  : session_start_capped(asked, program, words, trigger, max_khz);
+    if (practice && (secondary || (asked != BUS_I2C && asked != BUS_SWD))) return format_error("bad_practice");
+    session_result_t r = practice ? session_practice_capped(asked, programs[0].words, programs[0].count, max_khz)
+                                  : session_start_engines(asked, programs, trigger, max_khz);
     if (r == SESSION_OK) {
         bus = asked;   // a refused request must not rename a running program
         return format_status();

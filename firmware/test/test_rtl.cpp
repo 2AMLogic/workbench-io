@@ -20,6 +20,77 @@ static void check(bool ok, const char *what) {
     failed += !ok;
 }
 
+// Engine 0's program for two engines. It gives UO1 to the other one, enables it, then drives a square wave on UO0:
+//         LDI R0,engine<<4 ; WCTL ENG_CTRL,R0          ; the engine the next mask write is for
+//         LDI R0,0x02      ; WCTL PIN_UO_MASK,R0        ; UO1 is that engine's
+//         LDI R0,engine<<4|1<<engine|1 ; WCTL ENG_CTRL,R0   ; run it
+//         LDI R1,0x01 ; LDI R2,0 ; loop: OUT UO_OUT,R1 ; WAIT 10 ; OUT UO_OUT,R2 ; WAIT 10 ; JMP loop
+static std::vector<uint16_t> supervisor(int engine) {
+    return {(uint16_t)(0x1000 | engine << 4), 0xA01A, 0x1002, 0xA01B, (uint16_t)(0x1000 | engine << 4 | 1 << engine | 1), 0xA01A,
+            0x1401, 0x1800, 0xA600, 0xB00A, 0xAA00, 0xB00A, 0xC008};
+}
+// The other engine's: all of UO high and low with a shorter wait. Only the pin it was given shows it
+//         LDI R1,0xFF ; LDI R2,0 ; loop: OUT UO_OUT,R1 ; WAIT 3 ; OUT UO_OUT,R2 ; WAIT 3 ; JMP loop
+static const uint16_t SECOND[] = {0x14FF, 0x1800, 0xA600, 0xB003, 0xAA00, 0xB003, 0xC002};
+
+// The number of cycles between rising edges of a UO pin, over 400 cycles: 0 if it has fewer than two, -1 if it is not regular
+static int period_of(const std::vector<int> &uo, int pin) {
+    int last = -1, period = 0;
+    for (size_t i = 1; i < uo.size(); i++) {
+        if (!(uo[i] >> pin & 1) || uo[i - 1] >> pin & 1) continue;
+        if (last >= 0 && period && period != (int)i - last) return -1;
+        if (last >= 0) period = (int)i - last;
+        last = (int)i;
+    }
+    return period;
+}
+
+// Loads engine 0 and, unless second is 0, that engine too. Returns UO at each of 400 cycles
+static std::vector<int> run_engines(int engine, int second) {
+    const std::vector<uint16_t> first = supervisor(engine);
+    program_t programs[ENGINES] = {{first.data(), (int)first.size()}};
+    if (second) programs[second] = {SECOND, (int)(sizeof SECOND / sizeof *SECOND)};
+    check(session_start_engines(BUS_SPI, programs, false, CLOCK_SOURCE_KHZ) == SESSION_OK, "the programs load and start");
+    std::vector<int> uo;
+    for (int cycle = 0; cycle < 400; cycle++) board_clock(1), uo.push_back(emu->uo_out);
+    session_stop();
+    return uo;
+}
+
+static void test_engines() {
+    board_reset();
+    session_init();
+    for (int engine = 1; engine < ENGINES; engine++) {
+        printf("engine %d\n", engine);
+        std::vector<int> uo = run_engines(engine, engine);
+        int own = period_of(uo, 0), other = period_of(uo, 1), rest = 0;
+        for (int v : uo) rest |= v & ~3;
+        printf("      UO0 every %d cycles, UO1 every %d\n", own, other);
+        check(own > 0 && other > 0 && own != other && !rest, "each engine's signal is on its own pin");
+        uo = run_engines(engine, 0);   // the same memory still holds the program, and engine 0 asks for it again
+        int high = 0;
+        for (int v : uo) high |= v;
+        check(period_of(uo, 0) == own && high == 1, "an omitted engine gives no output when engine 0 enables it");
+    }
+
+    static uint16_t full[ENGINES][PROGRAM_WORDS];
+    program_t programs[ENGINES];
+    for (int e = 0; e < ENGINES; e++) {
+        for (int i = 0; i < PROGRAM_WORDS; i++) full[e][i] = (uint16_t)(i * 40503u + e * 9973u + 1u);
+        programs[e] = {full[e], PROGRAM_WORDS};
+    }
+    check(session_start_engines(BUS_SPI, programs, false, CLOCK_SOURCE_KHZ) == SESSION_OK, "four full banks match their checksums");
+    session_stop();
+    for (int bank = 0; bank < ENGINES; bank++) {
+        board_reset();
+        session_init();
+        faults.flip_bit = bank * PROGRAM_WORDS * 16 + 100;
+        check(session_start_engines(BUS_SPI, programs, false, CLOCK_SOURCE_KHZ) == SESSION_LOAD_FAILED && !armings,
+              "a corrupted bank is refused");
+    }
+    check(violations == 0, "no safety rule was broken");
+}
+
 int main(int argc, char **argv) {
     std::vector<uint16_t> image;
     FILE *f = argc > 1 ? fopen(argv[1], "r") : nullptr;
@@ -109,5 +180,7 @@ int main(int argc, char **argv) {
     session_result_t r = SESSION_OK;
     for (int ms = 0; ms < 60 && r == SESSION_OK; ms++) io_wait_us(1000), r = session_poll();
     check(r == SESSION_ANALOG_VT && board_all_off() && violations == 0, "it turns off below 1.8 V without breaking a rule");
+
+    test_engines();
     return failed != 0;
 }

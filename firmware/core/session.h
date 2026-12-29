@@ -8,6 +8,7 @@
 #include "light_frame.h"
 
 #define PROGRAM_WORDS 256
+#define ENGINES 4                    // the emulator's engines, each with its own program memory
 #define CLOCK_SOURCE_KHZ 150000
 #define MIN_CLOCK_KHZ 3              // RP2350 GPOUT's integer divider reaches 65536. 2 kHz would need 75000.
 #define ANALOG_CHANNELS 2
@@ -17,7 +18,7 @@ typedef enum { BUS_SPI, BUS_JTAG, BUS_SWD, BUS_I2C, BUS_UART, BUS_COUNT } bus_t;
 
 typedef enum {
     SESSION_OK,
-    SESSION_BAD_REQUEST,   // unknown bus, a program that is empty or too long, or an unknown analog channel
+    SESSION_BAD_REQUEST,   // unknown bus, a missing engine 0 program, a program that is empty or too long, or an unknown analog channel
     SESSION_LOAD_FAILED,   // the emulator's checksum did not match
     SESSION_NO_TARGET,     // no steady target voltage in range
     SESSION_NOT_ARMED,     // the output latch did not set
@@ -30,9 +31,19 @@ typedef enum {
     SESSION_BAD_CLOCK,     // the requested cap is outside MIN_CLOCK_KHZ..CLOCK_SOURCE_KHZ
 } session_result_t;
 
+// One engine's program. No words and a count of 0: nothing is loaded into that engine.
+typedef struct {
+    const uint16_t *words;
+    int count;                       // 1 to PROGRAM_WORDS
+} program_t;
+
 void session_init(void);              // call once, first. Everything off, then waits for the supplies
 session_result_t session_start(bus_t bus, const uint16_t *program, int words, bool trigger);
 session_result_t session_start_capped(bus_t bus, const uint16_t *program, int words, bool trigger, uint32_t max_khz);
+// Engine 0's program, which is required, and optional ones for engines 1 to 3. Every loaded bank is checked. An engine
+// without a program is left unloaded by the reset, and the emulator does not run an unloaded engine. Engine 0's program
+// enables the others and gives them their pins. The two calls above load engine 0 only.
+session_result_t session_start_engines(bus_t bus, const program_t programs[ENGINES], bool trigger, uint32_t max_khz);
 session_result_t session_poll(void);  // call often. SESSION_OK while a program or an analog output is on; stops everything on any other result
 void session_stop(void);
 
