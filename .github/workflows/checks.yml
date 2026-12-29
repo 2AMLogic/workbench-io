@@ -40,7 +40,10 @@ jobs:
           persist-credentials: false
       - name: Read the emulator pin
         id: pin
-        run: echo "sha=$(cat firmware/emulator.sha)" >> "$GITHUB_OUTPUT"
+        run: |
+          sha=$(cat firmware/emulator.sha)
+          echo "$sha" | grep -Ex '[0-9a-f]{40}'    # a full commit SHA, not a branch or tag
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: 2AMLogic/sg13cmos5l-protocol-emulator
