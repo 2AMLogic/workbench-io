@@ -18,8 +18,10 @@ RP2350's registers has only been compiled.**
    off while loading.
 2. Stop the clock before the program's first instruction.
 3. Wait until the target's voltage has been in range for 50 ms, then measure it.
-4. Choose the clock. SWD runs the emulator at 150 / 9 MHz, or 150 / 10 MHz when the measured voltage is above 3.8 V. The
-   limits come from the [simulation](../docs/parts.md#two-way-path-simulation).
+4. Choose the smallest integer divider of 150 MHz that keeps the emulator clock within the bus limit for the measured
+   voltage and the requested clock cap.
+   The default dividers are 6 for SPI, 3 for JTAG, I2C and UART, and 9 for SWD through 3800 mV measured or 10 above it.
+   Practice uses the lower-voltage default. The voltage limits come from the [simulation](../docs/parts.md#two-way-path-simulation).
 5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock. With
    `trigger`, the trigger lines are among them.
 
@@ -39,12 +41,12 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 |---|---|
 | `info` | Name, protocol version, buses and the largest program |
 | `status` | `state=running` with the bus and the emulator's clock, `state=analog` when only an analog output is on, or `state=stopped` with the reason. All three give the target's voltage, both analog channels as `an1=` and `an2=` (millivolts, or `off`) and `trigger=on` or `off` |
-| `run <bus> <program> [trigger]` | Loads and starts a program: `spi`, `jtag`, `swd`, `i2c` or `uart`, then four hex digits for each word. `trigger` also turns on the trigger lines for this program. Answers once it is running, or gives the reason it is not |
+| `run <bus> <program> [trigger] [max_khz=N]` | Loads and starts a program for `spi`, `jtag`, `swd`, `i2c` or `uart`, with four hex digits per word. `trigger` enables the trigger lines. The optional cap applies to this run only. The reply and `status` give the selected emulator frequency in `clock_khz`, rounded down to whole kHz. For UART, `baud` gives the whole baud rate for the shipped 50-cycle-per-bit programs |
 | `analog <channel> <millivolts>` | Sets analog channel `1` or `2` and connects it. Answers like `status`, or refuses with `bad_analog`, `analog_range` or `analog_vt` |
 | `analog <channel> <millivolts> run` | The same, only while a program is running. Otherwise it turns nothing on and answers `error` with the reason the program stopped. `workbench_io.py run --analog` uses this |
 | `analog off` | Disconnects both analog channels. A running program keeps running |
 | `result` | The bytes the program has sent, in hex. They stay readable after it stops, until the next successful `run` |
-| `run <i2c or swd> <program> practice` | Runs the program against the board's own [practice target](#practice-target). The outputs to the target connector stay off and no target is needed. `status` adds `target=practice`. Not with `trigger`, and `analog` is refused meanwhile |
+| `run <i2c or swd> <program> practice [max_khz=N]` | Runs the program against the board's own [practice target](#practice-target). The outputs to the target connector stay off and no target is needed. `status` adds `target=practice`. Not with `trigger`, and `analog` is refused meanwhile |
 | `lights` | What the lights were last asked to show, and the result lines: `source=` (`none`, `controller` or `emulator`), `on=` (names, or `none`), `frames=` (valid frames from the emulator), `uo=` and `uio7=` (levels now), `uo_changed=` and `uio7_changed=` (changed since the last `lights`), and `measured=no` |
 | `lights <names>` or `lights off` | Shows these lights: `i2c`, `spi`, `swd`, `jtag`, `uart`, `busy`, `pass`, `fail`, joined by commas. `test` turns on the whole array. Refused with `running` while a program or an analog output is on |
 | `stop` | Turns everything off |
@@ -57,7 +59,23 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 - A running program keeps its outputs on after it finishes, until `stop`, a fault, or the computer closing the port.
 - A command that cannot be read does not disturb a running program.
 
-`host/workbench_io.py run swd swd_probe.hex` does the whole sequence, and can be imported as a Python module.
+### Choosing a clock cap
+
+`max_khz` takes a decimal integer from 3 to 150000 kHz. The RP2350's clock output can divide by up to 65536,
+so 3 kHz (divider 50000) is the lowest whole-kHz cap. Omit the cap to use the bus and voltage default.
+A malformed or out-of-range cap leaves the current run and its outputs alone.
+
+Use the shortest SWCLK period in the program to convert a target's maximum SWCLK to an emulator cap.
+The shipped `swd_probe` takes nine emulator cycles per SWCLK period during requests and writes, but only four
+during line reset and idle. For a 2 MHz target, use 4 × 2 MHz = 8 MHz, or `max_khz=8000`. Divider 18 would
+exceed the cap, so the controller selects 19 and reports `clock_khz=7894`.
+
+```sh
+python3 host/workbench_io.py run swd swd_probe.hex --max-khz 8000
+python3 host/workbench_io.py run swd swd_probe.hex --practice --max-khz 8000
+```
+
+In Python, use `board.run("swd", words, max_khz=8000)` or `board.practice("swd", words, max_khz=8000)`.
 
 ## Lights
 
@@ -222,7 +240,9 @@ sends results cannot have trigger out. The emulator's `host_txn.py` builds such 
 - The UART target keeps real time at 1 Mbaud, so a wrong emulator clock is caught. A baud error of a few percent is not.
 - The USB part and the capture hardware (PIO and DMA) are compiled only. It uses the Raspberry Pi SDK's USB identity, so the board still needs its own.
 - **The 4% measurement error is an assumption.** It has to cover the 3.3 V supply, the divider resistors and the converter.
-- SWD targets with a low clock limit or a long setup time need a slower clock or another program. Neither can be chosen yet.
+- Clock selection has been verified in simulation only, including a decoded SWD read at 150 / 19 MHz.
+  A slower clock gives more absolute setup time. Targets that need a larger fraction of each SWCLK period for setup
+  may still need a different program. See the [SWD timing estimates](../docs/parts.md#speed).
 - The Icepi Zero stand-in is not supported: it loads its own programs and makes its own clock.
 - **Analog is not available on a 1.8 V target.** Its margins need a measured 1.895 V or more, and the 4% measurement error
   they cover is an assumption, like the one for the clock.

@@ -19,7 +19,7 @@ size_t link_write(const char *data, size_t len) {
 int main(void) {
     io_setup();
     session_init();
-    hard_assert(clock_get_hz(clk_sys) == 150 * MHZ);   // every divider in session.c assumes this
+    hard_assert(clock_get_hz(clk_sys) == CLOCK_SOURCE_KHZ * 1000);
     stdio_init_all();
     bool open = false;
     for (;;) {

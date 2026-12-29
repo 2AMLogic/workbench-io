@@ -16,7 +16,9 @@ static long serial_cycle;        // cycles since the line was taken over, idle h
 #define LEAD_BITS 20             // idle before the first start bit, so that a receiver finds it
 
 static int serial_level(void) {
-    long bit = serial_cycle / (long)(150e6 / clock_divider / LIGHT_BAUD + 0.5) - LEAD_BITS;
+    long cycles_per_bit = (long)(150e6 / clock_divider / LIGHT_BAUD + 0.5);
+    // One cycle is the shortest bit the emulator can send, even when a slow clock misses the light receiver's baud.
+    long bit = serial_cycle / (cycles_per_bit > 0 ? cycles_per_bit : 1) - LEAD_BITS;
     if (bit < 0 || bit / 10 >= queued) return 1;
     int n = (int)(bit % 10);
     return n == 0 ? 0 : n == 9 ? 1 : serial[bit / 10] >> (n - 1) & 1;

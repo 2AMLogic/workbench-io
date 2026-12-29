@@ -8,6 +8,8 @@
 #include "light_frame.h"
 
 #define PROGRAM_WORDS 256
+#define CLOCK_SOURCE_KHZ 150000
+#define MIN_CLOCK_KHZ 3              // RP2350 GPOUT's integer divider reaches 65536. 2 kHz would need 75000.
 #define ANALOG_CHANNELS 2
 #define ANALOG_MAX_MV 5000           // the DAC's range on its 2.5 V reference at gain 2 (DAC80502 SBAS793A p21, p31)
 
@@ -25,16 +27,19 @@ typedef enum {
     SESSION_ANALOG_VT,     // the target's voltage is too low for an analog setting: below 1.8 V, or below the channel
     SESSION_TRIGGER_RESULT,// the program sent a result byte while trigger out was on
     SESSION_STOPPED,       // nothing is running
+    SESSION_BAD_CLOCK,     // the requested cap is outside MIN_CLOCK_KHZ..CLOCK_SOURCE_KHZ
 } session_result_t;
 
 void session_init(void);              // call once, first. Everything off, then waits for the supplies
 session_result_t session_start(bus_t bus, const uint16_t *program, int words, bool trigger);
+session_result_t session_start_capped(bus_t bus, const uint16_t *program, int words, bool trigger, uint32_t max_khz);
 session_result_t session_poll(void);  // call often. SESSION_OK while a program or an analog output is on; stops everything on any other result
 void session_stop(void);
 
 // Runs an I2C or SWD program against the light microcontroller, the board's own practice target. The outputs to the target
 // connector are never armed, so the hardware keeps them off, and no target voltage is needed.
 session_result_t session_practice(bus_t bus, const uint16_t *program, int words);
+session_result_t session_practice_capped(bus_t bus, const uint16_t *program, int words, uint32_t max_khz);
 bool session_practising(void);
 
 // Shows lights on request. SESSION_BAD_REQUEST while a program or an analog output is on: the line belongs to the emulator then

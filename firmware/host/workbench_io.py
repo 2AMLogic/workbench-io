@@ -3,11 +3,11 @@
 
   workbench_io.py [--port PORT] info
   workbench_io.py [--port PORT] status
-  workbench_io.py [--port PORT] run BUS PROGRAM.hex [--trigger] [--analog CH MV] [--seconds S]
+  workbench_io.py [--port PORT] run BUS PROGRAM.hex [--trigger] [--max-khz N] [--analog CH MV] [--seconds S]
                                       load and run, set the trigger lines and an analog channel if asked, stop, print the
                                       result. Default 0.1 s
   workbench_io.py [--port PORT] analog CH MV [--seconds S]   set one analog channel in millivolts, wait, turn it off
-  workbench_io.py [--port PORT] run i2c|swd PROGRAM.hex --practice    use the board's own practice target. Target outputs stay off
+  workbench_io.py [--port PORT] run i2c|swd PROGRAM.hex --practice [--max-khz N]    use the board's own practice target. Target outputs stay off
   workbench_io.py [--port PORT] lights                    what the lights were asked to show, and the UO lines
   workbench_io.py [--port PORT] lights off | test | i2c,busy,pass,...    show these, while nothing runs
   workbench_io.py [--port PORT] stop
@@ -82,15 +82,21 @@ class Board:
         joined by commas: i2c, spi, swd, jtag, uart, busy, pass, fail, test. Refused while a program or analog output is on."""
         return self.ask("lights" + (f" {show}" if show else ""))
 
-    def practice(self, bus, words):
-        """Run an I2C or SWD program against the light microcontroller. The outputs to the target connector stay off."""
-        return self.ask(f"run {bus} " + "".join(f"{w:04x}" for w in words) + " practice")
+    def _run(self, bus, words, mode, max_khz):
+        cap = "" if max_khz is None else f" max_khz={max_khz:d}"
+        return self.ask(f"run {bus} " + "".join(f"{w:04x}" for w in words) + mode + cap)
 
-    def run(self, bus, words, trigger=False):
+    def practice(self, bus, words, max_khz=None):
+        """Run I2C or SWD against the light microcontroller with connector outputs off.
+        max_khz optionally caps the emulator clock for this run (3 to 150000 kHz)."""
+        return self._run(bus, words, " practice", max_khz)
+
+    def run(self, bus, words, trigger=False, max_khz=None):
         """Load a program and start it. It runs until stop(), a fault, or the port closes. With trigger, the trigger lines
         are on for this program only; if it then sends a result byte, the board stops everything (reason trigger_result), though
-        the trigger output follows bit 2 of that byte until it does."""
-        return self.ask(f"run {bus} " + "".join(f"{w:04x}" for w in words) + (" trigger" if trigger else ""))
+        the trigger output follows bit 2 of that byte until it does.
+        max_khz optionally caps the emulator clock for this run (3 to 150000 kHz)."""
+        return self._run(bus, words, " trigger" if trigger else "", max_khz)
 
     def analog(self, channel, millivolts, during_run=False):
         """Set analog channel 1 or 2, in millivolts, and answer like status(). 0 turns that channel off; analog turns off
@@ -131,6 +137,12 @@ def find_port():
     return ports[0]
 
 
+def clock_cap(text):
+    if not text.isascii() or not text.isdecimal() or not 3 <= int(text) <= 150000:
+        raise argparse.ArgumentTypeError("expected a whole number from 3 to 150000 kHz")
+    return int(text)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port")
@@ -143,6 +155,7 @@ def main():
     r.add_argument("--seconds", type=float, default=0.1)
     r.add_argument("--practice", action="store_true", help="use the board's own practice target, with the outputs off")
     r.add_argument("--trigger", action="store_true", help="turn on the trigger lines for this program")
+    r.add_argument("--max-khz", type=clock_cap, metavar="N", help="maximum emulator clock for this run, 3 to 150000 kHz")
     r.add_argument("--analog", nargs=2, type=int, metavar=("CHANNEL", "MILLIVOLTS"), help="set an analog channel once the program runs")
     lamps = sub.add_parser("lights")
     lamps.add_argument("show", nargs="?", help="off, test, or names joined by commas")
@@ -175,7 +188,10 @@ def main():
             if args.command != "run":
                 show(getattr(board, args.command)())
                 return 0
-            show(board.practice(args.bus, words) if args.practice else board.run(args.bus, words, trigger=args.trigger))
+            if args.practice:
+                show(board.practice(args.bus, words, max_khz=args.max_khz))
+            else:
+                show(board.run(args.bus, words, trigger=args.trigger, max_khz=args.max_khz))
             if args.analog:
                 try:
                     show(board.analog(*args.analog, during_run=True))
