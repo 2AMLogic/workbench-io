@@ -256,10 +256,14 @@ sends results cannot have trigger out. The emulator's `host_txn.py` builds such 
 ## Tests
 
 The [`checks` workflow](../.github/workflows/checks.yml) runs on every pull request and every push to `main`, in three
-jobs: the firmware and host-tool tests with the light microcontroller's build, the two RTL targets, and the board checks.
+jobs: the firmware and host-tool tests with both microcontrollers' builds, the two RTL targets, and the board checks.
 From the repository's root, `npm test` runs `make test`, the same quick tests. CI checks out the emulator at the full
 commit SHA in [`emulator.sha`](emulator.sha); to change it, edit that file and run both RTL targets. These are host
 tests and simulations, not hardware tests.
+
+CI also compiles the controller image for the RP2350B against pico-sdk 2.3.1, pinned by commit in the workflow, with
+warnings in this repo's sources treated as errors. It builds without `picotool`, so it makes no `.uf2`. A successful
+build is a compile result only.
 
 The commands below run in `firmware/`.
 
@@ -269,7 +273,7 @@ The commands below run in `firmware/`.
 | `make lights` | Compiles the light microcontroller's image. Needs `arm-none-eabi-gcc` |
 | `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, captures the bytes of a small program, then turns on an analog channel with no program. Loads a second engine, in each of banks 1 to 3, and checks that each program's signal is on its own pin and that an omitted engine gives none. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at the commit in [`emulator.sha`](emulator.sha) |
 | `make test-targets EMULATOR=<path>` | Whole transactions with simulated targets. I2C and SWD: the emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. SPI, JTAG and UART: the shipped `spi_mode0` to `spi_mode3`, `jtag_probe`, `uart_tx` and `uart_rx` images run unchanged, and the tests look at what each target received and at the emulator's output pins. Each SPI mode's MOSI bursts, echoed MISO byte and 2-cycle SCLK half-periods; the tap's reset, IDCODE and BYPASS scans bit by bit on `UO`, with 1-cycle TCK pulses; the UART frames, their 50 cycles per bit, and a byte coming back through `UI1`. The practice target: `host_txn.py`'s I2C programs read and write the registers of `lights/practice.c` through a simulated `U43` with no target voltage, and get no answer with the brown-out reset unset or in a normal run. Each bus on the connector must also fail when the target is removed, the board's buffers are backwards or its data wires are swapped, and the UART tests must fail with a wrong emulator clock. Needs the emulator's `host_txn.py` and `firmware/build/*.hex`, checked at the commit in [`emulator.sha`](emulator.sha) |
-| `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1 |
+| `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1: `.elf`, `.bin` and `.hex`, and `.uf2` with `picotool`, which the SDK downloads if none is installed. Needs `arm-none-eabi-gcc` with newlib and libstdc++; the SDK's `lib/tinyusb` submodule must be checked out |
 
 ## Known limits
 
