@@ -14,9 +14,9 @@ RP2350's registers has only been compiled.**
 
 ## How a program starts
 
-1. Everything off. Load the program with the emulator's clock driven by hand, and check it. The hardware keeps the outputs
-   off while loading.
-2. Stop the clock before the program's first instruction.
+1. Everything off. Load the program, or [one for each engine used](#more-than-one-engine), with the emulator's clock driven
+   by hand, and check it. The hardware keeps the outputs off while loading.
+2. Stop the clock before the first instruction.
 3. Wait until the target's voltage has been in range for 50 ms, then measure it.
 4. Choose the smallest integer divider of 150 MHz that keeps the emulator clock within the bus limit for the measured
    voltage and the requested clock cap.
@@ -41,12 +41,12 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 |---|---|
 | `info` | Name, protocol version, buses and the largest program |
 | `status` | `state=running` with the bus and the emulator's clock, `state=analog` when only an analog output is on, or `state=stopped` with the reason. All three give the target's voltage, both analog channels as `an1=` and `an2=` (millivolts, or `off`) and `trigger=on` or `off` |
-| `run <bus> <program> [trigger] [max_khz=N]` | Loads and starts a program for `spi`, `jtag`, `swd`, `i2c` or `uart`, with four hex digits per word. `trigger` enables the trigger lines. The optional cap applies to this run only. The reply and `status` give the selected emulator frequency in `clock_khz`, rounded down to whole kHz. For UART, `baud` gives the whole baud rate for the shipped 50-cycle-per-bit programs |
+| `run <bus> <program> [engine<n>=<program> ...] [trigger] [max_khz=N]` | Loads and starts a program for `spi`, `jtag`, `swd`, `i2c` or `uart`, with four hex digits per word. The first program is Engine 0's. `engine1=`, `engine2=` and `engine3=` load [the other engines](#more-than-one-engine): any of them, each once, in any order. Another number, a repeat or a bad form is refused with `bad_engine`. `trigger` enables the trigger lines. The optional cap applies to this run only. The reply and `status` give the selected emulator frequency in `clock_khz`, rounded down to whole kHz. For UART, `baud` gives the whole baud rate for the shipped 50-cycle-per-bit programs |
 | `analog <channel> <millivolts>` | Sets analog channel `1` or `2` and connects it. Answers like `status`, or refuses with `bad_analog`, `analog_range` or `analog_vt` |
 | `analog <channel> <millivolts> run` | The same, only while a program is running. Otherwise it turns nothing on and answers `error` with the reason the program stopped. `workbench_io.py run --analog` uses this |
 | `analog off` | Disconnects both analog channels. A running program keeps running |
 | `result` | The bytes the program has sent, in hex. They stay readable after it stops, until the next successful `run` |
-| `run <i2c or swd> <program> practice [max_khz=N]` | Runs the program against the board's own [practice target](#practice-target). The outputs to the target connector stay off and no target is needed. `status` adds `target=practice`. Not with `trigger`, and `analog` is refused meanwhile |
+| `run <i2c or swd> <program> practice [max_khz=N]` | Runs the program against the board's own [practice target](#practice-target). Engine 0 only: `engine<n>=` is refused with `bad_practice`. The outputs to the target connector stay off and no target is needed. `status` adds `target=practice`. Not with `trigger`, and `analog` is refused meanwhile |
 | `lights` | What the lights were last asked to show, and the result lines: `source=` (`none`, `controller` or `emulator`), `on=` (names, or `none`), `frames=` (valid frames from the emulator), `uo=` and `uio7=` (levels now), `uo_changed=` and `uio7_changed=` (changed since the last `lights`), and `measured=no` |
 | `lights <names>` or `lights off` | Shows these lights: `i2c`, `spi`, `swd`, `jtag`, `uart`, `busy`, `pass`, `fail`, joined by commas. `test` turns on the whole array. Refused with `running` while a program or an analog output is on |
 | `stop` | Turns everything off |
@@ -76,6 +76,44 @@ python3 host/workbench_io.py run swd swd_probe.hex --practice --max-khz 8000
 ```
 
 In Python, use `board.run("swd", words, max_khz=8000)` or `board.practice("swd", words, max_khz=8000)`.
+
+## More than one engine
+
+The emulator has four engines, each with its own 256 words of program memory. `run` always loads Engine 0, and can load any
+of Engines 1 to 3 as well, including Engine 3 alone. **Tested in simulation only,** on the simulated board with the RTL at
+the commit in [`emulator.sha`](emulator.sha).
+
+```sh
+python3 host/workbench_io.py run spi main.hex --engine 1 lights.hex
+python3 host/workbench_io.py run spi main.hex --engine 3 other.hex --engine 1 lights.hex
+```
+
+```python
+board.run("spi", main_words, engines={1: light_words})
+```
+
+**Loading.** After ten clocks in reset, the controller releases `RST_N` with `UI7` high. For each program, from Engine 0
+upwards, it puts the engine's number on `UI3` and `UI2`, then shifts 256 words in on `UI0`, most significant bit first. A
+short program is padded with `HALT`. Each bank has its own CRC-16/XMODEM, starting at zero. After every word the controller
+reads the CRC on `UO`, low byte and then high byte as selected by `UI1`, and compares it. The emulator shows the CRC of the
+bank that last took a word. One mismatch in any bank ends the run with `load_failed`, with everything off. After the last
+bank, `UI0` to `UI3` and `UI7` go low and one more clock ends the load. Each bank takes about 9 ms to load (calculated from
+the firmware's 1 µs waits).
+
+**Omitted engines.** The reset marks every bank as not loaded, and the emulator does not run an engine whose bank is not
+loaded. So an engine left out of a request does nothing, even if Engine 0 tries to enable it and its memory still holds an
+earlier program.
+
+**Engine 0's program has to start the others.** After reset only Engine 0 runs, and it owns every `UO` and `UIO` pin. The
+firmware does not change that. Engine 0's program does it with the emulator's control registers:
+
+1. `WCTL ENG_CTRL` with the engine's number in bits 5 and 4, to choose which engine the next masks are for. Bit 7 set
+   changes only that choice.
+2. `WCTL PIN_UO_MASK` and `WCTL PIN_UIO_MASK` with the pins that engine drives. They are taken from the other engines.
+3. `WCTL ENG_CTRL` again, with bits 3 to 1 set for Engines 3 to 1 that are to run.
+
+The engine that owns a `UIO` pin sets its direction. [`test_rtl.cpp`](test/test_rtl.cpp) has a short example of both
+programs. Which buffers the board turns on still depends on the bus alone.
 
 ## Lights
 
@@ -167,7 +205,8 @@ The emulator side is not written. The tests use a model that sends the frames. I
 4. State bits 4 and 5 are always 0.
 5. Programs that send result bytes write all of `UO0`-`UO7`, bit 3 included. Engine 0 must take `UO3` back for a result
    byte, or the light engine must stay quiet around it. A result strobe during a light frame spoils the byte and the frame.
-6. This controller loads only Engine 0's program. Loading a second engine is still to be added here.
+6. Engine 0 loads nothing for it: the host sends the light program as another engine's, as described under
+   [More than one engine](#more-than-one-engine), and Engine 0's program enables it.
 
 `i2s_tx` uses `UO5`-`UO7`, and `ws2812` and `nec_ir` use `UO7`, so none of them conflicts with `UO3`.
 
@@ -226,14 +265,16 @@ The commands below run in `firmware/`.
 
 | Command | What it does |
 |---|---|
-| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. Then the Python tool against the firmware and the simulated board, through a virtual serial port. For the lights: the frame parser with garbage, result bytes, breaks and gaps, every light's place, short pulses, both senders of frames, and the practice target's registers. The simulated board runs the light microcontroller's `panel.c` and `practice.c` behind a serial receiver on `UO3`: a frame timed bit by bit from each sender, practice selected and parked, refused with `FAIL` when the brown-out reset is unset, and `U43` answering only while closed. Needs a C compiler and Python |
+| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. For Engines 1 to 3: sparse and full selections, a corrupted bit in each of the four banks, and invalid input. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. Then the Python tool against the firmware and the simulated board, through a virtual serial port. For the lights: the frame parser with garbage, result bytes, breaks and gaps, every light's place, short pulses, both senders of frames, and the practice target's registers. The simulated board runs the light microcontroller's `panel.c` and `practice.c` behind a serial receiver on `UO3`: a frame timed bit by bit from each sender, practice selected and parked, refused with `FAIL` when the brown-out reset is unset, and `U43` answering only while closed. Needs a C compiler and Python |
 | `make lights` | Compiles the light microcontroller's image. Needs `arm-none-eabi-gcc` |
-| `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, captures the bytes of a small program, then turns on an analog channel with no program. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at the commit in [`emulator.sha`](emulator.sha) |
+| `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, captures the bytes of a small program, then turns on an analog channel with no program. Loads a second engine, in each of banks 1 to 3, and checks that each program's signal is on its own pin and that an omitted engine gives none. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at the commit in [`emulator.sha`](emulator.sha) |
 | `make test-targets EMULATOR=<path>` | Whole transactions with simulated targets. I2C and SWD: the emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. SPI, JTAG and UART: the shipped `spi_mode0` to `spi_mode3`, `jtag_probe`, `uart_tx` and `uart_rx` images run unchanged, and the tests look at what each target received and at the emulator's output pins. Each SPI mode's MOSI bursts, echoed MISO byte and 2-cycle SCLK half-periods; the tap's reset, IDCODE and BYPASS scans bit by bit on `UO`, with 1-cycle TCK pulses; the UART frames, their 50 cycles per bit, and a byte coming back through `UI1`. The practice target: `host_txn.py`'s I2C programs read and write the registers of `lights/practice.c` through a simulated `U43` with no target voltage, and get no answer with the brown-out reset unset or in a normal run. Each bus on the connector must also fail when the target is removed, the board's buffers are backwards or its data wires are swapped, and the UART tests must fail with a wrong emulator clock. Needs the emulator's `host_txn.py` and `firmware/build/*.hex`, checked at the commit in [`emulator.sha`](emulator.sha) |
 | `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1 |
 
 ## Known limits
 
+- **The load check does not show which bank took the words.** A broken bank selector line (`UI2` or `UI3`) could put a whole
+  program into another bank that is still empty, and its CRC would match. The intended engine would then not run.
 - **The lights and the practice target are tested in simulation only.** `panel.c` and `practice.c` are the real code, but
   `main.c` and the chip are not simulated. In place of the STM32's I2C peripheral is a simple bit-level model that answers
   at once, so the peripheral, its interrupts and its timing are untested, including `SCL` held low. The SWD practice

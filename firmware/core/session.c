@@ -202,28 +202,35 @@ static uint16_t crc16(uint16_t crc, uint16_t word) {
 }
 
 // Loads through the emulator's serial load phase. UI7 is high throughout, which also holds the outputs off in hardware.
-// The emulator's checksum is compared after every word. No error within one word can leave a 16-bit CRC unchanged, so any
-// wrong word is caught. The rest of the memory is filled with HALT.
-static bool load(const uint16_t *program, int words) {
+// UI3 and UI2 select the engine's bank. Each bank has its own checksum, which starts at zero, and the emulator shows the
+// one of the bank that last took a word. It is compared after every word. No error within one word can leave a 16-bit CRC
+// unchanged, so a wrong word is caught. The rest of a loaded bank is filled with HALT. The reset marks every bank as not
+// loaded, so an engine without a program does not run what an earlier load left in its memory.
+static bool load(const program_t programs[ENGINES]) {
     io_put(PIN_RST_N, false);
     io_put(PIN_C_UI7, true);
     for (int i = 0; i < 10; i++) clock_edge();
     io_put(PIN_RST_N, true);
     clock_edge();
-    uint16_t crc = 0;
-    for (int n = 0; n < PROGRAM_WORDS; n++) {
-        uint16_t word = n < words ? program[n] : 0xF000;
-        for (int i = 15; i >= 0; i--) {
-            io_put(PIN_C_UI0, (word >> i) & 1);
-            clock_edge();
+    for (int engine = 0; engine < ENGINES; engine++) {
+        const program_t *p = &programs[engine];
+        if (!p->count) continue;
+        io_put(PIN_C_UI2, engine & 1);
+        io_put(PIN_C_UI3, engine >> 1);
+        uint16_t crc = 0;
+        for (int n = 0; n < PROGRAM_WORDS; n++) {
+            uint16_t word = n < p->count ? p->words[n] : 0xF000;
+            for (int i = 15; i >= 0; i--) {
+                io_put(PIN_C_UI0, (word >> i) & 1);
+                clock_edge();
+            }
+            crc = crc16(crc, word);
+            if (shown_crc(false) != (crc & 0xFF) || shown_crc(true) != crc >> 8) return false;
         }
-        crc = crc16(crc, word);
-        if (shown_crc(false) != (crc & 0xFF) || shown_crc(true) != crc >> 8) return false;
     }
-    io_put(PIN_C_UI0, false);
-    io_put(PIN_C_UI1, false);
+    for (int p = PIN_C_UI0; p <= PIN_C_UI3; p++) io_put(p, false);
     io_put(PIN_C_UI7, false);
-    clock_edge();   // enters the run phase. The program is now stopped before its first instruction
+    clock_edge();   // enters the run phase. The programs are now stopped before their first instruction
     return true;
 }
 
@@ -242,8 +249,13 @@ static session_result_t stop_with(session_result_t why) {
     return why;
 }
 
-static bool bad_program(bus_t bus, const uint16_t *program, int words) {
-    return (unsigned)bus >= BUS_COUNT || !program || words < 1 || words > PROGRAM_WORDS || conflicts(&SETUP[bus]);
+static bool bad_program(bus_t bus, const program_t programs[ENGINES]) {
+    if ((unsigned)bus >= BUS_COUNT || conflicts(&SETUP[bus]) || !programs[0].count) return true;
+    for (int e = 0; e < ENGINES; e++) {
+        const program_t *p = &programs[e];
+        if ((p->words || p->count) && (!p->words || p->count < 1 || p->count > PROGRAM_WORDS)) return true;
+    }
+    return false;
 }
 
 static int divider_for_cap(uint32_t max_khz) {
@@ -266,10 +278,15 @@ session_result_t session_start(bus_t bus, const uint16_t *program, int words, bo
 }
 
 session_result_t session_start_capped(bus_t bus, const uint16_t *program, int words, bool trigger, uint32_t max_khz) {
+    const program_t programs[ENGINES] = {{program, words}};
+    return session_start_engines(bus, programs, trigger, max_khz);
+}
+
+session_result_t session_start_engines(bus_t bus, const program_t programs[ENGINES], bool trigger, uint32_t max_khz) {
     int cap_divider = divider_for_cap(max_khz);
     if (!cap_divider) return SESSION_BAD_CLOCK;
     session_stop();
-    if (bad_program(bus, program, words)) return SESSION_BAD_REQUEST;
+    if (bad_program(bus, programs)) return SESSION_BAD_REQUEST;
     bus_setup_t s = SETUP[bus];
     if (trigger) {   // the trigger lines: UO2's sending buffer and the UI4 receiver, which it shares with UI1 and UI2
         s.send |= BIT(PIN_SEL_UO2);
@@ -277,7 +294,7 @@ session_result_t session_start_capped(bus_t bus, const uint16_t *program, int wo
     }
 
     lights_send((lights_t){LIGHT_OF[bus], LIGHT_BUSY});   // also takes the practice target off the lines
-    if (!load(program, words)) return stop_with(SESSION_LOAD_FAILED);
+    if (!load(programs)) return stop_with(SESSION_LOAD_FAILED);
 
     io_put(PIN_ARM, true);      // allows OUT_OK to rise. Outputs still wait for the arming pulse
     if (!target_is_steady()) return stop_with(SESSION_NO_TARGET);
@@ -313,9 +330,10 @@ session_result_t session_practice_capped(bus_t bus, const uint16_t *program, int
     int cap_divider = divider_for_cap(max_khz);
     if (!cap_divider) return SESSION_BAD_CLOCK;
     session_stop();
-    if (bad_program(bus, program, words) || (bus != BUS_I2C && bus != BUS_SWD)) return SESSION_BAD_REQUEST;
+    const program_t programs[ENGINES] = {{program, words}};
+    if (bad_program(bus, programs) || (bus != BUS_I2C && bus != BUS_SWD)) return SESSION_BAD_REQUEST;
     lights_send((lights_t){LIGHT_OF[bus], LIGHT_BUSY | LIGHT_PRACTICE});
-    if (!load(program, words)) return stop_with(SESSION_LOAD_FAILED);
+    if (!load(programs)) return stop_with(SESSION_LOAD_FAILED);
     if (io_get(PIN_OUT_EN)) return stop_with(SESSION_FAULT);
     if (SETUP[bus].swd_pull_up) drive(PIN_SWD_PU, true);
     practising = true;

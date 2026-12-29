@@ -1,7 +1,8 @@
 // The firmware and the simulated board behind a virtual serial port, for test_host.py. Prints the port's name, then
 // takes test controls on standard input: "vt <volts>" changes the target, "unplug" is the computer going away,
-// "off?" asks whether every output is off, "trigin <0|1>" drives the trigger input. For test_targets.py: "target <name>" and "peek <address> [<count>]" look
-// at the simulated target, "wiring <ok|reversed|swapped>" breaks the board's wiring, "slow <n>" makes the emulator's
+// "off?" asks whether every output is off, "flip <bit>" corrupts that bit of each load (-1 for none), "trigin <0|1>" drives the trigger input. For test_targets.py: "target <name>" and "peek <address> [<count>]" look
+// at the simulated target, "bank <engine> <address>" reads what an engine's
+// bank took in the last load (simple model only), "wiring <ok|reversed|swapped>" breaks the board's wiring, "slow <n>" makes the emulator's
 // clock n times slower than the firmware set it, "divider?" reads the programmed divider, and "cycles <n>" runs the clock.
 // "pins?" shows its outputs and the lines fought over, "trace" shows its outputs over time, and "send <byte>" makes the target transmit.
 // "light <byte>" puts a byte on the light line and "lights?" shows what the light microcontroller received, "row?" its
@@ -66,7 +67,10 @@ int main(void) {
             int n, count = 1;
             unsigned byte;
             if (sscanf(buf, "vt %lf", &faults.vt) == 1) printf("set\n");
+            else if (sscanf(buf, "flip %d", &n) == 1) faults.flip_bit = n, printf("set\n");
             else if (sscanf(buf, "trigin %d", &n) == 1) faults.trigger_in = n != 0, printf("set\n");
+            else if (sscanf(buf, "bank %d %x", &n, &address) == 2)
+                printf("%d\n", n >= 0 && n < 4 && address < 256 ? emulator_loaded(n, (int)address) : -1);
             else if (sscanf(buf, "target %15s", name) == 1) printf("%d\n", emulator_target(name));
             else if (sscanf(buf, "peek %x %d", &address, &count) >= 1) {
                 if (count < 1 || count > 256) count = 1;

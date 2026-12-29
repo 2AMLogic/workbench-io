@@ -37,6 +37,20 @@ static bool i2c_address(uint8_t byte, bool push_pull) {
     return board_practice_wires(true, push_pull ? 1 : -1);
 }
 
+// Whether every loaded bank took exactly its program, padded with HALT, and every other bank took nothing
+static bool banks_hold(const program_t programs[ENGINES]) {
+    for (int e = 0; e < ENGINES; e++)
+        for (int n = 0; n < PROGRAM_WORDS; n++) {
+            int want = !programs[e].count ? -1 : n < programs[e].count ? programs[e].words[n] : 0xF000;
+            if (emulator_loaded(e, n) != want) return false;
+        }
+    return true;
+}
+
+static session_result_t start_engines(const program_t programs[ENGINES]) {
+    return session_start_engines(BUS_SPI, programs, false, CLOCK_SOURCE_KHZ);
+}
+
 static bool slow_enough(double vt) { return clock_divider >= (vt > 4.0 ? 10 : 9); }   // docs/parts.md, "Speed"
 
 // Drives the DAC's pins as the firmware does, to show that the board model catches a bad write
@@ -197,6 +211,67 @@ int main(void) {
             check(session_start(BUS_SPI, program, 4, false) == SESSION_LOAD_FAILED && armings == 0, "UO pin stuck", "was accepted");
             end("UO pin stuck");
         }
+
+    // ---- engines 1 to 3: each has its own bank and checksum
+    static uint16_t images[ENGINES][PROGRAM_WORDS];
+    for (int e = 0; e < ENGINES; e++)
+        for (int i = 0; i < PROGRAM_WORDS; i++) images[e][i] = (uint16_t)(i * 40503u + e * 9973u + 1u);
+    const program_t full[ENGINES] = {{images[0], 256}, {images[1], 256}, {images[2], 256}, {images[3], 256}};
+    const program_t shorter[ENGINES] = {{images[0], 4}, {images[1], 3}, {images[2], 2}, {images[3], 1}};
+    const program_t sparse[ENGINES] = {{images[0], 4}, {0}, {0}, {images[3], 5}};
+    const program_t alone[ENGINES] = {{images[0], 4}};
+    const program_t *loads[] = {full, shorter, sparse, alone};
+    for (int i = 0; i < 4; i++) {
+        begin();
+        check(start_engines(loads[i]) == SESSION_OK && armings == 1 && board_out_en(), "engines", "did not start");
+        check(banks_hold(loads[i]), "engines", "a bank holds the wrong words");
+        check(!io_get(PIN_C_UI2) && !io_get(PIN_C_UI3), "engines", "the bank selector was left on a secondary bank");
+        session_stop();
+        end("engines");
+    }
+
+    // One wrong bit in any bank stops the start, in a program or in its padding, and a later request works
+    const int wrong_bits[] = {0, 15, 16, 1000, 2047, 4000, 4080, 4095};
+    for (int i = 0; i < 2; i++)
+        for (int bank = 0; bank < ENGINES; bank++)
+            for (size_t k = 0; k < sizeof wrong_bits / sizeof wrong_bits[0]; k++) {
+                begin();
+                faults.flip_bit = bank * PROGRAM_WORDS * 16 + wrong_bits[k];
+                check(start_engines(i ? shorter : full) == SESSION_LOAD_FAILED && armings == 0 && board_all_off(),
+                      "corrupted bank", "was run");
+                faults.flip_bit = -1;
+                check(start_engines(full) == SESSION_OK && armings == 1 && banks_hold(full), "corrupted bank", "the next start failed");
+                end("corrupted bank");
+            }
+    for (int bit = 0; bit < 2 * PROGRAM_WORDS * 16; bit += 97) {   // with banks 1 and 2 left out, bank 3 is loaded second
+        begin();
+        faults.flip_bit = bit;
+        check(start_engines(sparse) == SESSION_LOAD_FAILED && armings == 0 && board_all_off(), "corrupted sparse load", "was run");
+        end("corrupted sparse load");
+    }
+
+    begin();   // the reset before a load leaves no bank loaded from the run before
+    start_engines(full);
+    check(start_engines(alone) == SESSION_OK && banks_hold(alone), "omitted engine", "a bank is still loaded");
+    start_engines(full);
+    check(session_start(BUS_SPI, images[0], 4, false) == SESSION_OK && banks_hold(alone), "omitted engine", "one-program start left a bank loaded");
+    start_engines(full);
+    session_stop();
+    check(session_practice(BUS_I2C, images[0], 4) == SESSION_OK && banks_hold(alone), "omitted engine", "practice left a bank loaded");
+    end("omitted engine");
+
+    begin();
+    const program_t invalid[][ENGINES] = {
+        {{0}, {images[1], 4}},                        // no program for engine 0
+        {{images[0], 4}, {images[1], 257}},
+        {{images[0], 4}, {0}, {images[2], 0}},
+        {{images[0], 4}, {0}, {0}, {0, 4}},
+        {{images[0], 4}, {images[1], -1}},
+    };
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        check(start_engines(invalid[i]) == SESSION_BAD_REQUEST && armings == 0 && board_all_off(), "bad engines", "accepted");
+    }
+    end("bad engines");
 
     begin();
     const uint16_t sender[] = {0xEE01, 0xEEB4, 0xEE02, 0xEE00, 0xF000};

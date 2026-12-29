@@ -163,3 +163,4 @@ extern "C" bool emulator_send(uint8_t byte) {
     return ok;
 }
 extern "C" uint32_t emulator_peek(uint32_t address) { return target_peek(address); }
+extern "C" int emulator_loaded(int, int) { return -1; }

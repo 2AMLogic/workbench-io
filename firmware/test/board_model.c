@@ -276,6 +276,7 @@ static void clock_level(bool high) {
     uint8_t ui = 0;
     for (int i = 0; i < 8; i++) ui |= net(PIN_C_UI0 + i) << i;
     if (high && net(PIN_RST_N) && (ui & 0x80)) {
+        need(!out_en && !net(PIN_ARM), "loading a program with the outputs allowed");
         int bit = load_edges++ - 1;                                 // edge 0 only latches the mode
         if (bit >= 0 && bit == faults.flip_bit) ui ^= 1;
         if (bit >= 255 * 16 && bit < 256 * 16) ui ^= (faults.flip_last_word >> (256 * 16 - 1 - bit)) & 1;

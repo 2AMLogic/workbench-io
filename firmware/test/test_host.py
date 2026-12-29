@@ -61,6 +61,78 @@ class HostTest(unittest.TestCase):
             self.assertEqual(self.board.stop()["reason"], "stopped")
             self.assertTrue(self.all_off())
 
+    def bank(self, engine, address=0):
+        """The word an engine's bank took in the last load, or -1."""
+        return int(self.control(f"bank {engine} {address:x}"))
+
+    def test_one_program_loads_engine_0_only(self):
+        self.board.run("spi", [0xF000], engines={1: [0x1111], 2: [0x2222], 3: [0x3333]})
+        self.board.run("spi", [0xABCD])
+        self.assertEqual([self.bank(e) for e in range(4)], [0xABCD, -1, -1, -1])
+
+    def test_sparse_engines(self):
+        s = self.board.run("spi", [0x1234], engines={3: [0x3333, 0x4444]}, trigger=True, max_khz=8000)
+        self.assertEqual((s["state"], s["trigger"], s["clock_khz"]), ("running", "on", "7894"))
+        self.assertEqual([self.bank(e) for e in range(4)], [0x1234, -1, -1, 0x3333])
+        self.assertEqual([self.bank(3, a) for a in (1, 2, 255)], [0x4444, 0xF000, 0xF000])
+        # in any order, as typed
+        self.board.ask("run i2c f000 engine2=2222 engine1=1111")
+        self.assertEqual([self.bank(e) for e in range(4)], [0xF000, 0x1111, 0x2222, -1])
+
+    def test_four_full_programs(self):
+        images = [[(e << 12) | i for i in range(256)] for e in range(4)]
+        s = self.board.run("uart", images[0], engines=dict(enumerate(images[1:], 1)), trigger=True, max_khz=150000)
+        self.assertEqual(s["state"], "running")
+        for e in range(4):
+            self.assertEqual([self.bank(e, a) for a in (0, 128, 255)], [images[e][a] for a in (0, 128, 255)])
+
+    def test_corrupted_engine_is_load_failed(self):
+        engines = {1: [0x1111], 2: [0x2222], 3: [0x3333]}
+        for bank in range(4):
+            self.control(f"flip {bank * 4096 + 100}")
+            with self.assertRaisesRegex(BoardError, "load_failed"):
+                self.board.run("spi", [0xF000], engines=engines)
+            self.assertTrue(self.all_off())
+            self.assertEqual(self.board.status()["reason"], "load_failed")
+            self.control("flip -1")
+            self.assertEqual(self.board.run("spi", [0xF000], engines=engines)["state"], "running")
+            self.board.stop()
+
+    def test_bad_engines_change_nothing(self):
+        self.board.run("i2c", [0xF000])
+        for command, why in (("engine0=f000", "bad_engine"), ("engine4=f000", "bad_engine"), ("engine=f000", "bad_engine"),
+                             ("engine1 f000", "bad_engine"), ("engine1=f000 engine1=f000", "bad_engine"),
+                             ("engine1=", "bad_program"), ("engine1=f00", "bad_program"), ("engine2=f00g", "bad_program"),
+                             ("engine3=" + "f000" * 257, "bad_program"), ("trigger engine1=f000", "bad_program"),
+                             ("engine1=f000 practice", "bad_practice"), ("engine1=f000 max_khz=2", "bad_clock")):
+            with self.subTest(command=command[:40]):
+                self.refused(f"run swd f000 {command}", why)
+                self.assertEqual((self.board.status()["state"], self.board.status()["bus"]), ("running", "i2c"))
+        for engines in ({0: [0]}, {4: [0]}, {"1": [0]}, {1: []}, {1: [0] * 257}, {1: [0x10000]}, {1: [-1]}):
+            with self.subTest(engines=str(engines)[:40]):
+                with self.assertRaises(ValueError):
+                    self.board.run("swd", [0xF000], engines=engines)
+        self.assertEqual(self.board.status()["bus"], "i2c")
+
+    def test_engine_command_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            for e, text in enumerate(("F000", "1111", "2222", "3333", "zz")):
+                paths.append(os.path.join(folder, f"{e}.hex"))
+                with open(paths[-1], "w") as f:
+                    f.write(text + "\n")
+            tool = lambda *a: subprocess.run([sys.executable, TOOL, "--port", self.port, "run", "swd", paths[0], *a],
+                                             capture_output=True, text=True)
+            with ThreadPoolExecutor(max_workers=1) as pool:   # the banks are read while it runs: its stop resets them
+                run = pool.submit(tool, "--engine", "3", paths[3], "--engine", "1", paths[1], "--seconds", "1")
+                self.wait_until(lambda: self.bank(3) == 0x3333)
+                self.assertEqual([self.bank(e) for e in range(4)], [0xF000, 0x1111, -1, 0x3333])
+                self.assertEqual(run.result(5).returncode, 0, run.result().stderr)
+            for bad in (("--engine", "0", paths[1]), ("--engine", "4", paths[1]), ("--engine", "1"),
+                        ("--engine", "1", paths[1], "--engine", "1", paths[2]), ("--engine", "1", paths[1], "--practice")):
+                self.assertEqual(tool(*bad).returncode, 2, bad)
+            self.assertEqual(tool("--engine", "1", paths[4]).returncode, 1)
+
     def test_swd_clock_follows_the_target(self):
         for volts, khz in ((1.8, "16666"), (3.3, "16666"), (5.0, "15000")):
             self.control(f"vt {volts}")

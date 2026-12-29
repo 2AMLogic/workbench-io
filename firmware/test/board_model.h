@@ -88,6 +88,7 @@ bool emulator_send(uint8_t byte);           // the target starts a transmission,
 int emulator_contention(void);    // the lines the board and the target drove at once since the clock started, as a bitmask
 uint32_t emulator_peek(uint32_t address);   // look into the target
 bool emulator_trace(const char *path);      // write the target's two wires to a file while programs run
+int emulator_loaded(int bank, int address); // the word an engine's bank took since the last reset, or -1. The simple model only
 
 #ifdef __cplusplus
 }
