@@ -1,0 +1,91 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    name: firmware and host tool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Tests
+        run: npm test
+      - name: Install the Arm tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi
+      - name: Build the light microcontroller image
+        run: |
+          make -C firmware lights
+          test -s firmware/build/lights.elf
+          test -s firmware/build/lights.hex
+
+  rtl:
+    name: firmware against the emulator RTL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: verilator/verilator:v5.050@sha256:c531ae1e5da8e7293a2bd6793060c2bf484dac358746e69bcc3e689ec265b299
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Read the emulator pin
+        id: pin
+        run: |
+          sha=$(cat firmware/emulator.sha)
+          echo "$sha" | grep -Ex '[0-9a-f]{40}'    # a full commit SHA, not a branch or tag
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          repository: 2AMLogic/sg13cmos5l-protocol-emulator
+          ref: ${{ steps.pin.outputs.sha }}
+          path: emulator
+          persist-credentials: false
+      - name: Show the emulator commit
+        run: echo "Emulator at ${{ steps.pin.outputs.sha }}"
+      - name: RTL test
+        run: make -C firmware test-rtl EMULATOR="$PWD/emulator"
+      - name: Target tests
+        run: make -C firmware test-targets EMULATOR="$PWD/emulator"
+
+  hardware:
+    name: board checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # KiCad 10.0.9, the version recorded in the checked-in DRC reports, with its symbol and footprint libraries
+    container:
+      image: kicad/kicad:10.0.9@sha256:a76312572fee46b01e877c387935de542c5715d5c538ae7a6b3557663e92cc10
+      options: --user root
+    env:
+      KICAD_SYMBOL_DIR: /usr/share/kicad/symbols
+      KICAD_FOOTPRINT_DIR: /usr/share/kicad/footprints
+    # Deferred, not run here:
+    #  - hardware/housing: its tests need CadQuery and KiCad's 3D model library, which this image does not include
+    #  - regenerating the boards and running DRC again: zone fills differ between hosts (docs/layout.md)
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install ngspice
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ngspice
+          kicad-cli version
+          ngspice --version
+      - name: Safety rules
+        run: python3 hardware/check_safety.py
+      - name: Pinouts
+        run: python3 hardware/check_pinouts.py
+      - name: Hardware test suites
+        run: python3 -m unittest discover -v -s hardware -p 'test_*.py'
+      - name: Fabrication outputs
+        run: python3 hardware/export_fab.py --check
