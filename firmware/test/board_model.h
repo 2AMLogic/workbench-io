@@ -28,6 +28,7 @@ typedef struct {
     int trigger_in;              // what the target drives on the trigger input: 0, 1, or -1 for nothing
     int wiring;                  // WIRING_*, see emulator_rtl.cpp
     int slow_clock;              // 1 = none, else the emulator's clock is this many times slower than the firmware set it
+    bool bor_unset;              // the light microcontroller's brown-out reset option was never set
 } board_faults_t;
 
 // The connector's lines to the target, as the buffers see them: 0-7 = T_UIO0-7, 8-10 = T_UO0-2, 11 = T_UI1, 12 = T_UI2,
@@ -66,11 +67,15 @@ uint16_t board_dac_code(int channel);   // what the DAC's register holds for tha
 int board_trigger_out(void);     // the trigger output's level, -1 when its buffer is off
 int board_trigger_in(void);      // the level the trigger input passes, -1 when its receiver is off
 
-// The light microcontroller, as far as the controller can tell: it reads the same serial line
+// The light microcontroller: lights/panel.c and lights/practice.c behind a receiver on UO3
 lights_t board_lights(void);     // the last valid frame it received
 int board_light_frames(void);    // frames it received since board_reset
-bool board_practice(void);       // the practice target is joined to UIO2 and UIO3
-void board_light_byte(int byte); // the emulator sends a byte on UO3. LIGHT_BAD_BYTE of core/io.h for a break
+uint8_t board_light_row(void);   // the lights I2C to UART, BUSY, PASS and FAIL, bit 0 first
+bool board_practice(void);       // U43 is closed: the practice target is joined to UIO2 and UIO3
+// The emulator's side of U43: SCL, and what the emulator puts on SDA (0, 1, or -1 when released, which its pull-up makes
+// high). Call at every change. True while the practice target holds SDA low. Never while U43 is open
+bool board_practice_wires(bool scl, int sda);
+void board_light_byte(int byte); // a byte arrives on UO3 without its bits being timed. LIGHT_BAD_BYTE of core/io.h for a break
 
 // The emulator, either emulator_model.c or the real design in emulator_rtl.cpp
 void emulator_reset(void);

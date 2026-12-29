@@ -5,7 +5,10 @@
 #                                host_txn.py builds the I2C and SWD programs, and its shipped SPI, JTAG and UART images run unchanged
 CFLAGS = -std=c11 -O2 -Wall -Wextra -Werror
 B = build
-CORE = core/session.c core/session.h core/lights.c core/lights.h core/light_frame.h core/pins.h core/io.h test/board_model.c test/board_model.h
+# The light microcontroller's portable half. The simulated board runs it too
+LIGHTS = lights/panel.c lights/panel.h lights/practice.c lights/practice.h core/light_frame.h
+PANEL = lights/panel.c lights/practice.c
+CORE = core/session.c core/session.h core/lights.c core/lights.h core/pins.h core/io.h test/board_model.c test/board_model.h $(LIGHTS)
 
 test: $(B)/test_session $(B)/test_lights $(B)/sim_board
 	python3 test/check_pins.py
@@ -15,15 +18,13 @@ test: $(B)/test_session $(B)/test_lights $(B)/sim_board
 
 $(B)/test_session: $(CORE) test/test_session.c test/emulator_model.c
 	mkdir -p $(B)
-	$(CC) $(CFLAGS) -o $@ core/session.c core/lights.c test/board_model.c test/emulator_model.c test/test_session.c -lm
+	$(CC) $(CFLAGS) -o $@ core/session.c core/lights.c $(PANEL) test/board_model.c test/emulator_model.c test/test_session.c -lm
 
 $(B)/sim_board: $(CORE) core/link.c core/link.h test/sim_board.c test/emulator_model.c
 	mkdir -p $(B)
-	$(CC) $(CFLAGS) -o $@ core/session.c core/link.c core/lights.c test/board_model.c test/emulator_model.c test/sim_board.c -lm
+	$(CC) $(CFLAGS) -o $@ core/session.c core/link.c core/lights.c $(PANEL) test/board_model.c test/emulator_model.c test/sim_board.c -lm
 
 # The light microcontroller: its portable half, tested here, and the image for the chip (make lights)
-LIGHTS = lights/panel.c lights/panel.h lights/practice.c lights/practice.h core/light_frame.h
-
 $(B)/test_lights: $(LIGHTS) test/test_lights.c
 	mkdir -p $(B)
 	$(CC) $(CFLAGS) -o $@ lights/panel.c lights/practice.c test/test_lights.c
@@ -46,12 +47,12 @@ $(B)/rtl/Vemu__ALL.a: $(RTL)
 	  -Mdir $(B)/rtl $(RTL) > $(B)/verilator.log 2>&1 || (tail -20 $(B)/verilator.log; exit 1)
 
 VERILATED = $(shell verilator --getenv VERILATOR_ROOT)/include
-RTL_C = core/session.c core/link.c core/lights.c test/board_model.c test/targets.c test/sim_board.c
+RTL_C = core/session.c core/link.c core/lights.c $(PANEL) test/board_model.c test/targets.c test/sim_board.c
 RTL_LINK = $(CXX) -std=c++17 -O2 -pthread -Itest -I$(B)/rtl -isystem $(VERILATED) -isystem $(VERILATED)/vltstd
 
 $(B)/rtl.stamp: $(RTL_C) $(CORE) core/link.h test/targets.h test/emulator_rtl.cpp test/test_rtl.cpp $(B)/rtl/Vemu__ALL.a
 	mkdir -p $(B)/obj && cd $(B)/obj && $(CC) $(CFLAGS) -c $(addprefix $(CURDIR)/,$(RTL_C))
-	cd $(B)/obj && ar rcs ../board.a session.o link.o lights.o board_model.o targets.o
+	cd $(B)/obj && ar rcs ../board.a session.o link.o lights.o panel.o practice.o board_model.o targets.o
 	$(RTL_LINK) -o $(B)/test_rtl test/test_rtl.cpp test/emulator_rtl.cpp $(B)/board.a $(B)/rtl/*.a
 	$(RTL_LINK) -o $(B)/sim_board_rtl $(B)/obj/sim_board.o test/emulator_rtl.cpp $(B)/board.a $(B)/rtl/*.a
 	touch $@

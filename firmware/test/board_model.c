@@ -6,6 +6,8 @@
 
 #include "../core/io.h"
 #include "../core/pins.h"
+#include "../lights/panel.h"
+#include "../lights/practice.h"
 
 #define TRACE_CYCLES 4096
 
@@ -23,14 +25,20 @@ static uint32_t trace[TRACE_CYCLES];   // cycle << 16 | UIO << 8 | UO, at each c
 static int trace_len, cycles_run;
 static uint32_t shown;
 
-// The light line. The microcontroller samples the controller's side of R136, bit by bit
-static light_parser_t light_parser;
-static lights_t light_state;
+// The light microcontroller: its real portable half, lights/panel.c and lights/practice.c, behind a serial receiver on UO3.
+// The line is the controller's pin while RST_N is low and the emulator's output while it is high
+static panel_t panel;
+static practice_t practice;
 static int light_frames, light_bit;      // light_bit: 0 = idle, else the next bit to sample, counted from 1
-static double light_begun;
+static double light_begun, emu_time, ticked;   // emu_time: how long the emulator's clock has run, not part of now
 static uint8_t light_shift;
-static bool light_practice, light_listening, uo3_was_high;
-static int light_fifo[32], light_waiting;
+static bool light_listening, uo3_was_high;
+static int light_fifo[64], light_waiting;
+// The practice target's I2C side, in place of the chip's I2C1 peripheral
+static enum { I2C_IDLE, I2C_ADDRESS, I2C_WRITE, I2C_READ } i2c_phase;
+static int i2c_count;
+static uint8_t i2c_shift, i2c_sending;
+static bool i2c_scl, i2c_sda, i2c_low, i2c_acked, i2c_fought;
 static uint16_t uo_seen, uo_changed;
 
 // DAC80502 (SBAS793A): registers that survive a controller reset, because it runs from 5 V and has no reset line
@@ -75,46 +83,93 @@ static bool receiver_on(int first, int last) {
     return false;
 }
 
-lights_t board_lights(void) { return light_state; }
+lights_t board_lights(void) { return panel.shown; }
 int board_light_frames(void) { return light_frames; }
-bool board_practice(void) { return light_practice && !out_en; }   // the switch: PRAC_OFF low and OUT_EN low
+uint8_t board_light_row(void) { return panel_row(&panel, 2); }
+bool board_practice(void) { return panel.practice && !out_en; }   // the switch U43: PRAC_OFF low and OUT_EN low
 
-static void light_take(uint8_t byte) {
-    lights_t l;
-    if (!light_parse(&light_parser, byte, &l)) return;
-    light_state = l;
-    light_frames++;
-    if (l.state & LIGHT_CONTROLLER) light_practice = l.state & LIGHT_PRACTICE;
+static void panel_take(int byte) {
+    // main.c reads the option bytes once, at start. Read here, so that a test may set the fault after board_reset
+    panel.allow_practice = practice_guarded(faults.bor_unset ? 0x3FFFFEAAu : 0x3FFFFFAAu);
+    if (byte < 0) {
+        panel_break(&panel);
+        return;
+    }
+    bool begun = panel.parser.last[1] == LIGHT_START;   // this byte may finish a frame, and the parser forgets one it takes
+    panel_byte(&panel, (uint8_t)byte);
+    static const light_parser_t empty;
+    if (begun && !memcmp(&panel.parser, &empty, sizeof empty)) light_frames++;
 }
 
 void board_light_byte(int byte) {
-    if (light_listening && light_waiting < 32) light_fifo[light_waiting++] = byte;
-    if (byte >= 0) light_take((uint8_t)byte);
-    else light_forget(&light_parser);
+    if (light_listening && light_waiting < 64) light_fifo[light_waiting++] = byte;
+    panel_take(byte);
 }
 
-// The controller drives UO3: sample it in the middle of each bit up to the present
-static void light_sample(double until) {
+// Both microcontrollers hear the line. Sample it in the middle of each bit up to a time, then take its level from then on
+static void light_line(double until) {
     while (light_bit) {
         double at = light_begun + (light_bit - 0.5) * 1e6 / LIGHT_BAUD;
-        if (at > until) return;
-        bool high = output[PIN_UO3_MON] && level[PIN_UO3_MON];
+        if (at > until) break;
+        bool high = uo3_was_high;
         if (light_bit == 1 && high) light_bit = 0;                          // not a start bit
         else if (light_bit == 10) {
-            if (high) light_take(light_shift);
-            else light_forget(&light_parser);
+            board_light_byte(high ? light_shift : LIGHT_BAD_BYTE);
             light_bit = 0;
         } else {
             if (light_bit > 1) light_shift = (uint8_t)(light_shift >> 1 | (high ? 0x80 : 0));
             light_bit++;
         }
     }
+    bool high = net(PIN_RST_N) ? emulator_uo() >> 3 & 1 : output[PIN_UO3_MON] && level[PIN_UO3_MON];
+    if (!high && uo3_was_high && !light_bit) light_bit = 1, light_begun = until;
+    uo3_was_high = high;
 }
 
-static void light_eval(void) {
-    bool high = output[PIN_UO3_MON] && level[PIN_UO3_MON];
-    if (!high && uo3_was_high && output[PIN_UO3_MON] && !light_bit) light_bit = 1, light_begun = now;
-    uo3_was_high = high;
+// I2C as the practice target does it: acknowledges, and holds SDA low for a 0. It does not stretch SCL
+static void i2c_step(bool scl, bool sda) {
+    if (scl && i2c_scl && sda != i2c_sda) {                  // START or STOP
+        i2c_phase = sda ? I2C_IDLE : I2C_ADDRESS;
+        i2c_count = 0;
+        i2c_low = false;
+    } else if (scl && !i2c_scl && i2c_phase != I2C_IDLE) {
+        if (i2c_count < 8) i2c_shift = (uint8_t)(i2c_shift << 1 | sda);
+        else i2c_acked = !sda;
+        i2c_count++;
+    } else if (!scl && i2c_scl && i2c_phase != I2C_IDLE && i2c_count) {
+        i2c_low = false;
+        if (i2c_count == 9) {                                // after an acknowledge bit
+            if (i2c_phase == I2C_ADDRESS) i2c_phase = i2c_shift & 1 ? I2C_READ : I2C_WRITE;
+            else if (i2c_phase == I2C_READ && !i2c_acked) i2c_phase = I2C_IDLE;
+            if (i2c_phase == I2C_READ) i2c_sending = practice_read(&practice, panel.shown);
+            i2c_count = 0;
+        }
+        if (i2c_phase == I2C_READ) i2c_low = i2c_count < 8 && !(i2c_sending >> (7 - i2c_count) & 1);
+        else if (i2c_count == 8) {
+            if (i2c_phase == I2C_ADDRESS && i2c_shift >> 1 != PRACTICE_ADDRESS) i2c_phase = I2C_IDLE;
+            else {
+                if (i2c_phase == I2C_ADDRESS) practice_begin(&practice, i2c_shift & 1);
+                else practice_write(&practice, i2c_shift);
+                i2c_low = true;                              // acknowledge
+            }
+        }
+    }
+}
+
+bool board_practice_wires(bool scl, int sda) {
+    bool line = sda != 0 && !i2c_low;
+    if (!board_practice() || panel.practice != LIGHT_I2C) {  // the switch is open, or the I2C pins have let go
+        i2c_phase = I2C_IDLE;
+        i2c_low = i2c_fought = false;
+        i2c_scl = scl, i2c_sda = sda != 0;
+        return false;
+    }
+    i2c_step(scl, line);
+    i2c_scl = scl, i2c_sda = line;
+    bool fought = sda == 1 && i2c_low;
+    if (fought && !i2c_fought) need(false, "the emulator and the practice target drive UIO3 together");
+    i2c_fought = fought;
+    return i2c_low;
 }
 
 static bool out_ok(void) {   // comparator window from docs/parts.md, in its middle
@@ -174,6 +229,7 @@ static void update(void) {
     else if (arm_clk && !last_arm_clk && !faults.latch_broken) {
         need(now >= 30000, "armed before the supplies were ready");
         need(!net(PIN_SEL_AN), "armed with the analog switch closed");   // a later arming must not reconnect an old setting
+        need(!panel.practice && !panel.refused, "armed during a practice run");   // its outputs stay off, at any VT
         out_en = true;
         armings++;
     }
@@ -189,7 +245,7 @@ static void update(void) {
     for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++)
         need(!output[p] || (p == PIN_UO3_MON && !net(PIN_RST_N)), "driving against an emulator output");   // the light line, in reset only
     if (board_practice()) need(!receiver_on(PIN_RXOE_UIO3, PIN_RXOE_UIO2), "practice target joined with a receiver on");   // the two-way switch follows OUT_EN
-    light_eval();
+    light_line(now + emu_time);
 
     bool sel_an = net(PIN_SEL_AN);
     if (!sel_an && last_sel_an) dac_written[0] = dac_written[1] = false;   // a new closure needs fresh values, whatever the DAC still holds
@@ -248,10 +304,13 @@ void board_reset(void) {
     dac_defaults();   // the DAC's own power-on reset. A controller reset is session_init() alone and does not reach here
     memset(dac_written, 0, sizeof dac_written);
     dac_changed_at[0] = dac_changed_at[1] = -1000;
-    light_forget(&light_parser);
-    light_state = (lights_t){0, 0};
+    panel_init(&panel);
+    practice = (practice_t){0};
     light_frames = light_bit = light_waiting = 0;
-    light_practice = light_listening = uo3_was_high = false;
+    light_listening = uo3_was_high = false;
+    emu_time = ticked = 0;
+    i2c_phase = I2C_IDLE;
+    i2c_low = i2c_fought = false;
     uo_seen = uo_changed = 0;
     dac_shift = 0, dac_bits = 0, dac_sck = false, dac_cs = true;
     emulator_reset();
@@ -291,8 +350,12 @@ uint16_t io_read_vt(void) {
 
 static void pass(double us) {
     sense = board_vt() + (sense - board_vt()) * exp(-us / 5000);   // 50 kohm into 100 nF
-    light_sample(now + us);
-    now += us;
+    while (us > 0) {   // the panel counts milliseconds, to end a frame that stops half way
+        double step = ticked + 1000 - now < us ? ticked + 1000 - now : us;
+        light_line(now + step + emu_time);
+        now += step, us -= step;
+        if (now >= ticked + 1000) panel_tick(&panel, 0, 0), ticked += 1000;   // the line lights are not modelled here
+    }
     update();
 }
 
@@ -305,7 +368,8 @@ void io_wait_us(uint32_t us) {
 }
 
 void io_clock_start(int divider) {
-    need(out_en || board_practice(), "program started before the outputs were on");
+    // With the brown-out reset unset the switch stays open and the controller cannot tell, so a refused practice run starts too
+    need(out_en || board_practice() || panel.refused, "program started before the outputs were on");
     need(two_way_since < 0 || now - two_way_since >= 1000, "program started before the two-way switch settled");
     clock_divider = divider;
     trace_len = cycles_run = 0;
@@ -315,6 +379,8 @@ void board_clock(int cycles) {
     for (int i = 0; i < cycles && clock_divider; i++) {
         clock_level(true);
         clock_level(false);
+        emu_time += clock_divider / 150.0 * (faults.slow_clock > 1 ? faults.slow_clock : 1);
+        light_line(now + emu_time);
         bool high = emulator_strobe();
         if (high && !strobe_high) board_strobe(emulator_uo());
         strobe_high = high;

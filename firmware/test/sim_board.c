@@ -4,7 +4,9 @@
 // at the simulated target, "wiring <ok|reversed|swapped>" breaks the board's wiring, "slow <n>" makes the emulator's
 // clock n times slower than the firmware set it, "cycles <n>" runs the clock, "pins?" shows its outputs and the lines
 // fought over, "trace" shows its outputs over time, and "send <byte>" makes the target transmit.
-// "light <byte>" puts a byte on the light line and "lights?" shows what the light microcontroller received.
+// "light <byte>" puts a byte on the light line and "lights?" shows what the light microcontroller received, "row?" its
+// protocol and result lights, "bor <0|1>" whether its brown-out reset option is set, and "buffers?" how many of the
+// connector's buffers, switches and pull-ups are on.
 // "trace <file>" records the I2C or SWD connector wires and result strobes for software/mockup/record.py.
 #define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
@@ -79,6 +81,15 @@ int main(void) {
             else if (sscanf(buf, "send %x", &byte) == 1) printf("%d\n", emulator_send((uint8_t)byte));
             else if (sscanf(buf, "light %x", &byte) == 1) board_light_byte((uint8_t)byte), printf("sent\n");   // from the emulator, on UO3
             else if (strcmp(buf, "lights?\n") == 0) printf("%x %x %d\n", board_lights().protocol, board_lights().state, board_practice());
+            else if (strcmp(buf, "row?\n") == 0) printf("%x\n", board_light_row());
+            else if (sscanf(buf, "bor %d", &n) == 1) faults.bor_unset = !n, printf("set\n");
+            else if (strcmp(buf, "buffers?\n") == 0) {
+                board_buffers_t b;
+                board_buffers(&b);
+                int on = b.two_way + b.pull_up;
+                for (int i = 0; i < BOARD_LINES; i++) on += b.send[i] + b.receive[i];
+                printf("%d\n", on);
+            }
             else if (strcmp(buf, "pins?\n") == 0) printf("%x %x %x\n", emulator_uo(), emulator_uio(), emulator_contention());
             else if (strcmp(buf, "trace\n") == 0 || strcmp(buf, "trace") == 0) {
                 printf("%d", board_cycles());

@@ -6,6 +6,7 @@
 #include "../core/lights.h"
 #include "../core/session.h"
 #include "board_model.h"
+#include "../lights/practice.h"
 
 static int failed, passed;
 static uint16_t program[PROGRAM_WORDS];
@@ -21,6 +22,20 @@ static void begin(void) {
 }
 
 static void end(const char *test) { check(violations == 0, test, "a safety rule was broken"); }
+
+// A START and an address on the emulator's side of U43. Returns whether it was acknowledged. push_pull drives SDA high
+// through the acknowledge bit, as an I2C master must not
+static bool i2c_address(uint8_t byte, bool push_pull) {
+    board_practice_wires(true, -1);
+    board_practice_wires(true, 0);
+    for (int i = 7; i >= 0; i--) {
+        int bit = byte >> i & 1 ? -1 : 0;
+        board_practice_wires(false, bit);
+        board_practice_wires(true, bit);
+    }
+    board_practice_wires(false, push_pull ? 1 : -1);
+    return board_practice_wires(true, push_pull ? 1 : -1);
+}
 
 static bool slow_enough(double vt) { return clock_divider >= (vt > 4.0 ? 10 : 9); }   // docs/parts.md, "Speed"
 
@@ -541,6 +556,56 @@ int main(void) {
     faults.flip_bit = 5;
     check(session_practice(BUS_SWD, program, 4) == SESSION_LOAD_FAILED && !board_practice(), "practice", "still joined after a failed load");
     end("practice");
+    begin();                                                     // brown-out reset unset: the run starts, nothing joins, FAIL lights
+    faults.bor_unset = true, faults.vt = 0;
+    check(session_practice(BUS_I2C, program, 4) == SESSION_OK && !board_practice() && board_light_row() == (LIGHT_I2C | 0xA0),
+          "practice without BOR", "joined, or no BUSY and FAIL");
+    end("practice without BOR");
+    session_stop();
+    check(board_light_row() == LIGHT_I2C, "practice without BOR", "FAIL stays after the next controller frame");
+    begin();                                                     // a normal frame ends the refusal, and its exception for the clock
+    faults.bor_unset = true;
+    session_practice(BUS_I2C, program, 4);
+    session_stop();
+    rules_quiet = true;
+    io_clock_start(3);
+    check(violations > 0, "board model", "missed a clock started before the outputs were on");
+    for (int refused = 0; refused < 2; refused++) {              // a practice run's outputs must not be armed, even with a target there
+        begin();
+        faults.bor_unset = refused;
+        session_practice(BUS_I2C, program, 4);
+        rules_quiet = true;
+        io_put(PIN_ARM, true);
+        io_put(PIN_ARM_CLK, true);
+        check(violations > 0 && board_out_en() && !board_practice(), "board model", "missed arming during a practice run");
+    }
+    // The light line, timed bit by bit. The controller's frames arrive in reset, the emulator's while its program runs
+    begin();
+    check(session_practice(BUS_I2C, program, 4) == SESSION_OK && board_light_frames() == 4 && board_practice(), "light line", "controller's frame not heard");
+    session_stop();
+    lights_t verdict = {LIGHT_I2C, LIGHT_PASS};
+    light_build(verdict, frame);
+    uint16_t talker[LIGHT_FRAME_BYTES];
+    for (int i = 0; i < LIGHT_FRAME_BYTES; i++) talker[i] = (uint16_t)(0xDD00 | frame[i]);
+    session_start(BUS_I2C, talker, LIGHT_FRAME_BYTES, false);
+    int heard = board_light_frames();
+    board_clock(70 * 434);                                       // 20 bits of idle, then 40
+    session_poll();
+    check(board_light_frames() == heard + 1 && board_lights().state == LIGHT_PASS && lights_frames() == 1, "light line", "emulator's frame not heard");
+    end("light line");
+    // The practice target's side of U43, driven by hand: it answers only while the switch is closed
+    for (int closed = 0; closed < 2; closed++) {
+        begin();
+        if (closed) session_practice(BUS_I2C, program, 4);
+        else session_start(BUS_I2C, program, 4, false);
+        check(i2c_address(PRACTICE_ADDRESS << 1, false) == closed, "U43", "wrong answer to its address");
+        end("U43");
+    }
+    begin();
+    session_practice(BUS_I2C, program, 4);
+    rules_quiet = true;
+    i2c_address(PRACTICE_ADDRESS << 1, true);
+    check(violations > 0, "U43", "the model missed SDA driven high against the practice target");
     begin();                                                     // the board model catches a receiver turned on during practice
     session_practice(BUS_I2C, program, 4);
     rules_quiet = true;
