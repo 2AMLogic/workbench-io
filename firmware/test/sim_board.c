@@ -2,8 +2,8 @@
 // takes test controls on standard input: "vt <volts>" changes the target, "unplug" is the computer going away,
 // "off?" asks whether every output is off, "trigin <0|1>" drives the trigger input. For test_targets.py: "target <name>" and "peek <address> [<count>]" look
 // at the simulated target, "wiring <ok|reversed|swapped>" breaks the board's wiring, "slow <n>" makes the emulator's
-// clock n times slower than the firmware set it, "cycles <n>" runs the clock, "pins?" shows its outputs and the lines
-// fought over, "trace" shows its outputs over time, and "send <byte>" makes the target transmit.
+// clock n times slower than the firmware set it, "divider?" reads the programmed divider, and "cycles <n>" runs the clock.
+// "pins?" shows its outputs and the lines fought over, "trace" shows its outputs over time, and "send <byte>" makes the target transmit.
 // "light <byte>" puts a byte on the light line and "lights?" shows what the light microcontroller received, "row?" its
 // protocol and result lights, "bor <0|1>" whether its brown-out reset option is set, and "buffers?" how many of the
 // connector's buffers, switches and pull-ups are on.
@@ -78,6 +78,7 @@ int main(void) {
                 printf("%d\n", w >= 0);
             } else if (sscanf(buf, "slow %d", &n) == 1) faults.slow_clock = n < 1 ? 1 : n, printf("set\n");
             else if (sscanf(buf, "cycles %d", &n) == 1) board_clock(n < 0 ? 0 : n), printf("%d\n", board_cycles());
+            else if (strcmp(buf, "divider?\n") == 0) printf("%d\n", clock_divider);
             else if (sscanf(buf, "send %x", &byte) == 1) printf("%d\n", emulator_send((uint8_t)byte));
             else if (sscanf(buf, "light %x", &byte) == 1) board_light_byte((uint8_t)byte), printf("sent\n");   // from the emulator, on UO3
             else if (strcmp(buf, "lights?\n") == 0) printf("%x %x %d\n", board_lights().protocol, board_lights().state, board_practice());

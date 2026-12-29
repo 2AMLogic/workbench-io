@@ -68,6 +68,55 @@ class HostTest(unittest.TestCase):
             self.assertEqual(s["clock_khz"], khz)
             self.assertAlmostEqual(int(s["vt_mv"]) / 1000, volts, delta=0.05)
 
+    def test_run_clock_limit(self):
+        for bus, baseline in (("spi", 6), ("jtag", 3), ("swd", 9), ("i2c", 3), ("uart", 3)):
+            for volts in (1.72, 3.8, 3.802, 5.29):
+                self.control(f"vt {volts}")
+                default = 10 if bus == "swd" and volts > 3.8 else baseline
+                # Divide-by-9 falls between whole kHz. The two adjacent caps must select different clocks.
+                ceiling = (150000 + default - 1) // default
+                for cap, divider in ((8000, 19), (ceiling - 1, default + 1), (ceiling, default),
+                                     (150000, default), (3, 50000), (None, default)):
+                    with self.subTest(bus=bus, volts=volts, max_khz=cap):
+                        s = self.board.run(bus, [0xF000], trigger=True, max_khz=cap)
+                        self.assertEqual(int(self.control("divider?")), divider)
+                        for reply in (s, self.board.status()):
+                            self.assertEqual((reply["clock_khz"], reply["trigger"]), (str(150000 // divider), "on"))
+                            if bus == "uart":
+                                self.assertEqual(int(reply["baud"]), 3000000 // divider)
+
+    def test_practice_clock_limit(self):
+        for bus, baseline in (("i2c", 3), ("swd", 9)):
+            for volts in (0, 5.29):
+                self.control(f"vt {volts}")
+                for cap, divider in ((8000, 19), (7894, 20), (3, 50000), (150000, baseline), (None, baseline)):
+                    with self.subTest(bus=bus, volts=volts, max_khz=cap):
+                        s = self.board.practice(bus, [0xDD55], max_khz=cap)
+                        self.assertEqual(int(self.control("divider?")), divider)
+                        for reply in (s, self.board.status()):
+                            self.assertEqual((reply["target"], int(reply["clock_khz"])), ("practice", 150000 // divider))
+                        self.assertEqual(self.control("buffers?"), "0")
+
+    def test_bad_clock_preserves_run(self):
+        self.board.run("spi", [0xF000], trigger=True)
+        before = self.board.analog(1, 1000)
+        for mode in ("", " trigger", " practice"):
+            for bad in ("", "-1", "+8", "3.5", " 8000", "8000x", "0", "2", "150001", "4294975296", "9" * 100):
+                with self.subTest(mode=mode, cap=bad):
+                    self.refused(f"run swd f000{mode} max_khz={bad}", "bad_clock")
+                    self.assertEqual(self.board.status(), before)
+                    self.assertEqual(self.analog(), (1000, 0))
+        self.refused("run spi f000 practice max_khz=8000", "bad_practice")
+        self.refused("run swd f000 trigger practice max_khz=8000", "bad_program")
+        self.assertEqual(self.board.status(), before)
+
+        self.control("vt 0")
+        self.board.practice("i2c", [0xF000], max_khz=3)
+        self.refused("run swd f000 practice max_khz=2", "bad_clock")
+        s = self.board.status()
+        self.assertEqual((s["target"], s["bus"], s["clock_khz"]), ("practice", "i2c", "3"))
+        self.assertEqual(self.control("buffers?"), "0")
+
     def test_power_up_result(self):
         self.assertEqual(self.board.ask("result"), {"count": "0", "full": "0", "overflow": "0", "bytes": ""})
         self.assertEqual(self.board.result(), b"")
@@ -309,11 +358,12 @@ class HostTest(unittest.TestCase):
             f.write("f000\n")
             f.flush()
             tool = lambda *a: subprocess.run([sys.executable, TOOL, "--port", self.port, *a], capture_output=True, text=True)
-            r = tool("run", "swd", f.name, "--trigger", "--analog", "1", "1000", "--seconds", "0")
+            r = tool("run", "swd", f.name, "--trigger", "--analog", "1", "1000", "--seconds", "0", "--max-khz", "8000")
             self.assertEqual(r.returncode, 0, r.stderr)
             lines = r.stdout.splitlines()
             self.assertEqual(len(lines), 5, lines)   # run, analog, status, stop, result
             self.assertIn("trigger=on", lines[0])
+            self.assertIn("clock_khz=7894", lines[0])
             self.assertIn("an1=1000", lines[1])
             self.assertTrue(self.all_off())
             r = tool("analog", "2", "2000", "--seconds", "0")
@@ -429,11 +479,14 @@ class HostTest(unittest.TestCase):
             self.assertTrue(self.all_off())
             self.assertIn("on=i2c", tool("lights", "i2c").stdout)
             self.assertEqual(tool("run", "spi", f.name, "--practice").returncode, 2)
+            for bad in ("no", "0", "2", "150001", "4294975296"):
+                self.assertEqual(tool("run", "swd", f.name, "--max-khz", bad).returncode, 2)
             self.control("vt 0")
             r = tool("run", "swd", f.name)
             self.assertEqual((r.returncode, r.stderr), (1, "error: no_target\n"))
-            r = tool("run", "swd", f.name, "--practice")
+            r = tool("run", "swd", f.name, "--practice", "--max-khz", "8000")
             self.assertEqual((r.returncode, "target=practice" in r.stdout), (0, True), r.stderr)
+            self.assertIn("clock_khz=7894", r.stdout)
 
 
 class CliTest(unittest.TestCase):

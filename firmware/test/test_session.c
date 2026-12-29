@@ -124,6 +124,39 @@ int main(void) {
     check(r == SESSION_VT_CHANGED && board_all_off(), "voltage rises while running", "kept running");
     end("voltage rises while running");
 
+    // If the requested divider already meets the new voltage limit, the same run continues.
+    const int caps[] = {16667, 15000, 8000};
+    const int dividers[] = {9, 10, 19};
+    for (int i = 0; i < 3; i++) {
+        begin();
+        check(session_start_capped(BUS_SWD, program, 4, false, caps[i]) == SESSION_OK && clock_divider == dividers[i],
+              "capped SWD", "wrong starting clock");
+        faults.vt = 5;
+        io_wait_us(50000);
+        check(session_vt_mv() > 3800, "capped SWD", "voltage did not cross threshold");
+        if (dividers[i] == 9)
+            check(session_poll() == SESSION_VT_CHANGED && board_all_off(), "capped SWD", "unsafe clock kept running");
+        else
+            check(session_poll() == SESSION_OK && clock_divider == dividers[i] && board_out_en(),
+                  "capped SWD", "voltage change interrupted a safe clock");
+        end("capped SWD");
+    }
+
+    // A bad cap must be rejected before either entry point stops the clock or changes the outputs.
+    begin();
+    check(session_start_capped(BUS_SPI, program, 4, true, 3) == SESSION_OK && clock_divider == 50000,
+          "minimum clock", "wrong divider");
+    int frames = board_light_frames();
+    const uint32_t invalid_caps[] = {0, 2, 150001, UINT32_MAX};
+    for (size_t i = 0; i < sizeof invalid_caps / sizeof invalid_caps[0]; i++) {
+        check(session_start_capped(BUS_SWD, program, 4, false, invalid_caps[i]) == SESSION_BAD_CLOCK &&
+              session_practice_capped(BUS_I2C, program, 4, invalid_caps[i]) == SESSION_BAD_CLOCK,
+              "invalid clock", "cap accepted");
+        check(clock_divider == 50000 && armings == 1 && board_out_en() && session_trigger_out() && board_light_frames() == frames,
+              "invalid clock", "previous run interrupted");
+    }
+    end("invalid clock");
+
     // One dip shorter than the time between polls: the hardware latch remembers it
     begin();
     session_start(BUS_UART, program, 4, false);

@@ -44,13 +44,16 @@ class SimulatedBoard(unittest.TestCase):
 
 
 class TargetTest(SimulatedBoard):
-    def run_program(self, bus, *request, practice=False):
+    def run_program(self, bus, *request, practice=False, max_khz=None):
         args = [sys.executable, os.path.join(self.emulator, "firmware/tools/host_txn.py"), bus, *map(str, request)]
         words = [int(w, 16) for w in subprocess.run(args, capture_output=True, text=True, check=True).stdout.split()]
         if practice:
-            self.assertEqual(self.board.practice(bus, words)["target"], "practice")
+            self.assertEqual(self.board.practice(bus, words, max_khz=max_khz)["target"], "practice")
         else:
-            self.board.run(bus, words)
+            self.board.run(bus, words, max_khz=max_khz)
+        if max_khz is not None:
+            # Read the divider driving the RTL model independently of the firmware's rounded status.
+            self.assertLessEqual(150000, max_khz * int(self.control("divider?")))
         end, got = time.monotonic() + 20, b""
         while time.monotonic() < end and 0x02 not in got[::2]:
             time.sleep(0.02)
@@ -132,8 +135,8 @@ class TargetTest(SimulatedBoard):
         self.assertEqual(self.i2c(0x2A, [0x00], 1), b"\x02\x01")
         self.assertEqual(self.i2c(0x50, [0x20], 1), bytes([1, I2C(0x20), 2, 0]))
 
-    def swd_read(self, address):
-        got = self.run_program("swd", "read", "--address", hex(address))
+    def swd_read(self, address, max_khz=None):
+        got = self.run_program("swd", "read", "--address", hex(address), max_khz=max_khz)
         bits = got[1:64:2]
         return got[-1], sum(b << i for i, b in enumerate(bits)), self.decode("swd", got, "--op", "read")[0]
 
@@ -149,6 +152,11 @@ class TargetTest(SimulatedBoard):
 
     def test_swd_lenient_target(self):
         self.swd_works("swd-lenient")
+
+    def test_swd_read_with_clock_limit(self):
+        self.attach("swd-lenient")
+        address = 0x20000004
+        self.assertEqual(self.swd_read(address, max_khz=8000), (0, SWD(address), 0))
 
     @unittest.expectedFailure
     def test_swd(self):

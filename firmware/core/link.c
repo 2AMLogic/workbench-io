@@ -1,6 +1,7 @@
 #include "link.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "io.h"
@@ -16,7 +17,7 @@ static const char *const RESULT_NAME[] = {
     [SESSION_OK] = "ok", [SESSION_BAD_REQUEST] = "bad_request", [SESSION_LOAD_FAILED] = "load_failed",
     [SESSION_NO_TARGET] = "no_target", [SESSION_NOT_ARMED] = "not_armed", [SESSION_FAULT] = "fault",
     [SESSION_VT_CHANGED] = "voltage_changed", [SESSION_ANALOG_RANGE] = "analog_range", [SESSION_ANALOG_VT] = "analog_vt",
-    [SESSION_TRIGGER_RESULT] = "trigger_result", [SESSION_STOPPED] = "stopped"};
+    [SESSION_TRIGGER_RESULT] = "trigger_result", [SESSION_STOPPED] = "stopped", [SESSION_BAD_CLOCK] = "bad_clock"};
 
 // Light names, as the lights command takes and gives them
 static const struct { const char *name; uint8_t protocol, state; } LIGHT[] = {
@@ -44,9 +45,14 @@ static const char *channel(int n) {   // an analog channel's setting, as status 
 static void format_status(void) {
     unsigned long mv = session_vt_mv();
     int divider = session_running_divider();
-    if (divider) snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu an1=%s an2=%s trigger=%s%s\n", BUS_NAME[bus], 150000 / divider, mv,
-                          channel(1), channel(2), session_trigger_out() ? "on" : "off", session_practising() ? " target=practice" : "");
-    else if (session_analog_on()) snprintf(reply, sizeof reply, "ok state=analog vt_mv=%lu an1=%s an2=%s trigger=off\n", mv, channel(1), channel(2));
+    if (divider) {
+        char baud[24] = "";
+        if (bus == BUS_UART)   // the shipped UART programs take 50 emulator clocks per bit
+            snprintf(baud, sizeof baud, " baud=%d", CLOCK_SOURCE_KHZ * 1000 / (divider * 50));
+        snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu an1=%s an2=%s trigger=%s%s%s\n",
+                 BUS_NAME[bus], CLOCK_SOURCE_KHZ / divider, mv, channel(1), channel(2), session_trigger_out() ? "on" : "off",
+                 session_practising() ? " target=practice" : "", baud);
+    } else if (session_analog_on()) snprintf(reply, sizeof reply, "ok state=analog vt_mv=%lu an1=%s an2=%s trigger=off\n", mv, channel(1), channel(2));
     else snprintf(reply, sizeof reply, "ok state=stopped reason=%s vt_mv=%lu an1=off an2=off trigger=off\n", RESULT_NAME[why], mv);
 }
 
@@ -61,7 +67,7 @@ static int hex_digit(char c) {
     return -1;
 }
 
-// "<bus> <program> [trigger|practice]", four hex digits for each word. A command that cannot be read leaves a running program alone.
+// "<bus> <program> [trigger|practice] [max_khz=N]", four hex digits for each word.
 static void run(const char *args) {
     static uint16_t program[PROGRAM_WORDS];
     int b = 0;
@@ -70,9 +76,21 @@ static void run(const char *args) {
     if (b == BUS_COUNT) return format_error("unknown_bus");
     const char *hex = args + name + (args[name] == ' ');
     size_t digits = strcspn(hex, " ");
-    bool trigger = hex[digits] && strcmp(hex + digits, " trigger") == 0;   // the trigger lines, for this program only
-    bool practice = hex[digits] && strcmp(hex + digits, " practice") == 0;  // the board's own practice target
-    if (!trigger && !practice && hex[digits]) return format_error("bad_program");
+    const char *suffix = hex + digits;
+    bool trigger = strncmp(suffix, " trigger", 8) == 0;
+    bool practice = strncmp(suffix, " practice", 9) == 0;
+    if (trigger) suffix += 8;
+    if (practice) suffix += 9;
+    uint32_t max_khz = CLOCK_SOURCE_KHZ;
+    if (*suffix) {
+        if (strncmp(suffix, " max_khz=", 9) != 0) return format_error("bad_program");
+        const char *value = suffix + 9;
+        if (*value < '0' || *value > '9') return format_error("bad_clock");
+        char *end;
+        unsigned long khz = strtoul(value, &end, 10);
+        if (*end || khz > CLOCK_SOURCE_KHZ) return format_error("bad_clock");
+        max_khz = (uint32_t)khz;
+    }
     if (digits == 0 || digits % 4 || digits > PROGRAM_WORDS * 4) return format_error("bad_program");
     for (size_t i = 0; i < digits; i++) {
         int d = hex_digit(hex[i]);
@@ -81,12 +99,14 @@ static void run(const char *args) {
     }
     bus_t asked = (bus_t)b;
     if (practice && asked != BUS_I2C && asked != BUS_SWD) return format_error("bad_practice");
-    session_result_t r = practice ? session_practice(asked, program, (int)(digits / 4)) : session_start(asked, program, (int)(digits / 4), trigger);
+    int words = (int)(digits / 4);
+    session_result_t r = practice ? session_practice_capped(asked, program, words, max_khz)
+                                  : session_start_capped(asked, program, words, trigger, max_khz);
     if (r == SESSION_OK) {
         bus = asked;   // a refused request must not rename a running program
         return format_status();
     }
-    why = r;
+    if (r != SESSION_BAD_CLOCK) why = r;   // an invalid cap did not start or stop anything
     format_error(RESULT_NAME[r]);
 }
 

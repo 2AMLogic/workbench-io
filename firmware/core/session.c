@@ -246,7 +246,28 @@ static bool bad_program(bus_t bus, const uint16_t *program, int words) {
     return (unsigned)bus >= BUS_COUNT || !program || words < 1 || words > PROGRAM_WORDS || conflicts(&SETUP[bus]);
 }
 
+static int divider_for_cap(uint32_t max_khz) {
+    if (max_khz < MIN_CLOCK_KHZ || max_khz > CLOCK_SOURCE_KHZ) return 0;
+    return (CLOCK_SOURCE_KHZ + max_khz - 1) / max_khz;   // round the divider up so the actual clock meets the cap
+}
+
+static session_result_t start_clock(bus_t bus, int bus_divider, int cap_divider) {
+    running = true;
+    running_bus = bus;
+    running_divider = bus_divider > cap_divider ? bus_divider : cap_divider;
+    io_capture_start();
+    capture_started = true;
+    io_clock_start(running_divider);
+    return SESSION_OK;
+}
+
 session_result_t session_start(bus_t bus, const uint16_t *program, int words, bool trigger) {
+    return session_start_capped(bus, program, words, trigger, CLOCK_SOURCE_KHZ);
+}
+
+session_result_t session_start_capped(bus_t bus, const uint16_t *program, int words, bool trigger, uint32_t max_khz) {
+    int cap_divider = divider_for_cap(max_khz);
+    if (!cap_divider) return SESSION_BAD_CLOCK;
     session_stop();
     if (bad_program(bus, program, words)) return SESSION_BAD_REQUEST;
     bus_setup_t s = SETUP[bus];
@@ -278,32 +299,27 @@ session_result_t session_start(bus_t bus, const uint16_t *program, int words, bo
     put_all(s.receive, false);
     io_wait_us(EDGE_US);
 
-    running = true;
-    running_bus = bus;
-    running_divider = divider;
     trigger_out = trigger;
-    io_capture_start();
-    capture_started = true;
-    io_clock_start(divider);
-    return SESSION_OK;
+    return start_clock(bus, divider, cap_divider);
 }
 
 // ARM stays low, so OUT_EN cannot be set. The practice switch needs OUT_EN low, and the light microcontroller closes it when
 // it reads the PRACTICE flag. No receiver and no two-way switch is turned on: they would drive the same two lines.
 session_result_t session_practice(bus_t bus, const uint16_t *program, int words) {
+    return session_practice_capped(bus, program, words, CLOCK_SOURCE_KHZ);
+}
+
+session_result_t session_practice_capped(bus_t bus, const uint16_t *program, int words, uint32_t max_khz) {
+    int cap_divider = divider_for_cap(max_khz);
+    if (!cap_divider) return SESSION_BAD_CLOCK;
     session_stop();
     if (bad_program(bus, program, words) || (bus != BUS_I2C && bus != BUS_SWD)) return SESSION_BAD_REQUEST;
     lights_send((lights_t){LIGHT_OF[bus], LIGHT_BUSY | LIGHT_PRACTICE});
     if (!load(program, words)) return stop_with(SESSION_LOAD_FAILED);
     if (io_get(PIN_OUT_EN)) return stop_with(SESSION_FAULT);
     if (SETUP[bus].swd_pull_up) drive(PIN_SWD_PU, true);
-    running = practising = true;
-    running_bus = bus;
-    running_divider = SETUP[bus].divider;
-    io_capture_start();
-    capture_started = true;
-    io_clock_start(running_divider);
-    return SESSION_OK;
+    practising = true;
+    return start_clock(bus, SETUP[bus].divider, cap_divider);
 }
 
 bool session_practising(void) { return practising; }
