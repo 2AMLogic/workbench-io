@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-28T04:07:47Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T04:46:51Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -42,19 +42,19 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#14**: Let the controller read results: wire UO1-UO7 and UIO7 to it
+- **#35**: Test whole practice-target I2C transactions and UO3 light frames against the Verilated emulator in sim_board_rtl
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#37**: Test practice-target I2C transactions and light frames against the Verilated emulator
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#17**: Test whole I2C and SWD transactions against simulated targets
+_None._
 
 ## Proposed
 
@@ -64,7 +64,7 @@ _None._
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#36**: Remove the empty Recorder subclass from mockup recording
 
 ## Epics
 
@@ -79,10 +79,10 @@ _None._
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 0 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Held, no other bucket (#26, #30, #34) | 3 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 0 |
-| Architect / Hermit proposals | 0 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
