@@ -12,6 +12,16 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ### 2026-12-29
 
+- **PR #47**: ci(firmware): build the RP2350B controller image with -Werror
+- **PR #45**: Load programs into Engines 1-3 from the firmware and host tool
+- **PR #42**: Run the firmware, host tool and board checks in CI
+- **PR #43**: feat: cap the emulator clock for a single run
+- **PR #37**: Test practice-target I2C transactions and light frames against the Verilated emulator
+- **Issue #46** (closed): ci(firmware): build the RP2350B controller firmware image against a SHA-pinned Pico SDK 2.3.1 with -Werror
+- **Issue #44** (closed): Load programs into more than one emulator engine from the firmware and host tool
+- **Issue #39** (closed): Run the firmware, host tool and board checks in CI
+- **Issue #40** (closed): Let the user choose a slower bus clock, so SWD targets with a low clock limit can be used
+- **Issue #35** (closed): Test whole practice-target I2C transactions and UO3 light frames against the Verilated emulator in sim_board_rtl
 - **PR #33**: Add bring-up lights, test headers and a practice target to the main board
 - **Issue #32** (closed): Add bring-up lights and test headers to the main board
 - **Issue #24** (closed): Control the analog outputs and trigger lines from the firmware
