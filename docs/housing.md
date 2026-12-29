@@ -6,9 +6,9 @@ A printed case for the main board. **Design only, 2026-12-27: nothing has been p
 |---|---|
 | ![Closed housing](images/housing.png) | ![Housing taken apart](images/housing-exploded.png) |
 
-**Size:** 125.8 × 85.8 × 27.1. It has three parts: a base, a lid and a small cover over the emulator. STEP and print-ready STL
+**Size:** 125.8 × 95.8 × 27.1. It has three parts: a base, a lid and a small cover over the emulator. STEP and print-ready STL
 files are in [`hardware/housing/`](../hardware/housing). The lid STEP omits engraved lettering to keep the file small.
-The lid STL includes the lettering. An STL exported from `lid.step` will lose labels such as `OUTPUTS ON` and `RESET`.
+The lid STL includes the lettering. An STL exported from `lid.step` will lose labels such as `TARGET` and `RESET`.
 
 ## How it goes together
 
@@ -24,11 +24,12 @@ The lid STL includes the lettering. An STL exported from `lid.step` will lose la
 | Front cutout | USB-C at `J1` |
 | Right side, open at the top and the side | Ribbon cables to `J3` (target) and `J4` (trigger and analog) |
 | Emulator cover | Changing the emulator daughterboard |
-| Flared well | The `STATUS` and `OUTPUTS ON` lights. It is wide so that `OUTPUTS ON` can be seen from the side |
+| Window below the emulator cover | All 30 lights, with their names printed on the board. The window is open, so the names need no copy on the lid. The walls hide the bottom row from a low angle |
 | `RUN` and `DEBUG` | Three-pin headers `J6` (stand-in run) and `J5` (controller debug) |
 | `BOOT` and `RESET` | Buttons, pressed with a thin tool so they are not pressed by accident |
 
 - The two jumpers `JP1` and `JP2` are inside on purpose. They belong to the Icepi Zero stand-in, and the lid has to come off to change them.
+- The test headers `J7` to `J21` and the programming header `J22` are under the lid. Take it off to use them.
 - With the stand-in, leave the cover off. The adapter comes up through the opening and the Icepi Zero sits above the lid.
 
 The `J1` receptacle mating axis is 1.73 above the PCB seating plane. The 13.4 × 7.4 cutout is centred at 1.63 above the
@@ -61,16 +62,16 @@ there and not in the PCB file.
 | `U31` DAC80502DRX | 2.60 × 2.60 × 0.80, maximum package dimensions | [TI DRX0010A drawing, 4223856/B, January 2020, p. 1](https://www.ti.com/lit/ml/mpss105a/mpss105a.pdf#page=1) |
 
 Results below use KiCad and its 3D model library version 10.0.9 with CadQuery 2.6.1. The STEP export includes all
-248 footprints that have model entries.
+361 footprints that have model entries.
 
 | Check | Result |
 |---|---|
 | Each part is one valid solid, and no two parts overlap | Pass |
-| Gap to the modeled parts on the board, at least 0.4 | Smallest 1.05 |
+| Gap to the modeled parts on the board, at least 0.4 | Smallest 0.53 |
 | Room for a daughterboard on pins, 15.6 tall | 1.82 to spare |
 | Room for ribbon plugs in `J3` and `J4` | 0.60 to spare |
 
-Run the regression tests with `python3 -m unittest hardware.housing.test_housing`. The LED-well test adds a protrusion
+Run the regression tests with `python3 -m unittest hardware.housing.test_housing`. The light-window test adds a protrusion
 to the lid that clips a modeled LED while the daughterboard and ribbon plug checks still pass.
 
 **Not checked**

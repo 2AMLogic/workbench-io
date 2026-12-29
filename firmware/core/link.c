@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include "io.h"
+#include "lights.h"
+#include "pins.h"
 #include "session.h"
 
 #define LINE_MAX_CHARS 1100   // "run uart " and 256 words of 4 digits fit
@@ -15,6 +17,12 @@ static const char *const RESULT_NAME[] = {
     [SESSION_NO_TARGET] = "no_target", [SESSION_NOT_ARMED] = "not_armed", [SESSION_FAULT] = "fault",
     [SESSION_VT_CHANGED] = "voltage_changed", [SESSION_ANALOG_RANGE] = "analog_range", [SESSION_ANALOG_VT] = "analog_vt",
     [SESSION_TRIGGER_RESULT] = "trigger_result", [SESSION_STOPPED] = "stopped"};
+
+// Light names, as the lights command takes and gives them
+static const struct { const char *name; uint8_t protocol, state; } LIGHT[] = {
+    {"i2c", LIGHT_I2C, 0}, {"spi", LIGHT_SPI, 0}, {"swd", LIGHT_SWD, 0}, {"jtag", LIGHT_JTAG, 0}, {"uart", LIGHT_UART, 0},
+    {"busy", 0, LIGHT_BUSY}, {"pass", 0, LIGHT_PASS}, {"fail", 0, LIGHT_FAIL}, {"test", 0, LIGHT_TEST}};
+#define LIGHT_NAMES (sizeof LIGHT / sizeof LIGHT[0])
 
 static char line[LINE_MAX_CHARS + 1];
 // Keep one complete reply until the transport accepts it. A live result is a single snapshot.
@@ -36,8 +44,8 @@ static const char *channel(int n) {   // an analog channel's setting, as status 
 static void format_status(void) {
     unsigned long mv = session_vt_mv();
     int divider = session_running_divider();
-    if (divider) snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu an1=%s an2=%s trigger=%s\n", BUS_NAME[bus], 150000 / divider, mv,
-                          channel(1), channel(2), session_trigger_out() ? "on" : "off");
+    if (divider) snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu an1=%s an2=%s trigger=%s%s\n", BUS_NAME[bus], 150000 / divider, mv,
+                          channel(1), channel(2), session_trigger_out() ? "on" : "off", session_practising() ? " target=practice" : "");
     else if (session_analog_on()) snprintf(reply, sizeof reply, "ok state=analog vt_mv=%lu an1=%s an2=%s trigger=off\n", mv, channel(1), channel(2));
     else snprintf(reply, sizeof reply, "ok state=stopped reason=%s vt_mv=%lu an1=off an2=off trigger=off\n", RESULT_NAME[why], mv);
 }
@@ -53,7 +61,7 @@ static int hex_digit(char c) {
     return -1;
 }
 
-// "<bus> <program> [trigger]", four hex digits for each word. A command that cannot be read leaves a running program alone.
+// "<bus> <program> [trigger|practice]", four hex digits for each word. A command that cannot be read leaves a running program alone.
 static void run(const char *args) {
     static uint16_t program[PROGRAM_WORDS];
     int b = 0;
@@ -63,16 +71,21 @@ static void run(const char *args) {
     const char *hex = args + name + (args[name] == ' ');
     size_t digits = strcspn(hex, " ");
     bool trigger = hex[digits] && strcmp(hex + digits, " trigger") == 0;   // the trigger lines, for this program only
-    if (!trigger && hex[digits]) return format_error("bad_program");
+    bool practice = hex[digits] && strcmp(hex + digits, " practice") == 0;  // the board's own practice target
+    if (!trigger && !practice && hex[digits]) return format_error("bad_program");
     if (digits == 0 || digits % 4 || digits > PROGRAM_WORDS * 4) return format_error("bad_program");
     for (size_t i = 0; i < digits; i++) {
         int d = hex_digit(hex[i]);
         if (d < 0) return format_error("bad_program");
         program[i / 4] = (uint16_t)(program[i / 4] << 4) | (uint16_t)d;
     }
-    bus = (bus_t)b;
-    session_result_t r = session_start(bus, program, (int)(digits / 4), trigger);
-    if (r == SESSION_OK) return format_status();
+    bus_t asked = (bus_t)b;
+    if (practice && asked != BUS_I2C && asked != BUS_SWD) return format_error("bad_practice");
+    session_result_t r = practice ? session_practice(asked, program, (int)(digits / 4)) : session_start(asked, program, (int)(digits / 4), trigger);
+    if (r == SESSION_OK) {
+        bus = asked;   // a refused request must not rename a running program
+        return format_status();
+    }
     why = r;
     format_error(RESULT_NAME[r]);
 }
@@ -109,6 +122,39 @@ static void analog(const char *args) {
     format_error(RESULT_NAME[r]);
 }
 
+// What the lights were asked to show. measured=no: nothing on the board looks at the light itself
+static void format_lights(void) {
+    static const char *const SOURCE[] = {"none", "controller", "emulator"};
+    lights_t l = lights_requested();
+    unsigned levels = 0;
+    for (int i = 0; i < 9; i++) levels |= (unsigned)io_get(PIN_UO0_MON + i) << i;
+    unsigned changes = lights_line_changes();
+    int pos = snprintf(reply, sizeof reply, "ok source=%s on=", SOURCE[lights_source()]);
+    const char *comma = "";
+    for (size_t i = 0; i < LIGHT_NAMES; i++)
+        if (l.protocol & LIGHT[i].protocol || l.state & LIGHT[i].state) pos += snprintf(reply + pos, sizeof reply - (size_t)pos, "%s%s", comma, LIGHT[i].name), comma = ",";
+    snprintf(reply + pos, sizeof reply - (size_t)pos, "%s frames=%u uo=%02x uo_changed=%02x uio7=%u uio7_changed=%u measured=no\n",
+             *comma ? "" : "none", lights_frames(), levels & 0xFF, changes & 0xFF, levels >> 8 & 1, changes >> 8 & 1);
+}
+
+// "off", or names from LIGHT joined by commas. Only while nothing runs
+static void lights(const char *args) {
+    lights_t l = {0, 0};
+    if (strcmp(args, "off") != 0)
+        for (const char *at = args;; at++) {
+            size_t length = strcspn(at, ","), i = 0;
+            while (i < LIGHT_NAMES && (strlen(LIGHT[i].name) != length || strncmp(at, LIGHT[i].name, length) != 0)) i++;
+            if (i == LIGHT_NAMES) return format_error("bad_lights");
+            l.protocol |= LIGHT[i].protocol, l.state |= LIGHT[i].state;
+            at += length;
+            if (!*at) break;
+        }
+    if (!light_valid(l)) return format_error("bad_lights");
+    if (session_running_divider() || session_analog_on()) return format_error("running");
+    if (session_lights(l) != SESSION_OK) return format_error("bad_lights");
+    format_lights();
+}
+
 static void format_result(void) {
     static const char hex[] = "0123456789abcdef";
     int strobes = session_result_count();
@@ -128,6 +174,8 @@ static void command(void) {
     if (strcmp(line, "info") == 0) strcpy(reply, "ok device=workbench-io protocol=1 buses=spi,jtag,swd,i2c,uart max_words=256\n");
     else if (strcmp(line, "status") == 0) format_status();
     else if (strcmp(line, "result") == 0) format_result();
+    else if (strcmp(line, "lights") == 0) format_lights();
+    else if (strncmp(line, "lights ", 7) == 0) lights(line + 7);
     else if (strcmp(line, "stop") == 0) {
         session_stop();
         why = SESSION_STOPPED;

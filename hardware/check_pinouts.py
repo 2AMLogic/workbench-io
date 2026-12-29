@@ -4,7 +4,7 @@
   check_pinouts.py
 
 The tables here were copied from the full datasheets on 2026-12-28 by someone other than the person who drew the
-symbols (revisions and pages: docs/schematics.md). This reads the netlist KiCad exports, so it checks what is on the
+symbols, except where a comment says otherwise (revisions and pages: docs/schematics.md). This reads the netlist KiCad exports, so it checks what is on the
 board: every part with an ordering code below uses the symbol and footprint named here, the symbol has the datasheet's
 pins, and the footprint's pads lie where the package drawing puts them. check_safety.py tests what each pin connects to.
 Documents only: nothing was measured. Set KICAD_SYMBOL_DIR and KICAD_FOOTPRINT_DIR when KiCad is not in its macOS place.
@@ -47,12 +47,29 @@ PARTS = {
                       "A9": ("VBUS", X), "A12": ("GND", X), "B1": ("GND", X), "B4": ("VBUS", X), "B5": ("CC2", B), "B6": ("D+", B),
                       "B7": ("D-", B), "B8": ("SBU2", B), "B9": ("VBUS", X), "B12": ("GND", X), "SH": ("SHIELD", X)}),
 }
+# STM32C031C6T6, LQFP48: pin names in order (DS13867 Rev 4, figure and table of the LQFP48 pinout)
+STM32 = """PC13 PC14 PC15 PF3 VREF+ VDD VSS PF0 PF1 PF2 PA0 PA1 PA2 PA3 PA4 PA5 PA6 PA7 PB0 PB1 PB2 PB10 PB11 PB12
+           PB13 PB14 PB15 PA8 PA9 PC6 PC7 PA10 PA11 PA12 PA13 PA14 PA15 PD0 PD1 PD2 PD3 PB3 PB4 PB5 PB6 PB7 PB8 PB9""".split()
+PARTS.update({      # copied on 2026-12-28, by the person who drew the symbols
+    "SN74AUP2G17DCK": ("workbench_io:SN74AUP2G17", "Package_TO_SOT_SMD:SOT-363_SC-70-6",
+                       {"1": ("1A", I), "2": ("GND", P), "3": ("2A", I), "4": ("2Y", O), "5": ("VCC", P), "6": ("1Y", O)}),
+    "SN74LVC3G17DCU": ("workbench_io:SN74LVC3G17", "Package_SO:VSSOP-8_2.3x2mm_P0.5mm",
+                       {"1": ("1A", I), "2": ("3Y", O), "3": ("2A", I), "4": ("GND", P), "5": ("2Y", O), "6": ("3A", I), "7": ("1Y", O), "8": ("VCC", P)}),
+    "SN74CB3Q3125PW": ("workbench_io:SN74CB3Q3125", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+                       {"1": ("1~{OE}", I), "2": ("1A", X), "3": ("1B", X), "4": ("2~{OE}", I), "5": ("2A", X), "6": ("2B", X), "7": ("GND", P),
+                        "8": ("3B", X), "9": ("3A", X), "10": ("3~{OE}", I), "11": ("4B", X), "12": ("4A", X), "13": ("4~{OE}", I), "14": ("VCC", P)}),
+    "STM32C031C6T6": ("MCU_ST_STM32C0:STM32C031C6Tx", "Package_QFP:LQFP-48_7x7mm_P0.5mm",
+                      {str(k + 1): (name, {"VREF+": I, "VDD": P, "VSS": P}.get(name, B)) for k, name in enumerate(STM32)}),
+    "DMG2302UK": ("Transistor_FET:Q_NMOS_GSD", "Package_TO_SOT_SMD:SOT-23", {"1": ("G", I), "2": ("S", X), "3": ("D", X)}),
+})
 # Package drawings, top view: footprint -> (pads down the left side from pin 1 at the top, pads up the right side, pitch)
 PACKAGES = {
     "Package_TO_SOT_SMD:SOT-23-5": ([1, 2, 3], [4, 5], 0.95),            # DBV0005A
     "Package_TO_SOT_SMD:SOT-23-6": ([1, 2, 3], [4, 5, 6], 0.95),         # DDC0006A, DBV0006A, SOT23-6L
     "Package_SO:TSSOP-14_4.4x5mm_P0.65mm": (list(range(1, 8)), list(range(8, 15)), 0.65),   # PW0014A
     "Package_SO:VSSOP-8_2.3x2mm_P0.5mm": ([1, 2, 3, 4], [5, 6, 7, 8], 0.5),   # DCU0008A
+    "Package_TO_SOT_SMD:SOT-363_SC-70-6": ([1, 2, 3], [4, 5, 6], 0.65),       # DCK
+    "Package_TO_SOT_SMD:SOT-23": ([1, 2], [3], 1.9),                          # Diodes SOT23
 }
 # GCT USB4105 recommended PCB layout, seen from the component side: the pads along the row, those sharing a place together
 USB4105 = [("A1", "B12"), ("A4", "B9"), ("B8",), ("A5",), ("B7",), ("A6",), ("A7",), ("B6",), ("A8",), ("B5",), ("A9", "B4"), ("A12", "B1")]
@@ -124,6 +141,18 @@ def check_package(footprint):
     need(p["1"][0][0] < 0 and near(p["1"][0][1], min(p[str(n)][0][1] for n in left)), footprint, "pin 1 is not at the top left")
 
 
+def check_quad(footprint, side, pitch):
+    """Four equal sides, numbered counterclockwise from the top left corner, seen from above."""
+    p = pads(footprint)
+    if not need(set(p) == {str(n) for n in range(1, 4 * side + 1)}, footprint, f"pads are {sorted(p)}"):
+        return
+    at = [p[str(n)][0][:2] for n in range(1, 4 * side + 1)]
+    edge, first = abs(at[0][0]), -pitch * (side - 1) / 2
+    turn = lambda k: first + pitch * k
+    want = [(-edge, turn(k)) for k in range(side)] + [(turn(k), edge) for k in range(side)] + [(edge, -turn(k)) for k in range(side)] + [(-turn(k), -edge) for k in range(side)]
+    need(all(near(a[0], b[0]) and near(a[1], b[1]) for a, b in zip(at, want)), footprint, "pads do not run round the package from the top left")
+
+
 def check_usb(footprint):
     p = pads(footprint)
     row = sorted((x, n) for n, ps in p.items() if n not in ("SH", "") for x, y, *_ in ps if y < -3)
@@ -184,6 +213,8 @@ def main():
         need(got == table, symbol.split(":")[1], f"pins are {got}")
         if code == "USB4105-GF-A":
             check_usb(footprint)
+        elif "LQFP-48" in footprint:
+            check_quad(footprint, 12, 0.5)
         else:
             check_package(footprint)
     for name, board in boards.items():

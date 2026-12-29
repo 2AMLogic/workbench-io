@@ -1,6 +1,7 @@
 #include "session.h"
 
 #include "io.h"
+#include "lights.h"
 #include "pins.h"
 
 // Above this measured voltage SWD needs the slower clock. The simulated limit is 4.0 V. 3.8 V leaves room for a
@@ -39,12 +40,16 @@ typedef struct {
 static const bus_setup_t SETUP[BUS_COUNT] = {
     [BUS_SPI] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 6, 6},
     [BUS_JTAG] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 3, 3},
-    [BUS_SWD] = {BIT(PIN_SEL_UIO2) | BIT(PIN_SEL_TW), 0, true, 7, 9},
+    [BUS_SWD] = {BIT(PIN_SEL_UIO2) | BIT(PIN_SEL_TW), 0, true, 9, 10},
     [BUS_I2C] = {BIT(PIN_SEL_TW), 0, false, 3, 3},
     [BUS_UART] = {BIT(PIN_SEL_UO0), BIT(PIN_RXOE_UI), false, 3, 3},
 };
 
+static const uint8_t LIGHT_OF[BUS_COUNT] = {
+    [BUS_SPI] = LIGHT_SPI, [BUS_JTAG] = LIGHT_JTAG, [BUS_SWD] = LIGHT_SWD, [BUS_I2C] = LIGHT_I2C, [BUS_UART] = LIGHT_UART};
+
 static bool running;
+static bool practising;                  // running, with the practice target instead of a real one
 static bool capture_started;
 static bus_t running_bus;
 static int running_divider;
@@ -117,7 +122,7 @@ static void all_off(void) {
 void session_init(void) {
     all_off();
     capture_started = false;
-    running = false;
+    running = practising = false;
     for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) io_dir(p, false);
     io_dir(PIN_OUT_EN, false);
     io_dir(PIN_OUT_OK, false);
@@ -135,11 +140,29 @@ void session_init(void) {
     dac_write(DAC_GAIN, 0x0003);
     dac_write(DAC_A, 0);
     dac_write(DAC_B, 0);
+    lights_init();
+    lights_send((lights_t){0, 0});   // RST_N is low. A controller reset must not leave old lights on
 }
 
-void session_stop(void) {
+// Everything off, then the lights: the protocol and any verdict stay, BUSY goes out
+static void stop_and_show(bool failed) {
+    bool was_running = running;
+    lights_poll();                   // the emulator's last frame may still be waiting
     all_off();
-    running = false;
+    running = practising = false;
+    lights_t l = lights_requested();
+    if (failed) l.state = LIGHT_FAIL;
+    else if (was_running || l.state & LIGHT_BUSY) l.state &= LIGHT_PASS | LIGHT_FAIL;
+    else return;
+    lights_send(l);
+}
+
+void session_stop(void) { stop_and_show(false); }
+
+session_result_t session_lights(lights_t l) {
+    if (running || analog_on || !light_valid(l) || l.state & LIGHT_PRACTICE) return SESSION_BAD_REQUEST;
+    all_off();
+    return lights_send(l) ? SESSION_OK : SESSION_BAD_REQUEST;
 }
 
 uint32_t session_vt_mv(void) {
@@ -215,19 +238,24 @@ static bool target_is_steady(void) {
 }
 
 static session_result_t stop_with(session_result_t why) {
-    session_stop();
+    stop_and_show(true);
     return why;
+}
+
+static bool bad_program(bus_t bus, const uint16_t *program, int words) {
+    return (unsigned)bus >= BUS_COUNT || !program || words < 1 || words > PROGRAM_WORDS || conflicts(&SETUP[bus]);
 }
 
 session_result_t session_start(bus_t bus, const uint16_t *program, int words, bool trigger) {
     session_stop();
-    if ((unsigned)bus >= BUS_COUNT || !program || words < 1 || words > PROGRAM_WORDS || conflicts(&SETUP[bus])) return SESSION_BAD_REQUEST;
+    if (bad_program(bus, program, words)) return SESSION_BAD_REQUEST;
     bus_setup_t s = SETUP[bus];
     if (trigger) {   // the trigger lines: UO2's sending buffer and the UI4 receiver, which it shares with UI1 and UI2
         s.send |= BIT(PIN_SEL_UO2);
         s.receive |= BIT(PIN_RXOE_UI);
     }
 
+    lights_send((lights_t){LIGHT_OF[bus], LIGHT_BUSY});   // also takes the practice target off the lines
     if (!load(program, words)) return stop_with(SESSION_LOAD_FAILED);
 
     io_put(PIN_ARM, true);      // allows OUT_OK to rise. Outputs still wait for the arming pulse
@@ -260,7 +288,29 @@ session_result_t session_start(bus_t bus, const uint16_t *program, int words, bo
     return SESSION_OK;
 }
 
+// ARM stays low, so OUT_EN cannot be set. The practice switch needs OUT_EN low, and the light microcontroller closes it when
+// it reads the PRACTICE flag. No receiver and no two-way switch is turned on: they would drive the same two lines.
+session_result_t session_practice(bus_t bus, const uint16_t *program, int words) {
+    session_stop();
+    if (bad_program(bus, program, words) || (bus != BUS_I2C && bus != BUS_SWD)) return SESSION_BAD_REQUEST;
+    lights_send((lights_t){LIGHT_OF[bus], LIGHT_BUSY | LIGHT_PRACTICE});
+    if (!load(program, words)) return stop_with(SESSION_LOAD_FAILED);
+    if (io_get(PIN_OUT_EN)) return stop_with(SESSION_FAULT);
+    if (SETUP[bus].swd_pull_up) drive(PIN_SWD_PU, true);
+    running = practising = true;
+    running_bus = bus;
+    running_divider = SETUP[bus].divider;
+    io_capture_start();
+    capture_started = true;
+    io_clock_start(running_divider);
+    return SESSION_OK;
+}
+
+bool session_practising(void) { return practising; }
+
 session_result_t session_poll(void) {
+    lights_poll();
+    if (practising) return io_get(PIN_OUT_EN) ? stop_with(SESSION_FAULT) : SESSION_OK;
     if (!running && !analog_on) return SESSION_STOPPED;
     if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
     uint32_t mv = session_vt_mv();
@@ -274,6 +324,7 @@ session_result_t session_poll(void) {
 session_result_t session_analog(int channel, uint32_t mv) {
     if (channel < 1 || channel > ANALOG_CHANNELS) return SESSION_BAD_REQUEST;
     if (mv > ANALOG_MAX_MV) return SESSION_ANALOG_RANGE;
+    if (practising) return SESSION_BAD_REQUEST;   // analog needs the outputs armed, and that ends the practice
     int c = channel - 1;
     if (mv == 0 && analog_mv[c] == 0) return SESSION_OK;
 

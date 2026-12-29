@@ -62,7 +62,7 @@ class HostTest(unittest.TestCase):
             self.assertTrue(self.all_off())
 
     def test_swd_clock_follows_the_target(self):
-        for volts, khz in ((1.8, "21428"), (3.3, "21428"), (5.0, "16666")):
+        for volts, khz in ((1.8, "16666"), (3.3, "16666"), (5.0, "15000")):
             self.control(f"vt {volts}")
             s = self.board.run("swd", [0xF000])
             self.assertEqual(s["clock_khz"], khz)
@@ -330,6 +330,66 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.board.info()["state"], "stopped")   # the answer to "status" comes first
         self.board.pending = b""
 
+    def lamps(self):
+        """What the light microcontroller received: protocol, state, and whether the practice target is joined."""
+        return tuple(int(x, 16) for x in self.control("lights?").split())
+
+    def test_lights(self):
+        first = self.board.lights()
+        self.assertEqual((first["source"], first["on"], first["frames"], first["measured"]), ("controller", "none", "0", "no"))
+        self.assertEqual(self.board.lights("i2c,busy")["on"], "i2c,busy")
+        self.assertEqual(self.lamps(), (0x01, 0x21, 0))
+        self.assertEqual(self.board.lights("test")["on"], "test")
+        self.assertEqual(self.board.lights("off")["on"], "none")
+        self.assertEqual(self.lamps(), (0, 0x20, 0))
+        for bad in ("lights pass,fail", "lights practice", "lights i2c,", "lights ,", "lights I2C"):
+            self.refused(bad, "bad_lights")
+        self.board.run("swd", [0xF000])
+        self.assertEqual(self.board.lights()["on"], "swd,busy")
+        self.refused("lights off", "running")
+        self.assertEqual(self.board.status()["state"], "running")
+        for byte in (0x00, 0xC5, 0x13, 0xC5, 0x04, 0x02, 0x17):    # rubbish, then a frame: SWD and PASS
+            self.control(f"light {byte:x}")
+        self.wait_until(lambda: self.board.lights()["source"] == "emulator")
+        self.assertEqual((self.board.lights()["on"], self.board.lights()["frames"]), ("swd,pass", "1"))
+        self.board.stop()
+        self.assertEqual(self.board.lights()["on"], "swd,pass")
+        self.control("vt 0")
+        self.refused("run swd f000", "no_target")
+        self.assertEqual(self.board.lights()["on"], "swd,fail")
+
+    def test_a_refused_request_keeps_the_running_bus(self):
+        self.board.run("swd", [0xF000])
+        self.refused("run spi f000 practice", "bad_practice")
+        self.assertEqual(self.board.status()["bus"], "swd")
+
+    def test_lights_report_the_result_lines(self):
+        self.board.lights()
+        self.board.run("i2c", [0xEE81, 0xEE00])
+        time.sleep(0.05)
+        r = self.board.lights()
+        self.assertEqual((int(r["uo_changed"], 16) & 0x81, r["uio7_changed"]), (0x81, "1"))
+        time.sleep(0.05)
+        self.assertEqual(self.board.lights()["uo_changed"], "00")
+
+    def test_practice(self):
+        self.control("vt 0")
+        self.assertEqual(self.board.practice("i2c", [0xEE5A])["target"], "practice")
+        self.assertEqual(self.lamps(), (0x01, 0x31, 1))
+        time.sleep(0.02)
+        self.assertEqual(self.board.result(), b"\x5a")
+        self.board.stop()
+        self.assertEqual(self.lamps(), (0x01, 0x20, 0))
+        self.control("vt 3.3")
+        self.board.run("i2c", [0xF000])
+        self.refused("run spi f000 practice", "bad_practice")
+        self.assertEqual((self.board.status()["state"], self.board.status()["bus"]), ("running", "i2c"))   # a refusal changes nothing
+        self.board.stop()
+        self.refused("run i2c f000 practice trigger", "bad_program")
+        self.control("vt 3.3")
+        self.assertNotIn("target", self.board.run("i2c", [0xF000]))
+        self.assertEqual(self.lamps()[2], 0)
+
     def test_command_line(self):
         with tempfile.NamedTemporaryFile("w", suffix=".hex") as f:
             f.write("F000\n" * 3)
@@ -338,9 +398,13 @@ class HostTest(unittest.TestCase):
             r = tool("run", "swd", f.name)
             self.assertEqual((r.returncode, len(r.stdout.splitlines())), (0, 4), r.stderr)
             self.assertTrue(self.all_off())
+            self.assertIn("on=i2c", tool("lights", "i2c").stdout)
+            self.assertEqual(tool("run", "spi", f.name, "--practice").returncode, 2)
             self.control("vt 0")
             r = tool("run", "swd", f.name)
             self.assertEqual((r.returncode, r.stderr), (1, "error: no_target\n"))
+            r = tool("run", "swd", f.name, "--practice")
+            self.assertEqual((r.returncode, "target=practice" in r.stdout), (0, True), r.stderr)
 
 
 class CliTest(unittest.TestCase):

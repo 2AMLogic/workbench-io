@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BOARD = ROOT / "hardware/main-board/main-board.kicad_pcb"
 
-W, H, PCB = 120.0, 80.0, 1.6
+W, H, PCB = 120.0, 90.0, 1.6
 GAP, WALL, FLOOR, TOP = 0.5, 2.4, 2.0, 2.0
 UNDER = 5.0                       # space under the board, for the through-hole pins
 OVER = 16.5                       # space above it. See STACK
@@ -42,7 +42,7 @@ def positions():
         c for c in re.findall(r"\n\t\(gr_(?:line|arc).*?\n\t\)", text, re.S) if '"Edge.Cuts"' in c))]
     x0, y0 = min(x for x, _ in edge), min(y for _, y in edge)
     if (round(max(x for x, _ in edge) - x0, 3), round(max(y for _, y in edge) - y0, 3)) != (W, H):
-        raise SystemExit("the board outline is not 120 x 80")
+        raise SystemExit(f"the board outline is not {W:.0f} x {H:.0f}")
     out = {}
     for block in footprints(text):
         at = re.search(r"\n\t\t\(at ([\d.-]+) ([\d.-]+)", block)
@@ -72,13 +72,14 @@ def label(text, x, y, size=3.2, turn=0):
             .rotate((0, 0, 0), (0, 0, 1), turn).translate((x, -y, CEILING + TOP)))
 
 
-def light_well(at, wall):
-    """The two lights sit deep under the lid, so a flared well lets them be seen from the side as well as from above."""
-    x, y = (at["D1"][0] + at["D2"][0]) / 2, at["D1"][1]
-    low, high = (2.2, CEILING + TOP - 0.01) if wall else (2.0, CEILING + TOP + 0.02)
-    size = lambda z, a, b: a + (b - a) * (z - 2.2) / (CEILING + TOP - 2.2) + 2 * wall
-    return (cq.Workplane("XY", origin=(x, -y, low)).rect(size(low, 4.6, 11), size(low, 3.2, 10))
-            .workplane(offset=high - low).rect(size(high, 4.6, 11), size(high, 3.2, 10)).loft(combine=True))
+LIGHTS = [f"D{n}" for n in (1, 2, *range(5, 33))]
+
+
+def light_window(at, wall):
+    """One opening over all the lights and their printed names, with walls that reach down to the board's parts."""
+    xs, ys = zip(*(at[name] for name in LIGHTS))
+    x0, x1, y0, y1 = min(xs) - 2.9, max(xs) + 3.1, max(min(ys) - 2.6, SLOT[3] + 2.1), max(ys) + 1.7   # 0.6 from the cover's ledge
+    return box(x0 - wall, y0 - wall, x1 + wall, y1 + wall, 2.2 if wall else 2.0, CEILING + (0.5 if wall else TOP + 0.02))
 
 
 def base(at):
@@ -115,16 +116,17 @@ def lid(at, labels=True):
         part = part.union(rod(at[f"H{n}"], 7.0, 0, CEILING + 0.5)).cut(rod(at[f"H{n}"], 4.0, -1, 8.0))
     for name in ("SW1", "SW2"):
         part = part.cut(rod(at[name], 2.6, CEILING - 1, CEILING + TOP + 1))
-    part = part.union(light_well(at, 1.2)).cut(light_well(at, 0))
+    part = part.union(light_window(at, 1.2)).cut(light_window(at, 0))
+    x, y = at["J7"]                                             # a test header stands under the corner of that wall
+    part = part.cut(box(x - 1.9, y - 1.9, x + 1.9, y + 4.5, 0.5, 9.4))
     for name in ("J5", "J6"):                                   # three-pin headers, pin 1 at the top
         x, y = at[name]
         part = part.cut(box(x - 2.2, y - 2.2, x + 2.2, y + 7.3, CEILING - 1, CEILING + TOP + 1))
     for k in range(7):                                          # air, over the controller and the 3.3 V regulator
         part = part.cut(box(38.5 + 4 * k, 21, 40.1 + 4 * k, 33, CEILING - 1, CEILING + TOP + 1))
     for text, x, y, size, turn in () if not labels else (
-            ("workbench-io", 72, 72, 6.0, 0), ("TARGET", 103.5, 36, 3.6, 90), ("TRIGGER + ANALOG", 103.5, 61, 2.6, 90),
+            ("workbench-io", 88, 82, 6.0, 0), ("TARGET", 103.5, 36, 3.6, 90), ("TRIGGER + ANALOG", 103.5, 61, 2.6, 90),
             ("BOOT", at["SW1"][0], at["SW1"][1] + 4, 2.6, 0), ("RESET", at["SW2"][0] + 8, at["SW2"][1], 2.6, 0),
-            ("STATUS", at["D1"][0] - 7, at["D1"][1] + 8, 2.6, 0), ("OUTPUTS ON", at["D2"][0] + 7, at["D2"][1] + 8, 2.6, 0),
             ("RUN", at["J6"][0] - 6.5, at["J6"][1] + 2.5, 2.4, 0), ("DEBUG", at["J5"][0], at["J5"][1] - 4, 2.4, 0)):
         part = part.cut(label(text, x, y, size, turn))
     return part.cut(usb(at["J1"]))

@@ -7,9 +7,9 @@ project(workbench_io C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-add_executable(workbench_io main.c io_rp2350.c ../core/session.c ../core/link.c)
+add_executable(workbench_io main.c io_rp2350.c ../core/session.c ../core/link.c ../core/lights.c)
 target_compile_options(workbench_io PRIVATE -Wall -Wextra)
-target_link_libraries(workbench_io pico_stdlib hardware_adc hardware_clocks hardware_dma hardware_pio)
+target_link_libraries(workbench_io pico_stdlib hardware_adc hardware_clocks hardware_dma hardware_pio hardware_uart)
 pico_enable_stdio_usb(workbench_io 1)
 pico_enable_stdio_uart(workbench_io 0)
 # The main loop services TinyUSB and the voltage monitor together, including during USB backpressure.

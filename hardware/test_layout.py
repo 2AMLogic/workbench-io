@@ -82,7 +82,7 @@ class ViaInPadTest(unittest.TestCase):
 class RouterInputTest(unittest.TestCase):
     DSN = ('(boundary\n (path pcb 0  1 -1\n 2 -2)\n )\n(layer In1.GND\n      (type signal)\n(plane GND (polygon F.Cu 0  1 -1\n 2 -2))\n(plane GND (polygon B.Cu 0  1 -1  2 -2))\n(plane GND (polygon In1.GND 0  1 -1  2 -2))\n(plane VT (polygon In2.PWR 0  1 -1  2 -2))\n(plane +3V3 (polygon In2.PWR 0  1 -1\n 2 -2))\n'
            '(via "V")\n(rule (clearance 37.5 (type smd_smd)))\n'
-           '    (class kicad_default A XIN XOUT\n XTAL2 RP_DP RP_DM USB_DP USB_DM Z\n      (circuit))\n'
+           '    (class kicad_default A XIN XOUT\n XTAL2 RP_DP RP_DM USB_DP USB_DM UIO0 UIO1 UIO2 UIO3 Z\n      (circuit))\n'
            '    (class Power +5V DVDD VBUS VT\n      (circuit\n        (use_via "V")\n      )\n      (rule\n        (width 300)\n      )\n    )\n')
 
     def test_router_gets_the_rules_kicad_leaves_out(self):
@@ -92,6 +92,7 @@ class RouterInputTest(unittest.TestCase):
         self.assertIn("(clearance 290 (type pin_via))", text)
         self.assertEqual(re.findall(r"plane GND \(polygon (\S+)", text), ["In1.GND"])
         self.assertRegex(text, r"\(class Critical XIN XOUT")
+        self.assertRegex(text, r"\(class Fast UIO0 UIO1 UIO2 UIO3\n")
         self.assertRegex(text, r"\(class kicad_default A\s+Z\n")
         for width, net in ((500, "VBUS"), (300, "+5V DVDD VT")):
             self.assertRegex(text, rf"\(class Power{width} {re.escape(net)}\n")
@@ -207,6 +208,28 @@ class BoardCheckTest(unittest.TestCase):
             report(generated, "VT", "Track")
             self.assertTrue(board_matches(generated, committed))
             report(generated, "GND", "Track")
+            self.assertFalse(board_matches(generated, committed))
+
+    def test_a_redundant_point_on_a_fill_edge_matches_but_changed_copper_does_not(self):
+        def board(path, points, track=1):
+            xy = " ".join(f"(xy {x} {y})" for x, y in points)
+            path.write_text(f'(segment (end {track} 0))\n(filled_polygon\n\t(layer "F.Cu")\n\t(pts\n\t\t{xy}\n\t)\n)\n',
+                            encoding="utf-8")
+
+        outline = [(0, 0), (4, 0), (4, 2), (2, 4), (0, 4)]
+        with TemporaryDirectory() as tmp:
+            committed, generated = Path(tmp) / "committed.kicad_pcb", Path(tmp) / "generated.kicad_pcb"
+            board(committed, outline)
+            for extra in ([(0, 0), (4, 0), (4, 2), (3, 3), (2, 4), (0, 4)],      # on the slanted edge
+                          outline + [(0, 1.5)]):                                 # on the closing edge
+                board(generated, extra)
+                self.assertTrue(board_matches(generated, committed), extra)
+            for changed in ([(0, 0), (4, 0), (4, 2), (3, 3.000001), (2, 4), (0, 4)],     # 1 nm off the edge
+                            [(0, 0), (5, 0), (4, 0), (4, 2), (2, 4), (0, 4)],            # a spike along an edge
+                            [(0, 0), (4, 0), (4, 4), (0, 4)]):
+                board(generated, changed)
+                self.assertFalse(board_matches(generated, committed), changed)
+            board(generated, outline, track=2)
             self.assertFalse(board_matches(generated, committed))
 
 

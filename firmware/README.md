@@ -6,7 +6,8 @@ RP2350's registers has only been compiled.**
 
 | Folder | Contents |
 |---|---|
-| `core/` | The logic, in plain C. `session.c` is the whole start sequence, `link.c` reads the commands |
+| `core/` | The logic, in plain C. `session.c` is the whole start sequence, `link.c` reads the commands, `lights.c` is the light line |
+| `lights/` | Firmware for the light microcontroller, `U41`: `panel.c` (what the lights show), `practice.c` (practice target) and `main.c` (the chip) |
 | `host/` | `workbench_io.py`, the tool for the computer. Python only, macOS and Linux |
 | `rp2350/` | Pins, clock output and voltage measurement on the real chip |
 | `test/` | A simulated main board that checks the [firmware rules](../docs/schematics.md) on every pin change, simulated I2C, SWD, SPI, JTAG and UART targets, and the tests |
@@ -17,8 +18,8 @@ RP2350's registers has only been compiled.**
    off while loading.
 2. Stop the clock before the program's first instruction.
 3. Wait until the target's voltage has been in range for 50 ms, then measure it.
-4. Choose the clock. SWD runs the emulator at 150 / 7 MHz, or 150 / 9 MHz when the measured voltage is above 3.8 V. The
-   limits come from [pull request 12](https://github.com/2AMLogic/workbench-io/pull/12).
+4. Choose the clock. SWD runs the emulator at 150 / 9 MHz, or 150 / 10 MHz when the measured voltage is above 3.8 V. The
+   limits come from the [simulation](../docs/parts.md#two-way-path-simulation).
 5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock. With
    `trigger`, the trigger lines are among them.
 
@@ -43,6 +44,9 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 | `analog <channel> <millivolts> run` | The same, only while a program is running. Otherwise it turns nothing on and answers `error` with the reason the program stopped. `workbench_io.py run --analog` uses this |
 | `analog off` | Disconnects both analog channels. A running program keeps running |
 | `result` | The bytes the program has sent, in hex. They stay readable after it stops, until the next successful `run` |
+| `run <i2c or swd> <program> practice` | Runs the program against the board's own [practice target](#practice-target). The outputs to the target connector stay off and no target is needed. `status` adds `target=practice`. Not with `trigger`, and `analog` is refused meanwhile |
+| `lights` | What the lights were last asked to show, and the result lines: `source=` (`none`, `controller` or `emulator`), `on=` (names, or `none`), `frames=` (valid frames from the emulator), `uo=` and `uio7=` (levels now), `uo_changed=` and `uio7_changed=` (changed since the last `lights`), and `measured=no` |
+| `lights <names>` or `lights off` | Shows these lights: `i2c`, `spi`, `swd`, `jtag`, `uart`, `busy`, `pass`, `fail`, joined by commas. `test` turns on the whole array. Refused with `running` while a program or an analog output is on |
 | `stop` | Turns everything off |
 
 - **Sending a result:** a program puts a byte on `UO0`-`UO7`, then pulses `UIO7` high for one clock. The emulator's
@@ -54,6 +58,100 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 - A command that cannot be read does not disturb a running program.
 
 `host/workbench_io.py run swd swd_probe.hex` does the whole sequence, and can be imported as a Python module.
+
+## Lights
+
+| Lights | Driven by | Needs firmware |
+|---|---|---|
+| `5V`, `3V3`, `TARGET OK`, `OUTPUTS ON`, `EMU RUN` | Hardware. `TARGET OK` means the target's voltage is between about 1.67 and 5.36 V. It does not wait for the controller | No |
+| `STATUS` | The controller, `GPIO45` | The controller's |
+| `UIO0`-`UIO7`, `UO0`-`UO7` | The light microcontroller watches the lines. A light follows its line, and an edge shows as a 50 ms flicker, however short the pulse was | The light microcontroller's |
+| `I2C`, `SPI`, `SWD`, `JTAG`, `UART`, `BUSY`, `PASS`, `FAIL` | The light microcontroller shows the last valid light frame | The light microcontroller's, and a frame |
+
+**The `lights` command reports what was requested. Nothing on the board measures the light itself,** and the controller
+does not hear from the light microcontroller. The controller has no pin on `UIO0` to `UIO6`, so it cannot report those.
+
+The controller shows the protocol and `BUSY` before it loads a program, turns `BUSY` off at a stop, and shows `FAIL` after
+a fault. While the program runs, the emulator can send its own frames.
+
+### Light frame
+
+One way, on `UO3`: **115,200 baud, 8 data bits, no parity, 1 stop bit, least significant bit first, idle high.** Four bytes.
+
+| Byte | Content |
+|---|---|
+| 0 | `C5` |
+| 1, protocol | bit 0 I2C, 1 SPI, 2 SWD, 3 JTAG, 4 UART. Bits 5 to 7 are 0 |
+| 2, state | bit 0 BUSY, 1 PASS, 2 FAIL, 3 TEST (all lights on), 4 PRACTICE, 5 CONTROLLER. Bits 6 and 7 are 0 |
+| 3 | CRC-8 of bytes 0 to 2: polynomial `07`, initial value 0, no reflection, no final XOR |
+
+- Example: `C5 04 02 17` is SWD with PASS.
+- **Bits 4 and 5 belong to the controller, by convention only.** The emulator sends 0 in both. Both senders share one wire, so
+  the light microcontroller cannot tell who sent a frame. **A program that sets both bits is believed.** This is not a
+  protection. What it can do is under [Practice target](#practice-target). PRACTICE without CONTROLLER is ignored.
+- PASS and FAIL together are ignored. So are frames with a reserved bit set or a wrong check byte.
+- A gap of more than 2 ms, a break or a bad stop bit ends an unfinished frame, at both receivers.
+- `UO3` also carries bit 3 of each result byte. The receiver looks for a valid frame in the last four bytes, so
+  other traffic before a frame does no harm. In 4 million random bytes, 3 passed as frames. About 1 was expected from the
+  check byte and the start byte. A wrong light lasts until the next frame, so send frames again now and then.
+
+**The controller uses the same line** through its 470 Ω monitor resistor, `R136`, and only while `RST_N` is low. The
+emulator's `UO3` is a push-pull output that sits at 0 in reset, so at most 7.4 mA flows (calculated:
+3.465 V over 470 Ω less 1%), and less with the driver's own resistance. The light microcontroller listens on the
+controller's side of the resistor, through 1 kΩ of its own (`R190`), so a wrong pin setting in either one does no harm. **The
+Icepi Zero stand-in is different:** its own reset is not `RST_N`, so its `UO3` may drive while the controller sends. The 1 kΩ in the
+adapter keeps that below 2.4 mA (calculated: 3.465 V over 1,470 Ω less 1%), also into an unpowered Icepi Zero. The RP2350 gives at least 2.62 V at 8 mA (p1337), against the 2.31 V the
+microcontroller needs (0.7 × 3.3 V, DS13867 Rev 4 p65). This works with an empty slot and with an emulator that does not run yet.
+
+### Practice target
+
+A known-good target on the board, for a first test with nothing connected. The light microcontroller joins the emulator's
+side of `UIO2` and `UIO3` through switch `U43`. Hardware opens that switch whenever `OUT_EN` is high, and `practice` never
+arms the outputs.
+
+| Bus | What answers |
+|---|---|
+| I2C | Address `2A`. Registers `00`-`02` read `57 42 01`, `03` and `04` give the protocol and state bytes on show, `10`-`1F` are scratch. The register counts up after each byte. It may hold `SCL` low, so the program must wait for it |
+| SWD | The microcontroller's own debug port, a Cortex-M0+ |
+
+A frame from the controller selects it, and the next `run` or `stop` parks it again.
+
+**It needs the brown-out reset option**, set when the part is [programmed](#programming-the-light-microcontroller). The firmware reads the
+option at start. If it is not set, the practice target never joins, and `FAIL` lights when a frame asks for it. The link has no way back, so
+the controller cannot tell: the program runs and gets no answer.
+
+**An emulator program can forge that frame.** The switch still stays open while `OUT_EN` is high, so it cannot disturb a normal
+run. If `OUT_EN` then falls by itself, the practice target may join `UIO2` and `UIO3` until the controller sees the fault
+and sends its own frame. All outputs to the target are off by then. A receiver that is still on can drive against the practice
+target through 220 Ω, which is harmless.
+
+### Programming the light microcontroller
+
+`make lights` builds `build/lights.hex`. Program it through `J22`, `LIGHTS SWD`: `CK`, `G`, `IO`, `RST`, with the board powered from USB. It is an STM32C031C6T6
+(datasheet DS13867 Rev 4, manual RM0490 Rev 6). **Its image has only been compiled.** Connect `RST` too and use
+connect-under-reset: a blank part starts ST's own loader, which drives `PA9`, and `PA9` meets `CK` through 440 Ω. The probe's
+100 Ω wins (0.61 V for a low, against a limit of 0.99 V, calculated), but reset avoids the contest. Until it is programmed the array is
+dark: its pins are inputs, and resistors hold the rows and the practice switch off. The five hardware lights work anyway.
+
+**Also set the brown-out reset, once per part.** In the option bytes (`FLASH_OPTR`, RM0490 p83-85) set `BOR_EN` = 1, with `BORF_LEV` = 3 and
+`BORR_LEV` = 3, which is level 4. New parts have both levels at 3 already and `BOR_EN` at 0 (p66). Bits 12 to 8 then read `11111`. Leave the
+other options alone. Do it on a steady supply, because a failure on the way can lock the part (p68), then switch the power off and on so
+the options load. The lights work without this, but the practice target stays off. [Why](../docs/parts.md#practice-switch).
+
+### What the emulator still needs
+
+The emulator side is not written. The tests use a model that sends the frames. In the emulator repo:
+
+1. A UART transmitter on `UO3` with the settings above. One bit is 434 emulator clocks at 50 MHz, 145 at
+   150 / 9 MHz (SWD) and 130 at 150 / 10 MHz (SWD above 3.8 V).
+2. It runs on a spare engine that owns `UO3` only (`UO` mask `08`), while Engine 0 works on the target.
+3. Set `UO3` high as soon as it starts, since `UO` resets to 0, and wait 100 µs or more before the first frame.
+4. State bits 4 and 5 are always 0.
+5. Programs that send result bytes write all of `UO0`-`UO7`, bit 3 included. Engine 0 must take `UO3` back for a result
+   byte, or the light engine must stay quiet around it. A result strobe during a light frame spoils the byte and the frame.
+6. This controller loads only Engine 0's program. Loading a second engine is still to be added here.
+
+`i2s_tx` uses `UO5`-`UO7`, and `ws2812` and `nec_ir` use `UO7`, so none of them conflicts with `UO3`.
 
 ## Analog outputs
 
@@ -102,13 +200,16 @@ sends results cannot have trigger out. The emulator's `host_txn.py` builds such 
 
 | Command | What it does |
 |---|---|
-| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. Then the Python tool against the firmware and the simulated board, through a virtual serial port. Needs a C compiler and Python |
+| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. Then the Python tool against the firmware and the simulated board, through a virtual serial port. For the lights: the frame parser with garbage, result bytes, breaks and gaps, every light's place, short pulses, both senders of frames, and the practice target's registers. Needs a C compiler and Python |
+| `make lights` | Compiles the light microcontroller's image. Needs `arm-none-eabi-gcc` |
 | `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, captures the bytes of a small program, then turns on an analog channel with no program. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at `267ac84` |
 | `make test-targets EMULATOR=<path>` | Whole transactions with simulated targets. I2C and SWD: the emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. SPI, JTAG and UART: the shipped `spi_mode0` to `spi_mode3`, `jtag_probe`, `uart_tx` and `uart_rx` images run unchanged, and the tests look at what each target received and at the emulator's output pins. Each SPI mode's MOSI bursts, echoed MISO byte and 2-cycle SCLK half-periods; the tap's reset, IDCODE and BYPASS scans bit by bit on `UO`, with 1-cycle TCK pulses; the UART frames, their 50 cycles per bit, and a byte coming back through `UI1`. Each bus must also fail when the target is removed, the board's buffers are backwards or its data wires are swapped, and the UART tests must fail with a wrong emulator clock. Needs the emulator's `host_txn.py` and `firmware/build/*.hex`, checked at `012de2c` |
 | `cmake -S rp2350 -B build/rp2350 -DPICO_SDK_PATH=<path>` then `cmake --build build/rp2350` | Compiles for the chip with pico-sdk 2.3.1 |
 
 ## Known limits
 
+- **The lights and the practice target are tested with models only.** The model of the emulator sends the frames, the I2C
+  registers are tested without the chip's I2C hardware, and the SWD practice target is not modelled.
 - **SWD reads and writes may fail on real chips.** The emulator's program skips three steps that Arm's specification asks
   for, so the simulated target that follows the specification refuses it. That test is marked as an expected failure. Only
   a lenient target passes. See the [emulator issue](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/issues/1060).

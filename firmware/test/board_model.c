@@ -23,6 +23,16 @@ static uint32_t trace[TRACE_CYCLES];   // cycle << 16 | UIO << 8 | UO, at each c
 static int trace_len, cycles_run;
 static uint32_t shown;
 
+// The light line. The microcontroller samples the controller's side of R136, bit by bit
+static light_parser_t light_parser;
+static lights_t light_state;
+static int light_frames, light_bit;      // light_bit: 0 = idle, else the next bit to sample, counted from 1
+static double light_begun;
+static uint8_t light_shift;
+static bool light_practice, light_listening, uo3_was_high;
+static int light_fifo[32], light_waiting;
+static uint16_t uo_seen, uo_changed;
+
 // DAC80502 (SBAS793A): registers that survive a controller reset, because it runs from 5 V and has no reset line
 static uint16_t dac_data[ANALOG_CHANNELS];
 static bool dac_gain2[ANALOG_CHANNELS], dac_pwdn[ANALOG_CHANNELS], dac_ref_div, dac_written[ANALOG_CHANNELS];
@@ -57,6 +67,54 @@ void board_buffers(board_buffers_t *b) {
     for (int n = 4; n < 8; n++) b->receive[n] = !net(PIN_RXOE_UIO47);
     for (int n = 11; n < BOARD_LINES; n++) b->receive[n] = !net(PIN_RXOE_UI);
     b->two_way = b->pull_up = two_way;
+}
+
+static bool out_ok(void);
+static bool receiver_on(int first, int last) {
+    for (int p = first; p <= last; p++) if (!net(p)) return true;
+    return false;
+}
+
+lights_t board_lights(void) { return light_state; }
+int board_light_frames(void) { return light_frames; }
+bool board_practice(void) { return light_practice && !out_en; }   // the switch: PRAC_OFF low and OUT_EN low
+
+static void light_take(uint8_t byte) {
+    lights_t l;
+    if (!light_parse(&light_parser, byte, &l)) return;
+    light_state = l;
+    light_frames++;
+    if (l.state & LIGHT_CONTROLLER) light_practice = l.state & LIGHT_PRACTICE;
+}
+
+void board_light_byte(int byte) {
+    if (light_listening && light_waiting < 32) light_fifo[light_waiting++] = byte;
+    if (byte >= 0) light_take((uint8_t)byte);
+    else light_forget(&light_parser);
+}
+
+// The controller drives UO3: sample it in the middle of each bit up to the present
+static void light_sample(double until) {
+    while (light_bit) {
+        double at = light_begun + (light_bit - 0.5) * 1e6 / LIGHT_BAUD;
+        if (at > until) return;
+        bool high = output[PIN_UO3_MON] && level[PIN_UO3_MON];
+        if (light_bit == 1 && high) light_bit = 0;                          // not a start bit
+        else if (light_bit == 10) {
+            if (high) light_take(light_shift);
+            else light_forget(&light_parser);
+            light_bit = 0;
+        } else {
+            if (light_bit > 1) light_shift = (uint8_t)(light_shift >> 1 | (high ? 0x80 : 0));
+            light_bit++;
+        }
+    }
+}
+
+static void light_eval(void) {
+    bool high = output[PIN_UO3_MON] && level[PIN_UO3_MON];
+    if (!high && uo3_was_high && output[PIN_UO3_MON] && !light_bit) light_bit = 1, light_begun = now;
+    uo3_was_high = high;
 }
 
 static bool out_ok(void) {   // comparator window from docs/parts.md, in its middle
@@ -128,7 +186,10 @@ static void update(void) {
         if (!net(p) && !was_on[p]) need(out_ok(), "receiver turned on without OUT_OK");
         was_on[p] = !net(p);
     }
-    for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) need(!output[p], "driving against an emulator output");
+    for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++)
+        need(!output[p] || (p == PIN_UO3_MON && !net(PIN_RST_N)), "driving against an emulator output");   // the light line, in reset only
+    if (board_practice()) need(!receiver_on(PIN_RXOE_UIO3, PIN_RXOE_UIO2), "practice target joined with a receiver on");   // the two-way switch follows OUT_EN
+    light_eval();
 
     bool sel_an = net(PIN_SEL_AN);
     if (!sel_an && last_sel_an) dac_written[0] = dac_written[1] = false;   // a new closure needs fresh values, whatever the DAC still holds
@@ -187,6 +248,11 @@ void board_reset(void) {
     dac_defaults();   // the DAC's own power-on reset. A controller reset is session_init() alone and does not reach here
     memset(dac_written, 0, sizeof dac_written);
     dac_changed_at[0] = dac_changed_at[1] = -1000;
+    light_forget(&light_parser);
+    light_state = (lights_t){0, 0};
+    light_frames = light_bit = light_waiting = 0;
+    light_practice = light_listening = uo3_was_high = false;
+    uo_seen = uo_changed = 0;
     dac_shift = 0, dac_bits = 0, dac_sck = false, dac_cs = true;
     emulator_reset();
     settle();
@@ -225,9 +291,12 @@ uint16_t io_read_vt(void) {
 
 static void pass(double us) {
     sense = board_vt() + (sense - board_vt()) * exp(-us / 5000);   // 50 kohm into 100 nF
+    light_sample(now + us);
     now += us;
     update();
 }
+
+uint32_t io_micros(void) { return (uint32_t)(uint64_t)now; }
 
 void io_wait_us(uint32_t us) {
     double end = now + us, step = faults.vt_next_at_us;
@@ -236,7 +305,7 @@ void io_wait_us(uint32_t us) {
 }
 
 void io_clock_start(int divider) {
-    need(out_en, "program started before the outputs were on");
+    need(out_en || board_practice(), "program started before the outputs were on");
     need(two_way_since < 0 || now - two_way_since >= 1000, "program started before the two-way switch settled");
     clock_divider = divider;
     trace_len = cycles_run = 0;
@@ -249,6 +318,9 @@ void board_clock(int cycles) {
         bool high = emulator_strobe();
         if (high && !strobe_high) board_strobe(emulator_uo());
         strobe_high = high;
+        uint16_t watched = emulator_uo() | (high ? 0x100 : 0);
+        uo_changed |= watched ^ uo_seen;
+        uo_seen = watched;
         uint32_t outputs = emulator_uo() | emulator_uio() << 8;
         if (cycles_run < TRACE_CYCLES && (!cycles_run || outputs != shown)) trace[trace_len++] = (uint32_t)cycles_run << 16 | outputs;
         shown = outputs;
@@ -275,6 +347,22 @@ void io_capture_start(void) {
 void io_capture_stop(void) { capturing = false; }
 int io_capture_remaining(void) { return remaining; }
 uint8_t io_capture_byte(int index) { return captured[index]; }
+
+void io_light_listen(bool on) {
+    light_listening = on;
+    light_waiting = 0;
+}
+int io_light_byte(void) {
+    if (!light_waiting) return LIGHT_NO_BYTE;
+    int byte = light_fifo[0];
+    memmove(light_fifo, light_fifo + 1, sizeof light_fifo[0] * (size_t)--light_waiting);
+    return byte;
+}
+uint16_t io_monitor_changed(void) {
+    uint16_t changed = uo_changed;
+    uo_changed = 0;
+    return changed;
+}
 
 void io_clock_stop(void) {
     clock_divider = 0;

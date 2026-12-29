@@ -41,6 +41,15 @@ def symbols():
                    footprint="Package_TO_SOT_SMD:SOT-23-6", datasheet=TI + "tps3808.pdf", desc="Supply supervisor, open-drain reset"),
         box_symbol("PCA9306", "U", [("3", "SCL1", B), ("4", "SDA1", B), None, ("2", "VREF1", X)], [("6", "SCL2", B), ("5", "SDA2", B), ("8", "EN", I), ("7", "VREF2", X), None, ("1", "GND", P)],
                    footprint="Package_SO:VSSOP-8_2.3x2mm_P0.5mm", datasheet=TI + "pca9306.pdf", desc="Two-line pass switch for open-drain buses. Reference pins drawn as passive"),
+        box_symbol("SN74AUP2G17", "U", [("1", "1A", I), ("3", "2A", I), None, ("5", "VCC", P)], [("6", "1Y", O), ("4", "2Y", O), None, ("2", "GND", P)],
+                   footprint="Package_TO_SOT_SMD:SOT-363_SC-70-6", datasheet=TI + "sn74aup2g17.pdf", desc="Two Schmitt-trigger buffers, 1.5 pF inputs"),
+        box_symbol("SN74LVC3G17", "U", [("1", "1A", I), ("3", "2A", I), ("6", "3A", I), None, ("8", "VCC", P)],
+                   [("7", "1Y", O), ("5", "2Y", O), ("2", "3Y", O), None, ("4", "GND", P)],
+                   footprint="Package_SO:VSSOP-8_2.3x2mm_P0.5mm", datasheet=TI + "sn74lvc3g17.pdf", desc="Three Schmitt-trigger buffers"),
+        box_symbol("SN74CB3Q3125", "U", [("2", "1A", X), ("5", "2A", X), ("9", "3A", X), ("12", "4A", X), ("1", "1~{OE}", I), ("4", "2~{OE}", I), ("10", "3~{OE}", I),
+                                         ("13", "4~{OE}", I), None, ("14", "VCC", P)],
+                   [("3", "1B", X), ("6", "2B", X), ("8", "3B", X), ("11", "4B", X), None, None, None, None, None, ("7", "GND", P)],
+                   footprint="Package_SO:TSSOP-14_4.4x5mm_P0.65mm", datasheet=TI + "sn74cb3q3125.pdf", desc="Four switches, off when OE is high. I/O pins take 5.5 V at any supply"),
     ]
     half = [(c["contact"], c["signal"], "no_connect" if c["signal"] == "KEY" else "passive") for c in CONTACTS]
     s.append(box_symbol("Emulator_Daughterboard_Contacts", "J", half[:20], half[:19:-1],
@@ -64,14 +73,17 @@ class Board:
         self.s = s
         return s
 
-    def r(self, a, b, value, **f):
-        self.s.two(self.ref("R"), "Device:R", a, b, value, R0402, f or None)
+    def r(self, a, b, value, ref=None, **f):
+        self.s.two(ref or self.ref("R"), "Device:R", a, b, value, R0402, f or None)
 
-    def c(self, a, value, b="GND", fp=None):
-        self.s.two(self.ref("C"), "Device:C", a, b, value, fp or (C0805 if value in ("10uF", "22uF") else C0603 if value in ("4.7uF", "2.2uF") else C0402))
+    def c(self, a, value, b="GND", fp=None, ref=None):
+        self.s.two(ref or self.ref("C"), "Device:C", a, b, value, fp or (C0805 if value in ("10uF", "22uF") else C0603 if value in ("4.7uF", "2.2uF") else C0402))
 
     def pull(self, net, rail="GND", value="8.2k"):
         self.r(net, rail, value)
+
+    def led(self, ref, cathode, anode, name, part):
+        self.s.two(ref, "Device:LED", cathode, anode, name, "LED_SMD:LED_0603_1608Metric", {"MPN": part})
 
     def u(self, lib_id, nets, value, ref=None, **k):
         ref = ref or self.ref("U")
@@ -90,6 +102,20 @@ GROUP = {f"UIO{n}": "UIO47" for n in range(4, 8)}   # these four lines are switc
 # GPIO40-47 are the RP2350B's analogue pads, rated to IOVDD + 0.5 V only: nothing powered from outside this board may reach them
 SEND = [f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"]
 RECV = [f"UIO{n}" for n in range(8)] + ["UI1", "UI2", "UI4"]
+# The lights that the light microcontroller drives, row by row. Each row is one FET, each column one 150 ohm resistor
+LIGHTS = [[f"UIO{n}" for n in range(8)], [f"UO{n}" for n in range(8)], ["I2C", "SPI", "SWD", "JTAG", "UART", "BUSY", "PASS", "FAIL"]]
+COLOUR = {"PASS": "APT1608LZGCK", "FAIL": "APT1608LSECK-J3-PRV"}      # green and red. The other lights are blue
+BLUE, GREEN, AMBER = "APT1608LVBC/D", "APT1608LZGCK", "APT1608SYCK"
+# Test headers: reference -> (label, source net, series resistor). The source of a safety net is a buffer's output
+HEADERS = {"J7": ("+5V", "+5V", "10k"), "J8": ("+3V3", "+3V3", "10k"), "J9": ("DVDD", "DVDD", "10k"), "J10": ("VT", "VT", "100k"), "J11": ("CLK", "CLK", "1k"),
+           "J12": ("RST_N", "RST_N_LIGHT", "1k"), "J13": ("OUT_OK", "OUT_OK_LIGHT", "1k"), "J14": ("OUT_EN", "OUT_EN_LIGHT", "1k"),
+           "J15": ("UIO0", "UIO0_SENSE", "100"), "J16": ("UIO1", "UIO1_SENSE", "100"), "J17": ("UIO2", "UIO2_SENSE", "1k"), "J18": ("UIO3", "UIO3_SENSE", "1k"),
+           "J19": ("UIO7", "UIO7", "1k"), "J20": ("UO0", "UO0", "1k"), "J21": ("AN1", "BUF_A", "100k")}
+LIGHT_PINS = {  # STM32C031C6T6 (LQFP48) pin -> net. The sixteen lines use EXTI numbers 0 to 15, one each, so no short pulse is missed
+    "6": "+3V3", "5": "+3V3", "7": "GND", "10": "LIGHT_NRST", "14": "UO3_RX", "38": "UO0_MON", "39": "UO1_MON", "40": "UO2_MON", "43": "UO4_MON", "44": "UO5_MON",
+    "17": "UO6_MON", "18": "UO7_MON", "47": "UIO7_MON", "24": "UIO0_SENSE", "25": "UIO1_SENSE", "26": "UIO2_SENSE", "27": "UIO3_SENSE", "33": "UIO4_SENSE",
+    "48": "UIO5_SENSE", "22": "UIO6_SENSE", "13": "COL0", "15": "COL1", "16": "COL2", "45": "COL3", "46": "COL4", "19": "COL5", "20": "COL6", "21": "COL7",
+    "23": "ROW0_G", "28": "ROW1_G", "31": "ROW2_G", "29": "PRAC_SCL", "32": "PRAC_SDA", "35": "LIGHT_SWDIO", "36": "LIGHT_SWCLK", "30": "PRAC_OFF"}
 BUF = "74xx:SN74LV4T125"
 GATES = [("2", "1", "3"), ("5", "4", "6"), ("9", "10", "8"), ("12", "13", "11")]
 TSSOP14 = "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
@@ -143,6 +169,8 @@ def main_board(lib):
     for num in pins:
         m = re.match(r"GPIO(\d+)", names[num])
         nets[num] = CTRL[int(m[1])] if m else fixed[names[num]]
+        if nets[num] in ("OUT_OK", "OUT_EN"):
+            nets[num] += "_MCU"                          # behind 2.2k
     b.u("MCU_RaspberryPi:RP2350B", nets, "RP2350B", ref="U1", margin=25.4)
     s.column()
     s.heading("Core supply, as in the RP2350 hardware design guide")
@@ -165,9 +193,9 @@ def main_board(lib):
     b.r("RP_DP", "USB_DP", "27"); b.r("RP_DM", "USB_DM", "27")
     s.part("J5", "Connector_Generic:Conn_01x03", {"1": "RP_SWCLK", "2": "GND", "3": "RP_SWDIO"}, "Controller debug", footprint="Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical")
     s.column()
-    s.heading("Status lights, one colour each")
-    b.r("LED_STATUS", "LED1_A", "1k"); s.two("D1", "Device:LED", "GND", "LED1_A", "STATUS", "LED_SMD:LED_0603_1608Metric")
-    b.r("OUT_EN", "LED2_A", "1k"); s.two("D2", "Device:LED", "GND", "LED2_A", "OUTPUTS ON", "LED_SMD:LED_0603_1608Metric")
+    s.heading("STATUS from the firmware, OUTPUTS ON from the latch")
+    b.r("LED_STATUS", "LED1_A", "150"); b.led("D1", "GND", "LED1_A", "STATUS", BLUE)
+    b.r("OUT_EN_LIGHT", "LED2_A", "560"); b.led("D2", "GND", "LED2_A", "OUTPUTS ON", AMBER)      # driven by U44, not by the latch
 
     # --- slot
     s = b.sheet("slot", "Emulator daughterboard slot")
@@ -181,7 +209,7 @@ def main_board(lib):
     for i in range(8):
         b.r(f"C_UI{i}", f"UI{i}", "1k" if i in (1, 2, 4) else "100")
     b.r("UO0", "UO0_MON", "470")
-    b.r("SWD_PU", "UIO3", "2.7k"); b.r("PU_E2", "UIO2", "3.3k"); b.r("PU_E3", "UIO3", "3.3k")
+    b.r("SWD_PU", "UIO3", "6.8k"); b.r("PU_E2", "UIO2", "2.2k"); b.r("PU_E3", "UIO3", "2.2k")
     s.heading("Pull-up diodes: the Icepi Zero cannot power 3.3 V")
     s.part("D4", "Diode:BAT54A", {"1": "PU_E2", "2": "PU_E3", "3": "+3V3"}, "BAT54A")
     s.heading("Results from the emulator, with the strobe on UIO7")
@@ -210,6 +238,8 @@ def main_board(lib):
     b.u("workbench_io:SN74LVC1G38", {"1": "UI7", "2": "UI7", "4": "OUT_OK", "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
     b.c("+3V3", "100nF")
     b.pull("ARM"); b.pull("ARM_CLK"); b.pull("SEL_TW")
+    # The controller only reads these two. If its firmware drives them high by mistake, U5 and U9 still win
+    b.r("OUT_OK_MCU", "OUT_OK", "2.2k", ref="R194"); b.r("OUT_EN_MCU", "OUT_EN", "2.2k", ref="R195")
     s.column()
     s.heading("OUT_EN: set by a new ARM_CLK edge, cleared by OUT_OK low")
     b.u("74xGxx:74LVC1G17", {"1": None, "2": "OUT_OK", "3": "GND", "4": "OUT_OK_B", "5": "+3V3"}, "SN74LVC1G17DBV", footprint="Package_TO_SOT_SMD:SOT-23-5")
@@ -327,7 +357,76 @@ def main_board(lib):
     odd = ["T_AN2", "T_UI2", "T_UI4", "T_UO2", "GND"]
     s.part("J4", "Connector_Generic:Conn_02x05_Odd_Even", {**{str(2 * i + 1): n for i, n in enumerate(odd)}, **{str(2 * i + 2): "GND" for i in range(5)}}, "Trigger and analog",
            footprint="Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical")
+
+    lights(b)
+    test_headers(b)
     return b
+
+
+def lights(b):
+    """Bring-up lights. Supply and safety lights come from hardware; a small microcontroller drives the rest."""
+    b.count.update(R=141, C=56, U=40, D=4)        # the numbers above are taken, some of them by hand
+    s = b.sheet("lights", "Bring-up lights and practice target", "The light microcontroller cannot reach a target line or turn an output on", (594, 420))
+    s.heading("Light microcontroller", 120)
+    pins = b.lib.get("MCU_ST_STM32C0:STM32C031C6Tx")["pins"]
+    b.u("MCU_ST_STM32C0:STM32C031C6Tx", {p: LIGHT_PINS.get(p) for p in pins}, "STM32C031C6T6", margin=30.48)
+    b.c("+3V3", "100nF"); b.c("+3V3", "4.7uF"); b.c("LIGHT_NRST", "100nF")
+    b.r("UO3_MON", "UO3_RX", "1k", ref="R190")     # the controller and the light microcontroller share this line
+    s.column(); s.heading("Lines to watch. UO0 to UO7 and UIO7 come from their 470 ohm resistors", 120)
+    for n in (0, 1, 4, 5, 6):
+        b.r(f"UIO{n}", f"UIO{n}_SENSE", "1k")
+    s.heading("UIO2 and UIO3 carry I2C and SWD, so they see only 1.5 pF", 120)
+    b.u("workbench_io:SN74AUP2G17", {"1": "UIO2", "3": "UIO3", "6": "UIO2_SENSE", "4": "UIO3_SENSE", "5": "+3V3", "2": "GND"}, "SN74AUP2G17DCK")
+    b.c("+3V3", "100nF")
+    s.heading("Programming", 60)
+    s.part("J22", "Connector_Generic:Conn_01x04", {"1": "LIGHT_SWCLK_H", "2": "GND", "3": "LIGHT_SWDIO_H", "4": "LIGHT_NRST_H"}, "Lights debug",
+           footprint="Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical")
+    # A blank part's loader drives PA9, which reaches SWCLK through 440 ohm. The probe needs the stronger path
+    b.r("LIGHT_SWCLK_H", "LIGHT_SWCLK", "100"); b.r("LIGHT_SWDIO_H", "LIGHT_SWDIO", "100"); b.r("LIGHT_NRST_H", "LIGHT_NRST", "1k", ref="R185")
+    s.column(); s.heading("Practice target: joined only with OUT_EN low and PRAC_OFF low", 120)
+    b.r("OUT_EN", "OUT_EN_SW", "1k", ref="R189")
+    b.u("workbench_io:SN74CB3Q3125", {"1": "OUT_EN_SW", "2": "UIO2", "3": "PRAC_MID2", "4": "OUT_EN_SW", "5": "UIO3", "6": "PRAC_MID3", "9": "PRAC_MID3", "8": "PRAC_UIO3", "10": "PRAC_OFF",
+                                      "12": "PRAC_MID2", "11": "PRAC_UIO2", "13": "PRAC_OFF", "14": "+3V3", "7": "GND"}, "SN74CB3Q3125PW")
+    b.c("+3V3", "100nF"); b.r("+3V3", "PRAC_OFF", "8.2k")
+    b.r("PRAC_UIO2", "PRAC_SCL", "220"); b.r("PRAC_UIO3", "PRAC_SDA", "220"); b.r("PRAC_UIO2", "LIGHT_SWCLK", "220"); b.r("PRAC_UIO3", "LIGHT_SWDIO", "220")
+    s.heading("Lights that need no firmware", 120)
+    # 1k beside each safety net: a solder bridge at a small part cannot drive that net
+    b.r("OUT_OK", "OUT_OK_TAP", "1k", ref="R186"); b.r("OUT_EN", "OUT_EN_TAP", "1k", ref="R187"); b.r("RST_N", "RST_N_TAP", "1k", ref="R188")
+    b.u("workbench_io:SN74LVC3G17", {"1": "OUT_OK_TAP", "3": "OUT_EN_TAP", "6": "RST_N_TAP", "7": "OUT_OK_LIGHT", "5": "OUT_EN_LIGHT", "2": "RST_N_LIGHT", "8": "+3V3", "4": "GND"}, "SN74LVC3G17DCU")
+    b.c("+3V3", "100nF")
+    s.column(); s.heading("Rows: off until the firmware runs", 100)
+    for k in range(3):
+        s.part(f"Q{k + 1}", "Transistor_FET:Q_NMOS_GSD", {"1": f"ROW{k}_G", "2": "GND", "3": f"ROW{k}"}, "DMG2302UK", footprint="Package_TO_SOT_SMD:SOT-23")
+        b.r(f"ROW{k}_G", "GND", "10k")
+    s.heading("Columns", 60)
+    for k in range(8):
+        b.r(f"COL{k}", f"COL{k}_A", "150")
+    for k, row in enumerate(LIGHTS):
+        if k != 1:
+            s.column()
+        s.heading(("Lines UIO", "Lines UO", "Protocol and result")[k], 60)
+        for c, name in enumerate(row):
+            anode = f"COL{c}_A"
+            if name == "FAIL":                    # red needs less voltage, so it gets more resistance
+                b.r(anode, "FAIL_A", "120"); anode = "FAIL_A"
+            b.led(b.ref("D"), f"ROW{k}", anode, name, COLOUR.get(name, BLUE))
+    s.heading("Supply and safety lights", 70)
+    for source, name, r in (("+5V", "5V", "1k"), ("+3V3", "3V3", "150"), ("+3V3", "TARGET OK", "1k"), ("RST_N_LIGHT", "EMU RUN", "150")):
+        ref = b.ref("D")
+        b.r(source, f"LED{ref[1:]}_A", r); b.led(ref, "GND", f"LED{ref[1:]}_A", name, GREEN)
+    s.heading("TARGET OK: shorted out unless VT is 1.67 to 5.36 V", 90)
+    b.r("VT", "SHOW_UV", "102k", ref="R191", Tolerance="0.1%"); b.r("SHOW_UV", "SHOW_OV", "22.1k", ref="R192", Tolerance="0.1%"); b.r("SHOW_OV", "GND", "10k", ref="R193", Tolerance="0.1%")
+    b.u("workbench_io:TLV6700", {"3": "SHOW_UV", "4": "SHOW_OV", "5": "+3V3", "2": "GND", "1": "LED31_A", "6": "LED31_A"}, "TLV6700DDC", ref="U45")
+    b.c("+3V3", "100nF", ref="C63")
+
+
+def test_headers(b):
+    s = b.sheet("headers", "Test headers", "Pin 1 is the signal behind its resistor, pin 2 is GND", (420, 297))
+    s.heading("A jumper cap shorts only a resistor", 80)
+    for ref, (label, source, value) in HEADERS.items():
+        net = f"TP_{label.lstrip('+')}"
+        b.r(source, net, value)
+        s.part(ref, "Connector_Generic:Conn_01x02", {"1": net, "2": "GND"}, label, footprint="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
 
 
 def adapter(lib):
@@ -341,7 +440,7 @@ def adapter(lib):
         sig, pin = c["signal"], c["icepi_header_pin"]
         edge[c["contact"]] = "GND" if sig == "GND" else None if pin == "-" else sig
         if pin.isdigit():
-            hdr[pin] = f"H_{sig}" if sig[:2] == "UI" and sig[2] != "O" else sig
+            hdr[pin] = f"H_{sig}" if sig[:2] == "UI" and sig[2] != "O" or sig == "UO3" else sig
     hdr["18"], hdr["22"] = "H_RUN", "H_RST_N"
     s.part("J1", "Connector_Generic:Conn_02x20_Odd_Even", hdr, "Icepi Zero", footprint="Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical")
     s.flag("GND")
@@ -351,6 +450,7 @@ def adapter(lib):
     for i in range(8):
         b.r(f"UI{i}", f"H_UI{i}", "1k")
     b.r("H_RUN", "RUN_OK", "1k"); b.r("H_RST_N", "STANDIN_RST_N", "1k")
+    b.r("H_UO3", "UO3", "1k")                     # the controller may drive this line for the lights
     s.heading("Run signal to the main board's J6")
     s.part("J3", "Connector_Generic:Conn_01x03", {"1": "RUN_OK", "2": "GND", "3": "STANDIN_RST_N"}, "Run", footprint="Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical")
     return b

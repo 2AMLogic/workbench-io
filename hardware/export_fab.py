@@ -61,7 +61,8 @@ def write(source, out, render_size=RENDER_SIZE):
             files.append(relative)
         bom = board / "bom.csv"
         run("kicad-cli", "sch", "export", "bom", "--output", out / bom, "--fields",
-            "Reference,Value,Footprint,QUANTITY,DNP", "--labels", "Refs,Value,Footprint,Qty,DNP", "--group-by", "Value,Footprint", sch)
+            "Reference,Value,Tolerance,Footprint,MPN,QUANTITY,DNP",
+            "--labels", "Refs,Value,Tolerance,Footprint,MPN,Qty,DNP", "--group-by", "Value,Tolerance,Footprint,MPN", sch)
         files.append(bom)
         for side in ("top", "bottom"):
             png = Path("docs/images") / f"{name}-{side}.png"

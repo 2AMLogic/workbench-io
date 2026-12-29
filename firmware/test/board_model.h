@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../core/light_frame.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -63,6 +65,12 @@ int board_analog_mv(int channel);    // 1 or 2: the voltage on the analog output
 uint16_t board_dac_code(int channel);   // what the DAC's register holds for that channel. It keeps it through a controller reset
 int board_trigger_out(void);     // the trigger output's level, -1 when its buffer is off
 int board_trigger_in(void);      // the level the trigger input passes, -1 when its receiver is off
+
+// The light microcontroller, as far as the controller can tell: it reads the same serial line
+lights_t board_lights(void);     // the last valid frame it received
+int board_light_frames(void);    // frames it received since board_reset
+bool board_practice(void);       // the practice target is joined to UIO2 and UIO3
+void board_light_byte(int byte); // the emulator sends a byte on UO3. LIGHT_BAD_BYTE of core/io.h for a break
 
 // The emulator, either emulator_model.c or the real design in emulator_rtl.cpp
 void emulator_reset(void);

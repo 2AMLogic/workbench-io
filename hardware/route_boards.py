@@ -10,9 +10,10 @@ import argparse, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from generate_boards import BOARDS, POWER_NETS, ROOT, VT_STRIP, WIDTH, place_board
+from generate_boards import BOARDS, POWER_NETS, ROOT, SIZE, VT_STRIP, WIDTH, place_board
 
 CRITICAL = ("XIN", "XOUT", "XTAL2", "RP_DP", "RP_DM", "USB_DP", "USB_DM")
+FAST = ("UIO0", "UIO1", "UIO2", "UIO3")       # SWD and I2C have the least time to spare. UIO0 and UIO1 make the longest detours if they come later
 PIN_CLEARANCE = 290             # um: plated hole pad to track or via, the 0.28 mm custom rule plus 0.01 mm
 
 
@@ -27,8 +28,9 @@ def rules_for_router(dsn, name):
     if name != "main-board":
         return text
     # The router keeps 0.15 mm from the outline; the design rule is 0.3 mm. Give it an outline 0.16 mm inside the real one.
+    w, h = (round(v * 1000) for v in SIZE)
     text, count = re.subn(r"\(boundary\s+\(path pcb 0 [^)]*\)\s*\)",
-                          "(boundary (path pcb 0  160 -160  119840 -160  119840 -79840  160 -79840  160 -160))", text)
+                          f"(boundary (path pcb 0  160 -160  {w - 160} -160  {w - 160} -{h - 160}  160 -{h - 160}  160 -160))", text)
     if count != 1:
         raise SystemExit("expected one board outline")
     # The ground fill on the outer layers joins vias only. Leave it out, or the router counts every ground pad as connected.
@@ -39,7 +41,7 @@ def rules_for_router(dsn, name):
     x0, y0, x1, y1 = (round(v * 1000) for v in VT_STRIP)
     m = 300
     vt = [(x0 + m, y0 + m), (x1 - m, y0 + m), (x1 - m, y1 - m), (x0 + m, y1 - m)]
-    v33 = [(500, 500), (119500, 500), (119500, 79500), (x1 + m, 79500), (x1 + m, y0 - m), (x0 - m, y0 - m), (x0 - m, 79500), (500, 79500)]
+    v33 = [(500, 500), (w - 500, 500), (w - 500, h - 500), (x1 + m, h - 500), (x1 + m, y0 - m), (x0 - m, y0 - m), (x0 - m, h - 500), (500, h - 500)]
     for net, points in (("VT", vt), ("+3V3", v33)):
         shape = " ".join(f"{x} -{y}" for x, y in points + points[:1])
         text, count = re.subn(rf"\(plane {re.escape(net)} \(polygon (\S+) 0[^)]*\)\)",
@@ -57,18 +59,19 @@ def rules_for_router(dsn, name):
                       f"      (rule (width {round(w * 1000)}) (clearance 150))\n    )\n" for w, nets in sorted(by_width.items()))
     text = text.replace(power.group(0), classes)
     # The crystal, core supply and USB pairs go first, so the rest of the board makes way for them.
-    for net in CRITICAL:
+    for net in CRITICAL + FAST:
         text, count = re.subn(rf"(\(class kicad_default [^(]*?)\s{re.escape(net)}(?=\s)", r"\1", text, count=1)
         if count != 1:
             raise SystemExit(f"{net} is not in the default net class")
-    return text.replace("    (class kicad_default", f'    (class Critical {" ".join(CRITICAL)}\n      (circuit (use_via "{via}"))\n'
-                        "      (rule (width 150) (clearance 150))\n    )\n    (class kicad_default", 1)
+    first = "".join(f'    (class {name} {" ".join(nets)}\n      (circuit (use_via "{via}"))\n      (rule (width 150) (clearance 150))\n    )\n'
+                    for name, nets in (("Critical", CRITICAL), ("Fast", FAST)))
+    return text.replace("    (class kicad_default", first + "    (class kicad_default", 1)
 
 
 # Found by trying: the main board needs its supply and critical nets first, and optimizing it takes long for little gain.
 # Optimizing the adapter leaves more of its ground fill whole. Check any new result with generate_boards.py.
 OPTIONS = {
-    "main-board": ["--router.optimizer.enabled=false", "--router.autorouter.priority_net_classes=Critical,Power300",
+    "main-board": ["--router.optimizer.enabled=false", "--router.autorouter.priority_net_classes=Critical,Power300,Fast",
                    "--router.autorouter.item_order_seed=0"],
     "icepi-adapter": ["--router.optimizer.enabled=true"],
 }

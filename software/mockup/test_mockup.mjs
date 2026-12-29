@@ -61,10 +61,10 @@ check(await text('outtext') === 'Off', 'Turn off works');
 await volts('3.3'); await page.click('#run');
 await page.waitForFunction(() => document.getElementById('outtext').textContent === 'On');
 await page.selectOption('#f-bus', 'spi');
-check(await text('clk') === '21.4 MHz', 'choosing another bus does not change the running clock');
+check(await text('clk') === '16.7 MHz', 'choosing another bus does not change the running clock');
 await volts('5');
 check(await text('outtext') === 'Off' && (await text('msg')).includes('3.8 V'), 'SWD still stops after another bus is chosen');
-for (const [v, mhz, khz] of [['5', '16.7', 16666], ['3.3', '21.4', 21428]]) {
+for (const [v, mhz, khz] of [['5', '15.0', 15000], ['3.3', '16.7', 16666]]) {
   await page.reload(); await page.click('#t-program');
   await volts(v); await page.selectOption('#f-bus', 'swd'); await page.click('#run');
   await page.selectOption('#f-bus', 'uart');

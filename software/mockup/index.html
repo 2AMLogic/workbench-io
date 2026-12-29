@@ -113,7 +113,7 @@ let live = null;
 // Outputs work from about 1.7 to 5.3 V, inside the trip range in docs/parts.md. SWD slows above 3.8 V, as in firmware/core/session.c
 const volts = () => +$('volts').value, inRange = () => volts() >= 1.7 && volts() <= 5.3;
 const bus = () => tab === 'program' ? $('f-bus').value : tab;
-const clock = b => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 9 : 7}[b]);
+const clock = b => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 10 : 9}[b]);
 
 function log(text, cmd) {
   const p = document.createElement(cmd ? 'b' : 'span');
