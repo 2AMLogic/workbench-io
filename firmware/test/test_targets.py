@@ -44,10 +44,13 @@ class SimulatedBoard(unittest.TestCase):
 
 
 class TargetTest(SimulatedBoard):
-    def run_program(self, bus, *request):
+    def run_program(self, bus, *request, practice=False):
         args = [sys.executable, os.path.join(self.emulator, "firmware/tools/host_txn.py"), bus, *map(str, request)]
         words = [int(w, 16) for w in subprocess.run(args, capture_output=True, text=True, check=True).stdout.split()]
-        self.board.run(bus, words)
+        if practice:
+            self.assertEqual(self.board.practice(bus, words)["target"], "practice")
+        else:
+            self.board.run(bus, words)
         end, got = time.monotonic() + 20, b""
         while time.monotonic() < end and 0x02 not in got[::2]:
             time.sleep(0.02)
@@ -60,8 +63,8 @@ class TargetTest(SimulatedBoard):
         r = subprocess.run(args, capture_output=True, text=True)
         return r.returncode, r.stdout + r.stderr
 
-    def i2c(self, address, write=(), read=0):
-        return self.run_program("i2c", "--address", address, *(["--write", *write] if write else []), "--read", read)
+    def i2c(self, address, write=(), read=0, practice=False):
+        return self.run_program("i2c", "--address", address, *(["--write", *write] if write else []), "--read", read, practice=practice)
 
     def test_output_history_and_wire_trace(self):
         self.assertEqual(self.control("trace"), "0")
@@ -99,6 +102,35 @@ class TargetTest(SimulatedBoard):
         self.assertEqual(self.i2c(0x51, [0x20], 1), b"\x02\x01")
         self.attach("none")
         self.assertEqual(self.i2c(0x50, [0x20], 1), b"\x02\x01")
+
+    def registers(self, first, count):
+        """Read the practice target's registers in a practice run."""
+        got = self.i2c(0x2A, [first], count, practice=True)
+        self.assertEqual((got[-2:], got[:-2:2]), (b"\x02\x00", b"\x01" * count), got.hex(" "))
+        return got[1:-2:2]
+
+    def test_practice_target(self):
+        """The practice target needs no external target: VT is 0 V and nothing is on the connector."""
+        self.control("vt 0")
+        self.attach("none")
+        self.assertEqual(self.registers(0x00, 3), bytes([0x57, 0x42, 0x01]))
+        self.assertEqual(self.registers(0x03, 2), bytes([0x01, 0x31]))   # I2C; BUSY, PRACTICE, CONTROLLER, from the frame on UO3
+        scratch = bytes((i * 29 + 0x80) & 0xFF for i in range(16))       # one program writes at most 15 and the register
+        self.assertEqual(self.i2c(0x2A, [0x10, *scratch[:15]], practice=True), b"\x02\x00")
+        self.assertEqual(self.i2c(0x2A, [0x1F, scratch[15]], practice=True), b"\x02\x00")
+        self.assertEqual(self.registers(0x10, 16), scratch)
+        self.assertEqual(self.i2c(0x50, [0x20], 1, practice=True), b"\x02\x01")   # only 0x2A is there
+
+    def test_practice_target_without_brown_out_reset(self):
+        self.control("vt 0")
+        self.assertEqual(self.control("bor 0"), "set")
+        self.assertEqual(self.i2c(0x2A, [0x00], 1, practice=True), b"\x02\x01")
+
+    def test_practice_target_is_parted_in_a_normal_run(self):
+        self.attach("i2c")
+        self.assertEqual(self.registers(0x00, 1), b"\x57")               # joined, then parked by the next run
+        self.assertEqual(self.i2c(0x2A, [0x00], 1), b"\x02\x01")
+        self.assertEqual(self.i2c(0x50, [0x20], 1), bytes([1, I2C(0x20), 2, 0]))
 
     def swd_read(self, address):
         got = self.run_program("swd", "read", "--address", hex(address))

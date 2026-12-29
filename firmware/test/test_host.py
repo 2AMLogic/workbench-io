@@ -372,6 +372,35 @@ class HostTest(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(self.board.lights()["uo_changed"], "00")
 
+    def row(self):
+        """The I2C to UART, BUSY, PASS and FAIL lights, bit 0 first."""
+        return int(self.control("row?"), 16)
+
+    def test_practice_selects_and_parks(self):
+        def next_run():
+            self.control("vt 3.3")
+            self.board.run("i2c", [0xF000])
+
+        for park in (self.board.stop, next_run):
+            self.control("vt 0")
+            self.board.practice("i2c", [0xF000])
+            self.assertEqual(self.lamps(), (0x01, 0x31, 1))       # PRACTICE selected while running
+            self.assertEqual(self.row(), 0x21)                    # I2C and BUSY
+            self.assertEqual(self.control("buffers?"), "0")       # nothing to the connector, with VT at 0 V
+            self.assertEqual(self.analog(), (-1, -1))
+            park()
+            self.assertEqual(self.lamps()[2], 0)
+        self.assertEqual(self.board.status()["state"], "running")
+
+    def test_practice_without_brown_out_reset(self):
+        self.control("vt 0")
+        self.assertEqual(self.control("bor 0"), "set")
+        self.assertEqual(self.board.practice("i2c", [0xF000])["target"], "practice")   # the controller cannot tell
+        self.assertEqual(self.lamps(), (0x01, 0x31, 0))           # the switch stays open
+        self.assertEqual(self.row(), 0xA1)                        # I2C, BUSY and FAIL
+        self.board.stop()
+        self.assertEqual(self.row(), 0x01)
+
     def test_practice(self):
         self.control("vt 0")
         self.assertEqual(self.board.practice("i2c", [0xEE5A])["target"], "practice")

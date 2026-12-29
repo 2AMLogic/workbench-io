@@ -21,6 +21,7 @@ static int driver;       // who holds UIO3: 0 = pull-up, 1 = emulator, 2 = targe
 static board_buffers_t bufs;
 static int8_t line[BOARD_LINES];    // the connector's lines: what is on them, or -1 when nobody drives them
 static uint8_t ui_now;
+static bool practice_low;          // the practice target, behind U43 on the emulator's side, holds UIO3 low
 static int contention;             // the lines the board and the target drove at once, as a bitmask
 
 // faults.wiring, for the negative tests: every buffer backwards, or the two data wires of each bus swapped at the
@@ -60,6 +61,9 @@ static void settle_wires() {
             back[n] = bufs.receive[n] || (bufs.two_way && pulled_up(n));
             pin[n] = own[n] ? emu->uio_out >> n & 1 : back[n] ? line[n] == 1 : pulled_up(n);
         }
+        // U43 and the practice target sit between the emulator and the buffers, which are all off while it is closed
+        practice_low = board_practice_wires(pin[2], own[3] ? pin[3] : -1);
+        if (practice_low) pin[3] = 0;
         // The target sees the lines through the wiring fault, and answers
         target_pins_t pins, drives;
         for (int n = 0; n < BOARD_LINES; n++) pins[n] = line[wire(n)];
@@ -95,6 +99,7 @@ static void settle_wires() {
         // Back to the emulator
         uint8_t uio = 0, ui = ui_now;
         for (int n = 0; n < 8; n++) uio |= (uint8_t)(own[n] ? emu->uio_out >> n & 1 : back[n] ? line[n] == 1 : pulled_up(n)) << n;
+        if (practice_low) uio &= (uint8_t)~8;
         for (int j = 0; j < 3; j++)   // UI1, UI2 and UI4 from the connector
             if (bufs.receive[11 + j]) ui = (uint8_t)((ui & ~(1 << ui_pin[j])) | (line[11 + j] == 1) << ui_pin[j]);
         if (uio == emu->uio_in && ui == emu->ui_in) return;
@@ -112,6 +117,7 @@ extern "C" void emulator_reset(void) {
     emu->clk = 0;
     emu->rst_n = 0;
     ui_now = 0;
+    practice_low = false;
     for (int n = 0; n < BOARD_LINES; n++) line[n] = -1;
     settle_wires();
 }
