@@ -69,7 +69,7 @@ def main():
         (build / "emulator").symlink_to(emulator, target_is_directory=True)
         rel = build.relative_to(FIRMWARE)
         subprocess.run(
-            ["make", f"B={rel}", f"EMULATOR={rel}/emulator", f"{rel}/rtl.stamp"],
+            ["make", f"B={rel}", f"EMULATOR={rel}/emulator", f"{rel}/sim_board_rtl"],
             cwd=FIRMWARE, check=True,
         )
         out = record(emulator, build / "sim_board_rtl")

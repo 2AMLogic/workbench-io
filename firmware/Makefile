@@ -47,20 +47,31 @@ $(B)/rtl/Vemu__ALL.a: $(RTL)
 	  -Mdir $(B)/rtl $(RTL) > $(B)/verilator.log 2>&1 || (tail -20 $(B)/verilator.log; exit 1)
 
 VERILATED = $(shell verilator --getenv VERILATOR_ROOT)/include
-RTL_C = core/session.c core/link.c core/lights.c $(PANEL) test/board_model.c test/targets.c test/sim_board.c
-RTL_LINK = $(CXX) -std=c++17 -O2 -pthread -Itest -I$(B)/rtl -isystem $(VERILATED) -isystem $(VERILATED)/vltstd
+RTL_CXX = $(CXX) -std=c++17 -O2 -pthread -Itest -I$(B)/rtl -isystem $(VERILATED) -isystem $(VERILATED)/vltstd
+RTL_HDRS = $(filter %.h,$(CORE)) core/link.h test/targets.h
+# What both RTL executables link, and what only the simulated board adds
+RTL_OBJ = $(addprefix $(B)/obj/,core/session.o core/lights.o $(PANEL:.c=.o) test/board_model.o test/targets.o test/emulator_rtl.o)
+SIM_OBJ = $(addprefix $(B)/obj/,core/link.o test/sim_board.o)
 
-$(B)/rtl.stamp: $(RTL_C) $(CORE) core/link.h test/targets.h test/emulator_rtl.cpp test/test_rtl.cpp $(B)/rtl/Vemu__ALL.a
-	mkdir -p $(B)/obj && cd $(B)/obj && $(CC) $(CFLAGS) -c $(addprefix $(CURDIR)/,$(RTL_C))
-	cd $(B)/obj && ar rcs ../board.a session.o link.o lights.o panel.o practice.o board_model.o targets.o
-	$(RTL_LINK) -o $(B)/test_rtl test/test_rtl.cpp test/emulator_rtl.cpp $(B)/board.a $(B)/rtl/*.a
-	$(RTL_LINK) -o $(B)/sim_board_rtl $(B)/obj/sim_board.o test/emulator_rtl.cpp $(B)/board.a $(B)/rtl/*.a
-	touch $@
+$(filter-out %/emulator_rtl.o,$(RTL_OBJ)) $(SIM_OBJ): $(B)/obj/%.o: %.c $(RTL_HDRS)
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
 
-test-rtl: $(B)/rtl.stamp
+# The adapter and test_rtl.cpp include headers that Verilator writes, so both wait for its archive
+$(B)/obj/test/emulator_rtl.o: test/emulator_rtl.cpp $(RTL_HDRS) $(B)/rtl/Vemu__ALL.a
+	mkdir -p $(@D)
+	$(RTL_CXX) -c -o $@ $<
+
+$(B)/test_rtl: test/test_rtl.cpp $(RTL_OBJ) $(RTL_HDRS) $(B)/rtl/Vemu__ALL.a
+	$(RTL_CXX) -o $@ test/test_rtl.cpp $(RTL_OBJ) $(B)/rtl/*.a
+
+$(B)/sim_board_rtl: $(SIM_OBJ) $(RTL_OBJ) $(B)/rtl/Vemu__ALL.a
+	$(RTL_CXX) -o $@ $(SIM_OBJ) $(RTL_OBJ) $(B)/rtl/*.a
+
+test-rtl: $(B)/test_rtl
 	$(B)/test_rtl $(EMULATOR)/firmware/build/swd_probe.hex
 
-test-targets: $(B)/rtl.stamp
+test-targets: $(B)/sim_board_rtl
 	python3 test/test_targets.py $(EMULATOR)
 
 clean:
