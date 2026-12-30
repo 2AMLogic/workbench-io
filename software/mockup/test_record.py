@@ -29,7 +29,7 @@ def main(emulator):
         if "wait_cnt <= imm8;" not in source:
             raise ValueError("Expected the WAIT implementation from the recorded emulator revision")
         core.write_text(source.replace("wait_cnt <= imm8;", "wait_cnt <= imm8 + 1'b1;"))
-        subprocess.run(["make", "build/rtl.stamp", "EMULATOR=../slower"], cwd=firmware, check=True)
+        subprocess.run(["make", "build/sim_board_rtl", "EMULATOR=../slower"], cwd=firmware, check=True)
 
         # Reusing that simulator would label the slower trace with the clean revision.
         subprocess.run([sys.executable, "-O", mockup / "record.py", emulator], cwd=root, check=True)
