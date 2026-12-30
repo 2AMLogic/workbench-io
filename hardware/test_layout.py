@@ -7,7 +7,6 @@ from io import StringIO
 from pathlib import Path
 from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import patch
 import json
 import re
@@ -24,7 +23,7 @@ from route_boards import rules_for_router
 
 class GroundViaTest(unittest.TestCase):
     def make_board(self):
-        board = Board("test-board", SimpleNamespace(nets={}), Rules(hole_to_hole=0.45))
+        board = Board("test-board", None, Rules(hole_to_hole=0.45))
         board.outline(12, 12)
         board.net("GND")
         board.stitch_nets = ["CLK"]
@@ -59,7 +58,7 @@ class GroundViaTest(unittest.TestCase):
 
 class ViaInPadTest(unittest.TestCase):
     def test_via_touching_a_solder_pad_is_reported(self):
-        board = Board("test-board", SimpleNamespace(nets={}), Rules())
+        board = Board("test-board", None, Rules())
         board.outline(12, 12)
         footprint = pcbnew.FOOTPRINT(board.pcb)
         footprint.SetReference("C1")
