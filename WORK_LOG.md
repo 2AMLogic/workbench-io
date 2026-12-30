@@ -10,6 +10,19 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #56**: Build each firmware RTL test executable as its own Make target
+- **PR #55**: Remove unused state from the KiCad board generator
+- **PR #53**: Use TargetTest directly for mockup recordings
+- **PR #52**: Count simulated light frames from the panel decoder return value
+- **PR #51**: Remove the unused top, bottom and width parameters from box_symbol
+- **Issue #30** (closed): Replace the shared firmware RTL test stamp with executable targets
+- **Issue #26** (closed): Remove unused state from the KiCad board generator
+- **Issue #36** (closed): Remove the empty Recorder subclass from mockup recording
+- **Issue #48** (closed): Count simulated light frames from the panel decoder return value
+- **Issue #41** (closed): Remove the unused top, bottom and width parameters from box_symbol
+
 ### 2026-12-29
 
 - **PR #47**: ci(firmware): build the RP2350B controller image with -Werror

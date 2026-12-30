@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T18:28:00Z (snapshot; compare against live labels)_
+_Generated: 2026-12-30T19:56:51Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -60,13 +60,11 @@ _None._
 
 Issues carrying `loom:curated`.
 
-_None._
+- **#34**: Measure the power-loss margin of the practice switch on the first board *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#36**: Remove the empty Recorder subclass from mockup recording
-- **#41**: Remove the unused top, bottom and width parameters from box_symbol
-- **#48**: Count simulated light frames from the panel decoder return value
+- **#54**: Use the clock divider to track whether an emulator program is running *(hermit)*
 
 ## Epics
 
@@ -81,10 +79,10 @@ _None._
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
-| Held, no other bucket (#26, #30, #34) | 3 |
+| Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 0 |
-| Architect / Hermit proposals | 3 |
+| Curated | 1 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
