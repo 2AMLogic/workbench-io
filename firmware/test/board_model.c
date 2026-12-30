@@ -95,10 +95,7 @@ static void panel_take(int byte) {
         panel_break(&panel);
         return;
     }
-    bool begun = panel.parser.last[1] == LIGHT_START;   // this byte may finish a frame, and the parser forgets one it takes
-    panel_byte(&panel, (uint8_t)byte);
-    static const light_parser_t empty;
-    if (begun && !memcmp(&panel.parser, &empty, sizeof empty)) light_frames++;
+    if (panel_byte(&panel, (uint8_t)byte)) light_frames++;
 }
 
 void board_light_byte(int byte) {

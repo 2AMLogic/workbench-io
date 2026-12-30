@@ -2,10 +2,10 @@
 
 void panel_init(panel_t *p) { *p = (panel_t){0}; }
 
-void panel_byte(panel_t *p, uint8_t byte) {
+bool panel_byte(panel_t *p, uint8_t byte) {
     lights_t l;
     p->quiet_ms = 0;
-    if (!light_parse(&p->parser, byte, &l)) return;
+    if (!light_parse(&p->parser, byte, &l)) return false;
     p->shown = l;
     // By convention only the controller sets these flags. Nothing here can tell who sent a frame
     if (l.state & LIGHT_CONTROLLER) {
@@ -13,6 +13,7 @@ void panel_byte(panel_t *p, uint8_t byte) {
         p->practice = asked && p->allow_practice ? l.protocol : 0;
         p->refused = asked && !p->allow_practice;
     }
+    return true;
 }
 
 void panel_break(panel_t *p) { light_forget(&p->parser); }

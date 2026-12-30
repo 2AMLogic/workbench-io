@@ -12,10 +12,13 @@ static void check(bool ok, const char *what) {
     if (!ok) printf("FAIL lights: %s\n", what);
 }
 
-static void send(panel_t *p, uint8_t protocol, uint8_t state) {
+// Returns how many of the frame's bytes the panel said had completed a frame
+static int send(panel_t *p, uint8_t protocol, uint8_t state) {
     uint8_t frame[LIGHT_FRAME_BYTES];
     light_build((lights_t){protocol, state}, frame);
-    for (int i = 0; i < LIGHT_FRAME_BYTES; i++) panel_byte(p, frame[i]);
+    int accepted = 0;
+    for (int i = 0; i < LIGHT_FRAME_BYTES; i++) accepted += panel_byte(p, frame[i]);
+    return accepted;
 }
 static bool shows(const panel_t *p, uint8_t protocol, uint8_t state) { return p->shown.protocol == protocol && p->shown.state == state; }
 
@@ -47,11 +50,17 @@ int main(void) {
     for (int a = 0; a < 256; a++)
         for (int b = 0; b < 256; b++) {
             panel_init(&p);
-            send(&p, (uint8_t)a, (uint8_t)b);
+            int accepted = send(&p, (uint8_t)a, (uint8_t)b);
             bool legal = a < 32 && b < 64 && (b & 6) != 6 && !((b & 16) && !(b & 32));
             if (shows(&p, (uint8_t)a, (uint8_t)b) != (legal || (a == 0 && b == 0))) check(false, "a payload was judged wrongly");
+            if (accepted != legal) check(false, "a payload's acceptance was reported wrongly");
         }
     check(true, "every payload");
+
+    // A repeated frame is accepted again, though nothing shown changes. The all-zero payload is legal
+    panel_init(&p);
+    for (int n = 0; n < 2; n++) check(send(&p, LIGHT_I2C, LIGHT_BUSY) == 1, "a repeated frame");
+    for (int n = 0; n < 2; n++) check(send(&p, 0, 0) == 1, "a repeated all-zero frame");
 
     // Every one-bit and two-bit error is refused
     int taken = 0;
@@ -63,8 +72,9 @@ int main(void) {
             bad[i / 8] ^= (uint8_t)(1 << i % 8);
             if (k != i) bad[k / 8] ^= (uint8_t)(1 << k % 8);
             panel_init(&p);
-            for (int n = 0; n < LIGHT_FRAME_BYTES; n++) panel_byte(&p, bad[n]);
-            taken += !shows(&p, 0, 0);
+            bool accepted = false;
+            for (int n = 0; n < LIGHT_FRAME_BYTES; n++) accepted |= panel_byte(&p, bad[n]);
+            taken += accepted || !shows(&p, 0, 0);
         }
     check(taken == 0, "a frame with a bit error was taken");
 
@@ -97,7 +107,8 @@ int main(void) {
         panel_byte(&p, frame[0]), panel_byte(&p, frame[1]);
         if (how == 0) panel_break(&p);
         else for (int ms = 0; ms < (how == 1 ? 3 : 1); ms++) panel_tick(&p, 0, 0);
-        panel_byte(&p, frame[2]), panel_byte(&p, frame[3]);
+        check(!panel_byte(&p, frame[2]), "a frame was reported before its last byte");
+        check(panel_byte(&p, frame[3]) == (how == 2), "gap or break acceptance");
         check(shows(&p, LIGHT_SPI, LIGHT_BUSY) == (how == 2), "gap or break");
     }
 
@@ -105,11 +116,13 @@ int main(void) {
     for (int gap_ms = 1; gap_ms <= 50; gap_ms += 49) {
         panel_init(&p);
         light_build((lights_t){LIGHT_SWD, LIGHT_PASS}, frame);
+        int accepted = 0;
         for (int i = 0; i < LIGHT_FRAME_BYTES; i++) {
             if (i == 2)
                 for (int ms = 0; ms < gap_ms; ms++) panel_tick(&p, 0, 0);
-            panel_byte(&p, frame[i]);
+            accepted += panel_byte(&p, frame[i]);
         }
+        check(accepted == (gap_ms == 1), "the panel misreported a gap inside a frame");
         check(shows(&p, LIGHT_SWD, LIGHT_PASS) == (gap_ms == 1), "the panel misjudged a gap inside a frame");
     }
 
@@ -152,7 +165,7 @@ int main(void) {
     panel_init(&p);
     send(&p, LIGHT_I2C, LIGHT_PRACTICE);
     check(!p.practice && shows(&p, 0, 0), "the emulator cannot ask for practice");
-    send(&p, LIGHT_I2C, LIGHT_PRACTICE | LIGHT_CONTROLLER);
+    check(send(&p, LIGHT_I2C, LIGHT_PRACTICE | LIGHT_CONTROLLER) == 1, "a refused practice request is still an accepted frame");
     check(!p.practice && panel_row(&p, 2) == (1 | 128), "practice without the brown-out reset is refused, and FAIL shows it");
     send(&p, LIGHT_I2C, LIGHT_BUSY | LIGHT_CONTROLLER);
     check(panel_row(&p, 2) == (1 | 32), "the next frame clears the refusal");
