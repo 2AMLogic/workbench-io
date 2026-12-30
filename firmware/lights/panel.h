@@ -21,7 +21,7 @@ typedef struct {
 } panel_t;
 
 void panel_init(panel_t *p);
-void panel_byte(panel_t *p, uint8_t byte);              // a byte from the light line
+bool panel_byte(panel_t *p, uint8_t byte);              // a byte from the light line. True when it completes a frame
 void panel_break(panel_t *p);                           // a break, or a bad stop bit
 void panel_tick(panel_t *p, uint16_t level, uint16_t changed);   // every millisecond
 uint8_t panel_row(const panel_t *p, int row);           // the lights to turn on in a row, bit 0 = column 0
