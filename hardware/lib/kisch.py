@@ -225,18 +225,16 @@ class Sheet:
         open(path, "w", encoding="utf-8").write("\n".join(out) + "\n")
 
 
-def box_symbol(name, ref, left, right, top=(), bottom=(), footprint="", datasheet="", desc="", width=None):
+def box_symbol(name, ref, left, right, footprint="", datasheet="", desc=""):
     """Plain box symbol. Each pin is (number, name, type); None leaves a gap."""
     rows = max(len(left), len(right))
-    w = width or max(10.16, G * round((max([len(p[1]) for p in left if p] + [0]) + max([len(p[1]) for p in right if p] + [0]) + 4) * 0.55) * 2)
+    w = max(10.16, G * round((max([len(p[1]) for p in left if p] + [0]) + max([len(p[1]) for p in right if p] + [0]) + 4) * 0.55) * 2)
     w = round(w / 2 / 2.54 + 0.49) * 2.54
     h = round((rows + 1) * 2.54 / 2 / 2.54 + 0.49) * 2.54
     eff = "(effects (font (size 1.27 1.27)))"
     pin = lambda p, x, y, r: f'(pin {p[2]} line (at {x:.2f} {y:.2f} {r}) (length 2.54) (name "{p[1]}" {eff}) (number "{p[0]}" {eff}))'
     ps = [pin(p, -w - 2.54, h - 2.54 * (i + 1), 0) for i, p in enumerate(left) if p]
     ps += [pin(p, w + 2.54, h - 2.54 * (i + 1), 180) for i, p in enumerate(right) if p]
-    ps += [pin(p, (i - (len(top) - 1) // 2) * 2.54, h + 2.54, 270) for i, p in enumerate(top) if p]
-    ps += [pin(p, (i - (len(bottom) - 1) // 2) * 2.54, -h - 2.54, 90) for i, p in enumerate(bottom) if p]
     props = "".join(f'\n(property "{k}" "{v}" (at 0 {o} 0) (effects (font (size 1.27 1.27)){"" if i < 2 else " (hide yes)"}))'
                     for i, (k, v, o) in enumerate((("Reference", ref, h + 5.08), ("Value", name, -h - 5.08), ("Footprint", footprint, 0),
                                                    ("Datasheet", datasheet, 0), ("Description", desc, 0))))
