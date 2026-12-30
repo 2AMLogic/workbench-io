@@ -21,15 +21,10 @@ REQUESTS = [   # name, bus, target, volts, what the user typed, host_txn.py argu
 ]
 
 
-class Recorder(test_targets.TargetTest):
-    def runTest(self):
-        pass
-
-
 def record(emulator, simulator):
     out = []
     for name, bus, target, volts, form, args, shape, status in REQUESTS:
-        r = Recorder()
+        r = test_targets.TargetTest()
         r.emulator = emulator
         r.simulator = simulator
         with tempfile.TemporaryDirectory() as t:
