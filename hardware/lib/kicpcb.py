@@ -54,20 +54,19 @@ class Netlist:
                     fields[field(x, "name")] = field(x, "value") or ""
             self.comps[field(c, "ref")] = dict(ref=field(c, "ref"), value=field(c, "value"), footprint=field(c, "footprint"),
                                                path=field(sheet, "tstamps") + field(c, "tstamps"), pins={}, fields=fields)
-        self.nets = {}
         for n in [x for x in root if x[0] == "nets"][0][1:]:
             name = field(n, "name")
-            self.nets[name] = [(field(x, "ref"), field(x, "pin")) for x in n if x[0] == "node"]
-            for ref, pin in self.nets[name]:
-                self.comps[ref]["pins"][pin] = name
+            for x in n:
+                if x[0] == "node":
+                    self.comps[field(x, "ref")]["pins"][field(x, "pin")] = name
 
 
 class Rules:
     """Design rules, all in mm. project() writes them to the project file."""
 
-    def __init__(self, layers=4, thickness=1.6, clearance=0.15, track=0.15, power=0.3, via_drill=0.3, via_dia=0.6,
+    def __init__(self, layers=4, clearance=0.15, track=0.15, power=0.3, via_drill=0.3, via_dia=0.6,
                  edge=0.3, hole=0.25, hole_to_hole=0.25, pth=0.15):
-        self.layers, self.thickness, self.clearance, self.track, self.power = layers, thickness, clearance, track, power
+        self.layers, self.clearance, self.track, self.power = layers, clearance, track, power
         self.via_drill, self.via_dia, self.edge, self.hole, self.hole_to_hole, self.pth = via_drill, via_dia, edge, hole, hole_to_hole, pth
 
     def project(self, name, power_nets):
@@ -104,8 +103,7 @@ class Board:
     def __init__(self, name, netlist, rules, libdirs=None):
         self.name, self.nl, self.rules = name, netlist, rules
         self.libdirs = libdirs or {}
-        self.width = self.height = self.ox = self.oy = self.radius = 0.0
-        self.edge_poly = None
+        self.width = self.height = self.radius = 0.0
         self.pcb = pcbnew.BOARD()
         self._id_counts = Counter()
         self.pcb.SetCopperLayerCount(rules.layers)
@@ -230,7 +228,6 @@ class Board:
 
     def polygon(self, pts):
         """Board edge: any closed polygon, for a board with a cut corner."""
-        self.edge_poly = list(pts)
         self.width = max(x for x, _ in pts)
         self.height = max(y for _, y in pts)
         for a, b in zip(pts, pts[1:] + pts[:1]):
