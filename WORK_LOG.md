@@ -10,6 +10,11 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #58**: Use the clock divider to track an active emulator program
+- **Issue #54** (closed): Use the clock divider to track whether an emulator program is running
+
 ### 2026-12-30
 
 - **PR #56**: Build each firmware RTL test executable as its own Make target
