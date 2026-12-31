@@ -48,11 +48,10 @@ static const bus_setup_t SETUP[BUS_COUNT] = {
 static const uint8_t LIGHT_OF[BUS_COUNT] = {
     [BUS_SPI] = LIGHT_SPI, [BUS_JTAG] = LIGHT_JTAG, [BUS_SWD] = LIGHT_SWD, [BUS_I2C] = LIGHT_I2C, [BUS_UART] = LIGHT_UART};
 
-static bool running;
 static bool practising;                  // running, with the practice target instead of a real one
 static bool capture_started;
 static bus_t running_bus;
-static int running_divider;
+static int running_divider;              // zero when no emulator program is running
 static bool trigger_out;                 // UO2 and the UI4 receiver are on for this program
 static bool analog_on;                   // the analog switch is closed
 static uint32_t analog_mv[ANALOG_CHANNELS];   // what each channel is set to, 0 = off. The DAC holds both when the switch closes
@@ -122,7 +121,8 @@ static void all_off(void) {
 void session_init(void) {
     all_off();
     capture_started = false;
-    running = practising = false;
+    running_divider = 0;
+    practising = false;
     for (int p = PIN_UO0_MON; p <= PIN_UIO7_MON; p++) io_dir(p, false);
     io_dir(PIN_OUT_EN, false);
     io_dir(PIN_OUT_OK, false);
@@ -146,10 +146,11 @@ void session_init(void) {
 
 // Everything off, then the lights: the protocol and any verdict stay, BUSY goes out
 static void stop_and_show(bool failed) {
-    bool was_running = running;
+    bool was_running = running_divider != 0;
     lights_poll();                   // the emulator's last frame may still be waiting
     all_off();
-    running = practising = false;
+    running_divider = 0;
+    practising = false;
     lights_t l = lights_requested();
     if (failed) l.state = LIGHT_FAIL;
     else if (was_running || l.state & LIGHT_BUSY) l.state &= LIGHT_PASS | LIGHT_FAIL;
@@ -160,7 +161,7 @@ static void stop_and_show(bool failed) {
 void session_stop(void) { stop_and_show(false); }
 
 session_result_t session_lights(lights_t l) {
-    if (running || analog_on || !light_valid(l) || l.state & LIGHT_PRACTICE) return SESSION_BAD_REQUEST;
+    if (running_divider || analog_on || !light_valid(l) || l.state & LIGHT_PRACTICE) return SESSION_BAD_REQUEST;
     all_off();
     return lights_send(l) ? SESSION_OK : SESSION_BAD_REQUEST;
 }
@@ -175,7 +176,7 @@ int session_clock_divider(bus_t bus, uint32_t measured_mv) {
     return measured_mv > SWD_SLOW_ABOVE_MV ? SETUP[bus].slow_divider : SETUP[bus].divider;
 }
 
-int session_running_divider(void) { return running ? running_divider : 0; }
+int session_running_divider(void) { return running_divider; }
 
 int session_result_count(void) {
     return capture_started ? CAPTURE_TRANSFERS - io_capture_remaining() : 0;
@@ -264,7 +265,6 @@ static int divider_for_cap(uint32_t max_khz) {
 }
 
 static session_result_t start_clock(bus_t bus, int bus_divider, int cap_divider) {
-    running = true;
     running_bus = bus;
     running_divider = bus_divider > cap_divider ? bus_divider : cap_divider;
     io_capture_start();
@@ -345,10 +345,10 @@ bool session_practising(void) { return practising; }
 session_result_t session_poll(void) {
     lights_poll();
     if (practising) return io_get(PIN_OUT_EN) ? stop_with(SESSION_FAULT) : SESSION_OK;
-    if (!running && !analog_on) return SESSION_STOPPED;
+    if (!running_divider && !analog_on) return SESSION_STOPPED;
     if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
     uint32_t mv = session_vt_mv();
-    if (running && session_clock_divider(running_bus, mv) > running_divider) return stop_with(SESSION_VT_CHANGED);
+    if (running_divider && session_clock_divider(running_bus, mv) > running_divider) return stop_with(SESSION_VT_CHANGED);
     if (analog_on && !analog_suits(mv, ANALOG_TRIP_PCT)) return stop_with(SESSION_ANALOG_VT);
     // UO2 is bit 2 of every result byte, so a program that sends results cannot keep the trigger line
     if (trigger_out && session_result_count() > 0) return stop_with(SESSION_TRIGGER_RESULT);
@@ -362,7 +362,7 @@ session_result_t session_analog(int channel, uint32_t mv) {
     int c = channel - 1;
     if (mv == 0 && analog_mv[c] == 0) return SESSION_OK;
 
-    bool armed = running || analog_on;
+    bool armed = running_divider || analog_on;
     if (!armed) {   // nothing is on, as after a stop. Arm as for a program, without loading one
         session_stop();
         drive(PIN_RST_N, true);
@@ -406,7 +406,7 @@ session_result_t session_analog(int channel, uint32_t mv) {
 
 void session_analog_off(void) {
     analog_mv[0] = analog_mv[1] = 0;
-    if (!running) {
+    if (!running_divider) {
         session_stop();   // analog was the only thing on
         return;
     }
