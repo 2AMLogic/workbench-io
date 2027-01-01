@@ -4,6 +4,10 @@ Runs on the main board's RP2350B. It takes commands from a computer over USB, lo
 outputs on and watches for faults. **Tested only in simulation. No board exists yet, and the part that touches the
 RP2350's registers has only been compiled.**
 
+The five bus settings cover I2C, SPI, SWD, JTAG and logic-level UART in the design. The
+[program table](../docs/protocols.md) checks wiring and image length separately. Other interfaces
+need further work or external equipment. The inventory commit is independent of the RTL test pin.
+
 | Folder | Contents |
 |---|---|
 | `core/` | The logic, in plain C. `session.c` is the whole start sequence, `link.c` reads the commands, `lights.c` is the light line |
@@ -262,7 +266,7 @@ sends results cannot have trigger out. The emulator's `host_txn.py` builds such 
 
 The [`checks` workflow](../.github/workflows/checks.yml) runs on every pull request and every push to `main`, in three
 jobs: the firmware and host-tool tests with both microcontrollers' builds, the two RTL targets, and the board checks.
-From the repository's root, `npm test` runs `make test`, the same quick tests. CI checks out the emulator at the full
+From the repository's root, `npm test` runs `make test` and the [offline coverage check](../docs/protocols.md#checking-coverage). CI checks out the emulator at the full
 commit SHA in [`emulator.sha`](emulator.sha); to change it, edit that file and run both RTL targets. These are host
 tests and simulations, not hardware tests.
 

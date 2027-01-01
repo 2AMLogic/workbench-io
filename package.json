@@ -5,7 +5,7 @@
   "scripts": {
     "check:ci": "echo \"check:ci not configured: wire this script to your repo's real command (edit package.json)\" && exit 1",
     "check:all": "echo \"check:all not configured: wire this script to your repo's real command (edit package.json)\" && exit 1",
-    "test": "make -C firmware test",
+    "test": "make -C firmware test && python3 docs/check_protocols.py",
     "lint": "echo \"lint not configured: wire this script to your repo's real command (edit package.json)\" && exit 1"
   }
 }
