@@ -115,6 +115,7 @@ class FabricationTest(unittest.TestCase):
 
 
 class ExportCheckTest(unittest.TestCase):
+    BOM = 'Refs,MPN,DNP\n"R1,R2",ERJ2RKF5101X,\nJ7,,DNP\n'
     VIEWS = ["docs/images/icepi-adapter-bottom.png", "docs/images/icepi-adapter-top.png",
              "docs/images/main-board-bottom.png", "docs/images/main-board-top.png"]
 
@@ -125,7 +126,9 @@ class ExportCheckTest(unittest.TestCase):
             commands.append(cmd)
             if cmd[2] == "render" and render_fails:
                 raise CalledProcessError(1, cmd)
-            if cmd[2] == "render" or cmd[3] == "bom":
+            if cmd[3] == "bom":
+                Path(cmd[cmd.index("--output") + 1]).write_text(self.BOM, encoding="utf-8")
+            if cmd[2] == "render":
                 Path(cmd[cmd.index("--output") + 1]).touch()
 
         with patch.object(export_fab, "ROOT", root), patch.object(export_fab, "run", kicad), \
@@ -155,6 +158,19 @@ class ExportCheckTest(unittest.TestCase):
         status, report, renders = self.export(root, "--check")
         self.assertEqual((status, report), (0, "All fabrication checksums and BOMs are up to date."))
         self.assertEqual(self.sizes(renders), [("200", "140")] * 4)
+
+    def test_check_rejects_blank_mpns_even_when_boms_match(self):
+        self.BOM = self.BOM.replace("ERJ2RKF5101X", "  ")
+        status, report, _ = self.export(self.current_tree(), "--check")
+        self.assertEqual(status, 1)
+        self.assertEqual(report, "Missing MPN: main-board: R1,R2, icepi-adapter: R1,R2")
+
+    def test_check_names_missing_mpn_in_stale_committed_bom(self):
+        root = self.current_tree()
+        (root / "hardware/icepi-adapter/bom.csv").write_text("Refs,MPN,DNP\nJ1,,\n", encoding="utf-8")
+        status, report, _ = self.export(root, "--check")
+        self.assertEqual(status, 1)
+        self.assertIn("Missing MPN: icepi-adapter: J1", report)
 
     def test_check_names_a_missing_view_and_stale_files(self):
         root = self.current_tree()

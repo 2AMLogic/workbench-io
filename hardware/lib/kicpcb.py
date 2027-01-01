@@ -160,6 +160,8 @@ class Board:
         fp.SetFPID(pcbnew.LIB_ID(lib, item))
         fp.SetReference(ref)
         fp.SetValue(c["value"])
+        if "exclude_from_bom" in c["fields"]:
+            fp.SetExcludedFromBOM(True)
         fp.SetPath(pcbnew.KIID_PATH(c["path"]))
         fp.SetPosition(pcbnew.VECTOR2I_MM(x, y))
         fp.SetOrientationDegrees(rot)

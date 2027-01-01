@@ -1,4 +1,4 @@
-# Main board parts
+# Main board and adapter parts
 
 **Design only, 2026-12-27: nothing has been built or tested, and only the two-way path has been simulated.** Limits come from full datasheets, listed with
 their revisions at the end; "p6" means page 6 of the PDF. Speeds are calculated. Emulator facts are from commit
@@ -264,7 +264,7 @@ and simulated. Nothing has been measured.**
 | Practice switch | SN74CB3Q3125, two switches in series per line | 2.3 to 3.6 V supply, reads high from 2 V, pins take -0.5 to 7 V whatever the supply (p4). 5 pF at most when off, at most 8 Ω each, 1 µA unpowered (p5) |
 | Comparator behind `TARGET OK` | TLV6700, a second one | Inputs up to 6.5 V (p4), sinks 3 to 5 mA at 0.25 V (p5). It sinks 3.5 mA to hold the light off |
 | Row transistors | DMG2302UK | 20 V, fully on at 2.5 V gate drive, 0.12 Ω (p2) |
-| Blue, green, red and amber lights | Kingbright APT1608LVBC/D, LZGCK, LSECK-J3-PRV and SYCK | 20 mA or more each. Red drops 1.5 to 2.1 V at 2 mA; blue and green 2.2 to 3.0 V (p2) |
+| Blue, green, red and amber lights | Kingbright APT1608LVBC/D, LZGCK, LSECK/J3-PRV and SYCK | 20 mA or more each. Red drops 1.5 to 2.1 V at 2 mA; blue and green 2.2 to 3.0 V (p2) |
 
 - **Light currents.** The array is scanned one row in three. A light takes 7.3 mA at most, a row 58 mA. The hardware lights
   take 1.7 to 7.3 mA each from this board's own rails. No light takes current from `VT`.
@@ -402,6 +402,174 @@ The circuits are in [schematics.md](schematics.md).
 4. Measuring the PCA9306 path on the first board. The tracking reference is our own arrangement, not a circuit from its
    datasheet.
 
+## Ordering parts
+
+The [main board BOM](../hardware/main-board/bom.csv) covers 361 parts and the
+[adapter BOM](../hardware/icepi-adapter/bom.csv) covers 13. Both omit `J2`. The main board's lands and the adapter's edge
+contacts are made with the boards. The BOM includes test headers and jumper headers. Jumper caps, optional sockets, cables
+and housing hardware are separate. Robb approves any order.
+
+### Checks before ordering
+
+- **Stock on 2027-01-01.** The tables give the LCSC code and reported pieces from the JLCPCB catalogue via
+  `kct parts search` (kicad-tools 0.39.0, live inventory). Counts are for one matching manufacturer and MPN.
+  They can change and do not guarantee assembly availability. Only U1 showed zero stock. The lowest positive
+  counts were 19 for adapter J1, 20 for U31 and 50 for U43. Recheck stock before release.
+- **Controller.** The BOM specifies Raspberry Pi `SC1510-A4` for the RP2350B A4. The [ordering listing](https://jlcpcb.com/partdetail/C50090805)
+  and [RP2350B A4 pack](https://shop.pimoroni.com/products/rp2350) distinguish it from the A2.
+  C42415655 had 323 RP2350B parts without a specified stepping. Those are excluded from the A4 count.
+- **U3.** DS37274 r5-2 p2 gives pin 1 IN (+5V), pin 2 GND (also the tab) and pin 3 OUT (+3V3) for SOT223.
+  The E code on p13 selects that pinout. ER selects SOT223R with 1 GND, 2 OUT, 3 IN and would put OUT on ground.
+- **C54.** TI SBAS793A p21 calls for at least 150 nF on the DAC's 2.5 V reference for noise filtering. The drawing
+  specifies 150 nF nominal. At −10% that is 135 nF before DC bias. The selected part matches the drawing.
+  Qualify the effective capacitance at 2.5 V or review a larger value before relying on that filtering.
+- **Fuses.** The BOM values give the required hold current and minimum voltage. F2 is rated above the 6 V requirement.
+  The table uses hold current at 23 °C. Check temperature derating against the eventual loads (MF-NSMF AF p3).
+
+### Resistor power and tolerance
+
+Calculations use the voltage across one resistor, including the short to the opposite rail. Take the low end
+of resistance for power, `P = V² / (0.99 × R)` for 1% parts. At 5 V the 220 Ω and 270 Ω paths dissipate up to
+115 and 94 mW. At 5.42 V they reach 135 and 110 mW. Both 0402 line parts are rated 200 mW at 70 °C ambient.
+Derate above that. Check the terminal and case limits for the Panasonic PA2 (pp2–3) and keep the Vishay
+CRCW-HP film at or below 155 °C (20043 p1). Board cooling still needs checking under load.
+R132 and R133 use the 250 mW 1206 part. This covers the resistors only. The [pin current limits](#safety-rules)
+still apply. The seven 0.1% window resistors have separate rows from ordinary 1% parts.
+
+For the other resistors the table uses a conservative 5.5 V across each part of 330 Ω or more, including
+the window resistors at 99.9% of nominal. For 100–150 Ω it uses 3.63 V on the local logic side, including the
+150 Ω in series with the red light’s 120 Ω. R6 has at most 0.495 V across it with both rails in regulation
+(RP2350 r9 pp1341–1342). R11, R12 and R15 are series terminations. The RP guide uses 33 Ω in the filter and
+27 Ω at USB (r3 pp8,16). For a switching load, assume 100 pF and assign the entire charging loss to the resistor.
+At 3.63 V and 50 MHz that gives 66 mW for R15 (`C × V² × f`). At 12 MHz it gives 16 mW per USB line. These estimates exclude faults on internal rails.
+
+### Capacitance on +3V3
+
+`check_safety.py` uses half the marked capacitance for the practice-switch reset calculation. The following
+estimates subtract the full 10 percentage points of initial tolerance **and** the loss on Samsung's 25 °C
+DC bias graph (Component Library v5.0, p1, 1 kHz, 1 V AC). Use the first plotted voltage at or above
+3.3 V and round the loss up. The links in the parts table omit the last packing letter
+([Samsung MLCC catalogue, November 2015, p4](https://datasheet.lcsc.com/datasheet/pdf/02336ea48ea44ca18c72517dd3cb7b47.pdf?productCode=C15850)).
+
+| Nominal | Bias point | Loss used | Estimated remaining | Required |
+|---|---:|---:|---:|---:|
+| 10 µF | 3.34 V | 31% | 5.90 µF | 5 µF |
+| 4.7 µF | 3.30 V | 31% | 2.773 µF | 2.35 µF |
+| 100 nF | 3.34 V | 5% | 85 nF | 50 nF |
+
+All three estimates exceed 50%. The curves are typical. They give no production minimum under bias.
+Check actual parts and the rail fall time on the first build. The calculation does not cover ageing or
+temperature drift. A voltage rating alone cannot select a replacement. For example, the 10 V
+[CL10A475KP8NNN](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL10A475KP8NNN)
+loses 55% at 3.3 V before tolerance (v5.0 p1).
+
+### Parts and availability
+
+References are on the main board unless marked **adapter**. Quantities cover one of each board.
+The stock column uses the catalogue snapshot above. Page numbers count from the first page of the PDF.
+For the undated C&K drawing the date identifies the PDF edition. RP guide means
+[Hardware design with RP2350](https://datasheets.raspberrypi.com/rp2350/hardware-design-with-rp2350.pdf), release 3.
+
+#### Capacitors
+
+| MPN | References | Required | Part rating | Datasheet | Qty | LCSC | Stock |
+|---|---|---|---|---|---:|---|---:|
+| `CL21A106KAYNNNE` | C1, C3, C4, C29 | 10 µF on +5V and +3V3, ≥5 µF at 3.3 V | 0805 X5R 25 V ±10%, est. 5.9 µF | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL21A106KAYNNN) | 4 | C15850 | 9,243,982 |
+| `CL05B104KO5NNNC` | C2, C5, C7, C8, C12-C26, C30, C33-C47, C50, C51, C53, C55-C57, C59-C63 | 100 nF on logic, +5V, VT, ≥50 nF at 3.3 V | 0402 X7R 16 V ±10%, est. 85 nF | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL05B104KO5NNN) | 46 | C1525 | 38,293,701 |
+| `CL05A105KA5NQNC` | C6 | 1 µF nominal, VT to 5.42 V | 0402 X5R 25 V ±10% | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL05A105KA5NQN) | 1 | C52923 | 12,947,193 |
+| `CL10A475KO8NNNC` | C9-C11, C58 | 4.7 µF on DVDD, VREG_AVDD, +3V3, ≥2.35 µF at 3.3 V | 0603 X5R 16 V ±10%, est. 2.77 µF | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL10A475KO8NNN) | 4 | C19666 | 3,744,324 |
+| `CL05C150JB5NNNC` | C27, C28 | 15 pF crystal load, 3.3 V domain | 0402 C0G 50 V ±5% | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL05C150JB5NNN) | 2 | C86285 | 73,333 |
+| `CL05B102KB5NNNC` | C31, C32 | 1 nF comparator filters, below VT | 0402 X7R 50 V ±10% | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL05B102KB5NNN) | 2 | C14442 | 691,649 |
+| `CL05C101JB5NNNC` | C48, C49 | 100 pF on TW_EN and TW_REF, ≤5 V nominal | 0402 C0G 50 V ±5% | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL05C101JB5NNN) | 2 | C26409 | 447,257 |
+| `CL05C221JB5NNNC` | C52 | 220 pF across VT sense resistor, ≤5.42 V step | 0402 C0G 50 V ±5% | [Samsung v5.0 p1](https://weblib.samsungsem.com/mlcc/mlcc-ec-data-sheet.do?partNumber=CL05C221JB5NNN) | 1 | C307445 | 74,071 |
+| `GRM155R71C154KA12D` | C54 | 150 nF minimum at DAC_REF, 2.5 V | 0402 X7R 16 V ±10%, nominal only, see C54 | [Murata C02E Nov 2017 pp9,104, SBAS793A p21](https://datasheet.lcsc.com/datasheet/pdf/a4d1e2744bd5d44ba57842651a3fd598.pdf?productCode=C162182) | 1 | C162182 | 8,346 |
+
+#### Resistors
+
+| MPN | References | Required | Part rating | Datasheet | Qty | LCSC | Stock |
+|---|---|---|---|---|---:|---|---:|
+| `ERJ2RKF5101X` | R1, R2 | 5.1 kΩ ±1%, 6 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C278598 | 22,220 |
+| `ERJ2RKF1002X` | R3, R7, R9, R50, R53, R54, R93, R96, R99, R102, R105, R117, R126, R128, R154-R156, R170-R172 | 10 kΩ ±1%, 3.1 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 20 | C191123 | 1,658,622 |
+| `ERJ2RKF1003X` | R4, R5, R33-R37, R39-R41, R92, R95, R98, R101, R104, R107, R110, R113, R116, R119, R121, R125, R129, R130, R173, R184 | 100 kΩ ±1%, 0.4 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 26 | C192169 | 733,223 |
+| `ERJ2RKF33R0X` | R6, R15 | 33 Ω ±1%, R6 7.5 mW, R15 est. 66 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C278594 | 8,714 |
+| `ERJ2RKF1001X` | R8, R10, R17, R18, R20, R142-R146, R166, R168, R174-R177, R180-R183, R185-R190, adapter R1-R11 | 1 kΩ ±1%, 30.6 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 37 | C242161 | 1,894,822 |
+| `ERJ2RKF27R0X` | R11, R12 | 27 Ω ±1%, USB series, est. 16 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C413051 | 7,186 |
+| `ERJ2RKF1500X` | R13, R157-R164, R167, R169 | 150 Ω ±1%, 89 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 11 | C413067 | 12,472 |
+| `ERJ2RKF5600X` | R14 | 560 Ω ±1%, 54.6 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C278600 | 8,194 |
+| `ERJPA2F1000X` | R16, R19, R21-R23, R147, R148, R178, R179 | 100 Ω ±1%, 134 mW | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 9 | C427235 | 66,462 |
+| `ERJ2RKF4700X` | R24, R134-R141 | 470 Ω ±1%, 65.1 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 9 | C413076 | 14,103 |
+| `ERJ2RKF6801X` | R25 | 6.8 kΩ ±1%, 4.5 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C409924 | 11,973 |
+| `ERJ2RKF2201X` | R26, R27, R194, R195 | 2.2 kΩ ±1%, 13.9 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 4 | C413087 | 168,289 |
+| `ERJ2RKF8201X` | R28-R32, R47-R49, R56, R59, R62, R65, R68, R80, R83, R86, R131, R149 | 8.2 kΩ ±1%, 3.8 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 18 | C413094 | 85,695 |
+| `ERJ2RKF4701X` | R38, R46 | 4.7 kΩ ±1%, 6.6 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C400631 | 916,203 |
+| `RT0402BRD0731K6L` | R42 | 31.6 kΩ ±0.1%, 1 mW | 0402 ±0.1%, 62.5 mW | [Yageo RT v16 pp2,5–6](https://datasheet.lcsc.com/datasheet/pdf/46d7760c582640714d605308a25a220a.pdf?productCode=C852505) | 1 | C852720 | 159 |
+| `RT0402BRD0710KL` | R43, R45, R193 | 10 kΩ ±0.1%, 3.1 mW | 0402 ±0.1%, 62.5 mW | [Yageo RT v16 pp2,5–6](https://datasheet.lcsc.com/datasheet/pdf/46d7760c582640714d605308a25a220a.pdf?productCode=C852505) | 3 | C190095 | 1,459,195 |
+| `ARG02BTC1243` | R44 | 124 kΩ ±0.1%, 0.3 mW | 0402 ±0.1%, 62.5 mW | [Viking ARG A3 pp2–3](https://datasheet.lcsc.com/datasheet/pdf/ec3e308e963624b453a77b63220f4bbf.pdf?productCode=C1509601) | 1 | C1509601 | 9,424 |
+| `ERJ2RKF4702X` | R51, R52 | 47 kΩ ±1%, 0.7 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C413103 | 333,790 |
+| `ERJ2RKF2202X` | R55, R58, R61, R64, R67, R70, R73, R76, R79, R82, R85, R88 | 22 kΩ ±1%, 1.4 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 12 | C413100 | 18,930 |
+| `ERJPA2F2200X` | R57, R60, R63, R66, R69, R72, R75, R78, R81, R84, R87, R91, R94, R97, R100, R103, R106, R109, R112, R115, R118, R120, R150-R153 | 220 Ω ±1%, 135 mW short | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 26 | C427236 | 17,653 |
+| `ERJ2RKF2701X` | R89, R90 | 2.7 kΩ ±1%, 11.4 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C413089 | 62,418 |
+| `ERJ2RKF2003X` | R122 | 200 kΩ ±1%, 0.2 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C413111 | 94,525 |
+| `CRCW0402270RFKEDHP` | R123, R124 | 270 Ω ±1%, 110 mW short | 0402 ±1%, 200 mW | [Vishay 20043 Mar 2026 pp1–3](https://www.vishay.com/docs/20043/crcwhpe3.pdf) | 2 | C313380 | 178 |
+| `ERJPA2F3300X` | R127 | 330 Ω ±1%, 92.6 mW | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 1 | C427237 | 8,125 |
+| `RC1206FR-07270RL` | R132, R133 | 270 Ω ±1%, 110 mW short | 1206 ±1%, 250 mW | [Yageo RC_L v12 pp2,6–7](https://datasheet.lcsc.com/datasheet/pdf/b426be3ce22c6de3e0c3a2248e49159e.pdf?productCode=C137341) | 2 | C137341 | 40,841 |
+| `ERJ2RKF1200X` | R165 | 120 Ω ±1%, 23 mW with 150 Ω in series | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C413065 | 135,455 |
+| `RT0402BRD07102KL` | R191 | 102 kΩ ±0.1%, 0.3 mW | 0402 ±0.1%, 62.5 mW | [Yageo RT v16 pp2,5–6](https://datasheet.lcsc.com/datasheet/pdf/46d7760c582640714d605308a25a220a.pdf?productCode=C852505) | 1 | C852473 | 54,639 |
+| `RT0402BRD0722K1L` | R192 | 22.1 kΩ ±0.1%, 1.4 mW | 0402 ±0.1%, 62.5 mW | [Yageo RT v16 pp2,5–6](https://datasheet.lcsc.com/datasheet/pdf/46d7760c582640714d605308a25a220a.pdf?productCode=C852505) | 1 | C852648 | 17,762 |
+
+#### Controllers, logic and analog parts
+
+| MPN | References | Required | Part rating | Datasheet | Qty | LCSC | Stock |
+|---|---|---|---|---|---:|---|---:|
+| `SC1510-A4` | U1 | RP2350B, 48 GPIO, 3.3 V I/O | A4, QFN-80, 48 GPIO, IOVDD up to 3.63 V | [Raspberry Pi RP2350 r9 pp14,1329,1341](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) | 1 | C50090805 | 0 |
+| `USBLC6-2SC6` | U2 | USB pair and 5 V VBUS | SOT23-6L, leakage specified at 5.25 V | [ST DS4260 r7 pp1–2,18](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) | 1 | C7519 | 36,445 |
+| `AP7361C-33E-13` | U3 | 5 V to 3.3 V, 1 A, pin 2/tab ground | 2.2–6 V input, 3.3 V, 1 A, SOT223 E | [Diodes DS37274 r5-2 pp1–2,4,13](https://www.diodes.com/assets/Datasheets/AP7361C.pdf) | 1 | C500795 | 1,614 |
+| `W25Q32JVSSIQ` | U4 | 32 Mbit quad SPI, 3.3 V | 2.7–3.6 V, SOIC-8 208 mil, industrial | [Winbond W25Q32JV G pp60,77–78](https://datasheet.lcsc.com/datasheet/pdf/5e9d1528bd9ff612cdac1a3e34dc8d43.pdf?productCode=C179173) | 1 | C179173 | 15,080 |
+| `TLV6700DDCR` | U5, U45 | 3.3 V, 400 mV window, open drain | 1.8–18 V, rising 396–404 mV | [TI SNVSAV2B pp3–5](https://www.ti.com/lit/ds/symlink/tlv6700.pdf) | 2 | C2868382 | 401 |
+| `SN74LVC07APWR` | U6 | 3.3 V open drain, TW_EN pulled to 5 V | 1.65–5.5 V, output to 5.5 V | [TI SCAS595W p5](https://www.ti.com/lit/ds/symlink/sn74lvc07a.pdf) | 1 | C7809 | 13,224 |
+| `SN74LVC1G38DBVR` | U7, U11-U14, U16-U19, U21-U24 | 3.3 V NAND, open drain to VT | 1.65–5.5 V, output to 5.5 V | [TI SCES538H p5](https://www.ti.com/lit/ds/symlink/sn74lvc1g38.pdf) | 13 | C2867613 | 13,586 |
+| `SN74LVC1G17DBVT` | U8 | 3.3 V Schmitt buffer | 1.65–5.5 V | [TI SCES351Y pp5,15](https://www.ti.com/lit/ds/symlink/sn74lvc1g17.pdf) | 1 | C2862344 | 62 |
+| `SN74LVC1G74DCUR` | U9 | 3.3 V latch, override controller through 2.2 kΩ | 1.65–5.5 V, low ≤0.55 V at 24 mA | [TI SCES794G pp6–7](https://www.ti.com/lit/ds/symlink/sn74lvc1g74.pdf) | 1 | C70285 | 16,003 |
+| `SN74LV4T125PWR` | U10, U15, U20, U25-U28 | Send on VT and receive on 3.3 V, short <25 mA | 1.6–5.5 V, 5.5 V inputs, 35 mA absolute per output | [TI SCLS749C pp4–6](https://www.ti.com/lit/ds/symlink/sn74lv4t125.pdf) | 7 | C90755 | 6,229 |
+| `PCA9306DCUR` | U29 | Two-way bus to 5.42 V, 5 V bias via 200 kΩ | Bus to 5.5 V, VREF2 ≥ VREF1 + 0.6 V | [TI SCPS113O p5](https://www.ti.com/lit/ds/symlink/pca9306.pdf) | 1 | C33196 | 24,507 |
+| `TLV9062IDR` | U30, U32 | Dual buffer on 5 V or VT from 1.8 V | 1.8–5.5 V | [TI SBOS839N p10](https://www.ti.com/lit/ds/symlink/tlv9062.pdf) | 2 | C398355 | 116,437 |
+| `DAC80502DRXR` | U31 | Dual 16-bit on 5 V, 3.3 V logic | 2.7–5.5 V, high from 1.62 V | [TI SBAS793A pp1,4](https://www.ti.com/lit/ds/symlink/dac80502.pdf) | 1 | C1880990 | 20 |
+| `TMUX1511PWR` | U33, U39 | VT analog path, short ≤20.4 mA, 3.3 V sense switch | 1.5–5.5 V, 25 mA continuous absolute | [TI SCDS390B p4](https://www.ti.com/lit/ds/symlink/tmux1511.pdf) | 2 | C2866750 | 26,065 |
+| `TPD4E05U06DQAR` | U34-U38 | Four lines per array, 5.42 V working | 5.5 V stand-off | [TI SLVSBO7O p7](https://www.ti.com/lit/ds/symlink/tpd4e05u06.pdf) | 5 | C138714 | 165,315 |
+| `TPS3808G33DBVR` | U40 | 5 V supply, supervise 3.3 V | 1.7–6.5 V, 3.07 V threshold | [TI SBVS050N pp3,6](https://www.ti.com/lit/ds/symlink/tps3808.pdf) | 1 | C43698 | 26,668 |
+| `STM32C031C6T6` | U41 | 3.3 V, 48 leads, 7.3 mA per column, 58 mA row | LQFP48, 2–3.6 V, 20 mA per pin, 80 mA total | [ST DS13867 r4 pp9,41,100](https://www.st.com/resource/en/datasheet/stm32c031c6.pdf) | 1 | C5456218 | 432 |
+| `SN74AUP2G17DCKR` | U42 | 3.3 V low-load sense pair | 0.8–3.6 V, 1.5 pF typical | [TI SCES750A pp4–5](https://www.ti.com/lit/ds/symlink/sn74aup2g17.pdf) | 1 | C507231 | 1,182 |
+| `SN74CB3Q3125PWR` | U43 | Practice isolation at 3.3 V down to 2.3 V | 2.3–3.6 V, ≤5 pF off | [TI SCDS143E pp4–5](https://www.ti.com/lit/ds/symlink/sn74cb3q3125.pdf) | 1 | C2653302 | 50 |
+| `SN74LVC3G17DCUR` | U44 | 3.3 V safety taps, isolate headers | 1.65–5.5 V, ≤10 µA unpowered | [TI SCES470F pp4–5](https://www.ti.com/lit/ds/symlink/sn74lvc3g17.pdf) | 1 | C68245 | 10,638 |
+
+#### Diodes, transistors, fuses, inductor and crystal
+
+| MPN | References | Required | Part rating | Datasheet | Qty | LCSC | Stock |
+|---|---|---|---|---|---:|---|---:|
+| `APT1608LVBC/D` | D1, D5-D26 | Blue 0603, ≤7.3 mA | 30 mA DC | [Kingbright DSAN8390 v7B p2](https://datasheet.lcsc.com/datasheet/pdf/a138464ebba601daad237a56e67512be.pdf?productCode=C5200747) | 23 | C5200747 | 3,519 |
+| `APT1608SYCK` | D2 | Amber 0603, ≤7.3 mA | 30 mA DC | [Kingbright DSAD0931 v18B p2](https://datasheet.lcsc.com/datasheet/pdf/677c3982ab074e5b563973b5a7774388.pdf?productCode=C5875726) | 1 | C5875726 | 3,687 |
+| `BAT54A-7-F` | D3, D4 | Common anode, ≤5.42 V reverse, pull-ups below 2 mA | SOT-23, 30 V, 200 mA average | [Diodes DS11005 r35-2 pp1–2](https://www.diodes.com/assets/Datasheets/ds11005.pdf) | 2 | C134401 | 25,780 |
+| `APT1608LZGCK` | D27, D29, D30, D31, D32 | Green 0603, ≤7.3 mA | 25 mA DC | [Kingbright DSAN8392 v7B p2](https://datasheet.lcsc.com/datasheet/pdf/57829fdfabda08d324c798b735ee57df.pdf?productCode=C5246833) | 5 | C5246833 | 3,312 |
+| `APT1608LSECK/J3-PRV` | D28 | Red 0603, ≤7.3 mA | 30 mA DC | [Kingbright DSAN8387 v6A p2](https://datasheet.lcsc.com/datasheet/pdf/d0a916550651140325163c412c380446.pdf?productCode=C5357909) | 1 | C5357909 | 2,115 |
+| `MF-NSMF075-2` | F1 | VBUS, 1206, 0.75 A hold, ≥6 V | 0.75 A hold at 23 °C, 6 V | [Bourns MF-NSMF AF pp1,7](https://www.bourns.com/docs/product-datasheets/mfnsmf.pdf) | 1 | C89653 | 8,113 |
+| `MF-NSMF010/30X-2` | F2 | VT, 1206, 0.10 A hold, ≥6 V | 0.10 A hold at 23 °C, 30 V | [Bourns MF-NSMF AF pp1,7](https://www.bourns.com/docs/product-datasheets/mfnsmf.pdf) | 1 | C20606973 | 73 |
+| `AOTA-B201610S3R3-101-T` | L1 | VREG_LX to DVDD, 3.3 µH, RP2350 design | 3.3 µH, 20 V, approved for RP235x | [Abracon A Sep 2024 p1, RP guide r3 p8](https://datasheet.lcsc.com/datasheet/pdf/0ca6a1bbc70fd13a89f7695ff7dd8558.pdf?productCode=C42411119) | 1 | C42411119 | 3,854 |
+| `DMG2302UK-7` | Q1-Q3 | Logic gate drive at 3.3 V, sink 58 mA per row | 20 V, 0.12 Ω max at 2.5 V gate | [Diodes DS38439 r2-2 pp1–2](https://www.diodes.com/assets/Datasheets/DMG2302UK.pdf) | 3 | C460977 | 10,116 |
+| `ABM8-272-T3` | Y1 | 12 MHz, 3225, 15 pF pair plus stray | 12 MHz, 10 pF load | [Abracon 456603 B p1, RP guide r3 p14](https://abracon.com/datasheets/ABM8-272-T3.pdf) | 1 | C20625731 | 9,592 |
+
+#### Connectors and switches
+
+| MPN | References | Required | Part rating | Datasheet | Qty | LCSC | Stock |
+|---|---|---|---|---|---:|---|---:|
+| `USB4105-GF-A` | J1 | USB-C 16 contacts, 5 V, 0.75 A fuse | 20 V, 5 A aggregate VBUS | [GCT USB4105 B p1](https://datasheet.lcsc.com/datasheet/pdf/76718c6dacc0a6125953c12b5ebc82df.pdf?productCode=C3020560) | 1 | C3020560 | 1,097 |
+| `DC3-2.54-26PAS` | J3 | Keyed 2×13 vertical, 2.54 mm, 0.1 A VT feed | 26 pins, 1.5 A | [Zhouri ZR20171018-178 A/0 p1](https://datasheet.lcsc.com/datasheet/pdf/7a6594c11169121e47d87da6597be7b2.pdf?productCode=C5156668) | 1 | C5156668 | 448 |
+| `DC3-2.54-10PAS` | J4 | Keyed 2×5 vertical, 2.54 mm, ≤25 mA per signal | 10 pins, 1.5 A | [Zhouri ZR20171018-178 A/0 p1](https://datasheet.lcsc.com/datasheet/pdf/feaebf5c7611567c9fd2a83b6c1a941c.pdf?productCode=C2977596) | 1 | C2977596 | 11,908 |
+| `TSW-103-07-G-S` | J5, J6, adapter J3 | 1×3 vertical, 2.54 mm, 3.3 V debug and run | 3 pins, 658 V DC with SSW | [Samtec TSW F-226 p1](https://suddendocs.samtec.com/catalog_english/tsw_th.pdf) | 3 | C3335811 | 2,105 |
+| `TSW-102-07-G-S` | J7-J21, JP1, JP2 | 1×2 vertical, 2.54 mm, up to 5.5 V | 2 pins, 658 V DC with SSW | [Samtec TSW F-226 p1](https://suddendocs.samtec.com/catalog_english/tsw_th.pdf) | 17 | C7402729 | 7,201 |
+| `TSW-104-07-G-S` | J22 | 1×4 vertical, 2.54 mm, 3.3 V debug | 4 pins, 658 V DC with SSW | [Samtec TSW F-226 p1](https://suddendocs.samtec.com/catalog_english/tsw_th.pdf) | 1 | C3335156 | 694 |
+| `PTS810SJG250SMTRLFS` | SW1, SW2 | BOOT and RESET, normally open, 3.3 V, <4 mA | SPST, 16 V DC, 50 mA | [C&K PTS810 Dec 2017 B–31/32](https://datasheet.lcsc.com/datasheet/pdf/9ac992ed606e32e1a05ee92be38006dd.pdf?productCode=C221895) | 2 | C221895 | 30,009 |
+| `SSW-120-01-G-D` | adapter J1 | 2×20 vertical socket, 2.54 mm, 3.3 V logic | 40 contacts, 655 V DC | [Samtec SSW F-226 p1](https://suddendocs.samtec.com/catalog_english/ssw_th.pdf) | 1 | C6302732 | 19 |
+
 ## Datasheets
 
 | Part | Revision |
@@ -423,7 +591,7 @@ The circuits are in [schematics.md](schematics.md).
 | [SN74LVC3G17](https://www.ti.com/lit/ds/symlink/sn74lvc3g17.pdf) | SCES470F |
 | [SN74CB3Q3125](https://www.ti.com/lit/ds/symlink/sn74cb3q3125.pdf) | SCDS143E, September 2026 |
 | [DMG2302UK](https://www.diodes.com/assets/Datasheets/DMG2302UK.pdf) | DS38439 Rev. 2-2, January 2016 |
-| Kingbright APT1608LVBC/D, APT1608LZGCK, APT1608LSECK-J3-PRV, APT1608SYCK | DSAN8390 V.7B, DSAN8392 V.8B, DSAN8387 V.6A, DSAD0931 V.19B |
+| Kingbright APT1608LVBC/D, APT1608LZGCK, APT1608LSECK/J3-PRV, APT1608SYCK | DSAN8390 V.7B, DSAN8392 V.8B, DSAN8387 V.6A, DSAD0931 V.19B |
 | [TPS3808](https://www.ti.com/lit/ds/symlink/tps3808.pdf) | SBVS050N, August 2026 |
 | [USBLC6-2](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) | DS4260 Rev. 7, December 2021 |
 | [USB4105](https://gct.co/files/drawings/usb4105.pdf) | GCT drawing USB4105 Rev. B, 18 December 2023 |

@@ -99,7 +99,7 @@ class Sheet:
         self.x = round(self.x + math.ceil(max(self.colw, 60.96) / 2.54) * 2.54, 2)
         self.y, self.colw = 25.4, 0
 
-    def symbol(self, ref, lib_id, x, y, rot=0, unit=1, value="", footprint=None, fields=None, show=True, hide_ref=False, side=False, at_value=None):
+    def symbol(self, ref, lib_id, x, y, rot=0, unit=1, value="", footprint=None, fields=None, show=True, hide_ref=False, side=False, at_value=None, in_bom=True):
         L = self.lib.get(lib_id)
         self.used.add(lib_id)
         fp = L["footprint"] if footprint is None else footprint
@@ -118,7 +118,7 @@ class Sheet:
             ry = vy - 2.2
             if any(p[3] == 270 and p[0] in (0, unit) for p in L["pins"].values()):
                 rx = vx = x + 10.16
-        out = [f'(symbol (lib_id "{lib_id}") (at {x:.2f} {y:.2f} {rot}) (unit {unit}) (exclude_from_sim no) (in_bom {"no" if ref[0] == "#" else "yes"}) '
+        out = [f'(symbol (lib_id "{lib_id}") (at {x:.2f} {y:.2f} {rot}) (unit {unit}) (exclude_from_sim no) (in_bom {"no" if not in_bom or ref[0] == "#" else "yes"}) '
                f'(on_board yes) (dnp no) (uuid "{u}")',
                f'(property "Reference" "{ref}" (at {rx:.2f} {ry:.2f} {ta}) (effects (font (size 1.27 1.27)){hidden if hide_ref else ""}))',
                f'(property "Value" "{value}" (at {vx:.2f} {vy:.2f} {ta}) (effects (font (size 1.27 1.27)){"" if show else hidden}))',
@@ -183,7 +183,7 @@ class Sheet:
         self.y += 8.89
         self.colw = max(self.colw, 58.42)
 
-    def part(self, ref, lib_id, nets, value, unit=1, footprint=None, fields=None, margin=20.32):
+    def part(self, ref, lib_id, nets, value, unit=1, footprint=None, fields=None, margin=20.32, in_bom=True):
         L = self.lib.get(lib_id)
         ps = [p for p in L["pins"].values() if p[0] in (0, unit)]
         up, down = max(p[2] for p in ps), -min(p[2] for p in ps)
@@ -196,7 +196,7 @@ class Sheet:
             self.column()
         g = lambda v: round(round(v / G) * G, 2)
         x, y = g(self.x + margin + left), g(self.y + up + lead + 7.62)
-        self.symbol(ref, lib_id, x, y, 0, unit, value, footprint, fields)
+        self.symbol(ref, lib_id, x, y, 0, unit, value, footprint, fields, in_bom=in_bom)
         self.pins(lib_id, nets, x, y, 0, unit)
         self.y = g(y + down + lead + 11.43)
         self.colw = max(self.colw, g(left + right + 2 * margin + 5.08))

@@ -152,6 +152,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6977c7cc-ec95-570e-9138-f57d16ec37e1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -393,6 +404,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5201ebb3-ebce-5e36-a687-396053277f12")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -550,6 +572,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "45a79c48-74a2-5e69-8440-8bf32f9ccb3f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -713,6 +746,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "95d98f9d-500d-56ec-8ab9-d815391caa62")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -873,6 +917,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "db0b72ad-d895-560f-8e0b-515d9003e8c8")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -1029,6 +1084,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "STM32C031C6T6"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9025aa58-5e26-534f-8942-f18f971d435e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -1822,6 +1888,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5f45cb88-2695-54a6-87c9-71935d975676")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -1979,6 +2056,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2fea0606-4fb7-5975-b84f-d9b8c8a72a16")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -2142,6 +2230,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF27R0X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ad9ec991-cac8-5b55-a07d-f82baa2bb0ec")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -2299,6 +2398,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "931f8c2c-3a95-5b0a-b631-849e4ed84801")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -2462,6 +2572,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ea003a4d-c72e-562f-9abf-2af232f4f2c6")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -2619,6 +2740,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF4702X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ecfc1634-0c38-51fb-a528-8375b4aecf7e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -2782,6 +2914,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F3300X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b589390e-fda5-5424-b520-5136b93cc8f2")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -2938,6 +3081,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SC1510-A4"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4064bef1-be8e-5709-862f-29a48b33ee6b")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -4059,6 +4213,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "95737b27-95fd-5ced-960d-47f9b1f8e934")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -4216,6 +4381,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3bfffbc9-9a1f-5221-93c2-48673c54e670")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -4599,6 +4775,17 @@
 				)
 			)
 		)
+		(property "MPN" "SN74LVC3G17DCUR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b8d39728-afdb-59e8-a089-fc0ab80c17b5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(path "/61b56592-fe77-58c3-b37c-d9c6aa8bc936/ccd0796c-1558-57a0-b459-933fb696ee53")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
@@ -4916,6 +5103,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-103-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "03d759b7-66fc-529c-b74c-dff0a6d900fd")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -5166,6 +5364,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3c1bb076-a0fc-5dac-b9c8-719b8a8ee352")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -5323,6 +5532,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "07d03f92-de02-5e2b-b342-437ad073ee74")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -5486,6 +5706,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8597cfae-bf2b-5bcd-97bd-eb5ef4ea3714")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -5646,6 +5877,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5f275039-fde6-5955-8b2d-d65df9539a7f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -5802,6 +6044,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-103-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9d2a81f3-e39b-57f8-ada3-a55301013fb8")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -6055,6 +6308,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "479820e2-4184-5df0-9003-10cb99792ea5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -6296,6 +6560,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "82f08e5c-1515-5c62-87fe-4bbcadd30738")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -6453,6 +6728,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ed37407d-3121-59d6-9890-56f4ee4f1ade")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -6616,6 +6902,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c7062e39-efc6-5e0d-932d-02cc2fb58fa9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -6773,6 +7070,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "991d6ff1-3e56-512e-a288-dbf4cd7cc905")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -6936,6 +7244,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "26070897-e2df-511b-9c81-44d2f03d79ba")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -7093,6 +7412,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "USBLC6-2SC6"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d30dad43-bbc5-5734-a62a-a216ad62154d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -7447,6 +7777,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "BAT54A-7-F"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e1a7e7dc-cdde-58bd-8c46-f48690d20fb1")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -7818,7 +8159,7 @@
 			)
 		)
 		(path "/0858e27f-9b1f-50d4-96ca-e0b7e3ea7983/3fdec27a-8eb5-5129-a83c-1b333e81e6a1")
-		(attr through_hole)
+		(attr through_hole exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -11.6 -27.2)
@@ -8649,6 +8990,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-104-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3da9f790-677f-5855-9aaa-b46364abee00")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -8908,6 +9260,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3febb23d-d4b7-5757-ab29-986dae4246a7")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -9068,6 +9431,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL21A106KAYNNNE"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "74b6d888-eff1-5772-b502-85ea3849fd37")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -9225,6 +9599,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2da9e03b-b09d-5ff9-8d60-3f08be41e262")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -9469,6 +9854,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "bb8ee81a-2691-5bb7-8662-15a3617a2a15")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -9626,6 +10022,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6f788634-0a3e-596c-acd2-ba40a8df3dbe")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -9789,6 +10196,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d6356340-6da7-598d-8134-30f4f6e9a1cf")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -9946,6 +10364,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d66234f0-6218-5bce-b0aa-ec36465a4c3e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -10109,6 +10538,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9d486c55-37be-53de-acd7-7c15fe532756")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -10269,6 +10709,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "09986a9a-b27e-5c97-a979-e7c0896e346d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -10426,6 +10877,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0b03ce20-2af4-5773-ad22-d597614f8842")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -11033,6 +11495,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ee990a29-d11f-5e0a-b572-d0844a9f8893")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -11190,6 +11663,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "260d3c7d-76fc-51dc-a3b1-35d7e7e15bc5")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -11353,6 +11837,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1927abb6-2b8e-56ce-97fe-19bd985fac10")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -11510,6 +12005,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9261ccb8-9797-5330-b49a-ad87e91a09f0")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -11673,6 +12179,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f4b92481-82c3-5ca7-8636-c99ad8fa3f30")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -11833,6 +12350,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7192ff45-b688-5c86-b36e-43ab200fe2a9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -11982,6 +12510,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TPD4E05U06DQAR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a2f48039-caa6-5104-b6d8-2425e58b509d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -12289,6 +12828,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "01537cf0-a958-5ab4-b3e0-e61e99f2c488")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -12446,6 +12996,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1584decb-f661-58dc-a9b2-bf3126f28ae9")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -12690,6 +13251,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05C101JB5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d4be35a6-0487-5d94-9177-ee2844f7a69a")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -12847,6 +13419,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "87e74856-d600-5ab5-b9dc-123df173f17e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -13010,6 +13593,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "550145ce-4b34-5e0c-9505-dda4cd981708")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -13167,6 +13761,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7ded2841-895b-50e8-8efc-e9d73d01090e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -13330,6 +13935,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c4e4b685-3a1a-5a36-ac89-576843da4566")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -13487,6 +14103,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3407de17-e535-53e1-8ddf-8d656769b740")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -13866,6 +14493,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LV4T125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f2b911b0-23d3-5aa1-a2cc-33822773503b")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -14287,6 +14925,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4b7e15bc-9a08-5e8a-9a10-f224bb503e56")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -14444,6 +15093,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6a018dba-dbd6-5d13-ade1-54d3f176b912")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -14607,6 +15267,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "35fe1ee8-c8b7-5b08-8730-020288415fea")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -14767,6 +15438,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "24c2c0fb-86c3-57a7-97c0-bddb6371538b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -14924,6 +15606,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1af3f03a-35ab-5d54-9084-2031534e7a5e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -15098,6 +15791,17 @@
 				)
 			)
 		)
+		(property "MPN" "ARG02BTC1243"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1fce7f42-2fca-5895-b278-5a93a06b2e0b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -15255,6 +15959,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2c70e7b0-78de-5ae5-b903-bc46ff5be7ac")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -15418,6 +16133,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "225dfe24-b31f-5685-9239-86d9a05ad2ab")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -15575,6 +16301,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "05075cfd-a6f6-5da0-a92b-4e52610f3856")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -15958,6 +16695,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "14193676-4181-5c1a-b34c-e1686ccc5a82")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -16114,6 +16862,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "DC3-2.54-26PAS"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c5e2a95e-f16d-58a1-8468-151ff96b40aa")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -16725,6 +17484,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7aa4b7a0-79fd-5837-87b6-764c751bc61e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -16885,6 +17655,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05C150JB5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1e05b14d-be73-5e26-b24a-54f5a08174ec")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -17042,6 +17823,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b112ff45-5503-56f7-8dd2-635aceea2d48")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -17424,6 +18216,17 @@
 				)
 			)
 		)
+		(property "MPN" "ABM8-272-T3"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "28d71413-5a0e-5fd5-bbf3-8adacf0455c4")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "quartz ceramic resonator oscillator"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -17601,6 +18404,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a05db7e6-8e4d-5049-939f-037f6b9699de")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -17758,6 +18572,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "67fbff1b-4320-5b93-8c75-0c22d4177004")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -17921,6 +18746,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2fedef7f-e3a9-556f-aa96-39f18e0ea5f9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -18078,6 +18914,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ad912301-8ca9-5dbe-a4e6-bf13e1b44ddd")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -18241,6 +19088,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "213daac9-9731-55a9-8515-4d97b68ce602")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -18398,6 +19256,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8036bc03-c210-5b51-bae0-040ddc98915e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -18785,6 +19654,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "55a52711-8095-56d1-8aae-264e11f41947")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -18956,6 +19836,17 @@
 				)
 			)
 		)
+		(property "MPN" "RT0402BRD0710KL"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "23935078-92dd-50c8-aec0-dbc5c7dbabae")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -19116,6 +20007,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3795e59c-0007-54c0-b6d5-d4cac2a3e169")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -19272,6 +20174,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "PCA9306DCUR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2d83c826-09cd-5f4f-9ca4-66fd0512bf6d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -19813,6 +20726,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9528eaaf-f53f-5963-96d4-52ea2f4858ad")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -19970,6 +20894,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF5101X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a5d8eba3-0a2b-564b-8338-7bf109d952ba")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -20133,6 +21068,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8989406a-0282-5f91-94a1-98d8d6015f43")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -20290,6 +21236,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3084e209-0c62-5caf-8c41-594c0659c453")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -20453,6 +21410,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9c2e5abe-3fdb-5cb1-856e-6d458a843f23")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -20610,6 +21578,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2c39f30f-36f7-5a99-ba35-9a2fe930eb37")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -20773,6 +21752,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a14cbeb1-b385-5303-b499-fc8c40574708")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -20930,6 +21920,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9bd2d64e-8329-5a39-b454-221c9be5d200")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -21313,6 +22314,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "036e3d8c-7dcf-56b5-88b7-dbe3ec46fbba")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -21469,6 +22481,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "DC3-2.54-10PAS"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8c6323f6-755e-59d1-9b4a-274693ec2bb2")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -21936,6 +22959,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "82fb2d95-f2fd-58d2-9d98-3b7d8adc7816")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -22093,6 +23127,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fce8fdbc-254d-5bf3-8e8f-c8e6ae222b3f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -22256,6 +23301,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ed0b58c6-28b5-5abc-813c-3db606c6dec1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -22416,6 +23472,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "16397303-6885-5751-ac8a-207dca905885")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -22573,6 +23640,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d1591821-96ff-5eaa-b28b-b384c13d9ad7")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -22960,6 +24038,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6068be0c-6608-5c00-b6ba-f2fa9a629ad1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -23120,6 +24209,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f64dbc11-5f60-58af-9fea-cd2986415218")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -23276,6 +24376,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LV4T125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b96537b4-27c5-5f27-95c3-d4f9bcfbbef1")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -23917,6 +25028,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "50f4b1c8-4533-5f61-8ff7-d10542d8cb3e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -24158,6 +25280,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3abeffa0-40ba-584c-9fbb-2c18979553d3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -24315,6 +25448,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74CB3Q3125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2acec6b2-ae91-5195-a0c2-a4d7167eb0bc")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -24724,6 +25868,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "df25f246-da60-5807-a966-9cdbd3d169cc")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -24881,6 +26036,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "88131dc8-8c77-5d73-927a-c123de34bcad")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -25044,6 +26210,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "23bcb005-9c75-5f94-a505-8a81f5bc9863")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -25204,6 +26381,17 @@
 				)
 			)
 		)
+		(property "MPN" "MF-NSMF010/30X-2"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "157917b8-94fc-501e-aacb-83ec5981e5aa")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "resettable fuse PTC PPTC polyfuse polyswitch"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -25361,6 +26549,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5a90984f-a785-50fc-abe6-c141a2fbee52")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -25744,6 +26943,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "474e97d7-7f3d-54f9-94f3-059e19c1835c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -25901,6 +27111,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05A105KA5NQNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "92e11bf5-f013-5c36-8fbc-24e275ca5a14")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -26064,6 +27285,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2701X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2a2a8953-ddf2-56a7-8711-065d3af33638")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -26224,6 +27456,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4702X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "901bf647-e408-5f2e-a5f0-ff8cfff2b408")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -26380,6 +27623,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TMUX1511PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "cde27160-3389-53f6-a9b4-4f4e87ca39ad")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -26788,6 +28042,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "29d2cf62-1c0d-5b1f-afa4-267e4f5cfe6e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "Jumper SPST"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -27040,6 +28305,17 @@
 				)
 			)
 		)
+		(property "MPN" "RC1206FR-07270RL"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c1466d04-a9f0-55dd-b6c4-5c57e682d027")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -27197,6 +28473,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7cabcdda-f71e-500b-8f26-cf599b17388c")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -27360,6 +28647,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0f17c4f8-5886-5757-b186-c82fb9e9e8e9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -27517,6 +28815,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fb45b9ff-07d4-5c9a-a0e6-6dcc2139cab0")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -27680,6 +28989,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "19c81da6-850e-5a08-83b2-f058c35cf913")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -27837,6 +29157,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "aaf32e26-e67e-5490-a123-faaaadab8d20")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -28000,6 +29331,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9a6b416e-4499-5a84-8d5e-e865d81da444")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -28160,6 +29502,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "af1d8789-06e0-5e76-8dd4-05f4f19920c6")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -28309,6 +29662,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TPD4E05U06DQAR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "855b456b-f4b6-55aa-b585-a69de167d058")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -28616,6 +29980,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7ad45f8c-5005-566c-955b-c32b99eb748e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -28773,6 +30148,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "29f553ae-7f1a-5261-a559-6804c523504d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -28936,6 +30322,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "bc01217e-f8a5-5212-84cf-bb35fa1bf9ca")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -29093,6 +30490,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c043f651-5aad-5115-80b1-10d7effc6d48")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -29256,6 +30664,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5212a408-3684-5b50-865e-4a5eab05a49f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -29413,6 +30832,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TLV6700DDCR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "df84270e-c460-59da-8b1f-e69ac41833a6")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -29755,6 +31185,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1ee0bfd2-88cf-5179-8ef1-13b9f2ad6a1f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -30133,6 +31574,17 @@
 				)
 			)
 		)
+		(property "MPN" "PTS810SJG250SMTRLFS"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d014d67e-0960-5af9-8e59-8b5cb87353fd")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "switch normally-open pushbutton push-button"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -30464,6 +31916,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a88bd063-c104-55b9-919d-1fa13522a836")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -30621,6 +32084,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CRCW0402270RFKEDHP"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "afc76a2f-a440-5c6e-b8e8-d6f4c725312e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -30784,6 +32258,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5b8aa668-8b9e-53e3-abc8-a07e0b246862")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -30941,6 +32426,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF2201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ea25d079-f16e-5282-bfe9-9ae3b9a13254")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -31115,6 +32611,17 @@
 				)
 			)
 		)
+		(property "MPN" "RT0402BRD0710KL"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b0f16c54-60bf-5262-bd0f-d301a3143ee8")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -31272,6 +32779,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "39c11b19-c6ee-53d2-a1e0-18b541936ee5")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -31830,6 +33348,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05C150JB5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "04d6c54c-3dd4-50e6-a591-ccd7ff11c5de")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -31986,6 +33515,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LV4T125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d204331a-3bb9-5b9e-95b0-83165b79c9b2")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -32407,6 +33947,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "49193e5e-d3d6-5e26-81d1-534710d21aea")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -32564,6 +34115,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8cc7df72-0509-56a4-aaac-899c42f6d681")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -32951,6 +34513,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4701X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "faa4004d-cbc1-5660-9cf6-528beabe4fe3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -33108,6 +34681,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B102KB5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4621b2f4-b0a5-5853-8c72-48c5aef7cb71")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -33271,6 +34855,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a49ab622-65ea-5a55-b3e0-fa31896941d1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -33428,6 +35023,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "403adc2f-0bb9-5b18-97f3-1d9c6c13da98")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -33815,6 +35421,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8af5ad40-8481-5bae-815c-f824e356eab9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -33972,6 +35589,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "90a293fe-095c-5ebf-a7fc-9f17749d4464")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -34216,6 +35844,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a64b3467-fea5-563f-b085-5af91fe65eee")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -34373,6 +36012,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "af60dee1-9f58-5a5d-9c2e-22409655ae48")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -34541,6 +36191,17 @@
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "9cf65c79-cc47-59a4-b5ae-1920ec87edab")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "RT0402BRD0731K6L"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6ce36122-8a31-5b61-a114-06884289c70f")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -34927,6 +36588,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "69251c43-92fc-5321-84be-44052f75ef5f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -35087,6 +36759,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5e9b2fc1-a03d-5f77-963e-d69c9d48fdc0")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -35236,6 +36919,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TPD4E05U06DQAR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e5a74cfe-ace7-568c-8bd6-e79348f8061f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -35763,6 +37457,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "aa6fee95-fc12-5022-94b8-f7f05523f32d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -35920,6 +37625,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8f901501-3087-5042-a212-db3147363610")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -36083,6 +37799,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fd2b68c6-b2a5-5def-9258-9048cec0eab1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -36240,6 +37967,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G74DCUR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8c750109-8625-5d23-bd4b-5151185eb8ba")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -36561,6 +38299,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8a0dbd78-2a4d-5602-8bf3-c545881607a3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -36718,6 +38467,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d2a283d8-d5ae-5e4d-b99f-154838069536")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -36881,6 +38641,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL10A475KO8NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "02ede088-bf2d-5b68-aae5-2d30e0ec1f0e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -37041,6 +38812,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL21A106KAYNNNE"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a7ae3cb5-8c53-5fc1-89ad-42d39c529f1b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -37198,6 +38980,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3abfe70a-f2f4-5111-910b-142ca37d9dcf")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -37662,6 +39455,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B102KB5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e6c5a82b-5f6b-5833-b54a-a3182a16f5b3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -37819,6 +39623,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a655d9a2-7abe-5c00-8015-0ce0964c0028")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -37982,6 +39797,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "39d882a3-b399-5d89-afb8-b188ac7d68d5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -38139,6 +39965,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e9b816da-dd0c-5392-8c91-19eca92d9afe")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -38313,6 +40150,17 @@
 				)
 			)
 		)
+		(property "MPN" "RT0402BRD0722K1L"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d3f919da-2507-5ad4-a306-e0fa73868079")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -38473,6 +40321,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "069c118a-03fe-5964-8f73-e327ef4a7e14")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -38630,6 +40489,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "DMG2302UK-7"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3015db7b-acf6-5f66-9909-e5d010375ece")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -39012,6 +40882,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7903faaa-433f-5be2-9534-38954b71a269")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -39168,6 +41049,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "77d8a4c1-185f-50c4-a9ba-50e47d47bfc0")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -39412,6 +41304,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL21A106KAYNNNE"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "28225eb8-cd54-5666-9f80-fbf69312ec74")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -39569,6 +41472,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF2201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b7b4e528-ac2a-5e21-b7a4-5b2f484ccb1a")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -40058,6 +41972,17 @@
 				)
 			)
 		)
+		(property "MPN" "SN74LV4T125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "15f5a9f4-b086-5d61-baa8-3b8a8157076e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "3State CMOS shifter translator"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -40476,6 +42401,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05C221JB5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d4b80534-377c-5496-82df-0f58e6669a08")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -40636,6 +42572,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f9f7c189-d3b4-53a9-9d0b-01151a0dbdcd")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -40793,6 +42740,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "00bce494-453e-50e0-bfd5-c8737f910d9f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -41176,6 +43134,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "893aaed4-8f7d-5b7b-8f7a-ad5359641ea7")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -41333,6 +43302,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a94f7a9c-bdb4-5196-8814-08f044e7861e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -41496,6 +43476,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "17f7c946-4518-5f78-8e84-95d3266e4594")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -41653,6 +43644,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "BAT54A-7-F"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "294398ce-9894-5884-942f-17d7609e580d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -42036,6 +44038,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF5101X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "53458cce-1859-5447-b8b3-b9c819306373")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -42193,6 +44206,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0a195571-6737-585d-ae79-447ca56f5ff4")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -42356,6 +44380,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b61a8488-34ed-5679-98bf-28d38caaaa10")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -42513,6 +44548,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1a08a355-cb10-5514-8630-8f68c530fc6c")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -42676,6 +44722,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "200c1232-8f3a-5301-9c45-0d80566a75a1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -42833,6 +44890,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "39bd45c3-32d8-587c-939f-1b3f2f64288c")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -42996,6 +45064,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "69cf4df7-6b26-58f3-a001-2c96283d4ffa")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -43153,6 +45232,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "448016ed-dd98-5291-8fd2-1d6bc1e7cf22")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -43316,6 +45406,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "10941cdc-748f-570f-b3cc-a7bd0d1228c2")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -43473,6 +45574,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CRCW0402270RFKEDHP"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d3718276-7187-54ff-b26f-5d3d1e0acf56")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -43636,6 +45748,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "83b88307-bc46-5ef2-87e7-4666327a0831")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -43793,6 +45916,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c0afbdfc-8ee0-5af3-8d78-38c9de96bdf5")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -43956,6 +46090,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "aeb68228-744e-51f5-ba24-d8c6562c49d9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -44113,6 +46258,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0cae5289-095c-58ff-935d-d9a80c3129b4")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -44276,6 +46432,17 @@
 				)
 			)
 		)
+		(property "MPN" "GRM155R71C154KA12D"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e85cb16a-dc52-5615-872d-7f27812c65a6")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -44436,6 +46603,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "23a8b1f3-d51a-5071-8052-1af00ac80675")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -44593,6 +46771,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "95e31e05-8bd0-59b4-b6b2-55db7a3113eb")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -44837,6 +47026,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "878730d0-270a-5401-9e49-a7b0140964f3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -44994,6 +47194,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "cdc54275-ed61-5061-901e-314249f6cff1")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -45238,6 +47449,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b3c0a0e1-e6cf-5cf3-bc7d-942fee462c66")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -45395,6 +47617,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF33R0X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "28368fb4-9803-5466-9197-94c8d98a5d01")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -45558,6 +47791,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL10A475KO8NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "30a06714-178e-55ed-a0d1-9e5098dcca9b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -45715,6 +47959,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9c2558ce-90f6-56e9-afd3-c27a4125f35b")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -45878,6 +48133,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF6801X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f4833bfe-4086-55f4-bb78-9864b416c4c2")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -46035,6 +48301,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "da95d324-c83a-5a87-8ffa-873daf842b7c")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -46418,6 +48695,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a30d15df-2589-52e3-b23e-ad2df514aa07")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -46575,6 +48863,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF27R0X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "945b740d-ef55-52da-a6e5-12d30647bd9a")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -46738,6 +49037,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d9083e20-3d08-5211-9a7a-66c1090c464e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -46895,6 +49205,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0cae3d23-9f83-59e2-8630-3a3c99a2a269")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -47058,6 +49379,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF5600X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7077e7fc-f714-590f-bd9f-ff7d4f572592")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -47215,6 +49547,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3cc5c743-b95e-56d9-bdc7-5eda9fa8441b")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -47378,6 +49721,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "44523291-7e2d-5322-87bf-c78e9cf6322c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -47528,6 +49882,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "USB4105-GF-A"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "03c3f7c8-df05-5bf7-85c1-b32556c5c96f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -47880,6 +50245,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d72d69dd-29a6-56c2-9d60-7b009c0d6fc7")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -48037,6 +50413,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "26b291b9-3f74-5d12-a0a9-741cee456de6")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -48307,6 +50694,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7a1e10de-3d67-594c-bc7f-3653b17ece3a")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -48464,6 +50862,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "71aa1d6d-958d-570c-be69-8a8fdeb20b6d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -48627,6 +51036,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e5c57244-8eca-5d6a-9b3f-fa270d90e55d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -48787,6 +51207,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "86d4bd38-a8eb-5791-ad24-2b6906fa7ba4")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -48936,6 +51367,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TPD4E05U06DQAR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b2c851df-cbf1-5aec-a449-50309c65f641")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -49254,6 +51696,17 @@
 				)
 			)
 		)
+		(property "MPN" "RT0402BRD0710KL"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "af7cc558-3be1-5655-8606-6ff68ea44110")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -49411,6 +51864,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ab1597bc-d04d-5088-b06d-2eb24c8182ec")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -49574,6 +52038,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c1001ea1-6962-5077-8623-06e63d7bebef")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -49722,6 +52197,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "AP7361C-33E-13"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3d3d1426-df8c-5458-9812-89d8d7350c01")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -50221,6 +52707,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6b579f1b-3b19-520e-b414-1289eb3d56b6")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -50598,6 +53095,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "DMG2302UK-7"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8b62e7bf-2d12-574f-bcb5-7d1dd3504d36")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -50980,6 +53488,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3d950205-1829-5ef4-945e-3df54e3578d8")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -51137,6 +53656,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "786a3c69-91df-530c-a0b5-0ff7e5c6dd94")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -51520,6 +54050,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "05af1e0d-8e4b-5f75-b3c4-6cffaee43ece")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -51757,6 +54298,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TMUX1511PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "bf51bd60-90ad-5da8-b13f-a6c45702170d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -52166,6 +54718,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b7f30c59-19f8-5dbf-98c3-70128c809e16")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -52323,6 +54886,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "17744447-692b-5c36-8839-ae08147f1827")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -52486,6 +55060,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "713a3d98-a4cf-51b1-99d1-e32ee203a620")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -52643,6 +55228,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f9871519-a1e2-50ff-a41f-07267076dcb0")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -52806,6 +55402,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "52302ecd-1b93-59dc-8749-bd6119667e2e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -52966,6 +55573,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6203303e-9f8c-5221-a1a2-7d8b6f03e44f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -53122,6 +55740,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LV4T125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4371cb66-18e9-5984-a7b5-7f9f94dc413c")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -53543,6 +56172,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "353149a2-a33c-5fa7-9df6-78b256e125f1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -53781,6 +56421,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b05a90c8-d7a3-5a6b-bdcc-c7ab897c70f2")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -54384,6 +57035,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f772ea00-db57-5788-a91c-3793b656541b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -54533,6 +57195,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TPD4E05U06DQAR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c138b031-ba76-51d8-83d9-514877231667")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -54840,6 +57513,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f83a8ecd-d659-53fb-9f8f-a84c2e1e7503")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -54996,6 +57680,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "W25Q32JVSSIQ"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5714b783-35d3-5c0f-8f2d-9cac5f72c693")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -55369,6 +58064,17 @@
 				)
 			)
 		)
+		(property "MPN" "TLV6700DDCR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "03b2e413-24ed-572e-823d-b805727680a5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(path "/61b56592-fe77-58c3-b37c-d9c6aa8bc936/0aebf37b-42dc-5594-a48e-f52aed2fdbef")
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
@@ -55708,6 +58414,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "39341857-e6ed-5361-a952-8dbbd5711dcc")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -56091,6 +58808,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c7c3e196-6d29-56e5-a743-829c042d330e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -56248,6 +58976,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "62402807-7cd4-5816-825e-d7f74acd48a7")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -56631,6 +59370,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "cea991b8-a40a-52ae-a34b-d2b452db1a5d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -56788,6 +59538,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d5f3c424-dbb5-5d40-953a-345731bbd2e6")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -57175,6 +59936,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "da0b3493-e147-5fb3-a02d-8b5f06e2e153")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -57335,6 +60107,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9e8a5d40-b5dc-57e1-9fa2-bbc6c74db548")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -57491,6 +60274,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LV4T125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "38143ffd-c72c-5372-8b72-35ba9a734738")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -57912,6 +60706,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "82068d08-6d00-59a9-8d52-769ec5525086")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -58068,6 +60873,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LV4T125PWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8af1d146-8e77-520c-9e30-d0fd6b8b15e7")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -58488,6 +61304,17 @@
 				)
 			)
 		)
+		(property "MPN" "TLV9062IDR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b62e29cd-dc19-55a4-bd4e-373f496d9537")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "dual op-amp low power"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -58858,6 +61685,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c5213b58-70b1-511d-8df2-d20da68376c3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -59018,6 +61856,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5e540dee-3dde-5dce-83fd-cc463d93ccd1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -59175,6 +62024,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "94138442-fbfc-5fee-ab86-5552ba4401ac")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -59778,6 +62638,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "cb5fc274-b541-574e-8b89-8ef5d72c678b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -60158,6 +63029,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "09f4246b-9049-5f6d-9aee-5b328f8b14d0")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -60315,6 +63197,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a2f8471b-bd0a-573e-9ad4-45623437ebcd")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -60478,6 +63371,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL21A106KAYNNNE"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3a29b77a-d837-5dc9-ace3-1acb38b6136b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -60635,6 +63539,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d8ca1ceb-a6d7-516a-8db5-62be021a1524")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -60879,6 +63794,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "005f8adb-2ba3-51e3-a562-6951fa2ae896")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -61039,6 +63965,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c4dd130a-77f6-5767-9609-47eab72765bb")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -61196,6 +64133,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0bc09c83-939a-5ae2-a558-bdb10119b0da")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -61370,6 +64318,17 @@
 				)
 			)
 		)
+		(property "MPN" "RC1206FR-07270RL"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fc1af179-f131-589a-a928-88046c8a9dee")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -61527,6 +64486,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL10A475KO8NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "081d2b3b-823f-5dfb-9dca-64d6d3e17279")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -61690,6 +64660,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "38d5056a-8869-5a39-beb4-b5e19a09c77c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -61847,6 +64828,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05C101JB5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ed7dc76e-a603-57d8-b93a-d480a1ed25ee")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -62021,6 +65013,17 @@
 				)
 			)
 		)
+		(property "MPN" "RT0402BRD07102KL"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ea23c023-09aa-5e47-8fd5-667b6a2d377c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -62178,6 +65181,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "69d13e8d-7f34-534e-bcc9-fb3f792e1e85")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -62565,6 +65579,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL10A475KO8NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3ba7774e-5f73-5764-92ed-11fb5f7f29e9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -62945,7 +65970,7 @@
 				)
 			)
 		)
-		(property "MPN" "APT1608LSECK-J3-PRV"
+		(property "MPN" "APT1608LSECK/J3-PRV"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -63165,6 +66190,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "aa8a1784-3f4f-5b7f-bddf-541410ea4116")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -63322,6 +66358,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5c5d00db-c3b7-5a03-824a-f33aef087a54")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -63485,6 +66532,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ea662662-5c23-5072-b07e-308bb27a5eae")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -63642,6 +66700,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1500X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2603beb0-c4c3-54a9-88e3-131b115665f4")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -63805,6 +66874,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F1000X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2506badf-722c-5cbc-a5a0-62433867412c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -63962,6 +67042,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TPS3808G33DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "63afe12e-d98b-5dfd-92c6-fabf7921449e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -64307,6 +67398,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6a88606d-6aa4-584d-95cf-89933bc41109")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -64464,6 +67566,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9586f968-f42a-58a1-922b-c1a14b0dd666")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -64627,6 +67740,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0296c659-21ba-5644-92f4-5790a6c2ff4f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -64784,6 +67908,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF2701X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "69dbe023-3225-5fd0-803e-c631cf537fee")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -64947,6 +68082,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a1036ec9-073e-549e-a023-9b9c805a78a7")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -65104,6 +68250,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d532adde-c8b2-5127-bfbb-2e3fad1402ab")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -65267,6 +68424,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "62445409-1d33-576b-9c90-f29d84346e89")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -65424,6 +68592,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2de9349b-9fb5-5bd8-8356-1a36d25a9daf")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -65587,6 +68766,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF2202X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "84b065f0-0ec0-51bf-89a0-b6a9d010e93c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -65744,6 +68934,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a0047b17-e674-5374-9b7d-70be0bf94bcd")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -65907,6 +69108,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5edefbe4-8f34-5af6-a14c-e22072b542b0")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -66064,6 +69276,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fd3fcd32-0865-5778-b7e6-a44dd7645efd")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -66447,6 +69670,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1a331c29-367d-59ca-88eb-9157f0bbc1b4")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -66604,6 +69838,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "MF-NSMF075-2"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5940eb32-7eb8-5f93-a8b6-3033e84ea5f3")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -66767,6 +70012,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "bb8d2eeb-32ab-534b-bcfb-8e6fa4e70402")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -66924,6 +70180,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e961dff7-72d6-5c71-8b0c-28fa10d0cb57")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -67087,6 +70354,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a964c42b-dc83-5783-bcf7-fae89677322a")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -67244,6 +70522,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6a5fb2bb-d015-57be-b404-5877c3c0d0ff")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -67488,6 +70777,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f4cde0cb-33f1-5060-b8f4-965ee1218740")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -67729,6 +71029,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f847ac55-eff7-58d9-8373-da04f9eac471")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -67886,6 +71197,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "bd5c0dad-5f4b-5c99-a4b6-0b425ce471a6")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -68493,6 +71815,17 @@
 				)
 			)
 		)
+		(property "MPN" "SN74LVC1G17DBVT"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "168ef88e-5432-5fa9-8efb-6b9832654044")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "Single Gate Buff Schmitt LVC CMOS"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -68888,6 +72221,17 @@
 				)
 			)
 		)
+		(property "MPN" "TLV9062IDR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4c80dd86-cbb1-5402-aa1d-8e8770009fcc")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "dual op-amp low power"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -69255,6 +72599,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "cd6a042d-40bf-5c91-bad5-288cbfd81245")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -69642,6 +72997,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5f66c946-5fa1-5ef3-9ba6-eca6292dd568")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -69798,6 +73164,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC07APWR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8e251bbd-0483-5ca8-9014-583c56571b76")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -70314,6 +73691,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4700X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "40585e94-80ee-592a-b2b4-8755167683d9")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -70471,6 +73859,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c49c68ff-a01d-5733-8bea-c4a17e798e32")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -70858,6 +74257,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1003X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "48242e12-3a7b-562e-ae86-c50df468523e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -71238,6 +74648,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF8201X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "68be9c65-a58d-5498-b293-6ee0d06a8ca7")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -71398,6 +74819,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "06fa819a-f99b-5bf5-a248-6aa5673f2695")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -71555,6 +74987,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74AUP2G17DCKR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8c9999f3-4d85-5586-89d4-2bc69928ef9a")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -71900,6 +75343,17 @@
 				)
 			)
 		)
+		(property "MPN" "TSW-102-07-G-S"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2d4df916-b614-56b9-a912-0428b195a51f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "connector"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -72138,6 +75592,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "532621b4-b602-5976-b26c-d67aa6253d64")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -72408,6 +75873,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "38116652-9067-5261-ba67-cc7e614d644a")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -72568,6 +76044,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF4701X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d8bfba54-2912-5c65-8eda-8e8136fea4cd")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -72725,6 +76212,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "SN74LVC1G38DBVR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "607a1271-42e8-5a82-b870-5cfbae0e26b5")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -73112,6 +76610,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJPA2F2200X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "70382471-d6bd-55ec-be9c-6b348623f346")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -73269,6 +76778,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c1c4dbaa-2e13-5e26-ba83-736ab2910c9c")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -73432,6 +76952,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "734ddf0a-857b-53c5-a70b-d749a76af85b")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -73592,6 +77123,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "337eb28a-eb09-5440-8cf1-9d1062b87647")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -73748,6 +77290,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "DAC80502DRXR"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a88ae85d-8ca0-5d62-a3fd-c2332ce692de")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -74097,6 +77650,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF33R0X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f2f1f255-6012-571d-9b4d-d410616a6592")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -74257,6 +77821,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1001X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2986646f-d5e5-512a-832f-add475da735e")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -74414,6 +77989,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "DMG2302UK-7"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "09b7af2b-c7c4-519f-b353-a8fba23a05af")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -74796,6 +78382,17 @@
 				)
 			)
 		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c0245a31-71ec-52cc-acf2-70baf335b925")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "cap capacitor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -74953,6 +78550,17 @@
 				(font
 					(size 1 1)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "CL05B104KO5NNNC"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8019e417-32c6-5b96-974c-8ebfce3a2b68")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -75116,6 +78724,17 @@
 				)
 			)
 		)
+		(property "MPN" "ERJ2RKF1002X"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f784ba0a-6179-5562-a588-1fa43fe596d4")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "ki_keywords" "R res resistor"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -75264,6 +78883,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "PTS810SJG250SMTRLFS"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f9b0d29b-4152-59f5-890e-9a6d40920295")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -151852,12 +155482,12 @@
 				(xy 6.691682 15.600706) (xy 6.691681 15.600702) (xy 6.635756 15.428578) (xy 6.635748 15.428555)
 				(xy 6.635747 15.428552) (xy 6.553567 15.267268) (xy 6.506255 15.20215) (xy 6.496715 15.175412) (xy 6.482573 15.169554)
 				(xy 6.117298 15.53483) (xy 6.055975 15.568315) (xy 5.986283 15.563331) (xy 5.941936 15.53483) (xy 5.905168 15.498062)
-				(xy 5.871683 15.436739) (xy 5.876667 15.367047) (xy 5.905168 15.3227) (xy 6.270443 14.957425) (xy 6.270442 14.957424)
-				(xy 6.172731 14.886432) (xy 6.172725 14.886429) (xy 6.172724 14.886428) (xy 6.100977 14.849871)
-				(xy 6.011447 14.804252) (xy 6.011444 14.804251) (xy 6.011443 14.80425) (xy 6.011442 14.80425) (xy 6.01142 14.804242)
-				(xy 5.839295 14.748317) (xy 5.839296 14.748317) (xy 5.660511 14.72) (xy 5.660506 14.72) (xy 5.479494 14.72)
-				(xy 5.479489 14.72) (xy 5.300702 14.748317) (xy 5.128627 14.804226) (xy 5.12855 14.804252) (xy 4.96727 14.88643)
-				(xy 4.967261 14.886435) (xy 4.869556 14.957422) (xy 4.869556 14.957423) (xy 4.869556 14.957425)
+				(xy 5.871683 15.436739) (xy 5.876667 15.367047) (xy 5.905168 15.3227) (xy 6.07983 15.148038) (xy 6.270443 14.957425)
+				(xy 6.270442 14.957424) (xy 6.172731 14.886432) (xy 6.172725 14.886429) (xy 6.172724 14.886428)
+				(xy 6.100977 14.849871) (xy 6.011447 14.804252) (xy 6.011444 14.804251) (xy 6.011443 14.80425) (xy 6.011442 14.80425)
+				(xy 6.01142 14.804242) (xy 5.839295 14.748317) (xy 5.839296 14.748317) (xy 5.660511 14.72) (xy 5.660506 14.72)
+				(xy 5.479494 14.72) (xy 5.479489 14.72) (xy 5.300702 14.748317) (xy 5.128627 14.804226) (xy 5.12855 14.804252)
+				(xy 4.96727 14.88643) (xy 4.967261 14.886435) (xy 4.869556 14.957422) (xy 4.869556 14.957423) (xy 4.869556 14.957425)
 				(xy 5.087543 15.175412) (xy 5.234831 15.322699) (xy 5.268316 15.384022) (xy 5.263332 15.453713)
 				(xy 5.234832 15.49806) (xy 5.198063 15.53483) (xy 5.136741 15.568316) (xy 5.067049 15.563332) (xy 5.0227 15.534831)
 				(xy 4.657425 15.169556) (xy 4.657423 15.169556) (xy 4.586435 15.267261) (xy 4.58643 15.26727) (xy 4.504252 15.42855)
