@@ -51,17 +51,20 @@ emulator pin ─┬─► sending buffer (powered by VT) ── 220 Ω ─┬─
 
 ### Every signal used by the shipped programs
 
+This table covers target signals for the five first-board settings. See the [program table](protocols.md)
+for other images, result pins and proposed modules.
+
 | Signal | SPI | JTAG | SWD | I2C | UART | Direction comes from |
 |---|---|---|---|---|---|---|
 | `UIO0` | CS, send | TMS, send | | | | controller |
 | `UIO1` | MOSI, send | TDI, send | | | | controller |
 | `UIO2` | MISO, receive | TDO, receive | SWCLK, send | SCL, two-way | | controller, or PCA9306 |
 | `UIO3` | SCLK, send | TCK, send | SWDIO, two-way | SDA, two-way | | controller, or PCA9306 |
-| `UIO4`-`UIO7` | | | | | | controller |
+| `UIO4`-`UIO7` | | | | | | controller, as one group |
 | `UO0` | | | | | TX, send | fixed |
 | `UI1` | | | | | RX, receive | fixed |
 
-These pin assignments work with the shipped programs. `UO1` and `UI2` are a spare output and input, `UO2` is trigger out
+`UO1` and `UI2` are a spare output and input, `UO2` is trigger out
 and `UI4` is trigger in. While `UI1`, `UI2` or `UI4` is used from the target, the controller leaves its own pin on that line undriven.
 
 ## The lock-out
@@ -231,7 +234,8 @@ Datasheet maximums are used where one is given. **Typical and assumed values mak
 The other half of the PCA9306 and 15 mm of track, 8 pF together, sit between the switch and its 270 Ω resistor. Earlier versions left this
 board's own load out and allowed 50 pF for SWD and 80 pF for I2C, so those figures were too high.
 
-A target has to sink about 2.9 mA at 5.42 V (calculated), and I2C asks devices for 3 mA.
+A target has to sink about 2.9 mA at 5.42 V (calculated). Check the target's own rating and any extra
+pull-ups against the [I2C low-level and rise-time limits](protocols.md#first-board-logic).
 
 The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6). The model keeps the nominal
 rail's estimated buffer resistance after the drop. For the extra samples it uses the 1.8 V estimate through
