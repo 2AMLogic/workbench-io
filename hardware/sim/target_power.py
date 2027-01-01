@@ -50,13 +50,19 @@ def offer(port, rail, grade, *, usb_w, dc_w=0, card_w=0):
     return 0
 
 
+def trip(grade):
+    """Nominal running trip in mA, inclusive. 1.1 * grade rounds above it."""
+    return 11 * grade / 10 + 5
+
+
 @dataclass
 class Interlock:
     rail: float
     grade: int
     phase: str = "OFF"
     since: int = 0
-    reason: str = ""
+    reason: str = ""  # first fault, kept until a new grant is accepted
+    lockouts: tuple = ()  # failed off checks since then, in order
     ready: bool = False
 
     def enter(self, phase, t):
@@ -66,8 +72,17 @@ class Interlock:
         """A low then a new user edge is required, even after power returns."""
         window = 0.965 * self.rail <= volts <= 1.035 * self.rail
         age = t - self.since
+        discharged = 0 <= local < 0.150
+        lockout = ""
         if pass_feedback and not self.power:
-            self.reason = inhibit = "STUCK"
+            lockout = "STUCK"
+        elif not discharged and (self.phase == "OFF" or self.phase == "BLEED" and age >= 90):
+            lockout = "DISCHARGE"
+        if lockout:
+            inhibit = lockout
+            self.reason = self.reason or lockout
+            if lockout not in self.lockouts:
+                self.lockouts += (lockout,)
         if self.phase == "OPEN":
             if age >= DT:
                 self.enter("ISOLATED", t)
@@ -75,13 +90,11 @@ class Interlock:
             if age >= DT:
                 self.enter("BLEED", t)
         elif self.phase == "BLEED":
-            if age >= 90 and not 0 <= local < 0.150:
-                self.reason = "DISCHARGE"
             if age >= 1_000:
                 self.enter("OFF", t)
         elif self.phase == "OFF":
             if self.ready and arm and not inhibit:
-                self.reason = ""
+                self.reason, self.lockouts = "", ()
                 self.enter("CHECK", t)
             self.ready = not arm and not inhibit
         else:
@@ -89,17 +102,18 @@ class Interlock:
             if not fault:
                 if not valid or not math.isfinite(volts) or not math.isfinite(current):
                     fault = "SENSE"
-                elif self.phase == "CHECK":
-                    if not 0 <= volts < 0.150:
-                        fault = "LIVE"
-                    elif not 0 <= local < 0.150:
-                        fault = "DISCHARGE"
-                    elif age >= DEAD:
-                        self.enter("RAMP", t)
+                elif self.phase == "CHECK" and not 0 <= volts < 0.150:
+                    fault = "LIVE"
+                elif self.phase == "CHECK" and not discharged:
+                    fault = "DISCHARGE"
+                # These trips also veto the connection, before any power.
                 elif reverse or current < -10:
                     fault = "REVERSE"
-                elif current >= (40 if self.phase == "RAMP" else 1.1 * self.grade + 5):
+                elif current >= (40 if self.phase in ("CHECK", "RAMP") else trip(self.grade)):
                     fault = "OVERLOAD"
+                elif self.phase == "CHECK":
+                    if age >= DEAD:
+                        self.enter("RAMP", t)
                 elif volts > 1.035 * self.rail:
                     fault = "VOLTAGE"
                 elif self.phase == "RAMP":
@@ -133,6 +147,8 @@ class Case:
     grade: int = 500
     dc: bool = True
     short: bool = False
+    idle: float = 4  # load during startup
+    stuck: bool = False  # pass enable sticks high from EVENT
 
 
 @dataclass(frozen=True)
@@ -140,6 +156,7 @@ class Sample:
     t: int
     phase: str
     reason: str
+    lockouts: tuple
     pass_enabled: bool
     power: bool
     drive: bool
@@ -156,17 +173,15 @@ def simulate(case):
     """Hold ARM high after a single edge and request signal drive throughout."""
     allowed = offer("terminals", case.rail, case.grade, usb_w=5.625, dc_w=25.08 if case.dc else 0)
     control = Interlock(case.rail, case.grade)
-    limit, load = case.start, 4
+    limit, load = case.start, case.idle
     port, local, ma = case.initial, 0., 0.
     for t in range(0, 50_001, DT):
         # Temporary disturbances go away at 36 ms. Keep requesting drive.
         event = case.event if EVENT <= t < EVENT + 2_000 else ""
         usb = event != "USB_LOSS"
         dc = case.dc and event != "DC_LOSS"
-        stuck = case.event == "STUCK" and t >= EVENT
+        stuck = case.stuck and t >= EVENT
         inhibit = event if event in ("STOP", "LOAD", "RESET") else ""
-        if event == "STUCK":
-            inhibit = "STOP"  # feedback must detect the failed switch
         if not usb:
             inhibit = "USB_LOSS"
         elif case.dc and not dc:
@@ -209,10 +224,11 @@ def simulate(case):
                 port *= math.exp(-DT / (10_000 * case.cap))
             resistance = 1_000 if control.phase == "BLEED" else 100_000
             local *= math.exp(-DT / (resistance * 0.010))
-        yield Sample(t, control.phase, control.reason, pass_enabled, power, drive, port, ma, local, valid)
+        yield Sample(t, control.phase, control.reason, control.lockouts, pass_enabled, power, drive,
+                     port, ma, local, valid)
 
 
-# Stimulus and independent expected first trip.
+# Stimulus, independent expected first trip, then any expected lockouts.
 CASES = (
     (Case("3V3", 3.3), "STOP"),
     (Case("5V"), "STOP"),
@@ -221,7 +237,10 @@ CASES = (
     (Case("high clamp", start=28), "STOP"),
     (Case("short", short=True, event=""), "RISE"),
     (Case("2200 uF", cap=2200, event=""), "RISE"),
+    (Case("2200 uF high", cap=2200, start=28, event=""), "RISE"),
+    (Case("2200 uF worst", cap=2200, start=28, idle=0, event=""), "RISE"),
     (Case("live", initial=3.3), "LIVE"),
+    (Case("residual", initial=0.120), "REVERSE"),
     (Case("overload", event="OVERLOAD"), "OVERLOAD"),
     (Case("bad sample", event="INVALID"), "SENSE"),
     (Case("low voltage", event="DROOP"), "VOLTAGE"),
@@ -229,7 +248,8 @@ CASES = (
     (Case("USB loss", event="USB_LOSS"), "USB_LOSS"),
     (Case("DC loss", event="DC_LOSS"), "DC_LOSS"),
     (Case("USB only loss", grade=50, dc=False, event="USB_LOSS"), "USB_LOSS"),
-    (Case("stuck enable", event="STUCK"), "STUCK"),
+    (Case("stuck enable", stuck=True), "STOP", "STUCK"),
+    (Case("stuck overload", event="OVERLOAD", stuck=True), "OVERLOAD", "STUCK"),
     (Case("reset", event="RESET"), "RESET"),
     (Case("loading", event="LOAD"), "LOAD"),
 )
@@ -245,17 +265,19 @@ def edges(trace, field):
             previous = value
 
 
-def check(case, expected, trace):
+def check(case, expected, trace, *lockouts):
     """Check the waveform, including the period after the inputs recover."""
     power, signal = list(edges(trace, "power")), list(edges(trace, "drive"))
     if trace[-1].reason != expected or trace[-1].phase != "OFF":
         yield "wrong fault or did not stay off"
+    if {s.reason for s in trace if s.reason} != {expected} or trace[-1].lockouts != lockouts:
+        yield "first fault overwritten or wrong lockouts"
     if any(s.drive and (not s.power or not s.valid or not 0.95 * case.rail <= s.volts <= 1.05 * case.rail)
            for s in trace):
         yield "unsafe drive"
     if any(not 0 <= s.ma <= RESERVE[case.grade] or (s.ma and not s.power) for s in trace):
         yield "current outside limits"
-    if expected == "LIVE":
+    if case.initial:
         if power or signal or any(s.volts != case.initial or s.phase == "BLEED" for s in trace):
             yield "disturbed live port"
         return
@@ -270,7 +292,9 @@ def check(case, expected, trace):
     if expected == "RISE":
         if signal or off != on + 40_010 or max(s.ma for s in trace) > 28:
             yield "failed rise not contained"
-        if max(s.volts for s in trace) > (0 if case.short else 0.4):
+        # Nominal clamp and load, or the clamp and load tolerances combined.
+        bound = 0 if case.short else 0.4 if case.start <= 25 and case.idle >= 4 else 0.51
+        if max(s.volts for s in trace) > bound:
             yield "short or large capacitor exceeded voltage limit"
     elif len(signal) != 2:
         yield "missing or repeated drive"
@@ -289,7 +313,7 @@ def check(case, expected, trace):
         yield "local discharge too slow"
     if expected == "REVERSE" and any(s.volts != 5 or s.ma for s in trace if s.t >= EVENT):
         yield "loaded external source"
-    if expected == "STUCK" and not any(s.pass_enabled and not s.power for s in bleed):
+    if case.stuck and not any(s.pass_enabled and not s.power for s in bleed):
         yield "stuck master not exercised"
 
 
@@ -298,16 +322,17 @@ def main():
     parser.add_argument("--check", action="store_true", help="exit nonzero on any failed limit")
     args = parser.parse_args()
     failed = 0
-    print("case           power ms      drive ms      port peak V  start/peak mA   first status")
-    for case, expected in CASES:
+    print("case           power ms      drive ms      port peak V  start/peak mA   first status + lockouts")
+    for case, expected, *lockouts in CASES:
         trace = list(simulate(case))
-        errors = list(check(case, expected, trace))
+        errors = list(check(case, expected, trace, *lockouts))
         failed += bool(errors)
         power, drive = ("-".join(f"{t/1000:.2f}" for t in edges(trace, field)) or "off"
                         for field in ("power", "drive"))
         start = max((s.ma for s in trace if s.phase == "RAMP"), default=0)
         print(f"{case.name:14} {power:13} {drive:13} {max(s.volts for s in trace):11.3f}"
-              f" {start:7.1f}/{max(s.ma for s in trace):5.1f}    {trace[-1].reason}", *errors)
+              f" {start:7.1f}/{max(s.ma for s in trace):5.1f}   ",
+              " + ".join((trace[-1].reason, *trace[-1].lockouts)), *errors)
     print(f"{len(CASES) - failed}/{len(CASES)} cases passed")
     return int(args.check and failed > 0)
 

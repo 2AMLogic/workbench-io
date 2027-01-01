@@ -95,15 +95,20 @@ directly. A separate latch releases the power switches. Supervisors, window comp
 controllers' heartbeats and isolated reset/load lines can all clear the permits. Loss of isolator bias means deny.
 The emulator has no arm path. Freeze the port, voltage, limit, card identity, input set and available power in
 hardware. A change or readback mismatch trips the latch. Require a low arm input followed by a fresh, single-use
-user grant after all checks clear. Discard pulses while inhibited. Retain the first fault until acknowledgement.
+user grant after all checks clear. Discard pulses while inhibited. Retain the first fault until acknowledgement,
+which is the next accepted grant. Record a failed off check (`STUCK` or `DISCHARGE`) beside it as a lockout, without
+replacing it. A lockout refuses grants until its check passes, and a refused grant acknowledges nothing.
 
 1. **Check with everything open.** After loading and verifying the grant, check both voltage paths for 1 ms.
    Require fresh, valid readings in [0, 150 mV) throughout and a continuous independent comparator veto up to
    connection. Verify `X` below 150 mV too. No test current into the target. A charged capacitor counts as live.
+   The reverse and startup overcurrent trips are also active here, so either one refuses the grant before any power.
+   With X at zero the reverse comparator can refuse a residual voltage as low as 40 mV. Wait for it to decay.
    Never infer an absent supply from a failed reading. A source that can start later or sit below the dead
    threshold must be physically disconnected before sourcing. Do not hot-plug another supply.
-2. **Rise.** Open the bleed, confirm it is off, close just the selected path and start with 25 mA CC. Enable
-   overvoltage, reverse and startup overcurrent trips from the first tick. Only undervoltage gets a grace period.
+2. **Rise.** Open the bleed, confirm it is off, close just the selected path and start with 25 mA CC. Keep the
+   reverse and startup overcurrent trips active and enable overvoltage from the first tick. Only undervoltage gets a
+   grace period.
    Within 40 ms require both voltage paths in the selected window and current below 10 mA. Otherwise report
    `RISE` (possible short). The current check prevents stepping up the limit while still charging.
 3. **Verify.** Switch to the user's limit. Require 1 ms continuously in range at the actual connector, including
@@ -134,11 +139,11 @@ ordered command. Never depend on target power to release a switch.
 | Short or heavy startup load | Clamp, then `RISE` at deadline. A failed clamp trips `OVERLOAD` sooner | Remove short or reduce capacitance and initial load |
 | Running overload or short | Analog CC and latched `OVERLOAD` or first window trip | Remove load fault, check temperature |
 | Voltage too high, or too low after rise | Comparator clears drive, `VOLTAGE` | Correct rail, return or load |
-| Port above X by 100 mV, or shunt below −10 mA | Series diode blocks sustained return, independent differential or current trip latches `REVERSE` | Disconnect competing source |
+| Port above X by 100 mV, or shunt below −10 mA | Before power, veto connection. Running, series diode blocks sustained return. Independent differential or current trip latches `REVERSE` | Disconnect competing source |
 | USB lost or grant reduced | Default-low isolated permit drops, `USB_LOSS` or `BUDGET`, even with DC | Reconnect, enumerate, measure and rebudget |
 | DC lost during dual-input run | DC supervisor trips `DC_LOSS`. No live transfer to USB | Restore DC or request a new USB-only setup |
-| X stays high after cut-off | Inhibit all grants, `DISCHARGE` | Check isolation and bleed, then verify X below threshold |
-| Stuck request, enable or selector | Edge latch ignores held requests. Gate mismatch trips `STUCK`. Independent series switch opens | Keep locked out until all-off feedback passes and fault is repaired |
+| X stays high after cut-off | Inhibit all grants, lockout `DISCHARGE` beside the first status | Check isolation and bleed, then verify X below threshold |
+| Stuck request, enable or selector | Edge latch ignores held requests. Gate mismatch adds lockout `STUCK` beside the first status. Independent series switch opens | Keep locked out until all-off feedback passes and fault is repaired |
 | Stop, reset, load, watchdog, card removal or illegal selection | Clear both permits, record `STOP`, `RESET`, `LOAD`, `WATCHDOG`, `CARD` or `SELECT` | Complete shutdown and recheck configuration |
 
 All trips use step 5 if power was on. Loss of all bias also loses volatile diagnostics. Report a fresh power-on
@@ -191,7 +196,8 @@ errors over bias, part spread, temperature, common mode, wiring and aging before
 
 The user selects a continuous load grade. Show both the trip range and the higher, brief clamp current to the user.
 Select a lower grade if the target cannot withstand those peaks. Set the run trip to `1.10 × grade + 5` mA,
-the CC ceiling to `1.20 × grade + 15` mA. Include sensing and any pull-up load in the grade.
+the CC ceiling to `1.20 × grade + 15` mA. A reading equal to the nominal trip current trips. Include sensing and
+any pull-up load in the grade.
 
 | Stage or grade (mA) | Nominal analog trip (mA) | Trip range, ±(2% + 5 mA) | CC setpoint (mA) | Reserve through clamp, rounded up (mA) |
 |---|---:|---:|---:|---:|
@@ -311,8 +317,9 @@ supply holds the connector voltage.
 
 Reset and load inhibit the first 0.50 ms. Present a user edge at 1 ms and hold it high, requesting drive even
 during startup. At 34 ms stop or inject a fault. Remove temporary faults at 36 ms, including restoring USB and DC
-in separate runs. The reverse test keeps the external supply connected. The stuck-enable test holds the pass
-enable high after stop and checks the independent cut-off and readback. The failed-rise cases run to timeout.
+in separate runs. The reverse test keeps the external supply connected. The stuck-enable tests hold the pass
+enable high after a stop or overload and check the independent cut-off, readback and retained first status. The
+failed-rise cases run to timeout.
 
 | Simulated case | Peak port V | Peak source mA | Power on–off, ms | Drive on–off, ms | Status |
 |---|---:|---:|---|---|---|
@@ -320,18 +327,32 @@ enable high after stop and checks the independent cut-off and readback. The fail
 | 5 V, DC present | 5.000 | 500 | 2.00–34.01 | 26.82–34.00 | STOP |
 | 5 V, USB only | 5.000 | 50 | 2.00–34.01 | 26.82–34.00 | STOP |
 | 5 V into short | 0 | 25 | 2.00–42.01 | off | RISE |
-| 5 V into 2,200 µF | 0.382 | 25 | 2.00–42.01 | off | RISE |
+| 5 V into 2,200 µF, nominal clamp and load | 0.382 | 25 | 2.00–42.01 | off | RISE |
+| 5 V into 2,200 µF, high clamp | 0.436 | 28 | 2.00–42.01 | off | RISE |
+| 5 V into 2,200 µF, high clamp, no load | 0.509 | 28 | 2.00–42.01 | off | RISE |
 | 3.3 V already present | 3.300 | 0 | off | off | LIVE |
+| 120 mV residual, X at zero | 0.120 | 0 | off | off | REVERSE |
 | 5 V, 1 A demand | 5.000 | 615 | 2.00–34.02 | 26.82–34.01 | OVERLOAD |
+| 5 V, 1 A demand, pass enable then stuck | 5.000 | 615 | 2.00–34.02 | 26.82–34.01 | OVERLOAD, lockout STUCK |
 | 5 V, remove USB with DC present | 5.000 | 500 | 2.00–34.01 | 26.82–34.00 | USB_LOSS |
 | 5 V, remove DC with USB present | 5.000 | 500 | 2.00–34.01 | 26.82–34.00 | DC_LOSS |
 
 `--check` fails on unexpected status, missing or extra enables, any drive outside ±5%, missing 1 ms in the
-tighter window at the selected load, startup outside 22–28 mA peak or current above the reserved maximum.
-A short must stay at 0 V and the large capacitor below 0.4 V with no drive. Check for a trip within one tick of
-the injected event, power off one tick later, bleed after one more tick and X below 150 mV within 100 µs of
-isolation. The 22 and 28 mA startup corners give first drive at 30.79 and 23.85 ms on 5 V. The tests also check
-budget refusal, threshold arithmetic and rearming. The hardware CI suite discovers them automatically.
+tighter window at the selected load, startup outside 22–28 mA peak, current above the reserved maximum or a first
+status that changes. Check for a trip within one tick of the injected event, power off one tick later, bleed after
+one more tick and X below 150 mV within 100 µs of isolation. The 22 and 28 mA startup corners give first drive at
+30.79 and 23.85 ms on 5 V. The tests also check budget refusal, threshold arithmetic, startup vetoes, exact trip
+currents, compound faults and rearming. The hardware CI suite discovers them automatically.
+
+A failed rise must never enable drive. A short must stay at 0 V. An effective 2,200 µF has two limits:
+
+- **Nominal, 0.40 V.** 25 mA clamp and 4 mA load: `21 mA × 40.01 ms / 2,200 µF = 0.382 V`.
+- **Worst case, 0.51 V.** 28 mA clamp and no load: `28 mA × 40.01 ms / 2,200 µF = 0.509 V`. This covers the
+  clamp tolerance and any startup load.
+
+These limits check the charge delivered before the timeout. They grant no permission. Both are far below the 3.135 V
+minimum for drive. Meeting 0.40 V in the worst case would need a deadline under 31.4 ms. That leaves too little
+margin over the 28.1 ms charge time above. After either case the capacitor reads `LIVE` on a retry until it decays.
 
 This is a sequencing and charge calculation. It assumes accurate samples, ideal isolation, immediate CC response
 and a working bias reservoir. It cannot establish sub-tick peaks, loop stability, input sag, switch leakage or
