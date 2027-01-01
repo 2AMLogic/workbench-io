@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check the proposed front end's supply switches, power budget and speed (docs/front-end.md). Arithmetic only, no circuit.
+"""Check the proposed front end's supply switches, power budget and speed (docs/front-end.md). Arithmetic and ideal RC
+steps only, no circuit simulation.
 
   front_end_supply.py --check    exit 1 if a limit is missed
 
@@ -20,10 +21,11 @@ def need(ok, what):
 
 
 print("Supply switches")
-r_hi, c_lo = 2200 * 1.01, 1.2e-6                        # discharge resistor, largest capacitance on VL, HA and HB
+r_hi, r_lo, r_bus = 2200 * 1.01, 1000 * 1.01 + 4, 100 * 1.01 + 4  # discharge of HA and HB, of VL, and of a selector source
+c_lo, c_bus = 1.2e-6, 10e-6                             # largest capacitance on VL, HA and HB, and on a selector source
 t_hi = 496.7e3 * 1.001 * 1e-9 * math.log(HIGH_MAX / 0.5) * 1e3  # VH, 1 nF at most, through its own reference divider
 t_rail = r_hi * c_lo * math.log(HIGH_MAX / 0.5) * 1e3
-t_lo = (r_hi + 9) * c_lo * math.log(LOW_MAX / 0.5) * 1e3
+t_lo = r_lo * c_lo * math.log(LOW_MAX / 0.5) * 1e3
 p_dis = HIGH_MAX ** 2 / (2200 * 0.99)
 print(f"  VH discharge {t_hi:.1f} ms.  VL discharge {t_lo:.1f} ms.  HA and HB discharge {t_rail:.1f} ms, {p_dis:.2f} W peak")
 need(t_hi < 10 and t_lo < 10 and t_rail < 20 and p_dis < 0.5, "discharge")
@@ -37,6 +39,85 @@ need(LOW_MAX + lift < 5.32 + 0.5, "VL above the selector's limit")
 drop = (2 * 4 + 9) / 2200 + 0.001
 need(drop < 0.01, "pull-up tolerance")
 
+
+def power_loss(fall, start, r, c, hold=True):
+    """The selector's feed falls linearly from 5.32 V to zero in `fall` s, while a node on its pins discharges through r.
+
+    Returns the largest node voltage above the selector's supply, when that first passes 0.5 V, and the node at 1 ms.
+    With `hold`, a reverse block and 30 uF loaded by 1 mA keep the supply up. The discharge starts 20 us after the feed
+    passes the lowest 5.2 V trip. Without it, the supply is the feed and the discharge works from the start.
+    """
+    dt, t, node, supply, trip, worst, crossed, at_1ms = 1e-6, 0.0, start, 5.32, None, 0.0, None, None
+    while node > 0.5:
+        feed = max(0.0, 5.32 * (1 - t / fall)) if fall else 0.0
+        supply = max(feed, supply - 1e-3 / 30e-6 * dt) if hold else feed
+        if trip is None and feed < 5.2 * 0.99:
+            trip = t
+        if not hold or (trip is not None and t >= trip + 20e-6):
+            node -= node / (r * c) * dt
+        t += dt
+        worst = max(worst, node - supply)
+        if crossed is None and node - supply > 0.5:
+            crossed = t
+        if at_1ms is None and t >= 1e-3:
+            at_1ms = node
+    return worst, crossed, at_1ms
+
+
+print("Power loss, selector pins against the selector's own supply")
+_, crossed, left = power_loss(1e-3, 5.0, 1 / (1 / 2231 + 1 / 610e3), c_lo, hold=False)
+print(f"  without hold-up: over the 0.5 V limit after {crossed * 1e3:.2f} ms, {left:.2f} V left at 1 ms")
+need(crossed is not None, "the power-loss check misses a supply without hold-up")
+worst = max(power_loss(fall, start, r, c)[0] for fall in (0, 1e-4, 1e-3, 1e-2, 1e-1, 1)
+            for start, r, c in ((LOW_MAX + lift, r_lo, c_lo), (LOW_MAX, r_bus, c_bus)))
+t_bus = r_bus * c_bus * math.log(LOW_MAX / 0.5) * 1e3
+print(f"  with hold-up: at most {worst:.2f} V above it, for feeds that fall in 0 to 1 s. Sources empty in {t_bus:.1f} ms")
+need(worst < 0.45, "selector pins during power loss")
+need(24 * 2.7e-6 < 1e-3, "hold-up load")              # SCDS389C p6
+
+
+def connect(bus, rail, gated=True, later=None):
+    """Arm at 0, ramp the pin supply in 10 ms, stop at 30 ms. Returns when the contact connects and when a fault latches, in ms.
+
+    The contact idles at `bus` through 4.7k against the cell's divider, and changes to `later` at 20 ms. Without `gated`
+    the too-high trip watches from arming.
+    """
+    supply, divider_r = rail * 0.99, 940e3 if rail <= 5.5 else 522.3e3
+    level = lambda volts: volts * divider_r / (divider_r + 4700)
+    connected, over, calm = None, 0, 0
+    for us in range(40000):
+        on = us < 30000
+        node = supply * min(us / 10000, 1) if on else supply * math.exp(-(us - 30000) / (r_lo * c_lo * 1e6))
+        limit = 1.25 * node + 0.3
+        high = level(later if later and us >= 20000 else bus) > (min(limit, 5.6 * 0.99) if rail <= 5.5 else limit)
+        if on and us >= 15000 and connected is None:    # settled: the contact must be below the limit for 50 us
+            calm = 0 if high else calm + 1
+            connected = us / 1e3 if calm >= 50 else None
+        watching = on and (connected is not None or not gated)
+        over = over + 1 if high and watching else 0
+        if over >= 2:
+            return connected, us / 1e3
+    return connected, None
+
+
+print("Connecting a contact")
+level = 3.3 * 940 / 944.7
+above = (level - 0.3) / (1.25 * 3.3) * 10
+print(f"  a 3.3 V bus idles at {level:.3f} V, above the too-high limit for {above:.2f} ms of a 10 ms ramp")
+need(connect(3.3, 3.3, gated=False)[1] is not None, "the ramp check misses a trip that watches from arming")
+for rail in (1.2, 1.8, 2.5, 3.3, 5.0, LOW_MAX, 11.5, 23.0):
+    joined, fault = connect(rail, rail)
+    need(joined is not None and fault is None, f"idle bus at {rail} V")
+for bus, rail in ((24, 3.3), (24, 5.0), (24, 11.5), (5.0, 1.8)):
+    need(connect(bus, rail) == (None, None), f"{bus} V on a {rail} V pin connects or latches before connecting")
+joined, fault = connect(3.3, 3.3, later=24)
+need(joined is not None and fault is not None and 20 <= fault < 20.01, "24 V arriving after connecting")
+print(f"  idle buses at every supply connect after {joined:.2f} ms without a fault. 24 V before that never connects, "
+      f"and after it trips")
+frame, reply = 1 + 48 + 4 + 12, 1 + 1 + 1 + 1 + 52 + 12 # bytes: an install, and state, mode, fault, counter and settings
+print(f"  largest install {frame} bytes, its readback {reply} bytes, of 80")
+need(max(frame, reply) <= 80, "setup frame")
+
 print("Power on USB, worst case at 3.45 V")
 default = 4.5 * 0.43 * 0.70
 full = min(4.5 * 1.0 * 0.70, 3.15 * 1.0, 3.0)
@@ -48,6 +129,10 @@ print(f"  default current: {default:.3f} W, {default / V3_MAX * 1e3:.0f} mA. Bas
 print(f"  1.5 A or more: {full:.3f} W. Loads {total} mA, {total * V3_MAX / 1e3:.3f} W, rails {RAIL_DRAW:.3f} W, reserve {reserve:.3f} W")
 need(spare > 0 and reserve > 0, "USB budget")
 need(0.475 + 0.025 <= 0.5, "default current limit")
+start_in = 0.100 - 0.025                                # A for the converter before configuration (USB 2.0 Table 7-7)
+start, first = 4.5 * start_in * 0.70 / V3_MAX * 1e3, LOADS["main"] + LOADS["isolator"]
+print(f"  before configuration: {start:.1f} mA at most, and the main controller and isolator need {first} mA")
+need(start < first, "default current could start the board: update the document")
 out = RAIL_DRAW * RAIL_EFF
 print(f"  board rails: {out / 5.6 * 1e3:.0f} mA at 5 or 3.3 V, {RAIL_DRAW / V3_MAX * 1e3:.0f} mA at 2.5 V or less, "
       f"{out / 11.615 * 1e3:.0f} mA at 11.5 V, {out / 23.23 * 1e3:.1f} mA at 23 V")
@@ -79,13 +164,25 @@ def divider(wait, cycles):
     return math.ceil(wait / 0.95 / cycles * 150 / 1e3)
 
 
+# Emulator cycles from SWDIO to the clock edge, from the clock edge to the sample, per data bit, and per line-reset clock
+IMAGES = {"probe": (2, 2, 9, 4), "request": (1, 5, 16, 4)}  # swd_probe.asm, and swd_txn.asm as host_txn.py fills it
+send_swd = COMP + 2 * LOGIC + pull + TARGET             # SWDIO rises through 2.2k and is set up before SWCLK
+fall = 100 / 0.4 * 0.7                                  # ns, a sink edge of 100 ns from 70% to 30%, from the top to 30%
+need(fall <= pull, "a falling SWDIO is slower than a rising one")
 for rail, out_ns, in_ns in ((1.2, 57, 34), (1.8, 18, 16), (3.3, 13, 13), (5.0, 12, 12)):
     send = LOGIC + out_ns + edge
     reply = send + TARGET + in_ns + LOAD + LOGIC + CAPTURE + FLIGHT
-    swd = max(send + TARGET + COMP + LOGIC + RETURN + CAPTURE + FLIGHT, COMP + 2 * LOGIC + pull + TARGET)
-    spi, jtag, wire = divider(reply, 2), divider(reply, 4), divider(swd, 2)
+    spi, jtag = divider(reply, 2), divider(reply, 4)
+    swd = []
+    for setup, sample, bit, reset in IMAGES.values():
+        wire = max(divider(send_swd, setup), divider(send + TARGET + COMP + LOGIC + RETURN + CAPTURE + FLIGHT, sample))
+        swd += [150 / wire, 150 / wire / bit, 150 / wire / reset]
     print(f"  {rail} V: reply {reply:.0f} ns, SPI {150 / spi / 4:.1f} MHz, JTAG clock {150 / max(jtag, 3):.1f} MHz, "
-          f"SWD wait {swd:.0f} ns, SWCLK {150 / wire / 9:.2f} MHz, UART edge {send:.0f} ns")
+          f"UART edge {send:.0f} ns")
+    print("    SWD clock, SWCLK, line reset: probe {:.2f}, {:.2f}, {:.2f} MHz, request {:.2f}, {:.2f}, {:.2f} MHz".format(*swd))
     need(send < 100, "UART edge")                       # a tenth of a 1 Mbaud bit
+late = COMP + 2 * LOGIC + pull - 23 / 0.15 - (LOGIC + 13 + edge)
+print(f"  SWDIO needs {send_swd:.0f} ns. At the probe's clock a request's parity bit would rise {late:.0f} ns after SWCLK at 3.3 V")
+need(late > 0, "the parity check misses the probe's clock")
 print("All within limits." if not bad else "OUTSIDE LIMIT: " + ", ".join(bad))
 sys.exit(1 if bad and "--check" in sys.argv else 0)
