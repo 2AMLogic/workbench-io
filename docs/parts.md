@@ -134,8 +134,8 @@ for SPI, JTAG and SWD, 60 pF for I2C.** That is the target's pin, the cable and 
 | SPI, send only | 12.5 MHz | 12.5 MHz | 12.5 MHz | the emulator |
 | SPI, with replies | 6.25 MHz | 7 MHz | 7 MHz | round trip of 74, 67 and 65 ns in half a clock, with at most 35 pF of cable and target |
 | JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns; the round trip takes 74 ns at 1.8 V, with at most 35 pF of cable and target |
-| SWD, switch / request / write | 1.85 MHz | 1.85 MHz | 1.67 MHz | 9 emulator cycles per SWCLK period. At most 35 pF of cable and target |
-| SWD, line reset / idle (peak SWCLK) | 4.17 MHz | 4.17 MHz | 3.75 MHz | 4 emulator cycles per period. Use this rate to check the target's maximum SWCLK |
+| SWD, switch / request / write | 1.67 MHz | 1.85 MHz | 1.52 MHz | 9 emulator cycles per SWCLK period. At most 35 pF of cable and target |
+| SWD, line reset / idle (peak SWCLK) | 3.75 MHz | 4.17 MHz | 3.41 MHz | 4 emulator cycles per period. Use this rate to check the target's maximum SWCLK |
 | I2C, 400 kHz | yes | yes | yes | rise time up to 273 ns with at most 60 pF of cable and target, against a 300 ns limit |
 | UART, 1 Mbaud | yes | yes | yes | |
 
@@ -146,20 +146,21 @@ for SPI, JTAG and SWD, 60 pF for I2C.** That is the target's pin, the cable and 
   is off but attached. The target must drive as much on `UIO2` within its 20 ns. SPI runs at 6.25 MHz in this firmware, half a clock of 80 ns.
 - **The fastest shipped SPI program (12.5 MHz) is too fast for replies.** The controller supplies the emulator's clock,
   so a slower clock fixes it without changing a program: 25 MHz gives 6.25 MHz SPI.
-- **SWD clock selection.** For the simulated target voltages, use a 150 MHz controller clock divided by 9 through
-  4 V (16.67 MHz core) and by 10 above 4 V (15 MHz core). The controller firmware must select the divider before
-  starting SWD and slow it further for the target's clock or setup-time limits. For example, a 2 MHz SWCLK maximum
-  requires a core clock of at most 8 MHz even during reset.
+- **SWD clock selection.** The controller divides 150 MHz by 10 below 1.9 V measured (15 MHz core), by 9 from
+  1.9 through 3.8 V (16.67 MHz) and by 11 above 3.8 V (13.64 MHz). With the assumed ±4% measurement error and
+  up to 75 mV across F2, the fastest range can cover `T_VT` from `1.9 / 1.04` to `3.8 / 0.96 + 0.075` V.
+  The simulation checks divide-by-9 out to 1.82 and 4.05 V to bracket both transitions. The [firmware cap](../firmware/README.md#choosing-a-clock-cap)
+  can slow any range further. For example, a 2 MHz SWCLK maximum requires at most 8 MHz even during reset.
 - **The first ACK bit sets the reply deadline.** The target can drive it on the turnaround rise. The probe issues
   the falling SWCLK `OUT` one cycle later and samples with `IN` on the next cycle. At the original 50 MHz that is
   only 40 ns, even though the request/write rate is 5.56 MHz and reset/idle reach 12.5 MHz.
   [Pinned SWD program](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/267ac84e199e9c166766bb65046255d6f75231f1/firmware/asm/swd_probe.asm#L195-L206)
 - **Reply timing estimate.** SWCLK charges towards `VT` through 220 Ω into 61 pF. Reaching 70% of `T_VT` takes
-  `−RC × ln(1 − 0.7 × T_VT / VT)`, or 16.2–17.2 ns in the sweep. Allow another 13 ns for the buffer, the largest
+  `−RC × ln(1 − 0.7 × T_VT / VT)`, or 16.2–17.5 ns in the sweep. Allow another 13 ns for the buffer, the largest
   SN74LV4T125 delay at 30 pF (1.8 V, p7). Applying it between and outside the listed rails is an assumption.
   Subtract those delays, 20 ns for the target, 10 ns for capture and 5.0 ns for flight over board, 200 mm cable
-  and adapter both ways from two core cycles. That leaves at least 54.79 ns at divide-by-9 and 68.65 ns at
-  divide-by-10. At 50 MHz the fixed allowances alone exceed the sample interval.
+  and adapter both ways from two core cycles. That leaves at least 68.26 ns at divide-by-10, 54.44 ns at
+  divide-by-9 and 81.98 ns at divide-by-11, before the 5% reserve.
 - **Slower than first planned.** An earlier version divided by 7 and 9. That left out the flight time and used
   25 pF for the emulator's side, a figure without a source. With the itemised 46 pF the reply no longer fits in divide-by-7.
 - **Sending SWDIO** has two core cycles from the data change to the rising SWCLK output. The simulation reserves
@@ -167,31 +168,37 @@ for SPI, JTAG and SWD, 60 pF for I2C.** That is the target's pin, the cable and 
   slower data edge with the target's own setup requirement. The PSoC 4200 requires a quarter of the SWCLK period
   (SID215, PDF p33). The shipped request/write loop gives at most two ninths of a period, so this target needs
   a different instruction sequence even at a slower clock.
-- The Icepi Zero stand-in needs a slower SPI program for replies and a slower core clock in its FPGA design for SWD.
+- **Icepi Zero.** The [stand-in](daughterboard.md#icepi-zero-stand-in) supplies its own I/O power and clock.
+  For SWD, set its FPGA core to **10 MHz or less** with the [supply assumptions below](#voltage-drop-across-f2).
+  That gives 1.11 MHz during requests and at most 2.5 MHz during reset. It also needs a slower SPI program for replies.
   The FPGA's SWDIO thresholds are 2.0 V high and 0.8 V low (ECP5 p57). The chip's thresholds still need verification.
 
 ### Two-way path simulation
 
-[`hardware/sim/two_way_path.py --check`](../hardware/sim/two_way_path.py) runs 1,008 cases in ngspice. For each of
-seven target voltages it tests an ideal feed and a [loaded F2](#voltage-drop-across-f2), both ends of the 0.1%
-target pull-up tolerance, send and reply, push-pull and pull-down only, three switch thresholds and three gains.
-The target drives and senses at `T_VT`. The pull-ups run from `VT` and the reference tracks the lower of `VT` and 3.3 V.
-The model includes the pull-up diode, buffer resistance, 100 kΩ pull-down and capacitance below. The table gives
-the worst edges and shortest deadlines in each range with 270 Ω in series, 35 pF outside for SWD and 60 pF for I2C.
+[`hardware/sim/two_way_path.py --check`](../hardware/sim/two_way_path.py) runs 14,400 cases in ngspice. Each of
+ten target voltages gets an ideal feed and a [loaded F2](#voltage-drop-across-f2), five U3 voltages, a shared or
+independent emulator supply, both ends of the 0.1% target pull-up tolerance, send and reply, push-pull and
+pull-down only, three switch thresholds and three gains.
+
+The target drives and senses at `T_VT`. The target pull-ups run from `VT`. U3 feeds the emulator-side pull-ups
+through D4 and the controller. U30 tracks the lower of `VT` and U3's output. The model includes the pull-up diode,
+buffer resistance, 100 kΩ pull-down and capacitance below. The table gives the worst edges and shortest deadlines
+in each range with 270 Ω in series, 35 pF outside for SWD and 60 pF for I2C. The limits precede the 5% reserve.
 
 | | Result | Limit |
 |---|---|---|
-| Highest voltage on the emulator side | 3.32 V | 3.465 V (ECP5 p57) |
+| Highest voltage on the emulator side | 3.393 V | 3.465 V (ECP5 p57) |
 | Highest voltage on the target side | `T_VT` | `T_VT` + 0.3 V |
-| Low level reaching the emulator, SWD | 0.585 V | 0.8 V (ECP5 p57) |
-| SWDIO send at 1.71–4 V, rise / fall to 70% / 30% of `T_VT` | 35.80 / 34.57 ns | 100 ns each |
-| SWDIO send at 5 V, rise / fall | 86.30 / 28.64 ns | 113.33 ns each |
-| SWDIO send at 5.42 V, rise / fall | 107.43 / 28.54 ns | 113.33 ns each |
-| SWDIO reply at 1.71–4 V, rise / fall to 2.0 / 0.8 V | 50.37 / 50.64 ns | 54.79 ns each |
-| SWDIO reply at 5–5.42 V, rise / fall | 9.95 / 44.93 ns | 68.65 ns each |
-| I2C rise time | 272.78 ns | 300 ns |
-
-At 5.42 V the slowest send edge leaves 5.90 ns (5.2%) beyond the 20 ns setup allowance.
+| Low level reaching the emulator, SWD | 0.597 V | 0.8 V (ECP5 p57) |
+| Shared supply, SWDIO send at 1.71–1.8 V, rise / fall to 70% / 30% of `T_VT` | 24.48 / 34.73 ns | 113.33 ns each |
+| Shared supply, send at 1.82–4.05 V | 39.69 / 34.16 ns | 100 ns each |
+| Shared supply, send at 5–5.42 V | 112.80 / 28.65 ns | 126.67 ns each |
+| Shared supply, SWDIO reply at 1.71–1.8 V, rise / fall to 2.0 / 0.8 V | 52.52 / 52.53 ns | 68.26 ns each |
+| Shared supply, reply at 1.82–4.05 V | 48.17 / 50.26 ns | 54.44 ns each |
+| Shared supply, reply at 5–5.42 V | 10.04 / 46.01 ns | 81.98 ns each |
+| Icepi at 3.3 V, send over all target voltages | 136.28 / 34.67 ns | 180 ns each |
+| Icepi at 3.3 V, reply over all target voltages | 52.52 / 52.53 ns | 134.44 ns each |
+| I2C rise time | 272.91 ns | 300 ns |
 
 **Capacitance on the emulator's side of one line, 46 pF:**
 
@@ -227,22 +234,37 @@ board's own load out and allowed 50 pF for SWD and 80 pF for I2C, so those figur
 A target has to sink about 2.9 mA at 5.42 V (calculated), and I2C asks devices for 3 mA.
 
 The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6). The model keeps the nominal
-rail's estimated buffer resistance after the drop. It uses 112 Ω at 4.0 V and 5.42 V as at 5 V because the
-SN74LV4T125 datasheet (p6) gives no loaded high-output voltage at either rail.
+rail's estimated buffer resistance after the drop. For the extra samples it uses the 1.8 V estimate through
+1.9 V and the 5 V estimate from 4 V up (SN74LV4T125 p6).
 
 ### Voltage drop across F2
 
-At `T_VT` = 5.42 V the target still needs 3.794 V for a high. With 35 pF outside the board, the simulated
-SWDIO rise takes 104.20 ns with an ideal feed and nominal pull-up. A 15 Ω fuse at just 6 mA leaves 5.33 V
-at the pull-up and takes 108.01 ns. That exceeds the 107.67 ns allowed after reserving 5% of 113.33 ns.
-The 15 Ω is the maximum for MF-NSMF010/30X one hour after reflow at 23 °C (Bourns MF-NSMF AF p1).
+The selected F2 allows **7.5 Ω** one hour after reflow at 25 °C (Littelfuse GD 2026-06-18 p2). The earlier
+MF-NSMF010/30X allows 15 Ω at 23 °C (Bourns MF-NSMF AF p1), or 90 mV at just 6 mA. Budget 6 mA
+through F2 plus 2 mA per analog output where enabled. Through 1.82 V the firmware keeps analog off
+([rule 8](schematics.md#rules-for-the-controllers-firmware)), so the sweep uses a 45 mV drop there and 75 mV above it.
 
-The selected F2 allows **7.5 Ω** one hour after reflow at 25 °C (Littelfuse GD 2026-06-18 p2). Budget 6 mA
-through F2 plus 2 mA per analog output where enabled. At 1.71 and 1.8 V the firmware keeps analog off
-([rule 8](schematics.md#rules-for-the-controllers-firmware)), so the sweep uses a 45 mV drop there and 75 mV at the other five rails.
-At 5.42 V and 10 mA the pull-up sees 5.345 V. A 2.7 kΩ part at +1% gives 108.18 ns. At +0.1% it gives 107.43 ns.
-The regression also checks 1% high series and emulator pull-up resistors and a 1% low pull-down together,
-giving 107.62 ns. Keep the 0.1% grade on R89 and R90.
+U3's initial accuracy is ±1% at 4.3 V input, 100 mA and 25 °C, or 3.267–3.333 V. The sweep includes both limits and 3.3 V.
+It also tests 3.225 and 3.375 V. Those are estimates at 25 °C, rounding outwards from 1% initial accuracy,
+1% load regulation from 1 mA to 1 A and 0.1%/V line regulation over 4.3–5.5 V input
+([Diodes DS37274 Rev. 5-2 p5](https://www.diodes.com/datasheet/download/AP7361C.pdf#page=5)).
+Temperature, dropout, reference tracking error and supply transients need separate checks.
+
+**Why slow the controller at both ends?** At `T_VT` = 5.42 V the target still needs 3.794 V for a high, even when
+10 mA through F2 leaves the pull-up at 5.345 V. With 35 pF outside and R89/R90 at +0.1%, the simulated rise is
+107.43 ns at nominal U3 (108.18 ns with a +1% pull-up). At 3.267 V it takes 108.63 ns with an independent
+3.3 V driver and 109.82 ns with a shared supply. Both miss the old divide-by-10 allowance of 107.67 ns.
+Divide-by-11 allows **120.33 ns** after 20 ns of setup and the 5% reserve. The slowest shared-supply rise is 112.80 ns.
+
+At 1.71 V with 45 mV across F2 and U3 at 3.333 V, the regression checks a +1% series resistor, −1% emulator
+pull-ups, −1% pull-down and −0.1% target pull-up together. A reply falls in 52.23 ns. Divide-by-9 allows only
+52.18 ns after the reserve. Divide-by-10 allows 64.84 ns.
+
+**Icepi before use.** The 10 MHz cap assumes 3.3 V on the stand-in. At 3.375 V on U3 and 5.345 V after F2,
+the simulated rise takes 136.28 ns against 171 ns allowed. Lowering the independent driver to 3.267 V
+in the same case gives 273.22 ns and fails. Measure both supplies under load and rerun the sweep with the
+stand-in's actual I/O voltage (for example, `ICEPI_V=3.267 python3 hardware/sim/two_way_path.py --check`).
+Keep SWD off on the stand-in until its own clock and supply combination passes.
 
 The 6 mA is a load estimate for SWD, with the trigger off. At 5.42 V allow 1.6 mA for U32 (two amplifiers,
 SBOS839N p14), 0.8 mA for the bleed and dividers, 0.5 mA for the two selected 22 kΩ enables and 0.2 mA
@@ -250,7 +272,7 @@ for buffer and switch supply current (SCLS749C p6, SCDS390B p6). The remaining 2
 and clock switching. A separate ngspice check used 7.5 Ω feeding 1.6 µF on `VT`, both analog channels sourcing
 2 mA each and [SWCLK low for two of nine cycles](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/267ac84e199e9c166766bb65046255d6f75231f1/firmware/asm/swd_probe.asm#L79-L90).
 It used 2 mA through the clock pull-up when low and 55 µA when high, plus 0.71 mA to charge 61 pF and
-16 pF internal (SCLS749C p8) at 1.67 MHz. After 200 µs the simulated
+16 pF internal (SCLS749C p8) at the previous 1.67 MHz request rate. After 200 µs the simulated
 fuse current peaked at 9.27 mA with data alternating every 600 ns and 9.95 mA after holding data low.
 
 These estimates leave little room for variation. The comparator and controller measure `VT` downstream of F2.
@@ -450,6 +472,8 @@ and housing hardware are separate. Robb approves any order.
   C42415655 had 323 RP2350B parts without a specified stepping. Those are excluded from the A4 count.
 - **U3.** DS37274 r5-2 p2 gives pin 1 IN (+5V), pin 2 GND (also the tab) and pin 3 OUT (+3V3) for SOT223.
   The E code on p13 selects that pinout. ER selects SOT223R with 1 GND, 2 OUT, 3 IN and would put OUT on ground.
+  Check the [SWD clock limits](#voltage-drop-across-f2) against both supplies before ordering. Plan for the
+  stand-in's independent clock and qualify its I/O voltage separately.
 - **C54.** TI SBAS793A p21 calls for at least 150 nF on the DAC's 2.5 V reference for noise filtering. The drawing
   specifies 150 nF nominal. At −10% that is 135 nF before DC bias. The selected part matches the drawing.
   Qualify the effective capacitance at 2.5 V or review a larger value before relying on that filtering.
@@ -560,7 +584,7 @@ For the undated C&K drawing the date identifies the PDF edition. RP guide means
 |---|---|---|---|---|---:|---|---:|
 | `SC1510-A4` | U1 | RP2350B, 48 GPIO, 3.3 V I/O | A4, QFN-80, 48 GPIO, IOVDD up to 3.63 V | [Raspberry Pi RP2350 r9 pp14,1329,1341](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) | 1 | C50090805 | 0 |
 | `USBLC6-2SC6` | U2 | USB pair and 5 V VBUS | SOT23-6L, leakage specified at 5.25 V | [ST DS4260 r7 pp1–2,18](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) | 1 | C7519 | 36,445 |
-| `AP7361C-33E-13` | U3 | 5 V to 3.3 V, 1 A, pin 2/tab ground | 2.2–6 V input, 3.3 V, 1 A, SOT223 E | [Diodes DS37274 r5-2 pp1–2,4,13](https://www.diodes.com/assets/Datasheets/AP7361C.pdf) | 1 | C500795 | 1,614 |
+| `AP7361C-33E-13` | U3 | 5 V to 3.3 V, 1 A, pin 2/tab ground | 2.2–6 V input, 3.3 V ±1% at 100 mA and 25 °C, 1 A, SOT223 E | [Diodes DS37274 r5-2 pp1–2,4–5,13](https://www.diodes.com/datasheet/download/AP7361C.pdf) | 1 | C500795 | 1,614 |
 | `W25Q32JVSSIQ` | U4 | 32 Mbit quad SPI, 3.3 V | 2.7–3.6 V, SOIC-8 208 mil, industrial | [Winbond W25Q32JV G pp60,77–78](https://datasheet.lcsc.com/datasheet/pdf/5e9d1528bd9ff612cdac1a3e34dc8d43.pdf?productCode=C179173) | 1 | C179173 | 15,080 |
 | `TLV6700DDCR` | U5, U45 | 3.3 V, 400 mV window, open drain | 1.8–18 V, rising 396–404 mV | [TI SNVSAV2B pp3–5](https://www.ti.com/lit/ds/symlink/tlv6700.pdf) | 2 | C2868382 | 401 |
 | `SN74LVC07APWR` | U6 | 3.3 V open drain, TW_EN pulled to 5 V | 1.65–5.5 V, output to 5.5 V | [TI SCAS595W p5](https://www.ti.com/lit/ds/symlink/sn74lvc07a.pdf) | 1 | C7809 | 13,224 |

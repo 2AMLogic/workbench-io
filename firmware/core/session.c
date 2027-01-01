@@ -4,10 +4,6 @@
 #include "lights.h"
 #include "pins.h"
 
-// Above this measured voltage SWD needs the slower clock. The simulated limit is 4.0 V. 3.8 V leaves room for a
-// measurement that reads up to 5% low, and a 3.3 V supply that is 10% high still reads below it if the error is 4% high.
-#define SWD_SLOW_ABOVE_MV 3800
-
 #define SUPPLY_WAIT_US 30000    // U40 releases the two-way switch 12 to 28 ms after 3.3 V is good
 #define TWO_WAY_WAIT_US 1000
 #define VT_STEADY_MS 50         // VT_SENSE settles with 5 ms (50 kohm, 100 nF), so ten time constants
@@ -32,17 +28,16 @@ typedef struct {
     uint64_t send;       // SEL_ pins to drive high
     uint64_t receive;    // RXOE_ pins to drive low
     bool swd_pull_up;
-    uint8_t divider;     // of 150 MHz, up to SWD_SLOW_ABOVE_MV
-    uint8_t slow_divider;
+    uint8_t divider;     // of 150 MHz, before voltage and user limits
 } bus_setup_t;
 
 // Signals: "Every signal used by the shipped programs" in docs/parts.md. Clocks: its "Speed" section.
 static const bus_setup_t SETUP[BUS_COUNT] = {
-    [BUS_SPI] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 6, 6},
-    [BUS_JTAG] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 3, 3},
-    [BUS_SWD] = {BIT(PIN_SEL_UIO2) | BIT(PIN_SEL_TW), 0, true, 9, 10},
-    [BUS_I2C] = {BIT(PIN_SEL_TW), 0, false, 3, 3},
-    [BUS_UART] = {BIT(PIN_SEL_UO0), BIT(PIN_RXOE_UI), false, 3, 3},
+    [BUS_SPI] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 6},
+    [BUS_JTAG] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 3},
+    [BUS_SWD] = {BIT(PIN_SEL_UIO2) | BIT(PIN_SEL_TW), 0, true, 9},
+    [BUS_I2C] = {BIT(PIN_SEL_TW), 0, false, 3},
+    [BUS_UART] = {BIT(PIN_SEL_UO0), BIT(PIN_RXOE_UI), false, 3},
 };
 
 static const uint8_t LIGHT_OF[BUS_COUNT] = {
@@ -173,7 +168,13 @@ uint32_t session_vt_mv(void) {
 }
 
 int session_clock_divider(bus_t bus, uint32_t measured_mv) {
-    return measured_mv > SWD_SLOW_ABOVE_MV ? SETUP[bus].slow_divider : SETUP[bus].divider;
+    // SWD replies need more time at low VT, sends at high VT. With 4% measurement error
+    // and up to 75 mV across F2, 1900–3800 mV stays inside the /9 simulation (docs/parts.md).
+    if (bus == BUS_SWD) {
+        if (measured_mv < 1900) return 10;
+        if (measured_mv > 3800) return 11;
+    }
+    return SETUP[bus].divider;
 }
 
 int session_running_divider(void) { return running_divider; }

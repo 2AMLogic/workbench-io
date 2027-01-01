@@ -51,7 +51,7 @@ static session_result_t start_engines(const program_t programs[ENGINES]) {
     return session_start_engines(BUS_SPI, programs, false, CLOCK_SOURCE_KHZ);
 }
 
-static bool slow_enough(double vt) { return clock_divider >= (vt > 4.0 ? 10 : 9); }   // docs/parts.md, "Speed"
+static bool slow_enough(double vt) { return clock_divider >= (vt < 1.82 ? 10 : vt > 4.0 ? 11 : 9); }
 
 // Drives the DAC's pins as the firmware does, to show that the board model catches a bad write
 static void dac_frame(uint8_t reg, uint16_t data) {
@@ -85,6 +85,9 @@ int main(void) {
     }
 
     // SWD's clock must suit the target's real voltage, with the measurement up to 4% wrong either way
+    check(session_clock_divider(BUS_SWD, 1899) == 10 && session_clock_divider(BUS_SWD, 1900) == 9 &&
+          session_clock_divider(BUS_SWD, 3800) == 9 && session_clock_divider(BUS_SWD, 3801) == 11,
+          "SWD clock", "wrong divider at a voltage boundary");
     for (int mv = 1720; mv <= 5290; mv += 10)
         for (int e = -4; e <= 4; e += 2) {
             begin();
@@ -92,7 +95,7 @@ int main(void) {
             faults.gain = 1 + e / 100.0;
             check(session_start(BUS_SWD, program, 4, false) == SESSION_OK, "SWD clock", "did not start");
             check(slow_enough(board_vt()), "SWD clock", "too fast for the voltage");
-            if (mv <= 3630) check(clock_divider == 9, "SWD clock", "slowed down on a 3.3 V supply");
+            if (mv >= 2000 && mv <= 3630) check(clock_divider == 9, "SWD clock", "slowed down in the middle range");
             end("SWD clock");
         }
 
@@ -139,22 +142,22 @@ int main(void) {
     end("voltage rises while running");
 
     // If the requested divider already meets the new voltage limit, the same run continues.
-    const int caps[] = {16667, 15000, 8000};
-    const int dividers[] = {9, 10, 19};
-    for (int i = 0; i < 3; i++) {
-        begin();
-        check(session_start_capped(BUS_SWD, program, 4, false, caps[i]) == SESSION_OK && clock_divider == dividers[i],
-              "capped SWD", "wrong starting clock");
-        faults.vt = 5;
-        io_wait_us(50000);
-        check(session_vt_mv() > 3800, "capped SWD", "voltage did not cross threshold");
-        if (dividers[i] == 9)
-            check(session_poll() == SESSION_VT_CHANGED && board_all_off(), "capped SWD", "unsafe clock kept running");
-        else
-            check(session_poll() == SESSION_OK && clock_divider == dividers[i] && board_out_en(),
-                  "capped SWD", "voltage change interrupted a safe clock");
-        end("capped SWD");
-    }
+    const struct { int khz, divider; } caps[] = {{16667, 9}, {15000, 10}, {13637, 11}, {8000, 19}};
+    for (size_t i = 0; i < sizeof caps / sizeof caps[0]; i++)
+        for (int required = 10; required <= 11; required++) {
+            begin();
+            check(session_start_capped(BUS_SWD, program, 4, false, caps[i].khz) == SESSION_OK && clock_divider == caps[i].divider,
+                  "capped SWD", "wrong starting clock");
+            faults.vt = required == 10 ? 1.8 : 5.0;
+            io_wait_us(50000);
+            check(required == 10 ? session_vt_mv() < 1900 : session_vt_mv() > 3800, "capped SWD", "voltage did not cross threshold");
+            if (caps[i].divider < required)
+                check(session_poll() == SESSION_VT_CHANGED && board_all_off(), "capped SWD", "unsafe clock kept running");
+            else
+                check(session_poll() == SESSION_OK && clock_divider == caps[i].divider && board_out_en(),
+                      "capped SWD", "voltage change interrupted a safe clock");
+            end("capped SWD");
+        }
 
     // A bad cap must be rejected before either entry point stops the clock or changes the outputs.
     begin();

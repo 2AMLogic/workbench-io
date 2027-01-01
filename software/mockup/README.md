@@ -10,7 +10,7 @@ the command log and the voltage slider are imitated in the page.
 |---|---|
 | Read and write over I2C and SWD, and see what an error looks like | Recorded. Other requests are refused with a reason |
 | Zoom into the waveform, measure between two points in time or clock cycles, and see who drives the data line | Recorded |
-| Change the target's voltage: the outputs stay off outside the safe range, and SWD slows above 3.8 V | Imitated, with the limits in the firmware |
+| Change the target's voltage: the outputs stay off outside the safe range, and SWD slows below 1.9 V or above 3.8 V | Imitated, with the limits in the firmware |
 | Load any program and turn it off again | Imitated. The program is not run |
 
 - The SWD recordings use a target that answers without a proper connection sequence. See the first known limit in

@@ -31,7 +31,7 @@ class SWDTimingTest(unittest.TestCase):
 
     def test_send_must_leave_setup_time_before_clock_rises(self):
         # A weaker target pull-up delays the rising edge into the setup window.
-        with patch.object(sim, "PULL", 3400):
+        with patch.object(sim, "PULL", 3600):
             _, measured = sim.run((5.42, 0.4, 0.035, "send", sim.LOAD_SWD))
         limit = sim.timing_limit_ns("send", 5.42)              # keeps 20 ns for the target's setup
         self.assertLess(measured["fall"], limit)
@@ -46,13 +46,13 @@ class SWDTimingTest(unittest.TestCase):
         case = (5.42, 0.4, 0.035, "send", 35)
         _, ideal = sim.run(case)
         _, old = sim.run((*case, 5.33))
-        limit = sim.timing_limit_ns("send", 5.42)
-        self.assertTrue(sim.within_limits("send", 5.42, ideal))
+        limit = sim.timing_limit_ns("send", 5.42, core_mhz=15)
+        self.assertTrue(sim.within_limits("send", 5.42, ideal, core_mhz=15))
         self.assertGreater(old["rise"], 0.95 * limit)
         self.assertLess(old["rise"], limit)
-        self.assertFalse(sim.within_limits("send", 5.42, old, 5.33))
+        self.assertFalse(sim.within_limits("send", 5.42, old, 5.33, core_mhz=15))
 
-    def test_loaded_send_requires_precision_pull_up(self):
+    def test_loaded_send_at_15_mhz_requires_precision_pull_up(self):
         vt = 5.42 - sim.F2_R1_MAX * 0.010
         self.assertAlmostEqual(vt, 5.345)
         self.assertIn((5.42, vt), sim.supplies())
@@ -61,13 +61,49 @@ class SWDTimingTest(unittest.TestCase):
         with patch.multiple(sim, R_LINE=272.7, PULL_E=2222, EXTRA=6868, R_DOWN=99000):
             _, fitted = sim.run((*case, 1 + sim.PULL_TOL))
         _, ordinary = sim.run((*case, 1.01))
-        self.assertTrue(sim.within_limits("send", 5.42, fitted, vt))
-        self.assertFalse(sim.within_limits("send", 5.42, ordinary, vt))
+        self.assertTrue(sim.within_limits("send", 5.42, fitted, vt, core_mhz=15))
+        self.assertFalse(sim.within_limits("send", 5.42, ordinary, vt, core_mhz=15))
+
+    def test_low_main_rail_and_loaded_fuse_together_rule_out_divide_by_10(self):
+        target, vt = 5.42, 5.345
+        case = (target, 0.4, 0.035, "send", 35)
+        _, nominal = sim.run((*case, vt, 1.001))
+        self.assertTrue(sim.within_limits("send", target, nominal, vt, core_mhz=15))
+        for icepi in (True, False):
+            with self.subTest(icepi=icepi):
+                loaded = (*case, vt, 1.001, 3.267, icepi)
+                self.assertIn(loaded, sim.cases())
+                text, _, _ = sim.deck(*loaded)
+                self.assertIn("V33 v33 0 3.267", text)
+                self.assertIn("Vref vref 0 3.267", text)
+                self.assertIn(".ic v(g)=3.667", text)
+                self.assertIn("PULSE(0 3.3 " if icepi else "PULSE(0 3.267 ", text)
+                _, ideal = sim.run((*case, target, 1.001, 3.267, icepi))
+                _, measured = sim.run(loaded)
+                self.assertTrue(sim.within_limits("send", target, ideal, target, core_mhz=15))
+                self.assertLess(measured["rise"], 2 * 1000 / 15 - 20)
+                self.assertGreater(measured["rise"], 0.95 * (2 * 1000 / 15 - 20))
+                self.assertFalse(sim.within_limits("send", target, measured, vt, core_mhz=15))
+                self.assertTrue(sim.within_limits("send", target, measured, vt, sim.swd_mhz(target, icepi)))
+
+    def test_icepi_needs_its_own_clock_cap(self):
+        # A higher U3 keeps the pass switch conducting longer against the independent 3.3 V driver.
+        case = (5.42, 0.4, 0.10, "send", 35, 5.345, 1.001, 3.375, True)
+        self.assertIn(case, sim.cases())
+        _, measured = sim.run(case)
+        self.assertFalse(sim.within_limits("send", 5.42, measured, 5.345, core_mhz=150 / 11))
+        self.assertEqual(sim.swd_mhz(5.42, icepi=True), 10)
+        self.assertTrue(sim.within_limits("send", 5.42, measured, 5.345, sim.ICEPI_MHZ))
+        # The cap alone cannot guarantee timing if the stand-in's own supply is lower.
+        with patch.object(sim, "ICEPI_V", 3.267):
+            _, lower = sim.run(case)
+        self.assertFalse(sim.within_limits("send", 5.42, lower, 5.345, sim.ICEPI_MHZ))
 
     def test_fitted_parts_match_timing_model(self):
         with (Path(__file__).parent / "main-board/bom.csv").open(encoding="utf-8", newline="") as f:
             bom = {row["Refs"]: row for row in csv.DictReader(f)}
         self.assertEqual((bom["F2"]["MPN"], sim.F2_R1_MAX), ("NANOASMDCH010F-2", 7.5))
+        self.assertEqual(bom["U3"]["MPN"], "AP7361C-33E-13")
         pulls = bom["R89,R90"]
         self.assertEqual(pulls["MPN"], "ERA2VEB2701X")
         self.assertEqual(pulls["Tolerance"], f"{sim.PULL_TOL:.1%}")
@@ -79,24 +115,25 @@ class SWDTimingTest(unittest.TestCase):
         self.assertIn(f"Vref vref 0 {vt}", deck)
         self.assertIn("PULSE(0 1.71 ", deck)
         # The lower SWCLK drive takes longer to cross 70% of 1.71 V.
-        self.assertAlmostEqual(sim.timing_limit_ns("reply", target, vt), 54.92, places=2)
+        self.assertAlmostEqual(sim.timing_limit_ns("reply", target, vt), 68.26, places=2)
         with patch.multiple(sim, R_LINE=272.7, PULL_E=2178, EXTRA=6732, R_DOWN=99000):
-            _, measured = sim.run((target, 0.9, 0.035, "reply", 35, vt, 1 - sim.PULL_TOL))
+            _, measured = sim.run((target, 0.9, 0.035, "reply", 35, vt, 1 - sim.PULL_TOL, 3.333))
+        self.assertGreater(measured["fall"], 0.95 * sim.timing_limit_ns("reply", target, vt, core_mhz=150 / 9))
+        self.assertFalse(sim.within_limits("reply", target, measured, vt, core_mhz=150 / 9))
         self.assertTrue(sim.within_limits("reply", target, measured, vt))
 
     def test_limits_at_clock_change(self):
         # SWCLK out: 13 ns of buffer, then 220 ohm into this board's UIO2, 7.5 pF of the idle two-way path and 35 pF outside
         clock = 13 - 0.220 * math.log(0.3) * (sum(sim.C_T["UIO2"].values()) + 7.5 + 35)
         flight = 2 * (0.0059 * (sim.TRACK_MM + 134) + 1)          # out and back: boards at 5.9 ps/mm and 1 ns of cable
-        for drive, low_v_limit, high_v_limit in (
-            ("send", 100, 340 / 3),
-            ("reply", 90 - clock - flight, 310 / 3 - clock - flight),
-            ("od_send", 300, 300),
-            ("od_reply", 300, 300),
-        ):
-            with self.subTest(drive=drive):
-                self.assertAlmostEqual(sim.timing_limit_ns(drive, 4.0), low_v_limit)
-                self.assertAlmostEqual(sim.timing_limit_ns(drive, 5.42), high_v_limit)
+        for target, divider in ((1.71, 10), (1.8, 10), (1.82, 9), (1.9, 9), (3.3, 9), (4.05, 9), (5.0, 11), (5.42, 11)):
+            with self.subTest(target=target):
+                self.assertIn(target, sim.T_VT)
+                cycles = 2 * divider * 1000 / 150
+                self.assertAlmostEqual(sim.timing_limit_ns("send", target), cycles - 20)
+                self.assertAlmostEqual(sim.timing_limit_ns("reply", target), cycles - 30 - clock - flight)
+                for drive in ("od_send", "od_reply"):
+                    self.assertEqual(sim.timing_limit_ns(drive, target), 300)
 
     def test_capacitance_uses_the_real_track_length(self):
         layout = (Path(__file__).parents[1] / "docs/layout.md").read_text(encoding="utf-8")
