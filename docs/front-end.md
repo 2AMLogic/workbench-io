@@ -22,6 +22,7 @@ computer      USB isolation      instrument and target
 D+ D−  ◄──── [ ISOUSB111  ] ───► main RP2350B ── load, clock, reset ──► emulator
 VBUS   ───── [ THM 3-0510 ] ───► 3V3_I
 GND_USB      [    gap     ]      GND_I
+24 V DC input (optional) ─────► I/O supplies, 3V3_I and module power, all on GND_I
 
 direct   emulator, 24 signals ◄─┬─► 24 pin cells ◄──► L1 logic contacts ◄──► target
                                 └─► 24 switches  ◄──► M1 module connector ◄─► CAN module ◄──► CAN bus
@@ -37,9 +38,10 @@ modules**, because no single circuit covers their voltages. A second RP2350B is 
 settings. U41 keeps the lights. Omit the practice target, trigger and DAC from this prototype.
 
 Pins are addressed by index: `UI0–7` are 0–7, `UO0–7` are 8–15 and `UIO0–7` are 16–23. L1 carries all 24 cells, two
-target references `VTA` and `VTB`, and `GND_I`. Two references let one target have, for example, a 3.3 V and a 12 V
-supply. **All contacts share `GND_I`, even with outputs off. Only connect targets with a common return.** There is no
-per-input isolation. Different grounds need a separate isolated module for each domain.
+target references `VTA` and `VTB`, the optional [target supply](#power-for-the-target), and `GND_I`. Two references let
+one target have, for example, a 3.3 V and a 12 V supply. **All contacts share `GND_I`, even with outputs off. Only
+connect targets with a common return.** There is no per-input isolation. Different grounds need a separate isolated
+module for each domain.
 
 ## The pin cell
 
@@ -54,17 +56,20 @@ per-input isolation. Different grounds need a separate isolated module for each 
 | Destination | logic contact, or module connector | 1 |
 | Spare | must be zero | 3 |
 
-That is 16 bits for each pin, 48 bytes for the board, sent as pin index then two bytes. Direction signals A and B are
-each one emulator output, named once for the run. They reach the cells through gates, never through a controller. All
-zeros means off.
+That is 16 bits for each pin, 48 bytes for the board, sent as pin index then two bytes. All zeros means off. **Three more
+bytes describe the run:** its type (00 fixed, 01 requesting), then the emulator outputs used as direction signals A and B
+(pin index 8–23, or FF for none). The direction signals reach the cells through gates, never through a controller. All 51
+bytes are sent, held in the direct logic, read back from there and compared in the same way.
 
 ```text
 emulator pin ─┬─ direct logic ── SN74LXC1T45 ── 220 Ω ── series FET ──┬── contact
-              │                  (pin supply)  └ clamp to 5.5 V       │
+              │                  (supply VL)     └ clamp to 5.5 V     │
               ├─ low detector ── direct logic ── current-limited sink ┤
               ├─ 430 Ω weak low ◄─ direct logic ◄─ comparator ◄─ divider
               └─ 2.2 kΩ to 3V3_I                                      │
-                 (two-way mode only)    pin supply ── pull-up switches ┤
+                 (two-way mode only)                                  │
+  VL, up to 5.31 V ── N-channel pairs ── 47, 4.7 or 2.2 kΩ ───────────┤
+  VH, 10.8–25.45 V ── P-channel pairs ── 47 or 4.7 kΩ ────────────────┤
                                                                       └─ TVS to GND_I
 ```
 
@@ -75,8 +80,9 @@ emulator pin ─┬─ direct logic ── SN74LXC1T45 ── 220 Ω ── seri
   the recommended current but below the 50 mA absolute limit (p4), so it must trip, not persist.
 - **Open-drain, any supply.** The series FET stays off. A transistor sinks the contact, limited to 22–35 mA by a sense
   resistor and a second transistor. Budget 80 Ω total at low current, so 0.24 V at 3 mA. Add a controlled slew.
-- **High above 5 V** comes from the pull-up alone, and strong is refused. In push-pull mode the pull-up opens while the
-  sink is on. With 4.7 kΩ and 100 pF the 30–70% rise is about 0.40 µs. A faster 24 V driver is deferred.
+- **High above 5 V** comes from the pull-up alone, and strong is refused. The pull-up stays connected while the sink is
+  on, so push-pull acts as open-drain here. With 4.7 kΩ and 100 pF the 30–70% rise is about 0.40 µs. A faster 24 V
+  driver is deferred.
 - **Receive.** A [TLV3202](https://www.ti.com/lit/ds/symlink/tlv3202.pdf) compares the contact with half the pin's
   supply, both divided by the same ratio. The fast path uses the SN74LXC1T45's Schmitt input for SPI and JTAG replies.
   At 1.65 V TI guarantees a low only below 0.35 V and a high above 1.13 V (p6). That misses the I2C low level, so I2C
@@ -97,7 +103,8 @@ FET, above the 300 mW rating (Diodes DS30144 Rev. 25-2 p2). So each cell needs t
    shorts on the sink and on push-pull outputs. It does not count a released open-drain line, which a target may hold
    low.
 2. **Too high.** The contact stays more than 25% plus 0.3 V above the pin's supply for 2 µs. This catches 24 V arriving
-   while the cell drives high, and a 5 V target on a 1.8 V pin.
+   while the cell drives high, and a 5 V target on a 1.8 V pin. For supplies of 5 V and below, the limit is never above
+   5.6 V ±1%, so a contact cannot slowly charge `VL` past the supply selector's rating.
 
 Either trip turns off the whole front end within 20 µs, a target to measure. The worst sink case is 25.45 V at 35 mA, or
 0.89 W and 18 µJ in that time. Choose a sink and series FET rated at least 50 V, with enough single-pulse capability and
@@ -111,11 +118,11 @@ needs a stand-off above 25.5 V and a clamp voltage below the FET rating. Neither
 limit. Its feed switch stays open while the instrument is unpowered. Allow 1% drop under load. Hardware routes it to the
 low selector from 1.14 to 5.26 V, and to the high selector from 10.9 to 25.2 V. Anything else is refused, including
 5.3–10.8 V. With ±1% trip error the edges are 1.129–1.151, 5.207–5.313, 10.79–11.01 and 24.95–25.45 V. Admit 1.20–5.10 V
-or 11.0–24.7 V at setup, after 50 ms stable, with the whole ADC uncertainty inside the band and the user's narrower
+or 11.05–24.7 V at setup, after 50 ms stable, with the whole ADC uncertainty inside the band and the user's narrower
 limits.
 
-**A board rail is for signals below the target's supply, or to take pull-up current off it.** It never lifts a pin above
-a live target supply:
+**A board rail is for signals below the target's supply, or to take pull-up current off it.** It can be at
+most 0.2 V above a live target supply, and is refused without one:
 
 | Code | Rail made, ±1% | Reference must exceed (nominal trip ±1%) |
 |---|---:|---:|
@@ -133,22 +140,45 @@ low so that ordinary 12 V and 24 V supplies qualify. These comparators need ±1%
 [TLV6700](https://www.ti.com/lit/ds/symlink/tlv6700.pdf) falls at 387–400 mV (SNVSAV2B pp5–6), which is too wide, so use
 a precision reference with separate comparators.
 
-**Selecting a supply**
+**Selecting a supply.** Each pin has two supply nodes that never join. `VL` feeds the shifter and the pull-ups for 5 V
+and below. `VH` feeds separate pull-ups for the higher supplies. So 12 V or 24 V has no path to a 5 V part.
 
-- For 5 V and below, one [TMUX1208](https://www.ti.com/lit/ds/symlink/tmux1208.pdf) per pin picks a reference, a board
-  rail or a discharge resistor. It breaks before it makes (TI SCDS389C §8.1.5), with at most 9 Ω at a 5 V ±10% supply
-  (p6) and 30 mA absolute (p5). Signals must stay within its supply (p5), so run it from 5.32–5.48 V, above the 5.313 V
-  trip.
-- For the higher supplies, each source reaches the pin through two back-to-back P-channel FETs, so neither direction can
-  conduct when off. The sources are `VTA`, `VTB`, 11.5 V and 23 V. A fifth pair isolates the low selector. Hardware
-  decodes one source at a time.
-- Change supply only with the cell off. Open every source, discharge the pin's supply below 0.5 V, check it, then arm.
-  Arming closes the new source. Check it again before the final confirmation. A selection that changes while armed is a
+- **`VL`: one [TMUX1208](https://www.ti.com/lit/ds/symlink/tmux1208.pdf) per pin** picks a reference, a board rail or a
+  2.2 kΩ discharge resistor. It breaks before it makes (TI SCDS389C §8.1.5), with at most 9 Ω at a 5 V ±10% supply (p6)
+  and 30 mA absolute (p5). Its signal pins are limited to its supply + 0.5 V (p5), so run it from 5.32–5.48 V, above the
+  5.313 V trip. For a higher supply it stays on the discharge resistor. The shifter's outputs are off with `VL` below
+  0.1 V (SCES934A p1).
+- **`VH`: four pairs of back-to-back P-channel FETs,** for `VTA`, `VTB`, 11.5 V and 23 V. Neither direction conducts
+  when off. Hardware decodes one source at a time.
+- **Discharge.** With no source selected, hardware connects `VH` to `GND_I` through 2.2 kΩ (0.5 W) and a 60 V N-channel
+  FET. From 25.45 V with at most 120 nF it is below 0.5 V in 1.1 ms, at a peak of 0.30 W. `VL`, with at most 1.2 µF,
+  takes 6.3 ms from 5.31 V. Allow 2 and 10 ms. The switch opens before a source closes.
+- **Change supply only with the cell off.** Open every source, wait, and measure both nodes below 0.5 V. Then turn off
+  the reference and rail feeds, close the new source and ramp the feeds over about 10 ms. The ramp keeps the charging
+  current inside the 30 mA limit. Check again before the final confirmation. A selection that changes while armed is a
   fault.
-- A source that is not selected sees only leakage. If a contact is above the pin's supply, its pull-up switch blocks
-  reverse current and the too-high trip opens the cell.
-- The receiver's threshold divides the **selected** supply, so it moves with it. The divider range comes from the same
-  code.
+- A source that is not selected sees only leakage.
+- The receiver has one reference divider on each node. The supply code selects one after division, below 3.6 V, so the
+  threshold moves with the **selected** supply.
+
+**Every supply switch has enough gate drive at both ends of its range.** Gate figures are calculated. Limits are at
+25 °C.
+
+| Switch | Passes | Blocks | Gate drive | Candidate |
+|---|---:|---:|---|---|
+| `VL` pull-ups, three N-channel pairs | 0–5.31 V | 25.45 V | Gate on a 12 V ±5% rail: 6.1–12.9 V | [DMN65D8L](https://www.diodes.com/assets/Datasheets/DMN65D8L.pdf): 60 V, ±20 V gate, 4 Ω at 5 V (Diodes DS35923 Rev. 7-2 p2) |
+| `VH` sources (four) and pull-ups (two), P-channel pairs | 10.79–25.45 V | 25.45 V | Gate at half the supply: 5.3–12.9 V | [DMP610DL](https://www.diodes.com/assets/Datasheets/DMP610DL.pdf): 60 V, ±30 V gate, 10 Ω at 5 V (Diodes DS39193 Rev. 4-2 p2) |
+
+Off, an N-channel gate is at `GND_I` and a P-channel gate is at its source. The `VL` path adds at most 17 Ω to a pull-up,
+so a 0.1% 2.2 kΩ resistor stays within 1% at 25 °C. Check it hot. With 100 kΩ from gate to source and typical
+capacitance, a `VH` pull-up opens in about 13 µs.
+
+**A contact above its supply** pushes current back through a pull-up that is on, until the too-high trip opens it. At
+25.45 V that is 9.2 mA through 2.2 kΩ into 5.31 V. With at least 0.8 µF on `VL`, it rises 0.23 V in 20 µs, which stays
+inside the selector's limit. The reference feeds block this current from the target.
+
+[`front_end_supply.py --check`](../hardware/sim/front_end_supply.py) repeats this arithmetic and the power budget below.
+**No circuit simulation covers the supply switches yet.**
 
 | Voltage | This proposal |
 |---|---|
@@ -192,7 +222,7 @@ unpowered (SCDS390B pp4,6).
 
 The user starts a run with a program and a **start setting** for the pins it uses. No program has to send a request.
 SPI, JTAG and UART use fixed directions from the same [pin table](parts.md#every-signal-used-by-the-shipped-programs) as
-the first board. I2C and SWDIO use the two-way mode below. SWD timing through the new cell still has to be calculated.
+the first board. I2C and SWDIO use the two-way mode below.
 
 ### Two-way pins without a direction signal
 
@@ -231,13 +261,37 @@ threshold (55 ns maximum comparator delay plus 84 ns to reach 2.0 V with 46 pF, 
 The 2.2 kΩ has reverse blocking, so a self-powered Icepi Zero cannot feed `3V3_I`. Push-pull two-way buses, such as a
 parallel data bus, use direction signal A or B from the emulator instead.
 
+### Speed of each protocol
+
+Some loss of speed is acceptable for easier bench use (Robb, 2027-01-01). The USB barrier adds no delay to bus signals,
+because the emulator is on the target side of it. The pin cell does add delay:
+
+| Pin supply | Reply round trip | SPI with replies | Emulator clock for JTAG | SWD wait | SWCLK | UART edge |
+|---|---:|---:|---:|---:|---:|---:|
+| 1.2 V | 167 ns | 2.7 MHz | 21.4 MHz | 282 ns | 0.72 MHz | 86 ns |
+| 1.8 V | 110 ns | 4.2 MHz | 30.0 MHz | 282 ns | 0.72 MHz | 47 ns |
+| 3.3 V | 102 ns | 4.2 MHz | 30.0 MHz | 282 ns | 0.72 MHz | 42 ns |
+| 5.0 V | 100 ns | 4.7 MHz | 37.5 MHz | 282 ns | 0.72 MHz | 41 ns |
+
+These are [estimates](../hardware/sim/front_end_supply.py), with 5% of each limit kept free. They use the shifter's
+largest delays at 85 °C (SCES934A p13), 70 pF on the contact, and the [first board's allowances](parts.md#speed) for the
+target, capture and flight. **The 10 ns for each pass through the direct logic is an assumption,** because that part is
+not chosen. The first board reaches 6.25 MHz for SPI and 1.5–1.9 MHz for SWD. Programs stay unchanged and the emulator
+clock is set lower.
+
+- **SWD** is limited by SWDIO rising through 2.2 kΩ. A new program could use a direction signal and push-pull instead.
+- **I2C at 400 kHz** is limited by its rise time, checked below. The return delay of about 140 ns fits in the 600 ns
+  minimum high time, a figure to confirm in UM10204.
+- **UART at 1 Mbaud** has 1000 ns for each bit, so a delay under 100 ns is acceptable.
+- **CAN at 125 kbit/s** has 8 µs for each bit. Keep the loop through the module under 1 µs, and measure it.
+
 ### I2C pull-ups
 
-Use the selected pin supply `VP` for the pull-ups and threshold. Allow 10 mA from a followed reference, including both
+Use `VL`, the selected pin supply, for the pull-ups and threshold. Allow 10 mA from a followed reference, including both
 lows.
 
-- **Pull-ups off** opens all three resistor branches with reverse-blocking switches. There is no path to the emulator's
-  pull-ups. The line still sees the 940 kΩ divider (5.6 µA at 5.31 V), switch and FET leakage, ESD parts and
+- **Pull-ups off** opens all three resistor branches, each with a back-to-back FET pair. There is no path to the
+  emulator's pull-ups. The line still sees the 940 kΩ divider (5.6 µA at 5.31 V), switch and FET leakage, ESD parts and
   capacitance. Budget 10 µA total instrument current per line and 35 pF including routing. Check both over voltage and
   temperature.
 - **Sink edges.** Without slew control, 80 Ω into 100 pF would fall in about 7 ns (0.8473 RC), too fast at 5 V. Target
@@ -267,22 +321,26 @@ estimate. The whole probe's capacitance includes more than a single I2C pin.
 
 ## Module connector
 
-M1 carries **all 24 emulator signals**, so a wide interface such as GPIB is not ruled out. It carries 3.3 V logic only.
-A module's bus voltages stay on the module and its own target contacts.
+M1 carries **all 24 emulator signals**, so a wide interface such as GPIB is not ruled out. Its signals are 3.3 V logic
+only. A module's bus voltages stay on the module and its own target contacts. **The pinout is not fixed.** The [adapter
+cards](https://github.com/2AMLogic/workbench-io/issues/69) still have to confirm it.
 
 | Contacts | Count | Use |
 |---|---:|---|
 | `UI0–7`, `UO0–7`, `UIO0–7` | 24 | Direct, through one FET switch for each signal |
-| `GND_I` | 12 | One beside every two signals |
+| `GND_I` | 16 | One beside every two signals, and four for the supplies |
 | `3V3_I` | 2 | 100 mA total, current limited |
+| `5V_M` | 2 | 5 V ±5%, 0.5 A total. Needs the DC input |
+| `24V_M` | 2 | From the DC input, 0.25 A total |
 | `MOD_CS`, `SCK`, `MOSI`, `MISO` | 4 | Setup from the I/O controller. Idle while armed |
 | `ID_SDA`, `ID_SCL` | 2 | Identity memory |
 | `PRESENT` loop | 2 | One contact at each end, so a tilted module reads absent |
 | `EN` | 1 | The lock-out's `connect`. Low turns the module off |
 | `DRIVE` | 1 | High only after final confirmation |
 | `MOD_OK` | 1 | High while the module's own voltage and current checks pass. Pulled low on the board |
-| Reserved | 1 | Open |
-| **Total** | **50** | |
+| `MOD_V` | 1 | A module voltage, scaled and buffered to stay below 3 V. The main controller measures it |
+| Reserved | 2 | Open, between `24V_M` and the rest |
+| **Total** | **60** | |
 
 [SN74CBTLV3125](https://www.ti.com/lit/ds/symlink/sn74cbtlv3125.pdf) switches have four separate enables, pass both
 directions without a direction signal, and at a 3 V supply are at most 7 Ω near ground and 15 Ω at 2.4 V (TI SCDS037K
@@ -293,10 +351,13 @@ its cell off, or the reverse. The lock-out opens all of them.
   fitted block is checked against it. Continuity-test the module at assembly, because neither record proves the right
   part was soldered. Check both at boot and before each selection. Reject unknown revisions, mismatches and missing
   modules.
+- **Module supplies.** `5V_M` and `24V_M` each have a switch and a current limit. Both are off until the identity is
+  checked and the user grants that supply. They power the card. A card that passes power to a target, such as USB-A,
+  must follow the [target power rules](#power-for-the-target).
 - **No live insertion.** Loss of `PRESENT` is a fault.
 - **Signals used inside a transfer stay direct,** including a data bus's direction. Slow ones, such as interface clear,
   may be module settings, changed only while disarmed. A GPIB module needs 16 bus lines plus its direction controls,
-  which fits in 24 signals. Its driver power does not fit the 100 mA allowance without a new power review.
+  which fits in 24 signals. Its drivers need `5V_M`, so it needs the DC input.
 
 ### Who owns each signal
 
@@ -308,10 +369,11 @@ its cell off, or the reverse. The lock-out opens all of them.
 | **Requesting run,** transfer | The same, except `UI4` READY and `UI3` ERROR | The same | `UIO4–6` are the request port, with their cells and module switches forced off. The rest as before | Listens to `UIO4–6` only |
 | **Requesting run,** request | READY low, all bus inputs held | All drive blocked | Port only | Decodes one frame |
 
-The grant chooses fixed or requesting, and hardware latches it until the next reset. So **the request port and a bus
-never share a pin in the same run,** and bus activity cannot start a setup. Existing programs and modules that need all
-24 signals use a fixed run. To change their settings, stop and start a new run. Only a new program that changes buses on
-its own gives up `UIO4–6`, `UI3` and `UI4`.
+The grant chooses fixed or requesting. INSTALL sends it as the run type, the main controller reads it back, and hardware
+latches it with the grant until the next reset. So **the request port and a bus never share a pin in the same run,** and
+bus activity cannot start a setup. Existing programs and modules that need all 24 signals use a fixed run. To change
+their settings, stop and start a new run. Only a new program that changes buses on its own gives up `UIO4–6`, `UI3` and
+`UI4`.
 
 A bus can hold `UI7` high during a run. Once the program runs, the emulator ignores program mode until the next reset
 ([`protocol_program_memory.v`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/src/protocol_program_memory.v#L28-L30)).
@@ -332,10 +394,10 @@ high after `DRIVE`. The program sets `UO0` high in its second instruction.
 C1 contacts are 1 target 5 V, 2 `GND_I`, 3 CANH, 4 CANL, in a keyed connector that does not fit L1. Never route CANH or
 CANL to a logic part.
 
-Power a [TCAN1042H](https://www.ti.com/lit/ds/symlink/tcan1042h.pdf) (5 V only) from C1's protected rail `VC`. Admit
-4.85–5.15 V at setup. Require a 100 mA target allowance including sensing and pull-ups. TI SLLSES7D pp8–9 specifies
-4.5–5.5 V operation and at most 80 mA dominant into 50 Ω under the stated test. The budget excludes shorts. Trip the
-feed on overcurrent.
+Power a [TCAN1042H](https://www.ti.com/lit/ds/symlink/tcan1042h.pdf) (5 V only) from C1's protected rail `VC`. The
+module sends half of `VC` to `MOD_V`, and the main controller admits 4.85–5.15 V at setup. Require a 100 mA target
+allowance including sensing and pull-ups. TI SLLSES7D pp8–9 specifies 4.5–5.5 V operation and at most 80 mA dominant
+into 50 Ω under the stated test. The budget excludes shorts. Trip the feed on overcurrent.
 
 - Pull STB and TXD up to `VC` locally. Separate open-drain gates must actively pull STB low for normal mode and TXD low
   for dominant. Idle is recessive. Their low/high input limits are 0.8/2 V. RXD gives ≤0.4 V low or ≥4 V high at 2 mA.
@@ -361,11 +423,15 @@ feed on overcurrent.
 
 ## USB and power
 
-Keep J1 shield, CC, USB protection, VBUS, the input fuse and converter primary on `GND_USB`. The only crossings are the
-data isolator and isolated converter. Keep copper, mounting hardware and cable shields from joining the grounds. The
-secondary makes `3V3_I` referenced to `GND_I` for both controllers, flash, lights, logic, slot, module connector and
-board rails. The target references `VTA`, `VTB` and `VC` share that return but come only from their targets. No board
-rail connects to a target supply contact.
+**The instrument plugs straight into a small computer, and a 24 V DC input is optional** (Robb, 2027-01-01). Any USB port
+runs the controllers and pins that follow the target. A bigger daughterboard, a module or board rails need a port that
+offers 1.5 A, or the DC input.
+
+Keep J1 shield, CC, USB protection, VBUS, the input fuse and converter primary on `GND_USB`. Only three parts cross: the
+data isolator, the isolated converter and a two-channel isolator that reports the port. Keep copper, mounting hardware
+and cable shields from joining the grounds. The secondary makes `3V3_I` referenced to `GND_I` for both controllers,
+flash, lights, logic, slot, module connector and board rails. The DC input is on `GND_I` too. The target references
+`VTA`, `VTB` and `VC` share that return and are inputs only. No board rail connects to a target supply contact.
 
 - [RP2350
   RP-008373-DS-4](https://pip-assets.raspberrypi.com/categories/1214-rp2350/documents/RP-008373-DS-4-rp2350-datasheet.pdf?disposition=inline)
@@ -373,17 +439,27 @@ rail connects to a target supply contact.
   [12 Mbps link](parts.md#controller-pins) directly (TI SLLSFC6E pp1,5,9 and Fig 8-3). Use VBUS1 at 4.25–5.5 V and its
   internal regulator upstream. Tie VBUS2 and V3P3V2 to `3V3_I` (allowed 3.0–3.6 V including ripple). Budget 16 mA each
   side, rounding up the larger full-speed active maximum of 15.3 mA with 50 pF.
-- Require a data-capable USB-C source advertising at least 1.5 A at 5 V. Use a host-side 3.3 V regulator and
-  [TUSB320LAI](https://www.ti.com/lit/ds/symlink/tusb320lai.pdf) in sink GPIO mode (TI SLLSEQ8D p4 and Table 3). Only
-  enable the converter for stable attached OUT1/OUT2 = LH or LL. Default current, detach or downgrade keeps it off or
-  trips it. Replace the [first board's F1](parts.md) and qualify a fused, soft-start input switch limiting the converter
-  branch to 1.0–1.25 A, with 25 mA separately reserved for upstream electronics including the isolator. Even the upper
-  limit totals 1.275 A. Check effective VBUS capacitance below 10 µF at attach including reflected load (SLLSFC6E p19),
-  inrush, suspend, disconnect and re-enumeration before claiming USB compliance.
+- **Read what the port offers.** Use a host-side 3.3 V regulator and
+  [TUSB320LAI](https://www.ti.com/lit/ds/symlink/tusb320lai.pdf) in sink GPIO mode (TI SLLSEQ8D p4). OUT1 is low when the
+  port offers 1.5 A or 3 A, and high for default current (Table 3, p12). Default means at most 500 mA on USB 2.0 or 900
+  mA on USB 3.1 (p11). The part cannot tell which, and a USB-A to C cable also reports default, so plan for 500 mA. Do
+  not use USB Power Delivery.
+- **Limit the load to it in hardware.** Replace the [first board's F1](parts.md) with a fused, soft-start input switch.
+  OUT1 sets its limit: 0.43–0.475 A at default current, 1.0–1.25 A otherwise. Reserve 25 mA more for upstream
+  electronics, so the totals stay within 0.5 A and 1.275 A.
+- **Report it across the barrier.** An [ISO6720FB](https://www.ti.com/lit/ds/symlink/iso6721.pdf) carries "1.5 A
+  available" and "VBUS present". Its outputs default low (TI SLLSFJ0F p1), which means default current. Its input side
+  takes at most 4.6 mA at DC (p12), inside the 25 mA with the data isolator. Losing the 1.5 A offer during a run that
+  needs it is a fault.
+- **Still to solve before claiming USB compliance:** the main controller sits behind the converter, so it must start
+  before the computer has configured the device. If only 100 mA is allowed until then, about 68 mA reaches `3V3_I`. Check
+  the USB 2.0 text, which was not opened for this proposal. Also check VBUS capacitance below 10 µF at attach including
+  reflected load (SLLSFC6E p19), inrush, suspend, disconnect and re-enumeration.
 - [Traco Power THM 3-0510](https://www.tracopower.com/sites/default/files/products/datasheets/thm3_datasheet.pdf), rev
   October 8, 2026 pp1–3, lists isolated 4.5–9 V in, 3.3 V at 1 A out and **81% typical** efficiency. Use the lower 3 W
   series rating. Require 4.5–5.5 V after input losses, supervise `3V3_I` at 3.15–3.45 V including transients and assume
-  70% efficiency for planning. Available output is the least of 4.5 V × 1 A × 0.70, 3.15 V × 1 A and 3 W, hence **3 W**.
+  70% efficiency for planning. At 1.5 A the available output is the least of 4.5 V × 1 A × 0.70, 3.15 V × 1 A and 3 W,
+  hence **3 W**. At default current it is 4.5 V × 0.43 A × 0.70, or **1.355 W**.
 
 | Secondary load including local conversion losses | Assumed current at `3V3_I` |
 |---|---:|
@@ -392,40 +468,98 @@ rail connects to a target supply contact.
 | U41 and current-limited lights | 90 mA |
 | Isolator side 2 | 16 mA |
 | 24 pin cells: 72 comparators at up to 60 µA (4.3 mA), direct logic, gate supply, clamp rail | 110 mA |
-| Watchdogs, interlock and misc. | 24 mA |
+| Watchdogs, interlock, port report and misc. | 24 mA |
 | Module connector. The CAN module's two relay coils take up to 73 mA of it (33 mA each ±10% at 23 °C, K106-E1-16 p3) | 100 mA |
 | Unknown daughterboard, including its own regulators | 300 mA |
 | **Total before the board rails** | **800 mA** |
 
-At 3.45 V that is 2.760 W of the 3 W, leaving 0.240 W. **Limit the five logic rails and two higher rails to 0.150 W
-delivered in total.** At an assumed 75% conversion efficiency they take 0.200 W, leaving a reserve of **0.040 W**. The
-converter then takes 4.23 W (1.27 W loss), or 0.940 A at 4.5 V, and 0.965 A with the upstream 25 mA.
+### What runs on each input
 
-The rail allowance is small. It is 30 mA at 5 V, 13 mA at 11.5 V or 6.5 mA at 23 V, for all pins together. Held low from
-the board's 23 V rail, a 4.7 kΩ pull-up takes up to 0.116 W, so only one fits. With 47 kΩ, each pin takes 13.7 mW
-including its dividers, so ten fit. Following the target avoids this cost, because the target supplies its own pull-ups.
-The main controller adds up the worst case for the whole grant and refuses one that is over. Each rail also has a
-hardware current limit, and a trip is a fault. Measure peak and sustained currents, efficiency and temperature,
-including startup. Reject a daughterboard or module over its allowance until the supply is requalified.
+| Input | Power for `3V3_I` | Runs | Refused |
+|---|---:|---|---|
+| USB, default current | 1.355 W, 393 mA at 3.45 V | Controllers, isolators, all 24 cells following the target and watchdogs (310 mA), lights dimmed to 20 mA. **62 mA is left** for a daughterboard and module together | Board rails, `5V_M`, `24V_M`, and a daughterboard or module over the 62 mA |
+| USB, 1.5 A or 3 A | 3 W | All 800 mA above (2.760 W), plus 0.200 W for board rails. Reserve **0.040 W** | `5V_M`, `24V_M`, more board-rail load |
+| 24 V DC, with any USB port | From the DC input | Everything above, all 24 pins on a board rail, both module supplies and the target supply at 0.5 A | Anything over the limits below |
+
+The 300 mA for the daughterboard is an allowance for a board that does not exist yet. An FPGA board may well need more
+than 62 mA. Measure it first. The slot and module connector each have a current limit set from the grant.
+
+At 1.5 A the converter takes 4.23 W (1.27 W loss), or 0.940 A at 4.5 V, and 0.965 A with the upstream 25 mA. Board rails
+may then take **0.200 W from `3V3_I`**. At an assumed 75% conversion efficiency that is 27 mA at 5 or 3.3 V, 58 mA at 2.5
+V or less, 13 mA at 11.5 V or 6.5 mA at 23 V, for all pins together. A 4.7 kΩ pull-up held low from the board's 23 V rail
+takes 0.121 W with its dividers, so one fits. With 47 kΩ it takes 17.0 mW, so eight fit. Following the target avoids this
+cost, because the target supplies its own pull-ups.
+
+### Board rails and the DC input
+
+```text
+USB ── isolated converter ── reverse block ──┬── 3V3_I ── boost (off with DC) ── ideal diode ──┐
+DC ─┬─ 3.3 V buck ────────── reverse block ──┘                                                 ├── 24 V bus
+    └─ ideal diode ────────────────────────────────────────────────────────────────────────────┘
+24 V bus ─┬─ buck-boost ── 23.0 V
+          ├─ buck ──────── 11.5 V
+          ├─ buck ──────── 5.6 V ── linear ── 5.0 V, 3.3 V and 5V_M
+          └─ buck ──────── 3.3 or 5 V ── switch, limit, reverse block ── target supply (off by default)
+3V3_I ──── linear ──────── 2.5 V, 1.8 V and 1.2 V
+```
+
+- **Switching converters do the large steps.** Linear regulators make only the last drop, which also gives the 1%
+  accuracy. The three lowest rails start from `3V3_I`, because from 5.6 V a 1.2 V regulator would waste 79%.
+- **DC input.** 24 V ±5% on a barrel jack on the `GND_I` side, so this power never crosses the barrier. In order: fuse,
+  reverse-polarity FET, overvoltage cut-off and a 1.1–1.3 A limiter. Use an adapter rated 1.5 A or more.
+- **Neither input feeds the other.** The barrier and a reverse block protect USB. The ideal diode keeps the boost's 24 V
+  out of the DC jack. The 3.3 V buck connects before that diode, so the boost can never supply its own source.
+- **The 23 V rail is regulated, not passed straight through.** A 25.2 V adapter would lift pins up to 2.2 V above the
+  lowest target supply that passes the 23.263 V trip. An adapter at 22.8 V could not reach 23 V without the boost stage.
+- **Limits with DC.** 3.0 W for the 11.5 and 23 V rails together, 0.2 A for the 5.0 and 3.3 V rails, 0.5 A for `5V_M`,
+  0.25 A for `24V_M` and 0.5 A for the target supply. All 24 pins held low from 23 V through 4.7 kΩ take 2.91 W. With
+  `3V3_I` fully loaded and an assumed 80% efficiency the input needs 21.7 W, of 25.1 W at 22.8 V and 1.1 A.
+- **DC alone** powers the board, but nothing can be granted without the computer.
+- [Power over Ethernet](https://github.com/2AMLogic/workbench-io/issues/68) would need its own branch before the limiter
+  and a larger adapter. It is not in this budget.
+
+### Power for the target
+
+**The next board may power a target, off by default** (Robb, 2027-01-01). The first board keeps safety rule 5. The
+circuit, sequence and tests belong to [#72](https://github.com/2AMLogic/workbench-io/issues/72). This proposal only
+reserves the power and sets the boundaries:
+
+- The output is 3.3 or 5 V on `GND_I`, the target side of the barrier, with its own contact. It is never joined to a
+  reference contact on the board.
+- With the DC input it may supply 0.5 A. On a 1.5 A USB port it shares the 0.200 W for board rails, which is about 43 mA
+  at 3.3 V or 28 mA at 5 V. At default USB current it stays off.
+- It turns on only for a run the user grants it for, and only after the target measures as unpowered. Signals still wait
+  until `VTA` or `VTB` measures the powered target, so rule 2 is unchanged. A trip sets `FAULT_SEEN`.
+- 12 and 24 V target supplies are not in this budget.
+
+### Checking the budget
+
+The main controller measures the DC input and reads the port report. It adds up the worst case for the whole grant and
+refuses one that is over. The host names what is missing: "needs a 1.5 A USB port or the 24 V input". Each rail also has
+a hardware current limit, and a trip is a fault. Measure peak and sustained currents, efficiency and temperature on each
+input, including startup.
 
 **This is functional isolation on a low-voltage bench.** A USB logic analyzer clipped to target ground can close the
 path back to the computer. So can the [Icepi Zero](daughterboard.md#icepi-zero-stand-in) through its own USB and the
 adapter ground, even with header power pins 1, 2, 4 and 17 open. Disconnect each bypass or separately isolate its data
-and power. Check debug leads and grounded scopes too. Verify ground separation with all cables fitted. No system
-working-voltage or personnel protection rating is implied.
+and power. **An earthed DC adapter is a bypass too:** it joins target ground to mains earth, and so to an earthed
+computer. Use an adapter whose output is not connected to earth, and say so beside the jack. Check debug leads and
+grounded scopes as well. Verify ground separation with all cables fitted. No system working-voltage or personnel
+protection rating is implied.
 
 ## Request and reply
 
 The main RP owns USB, loading, permission and the arm pulse. The first board's buffer selects disappear, which frees
 [main GPIO27–41](../firmware/core/pins.h). Use GPIO27–30 for a private PIO SPI link (CS, clock, MOSI, MISO, main as
 master), 31 for final confirmation, 32 to read `FAULT_SEEN`, 33 to read `RUN_VALID` and 34 for the grant pulse. Keep
-GPIO42/43 for latch and lock-out readback and 46/47 for ARM and ARM_CLK. Use GPIO41 and 44 to measure the two
-references.
+GPIO42/43 for latch and lock-out readback and 46/47 for ARM and ARM_CLK. Four analog inputs measure the two references
+(GPIO41 and 44), `MOD_V` (40) and the DC input (45). GPIO22 and 23 read the port report. The status light moves from 45
+to 24, which the omitted DAC frees.
 
 **Permission lasts one run.** Default deny. While stopped the user specifies the start setting, any modes the program
 may ask for, target profiles, allowed pull-ups and the highest supply for each pin. After loading, with ARM low, the
 main RP computes the safe pull-ups and power above, intersects them with the grant and installs the result. The I/O RP
-reads the settings back from the cells, and the main RP compares all 48 bytes with its own copy. A change or revocation
+reads the settings back from the cells, and the main RP compares all 51 bytes with its own copy. A change or revocation
 first disarms. The emulator cannot write this link or issue individual switch commands. The mode describes a timing
 budget. The program and clock still determine the waveform, so use only programs trusted to meet that budget.
 
@@ -451,13 +585,14 @@ A requesting run asks for a named mode. The grant holds the complete pin and mod
   ERROR, loss of READY during a transfer or timeout.
 - **Unchanged programs** get no READY. The main RP confirms the start setting before it starts their clock, and stops
   the clock on any fault.
-- **Main to I/O RP and back.** Use SPI mode 0 at 1 MHz. Each packet is `type run sequence length`, up to 52 data bytes,
-  then CRC-16. INSTALL sends one mode: its number, 48 bytes of pin settings and the module settings. POLL returns state
-  (idle, checking, staged, connected, ready or error), mode, settings read back or fault code, tagged with the run,
-  sequence and echoed poll counter on the next exchange. Main checks the proposal against its own grant before raising
-  ARM. Poll every 5 ms with a fresh counter. Reject corrupt, stale or mismatched replies immediately. Trip independent
-  hardware watchdogs after 20 ms without valid exchanges. Drop ARM on USB stop, close, suspend or lost host keepalive
-  (250 ms budget). CRC detects errors. Authority comes from the separate link.
+- **Main to I/O RP and back.** Use SPI mode 0 at 1 MHz. Each packet is `type run sequence length`, up to 64 data bytes,
+  then CRC-16. INSTALL sends one mode: its number, 48 bytes of pin settings, the 3 run bytes and up to 12 bytes of
+  module settings. All modes of a run must carry the same run bytes. POLL returns state (idle, checking, staged,
+  connected, ready or error), mode, settings read back or fault code, tagged with the run, sequence and echoed poll
+  counter on the next exchange. Main checks the proposal against its own grant before raising ARM. Poll every 5 ms with
+  a fresh counter. Reject corrupt, stale or mismatched replies immediately. Trip independent hardware watchdogs after 20
+  ms without valid exchanges. Drop ARM on USB stop, close, suspend or lost host keepalive (250 ms budget). CRC detects
+  errors. Authority comes from the separate link.
 
 ### Why other traffic is safe
 
@@ -482,14 +617,15 @@ disconnected in adapter mode. The Icepi has its own loader and clock.
 ## Hardware interlock
 
 Retain the [asynchronous lock-out](parts.md#the-lock-out). Freeze the settings while armed. Hardware, not the I/O RP's
-firmware, decides `settings valid`: legal supply codes, zero spare bits, one destination per pin, no strong pull-up,
+firmware, decides `settings valid`: legal supply codes, zero spare bits, a legal run type, direction
+signals that are outputs or FF, one destination per pin, no strong pull-up,
 shifter path or fast receiver above 5 V, request-port pins off in a requesting run, and a passing reference for every
 board rail. A setting that changes while live is a fault.
 
 ```text
 FAULT      = power bad OR a controller unhealthy OR watchdog OR granted rail or reference out of range
-             OR cell trip OR rail overcurrent OR MOD_OK low or PRESENT lost (module granted)
-             OR setting changed while armed
+             OR cell trip OR rail or target supply overcurrent OR MOD_OK low or PRESENT lost (module granted)
+             OR setting changed while armed OR an input the grant needs is lost
 FAULT_SEEN = preset by FAULT at any time. Cleared only by the next emulator reset, and only if FAULT has gone
 RUN_VALID  = set only by the main RP's grant pulse while ARM is low and the load has finished.
              Cleared by FAULT_SEEN, reset or loading
@@ -569,7 +705,8 @@ retain the reason for the host. Reset or loss of power can destroy that reason, 
 | Incomplete message, setup deadline, watchdog, host gone | TIMEOUT | Restore links and check both controllers |
 | Power-up, brownout, reset, load, run lost or stop | RESET / LOADING / STOPPED | Finish reset and verified load, check run and input ownership |
 | Missing reference, undervoltage or overvoltage, including under load | NO_TARGET / RANGE | Restore supply, measure again for 50 ms |
-| Board rail above its reference, or grant over the rail power limit | RAIL / POWER | Follow the target, pick a lower rail or use weaker pulls |
+| Board rail above its reference | RAIL | Follow the target or pick a lower rail |
+| Grant needs more power than is present, or that input is lost | POWER, with the missing input | Use a 1.5 A port, connect the DC input, or use weaker pulls |
 | Wrong level or foreign voltage on a contact | PIN, with its index | Correct wiring and recheck idle |
 | Unsafe pull combination, bus busy, failed enable feedback or overcurrent | LOAD / BUSY / FAULT | Correct wiring, loading or hardware and recheck idle |
 
@@ -581,9 +718,9 @@ Every recovery requires a new user-authorized run, which resets and reloads the 
 |---|---|
 | 1. Off at startup, reset and load | `FAULT_SEEN` powers up set. Reset and load clear `RUN_VALID`. Pulls keep gates, supplies and module switches off even if the emulator drives zeros. |
 | 2. Measure before drive | Reference trips veto both connection and drive. Main checks the ADC before arming. A fault consumes the grant. |
-| 3. No back-power through signals | The default supply is the target's own. A board rail needs a live reference no more than 0.2 V below it. Loss of the reference is a fault. Selectors and pull-up switches block reverse current. C1 supplies its transceiver. Verify leakage and rail decay in both power orders. |
+| 3. No back-power through signals | The default supply is the target's own. A board rail needs a live reference no more than 0.2 V below it. Loss of the reference is a fault. Open selectors and pull-up switches block reverse current, and the reference feeds always do. C1 supplies its transceiver. Verify leakage and rail decay in both power orders. |
 | 4. Current limit and ESD on every line | 220 Ω or the sink limiter, pull-up resistors, both fast trips, clamp and TVS in each cell. Reverse blocking and current trips on each reference, rail and module feed. Return each clamp to its own side of the barrier. |
-| 5. Target powers itself | `VTA`, `VTB` and `VC` contacts are inputs only. No connection to board rails, to one another or to VBUS. |
+| 5. Target powers itself (the first board's rule; [#72](https://github.com/2AMLogic/workbench-io/issues/72) replaces it for this board) | `VTA`, `VTB` and `VC` contacts are inputs only. No connection to board rails, to one another, to VBUS or to the DC input. The separate target supply is off unless granted, current limited and blocks reverse current. |
 
 Use [ESD2CAN24-Q1](https://www.ti.com/lit/ds/symlink/esd2can24-q1.pdf) on CANH/L (TI SLVSFW5D p6, ±24 V stand-off).
 TCAN1042H limits dominant steady-state short current to 100 mA magnitude per pin in the p10 single-pin tests. Protect
@@ -600,21 +737,28 @@ Before enabling real targets, check on a fixture:
 4. **Trip a granted rail at 0.1 ms, restore it at 0.4 ms, and start a request at 0.9 ms.** Require `RUN_VALID` low at
    the 5 ms poll, and no restart after further requests, ARM_CLK or grant pulses. Repeat with the fault during the
    request frame, on its first edge, during setup, and as a pulse shorter than a poll.
-5. Change each pin through every supply. Require the old source open and the pin below 0.5 V before the new one closes.
+5. Change each pin through every supply. Require the old source open and both supply nodes below 0.5 V before the
+   new one closes. Time the discharge from 25.2 V. Measure each switch's drop at 1.2 V and at 24 V.
    Lower each reference below its rail and remove it in both power orders.
 6. Apply 24 V to a contact while its cell drives low, drives high, sinks and is off. Measure cutoff time and shifter
    voltage.
 7. Interrupt each bit, revoke permission, remove either supply, unplug the module, reset each controller and hold drive
    low or high through a voltage dip. Require the fault table outcomes, including no restart after recovery. Repeat with
    the analyzer and stand-in connections checked for isolation bypasses.
+8. Start from a USB-A port, a 1.5 A port, DC alone and both, and remove each input during a run. Measure the current from
+   the port, and confirm that no voltage reaches the unused input. Reverse the DC input.
 
 ## Decisions for Robb
 
-1. **Size and cost of identical pins.** Supplies above 5 V need at least ten P-channel FETs for each pin, 240 in all.
-   Fewer pins with the two higher rails would save most of that.
-2. **Power for 24 V.** Every pin can select it, but the board can hold only one 4.7 kΩ or ten 47 kΩ pulls low from its
-   own 23 V rail. More needs a stronger USB-C source and a larger isolated converter.
+1. **Size and cost of identical pins.** Supplies above 5 V need six P-channel pairs for each pin: 288 FETs in all, or 144
+   dual packages, each pair with a gate driver. The low pull-ups need another 144 N-channel FETs at any supply. Fewer
+   pins with the two higher rails would save most of the first group. A 24 V input/output chip with four channels, such
+   as the MAX14906, might replace the `VH` switches and sink. Its datasheet could not be opened here. Check whether each
+   channel can have its own supply, its leakage while `VL` is in use, its speed and its state at power-up.
+2. **Ordinary USB ports.** At default current 62 mA is left for the daughterboard. If the FPGA board needs more, is a 1.5
+   A port or the DC input acceptable for it?
 3. **Signals above every target supply.** This proposal refuses them, because they could power the target through its
    pins. An open-collector input rated for 24 V on a 3.3 V board would need its own rule.
 
-Parts still to choose: sink and series FETs, contact TVS, direct logic, rail converters and the reference comparators.
+Parts still to choose: sink and series FETs, contact TVS, direct logic, rail and DC input converters, ideal diodes, the
+input switch and the reference comparators.
