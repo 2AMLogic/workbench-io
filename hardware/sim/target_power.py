@@ -70,65 +70,73 @@ class Interlock:
 
     def step(self, t, *, arm, inhibit, valid, volts, current, reverse, local=0., pass_feedback=False):
         """A low then a new user edge is required, even after power returns."""
-        window = 0.965 * self.rail <= volts <= 1.035 * self.rail
         age = t - self.since
-        discharged = 0 <= local < 0.150
-        lockout = ""
+        checking = self.phase in ("OFF", "CHECK")
+        # The 100 us deadline runs from isolation, one tick before BLEED.
+        discharge_due = checking or (self.phase == "BLEED" and age >= 100 - DT)
+        failures = []
         if pass_feedback and not self.power:
-            lockout = "STUCK"
-        elif not discharged and (self.phase == "OFF" or self.phase == "BLEED" and age >= 90):
-            lockout = "DISCHARGE"
-        if lockout:
-            inhibit = lockout
-            self.reason = self.reason or lockout
-            if lockout not in self.lockouts:
-                self.lockouts += (lockout,)
+            failures.append("STUCK")
+        if discharge_due and not 0 <= local < 0.150:
+            failures.append("DISCHARGE")
+        if failures:
+            inhibit = failures[0]
+            self.reason = self.reason or inhibit
+            self.lockouts += tuple(f for f in failures if f not in self.lockouts)
+
         if self.phase == "OPEN":
             if age >= DT:
                 self.enter("ISOLATED", t)
-        elif self.phase == "ISOLATED":
+            return
+        if self.phase == "ISOLATED":
             if age >= DT:
                 self.enter("BLEED", t)
-        elif self.phase == "BLEED":
+            return
+        if self.phase == "BLEED":
             if age >= 1_000:
                 self.enter("OFF", t)
-        elif self.phase == "OFF":
-            if self.ready and arm and not inhibit:
-                self.reason, self.lockouts = "", ()
-                self.enter("CHECK", t)
+            return
+        if self.phase == "OFF":
+            requested = self.ready and arm and not inhibit
             self.ready = not arm and not inhibit
-        else:
+            if not requested:
+                return
+
+        # Apply the same vetoes on the arm edge and through connection.
+        # Only a clean edge acknowledges the previous fault record.
+        running = self.phase in ("VERIFY", "DRIVE")
+        if inhibit:
             fault = inhibit
-            if not fault:
-                if not valid or not math.isfinite(volts) or not math.isfinite(current):
-                    fault = "SENSE"
-                elif self.phase == "CHECK" and not 0 <= volts < 0.150:
-                    fault = "LIVE"
-                elif self.phase == "CHECK" and not discharged:
-                    fault = "DISCHARGE"
-                # These trips also veto the connection, before any power.
-                elif reverse or current < -10:
-                    fault = "REVERSE"
-                elif current >= (40 if self.phase in ("CHECK", "RAMP") else trip(self.grade)):
-                    fault = "OVERLOAD"
-                elif self.phase == "CHECK":
-                    if age >= DEAD:
-                        self.enter("RAMP", t)
-                elif volts > 1.035 * self.rail:
-                    fault = "VOLTAGE"
-                elif self.phase == "RAMP":
-                    if age >= RISE:
-                        fault = "RISE"
-                    elif window and current < 10:
-                        self.enter("VERIFY", t)
-                elif not window:
-                    fault = "VOLTAGE"
-                elif self.phase == "VERIFY" and age >= VERIFY:
-                    self.enter("DRIVE", t)
-            if fault:
-                self.reason = fault
-                self.enter("OFF" if self.phase == "CHECK" else "OPEN", t)
-                self.ready = False
+        elif not valid or not math.isfinite(volts) or not math.isfinite(current):
+            fault = "SENSE"
+        elif volts < 0:  # independent of P above X and the signed shunt trip
+            fault = "POLARITY"
+        elif checking and volts >= 0.150:
+            fault = "LIVE"
+        elif reverse or current < -10:
+            fault = "REVERSE"
+        elif current >= (trip(self.grade) if running else 40):
+            fault = "OVERLOAD"
+        elif volts > 1.035 * self.rail or (running and volts < 0.965 * self.rail):
+            fault = "VOLTAGE"
+        elif self.phase == "RAMP" and age >= RISE:
+            fault = "RISE"
+        else:
+            fault = ""
+
+        if fault:
+            self.reason = self.reason or fault
+            self.enter("OFF" if checking else "OPEN", t)
+            self.ready = False
+        elif self.phase == "OFF":
+            self.reason, self.lockouts = "", ()
+            self.enter("CHECK", t)
+        elif self.phase == "CHECK" and age >= DEAD:
+            self.enter("RAMP", t)
+        elif self.phase == "RAMP" and volts >= 0.965 * self.rail and current < 10:
+            self.enter("VERIFY", t)
+        elif self.phase == "VERIFY" and age >= VERIFY:
+            self.enter("DRIVE", t)
 
     @property
     def power(self):
@@ -142,13 +150,14 @@ class Case:
     rail: float = 5.0
     cap: float = 100
     start: float = 25
-    initial: float = 0
+    initial: float = 0  # initial charge on the target capacitor, in volts
     event: str = "STOP"
     grade: int = 500
     dc: bool = True
     short: bool = False
     idle: float = 4  # load during startup
     stuck: bool = False  # pass enable sticks high from EVENT
+    external: float = 0  # voltage maintained by a stiff supply, zero if absent
 
 
 @dataclass(frozen=True)
@@ -191,9 +200,10 @@ def simulate(case):
         if not allowed or case.grade != allowed:
             inhibit = "BUDGET"
         valid = event != "INVALID"
-        if case.event == "BACKFEED" and t >= EVENT:
-            port = 5.0
-        if event == "DROOP":
+        external = 5.0 if case.event == "BACKFEED" and t >= EVENT else case.external
+        if external:
+            port = external
+        elif event == "DROOP":
             port = 0.90 * case.rail
         if case.short:
             port = 0.
@@ -213,14 +223,14 @@ def simulate(case):
                 load = 1000
             # Ideal CV/CC source with a series diode. Never sink target charge.
             ma = min(limit, max(0., load + (case.rail - port) * 1000 * case.cap / DT))
-            if event != "BACKFEED":
+            if not external:
                 port = max(0., port + (ma - load) * DT / (1000 * case.cap))
             if ma:
                 local = port + 0.8
         else:
             # Worst-case no target load after disconnect, only the two
             # sense dividers. A live external supply holds its own voltage.
-            if not case.initial and case.event != "BACKFEED":
+            if not external:
                 port *= math.exp(-DT / (10_000 * case.cap))
             resistance = 1_000 if control.phase == "BLEED" else 100_000
             local *= math.exp(-DT / (resistance * 0.010))
@@ -239,7 +249,8 @@ CASES = (
     (Case("2200 uF", cap=2200, event=""), "RISE"),
     (Case("2200 uF high", cap=2200, start=28, event=""), "RISE"),
     (Case("2200 uF worst", cap=2200, start=28, idle=0, event=""), "RISE"),
-    (Case("live", initial=3.3), "LIVE"),
+    (Case("2200 uF +50mV", cap=2200, start=28, idle=0, initial=0.05, event=""), "RISE"),
+    (Case("live", external=3.3), "LIVE"),
     (Case("residual", initial=0.120), "REVERSE"),
     (Case("overload", event="OVERLOAD"), "OVERLOAD"),
     (Case("bad sample", event="INVALID"), "SENSE"),
@@ -277,24 +288,37 @@ def check(case, expected, trace, *lockouts):
         yield "unsafe drive"
     if any(not 0 <= s.ma <= RESERVE[case.grade] or (s.ma and not s.power) for s in trace):
         yield "current outside limits"
-    if case.initial:
-        if power or signal or any(s.volts != case.initial or s.phase == "BLEED" for s in trace):
-            yield "disturbed live port"
+    if case.external and any(s.power or s.volts != case.external for s in trace):
+        yield "disturbed live port"
+    if expected in ("LIVE", "POLARITY") or (expected == "REVERSE" and case.event != "BACKFEED"):
+        if power or signal or any(s.phase != "OFF" for s in trace):
+            yield "failed to veto the arm edge"
         return
 
     if len(power) != 2 or power[0] != 2_000:
         yield "missing, early or repeated power"
         return
     on, off = power
+    # The arm edge starts a full millisecond of dead-port measurements.
+    # The sample at connection contains the first integrated rise step.
+    dead = [s for s in trace if on - DEAD <= s.t < on]
+    if len(dead) != DEAD // DT or any(
+            s.phase != "CHECK" or not s.valid or s.pass_enabled or not 0 <= s.local < 0.150
+            or not 0 <= s.volts < 0.150 or s.volts > s.local + 0.100 for s in dead):
+        yield "missing or unsafe dead-port check"
+        return
     ramp = [s for s in trace if s.phase == "RAMP"]
+    if any(not s.valid or not 0 <= s.volts <= 1.035 * case.rail for s in ramp):
+        yield "unsafe rise"
     if not ramp or not 22 <= max(s.ma for s in ramp) <= 28:
         yield "wrong starting current"
     if expected == "RISE":
         if signal or off != on + 40_010 or max(s.ma for s in trace) > 28:
             yield "failed rise not contained"
-        # Nominal clamp and load, or the clamp and load tolerances combined.
-        bound = 0 if case.short else 0.4 if case.start <= 25 and case.idle >= 4 else 0.51
-        if max(s.volts for s in trace) > bound:
+        # Limit added charge from the last unpowered sample. A short stays at zero.
+        rise_limit = 0.4 if case.start <= 25 and case.idle >= 4 else 0.51
+        bound = 0 if case.short else dead[-1].volts + rise_limit
+        if any(not 0 <= s.volts <= bound for s in trace if s.t >= on):
             yield "short or large capacitor exceeded voltage limit"
     elif len(signal) != 2:
         yield "missing or repeated drive"
