@@ -14,6 +14,10 @@ Part names are candidates. Check every one against its full datasheet before usi
 | Trigger | One input and one output, to line up with a logic analyzer |
 | Host link | USB-C |
 
+On this first board USB and target share ground. The controller selects the bus before starting the program.
+A [future front-end proposal](front-end.md) explores USB isolation, one configurable circuit for
+every pin and plug-in modules on a later board.
+
 Open tools such as the Bus Pirate and Glasgow already work in this area. What is different here is the engine: every
 instruction takes a fixed number of clock cycles, so the time of each pin change can be read from the program.
 

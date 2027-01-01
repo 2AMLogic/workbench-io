@@ -26,6 +26,8 @@ RS-485 and GPIB need future modules or external equipment. Some programs remain 
 - [docs/schematics.md](docs/schematics.md): schematics, how each safety rule is met, and the checks
 - [docs/layout.md](docs/layout.md): board placement, design rules, ground returns and rule-check results
 - [docs/housing.md](docs/housing.md): printed case, checked against the board's 3D model
+- [docs/front-end.md](docs/front-end.md): future front-end proposal for a later board, with USB isolation, one
+  configurable circuit for every pin and plug-in modules
 - [docs/poe.md](docs/poe.md): feasibility study of an optional Power over Ethernet output for a later board. An idea with
   estimates: not designed, simulated or built. The emulator only transmits 10BASE-T frames, with no receiver and no link
   pulses, and a separate controller chip would handle PoE detection and power
