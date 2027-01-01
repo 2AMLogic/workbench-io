@@ -141,7 +141,7 @@ class TargetTest(SimulatedBoard):
         return got[-1], sum(b << i for i, b in enumerate(bits)), self.decode("swd", got, "--op", "read")[0]
 
     def swd_works(self, name):
-        for volts in (3.3, 5.0):                  # the two SWD clocks
+        for volts in (1.8, 3.3, 5.0):             # all three SWD clocks
             self.control(f"vt {volts}")
             self.attach(name)
             for a in (0x20000004, 0x200000FC):

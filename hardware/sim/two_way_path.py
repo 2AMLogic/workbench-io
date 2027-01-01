@@ -10,14 +10,21 @@ datasheet (SCPS113O p6). The threshold and gain are swept well beyond that fit. 
 """
 import concurrent.futures as cf, itertools, math, os, re, subprocess, sys, tempfile
 
-VT = (1.71, 1.8, 2.5, 3.3, 4.0, 5.0, 5.42)       # 5.42 V is the highest VT the voltage check lets through
+MAIN_V = (3.225, 3.267, 3.3, 3.333, 3.375)      # U3 initial accuracy and line/load estimates (Diodes DS37274 Rev. 5-2 p5)
+ICEPI_V = float(os.environ.get("ICEPI_V", 3.3))  # assumed independent I/O supply, verify on the stand-in
+ICEPI_MHZ = 10                                   # required cap in the stand-in FPGA, independent of the controller
+F2_R1_MAX = 7.5                                  # ohms, one hour after reflow at 25 °C (Littelfuse RF5029-000, GD 06/18/26 p2)
+DIGITAL_A = 0.006                                # estimated F2 load before sourcing analog current (docs/parts.md)
+ANALOG_A = 2 * 0.002                             # both outputs at their design load
+PULL_TOL = 0.001                                 # R89 and R90, Panasonic ERA2VEB, January 2026 p2
 VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
 R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
 PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
 PULL_E = float(os.environ.get("PULL_E", 2200))   # pull-up on the emulator side, fed through a BAT54A diode
 # Target pull-up buffer resistance estimated from loaded VOH (SN74LV4T125, SCLS749C p6).
-# The model reuses its 5 V estimate at 4.0 and 5.42 V, which have no loaded VOH rows.
-R_BUF = {1.71: 150, 1.8: 150, 2.5: 100, 3.3: 80, 4.0: 112, 5.0: 112, 5.42: 112}
+# Use the nearest nominal rail's estimate after the small F2 drop, and the 5 V estimate from 4 V up.
+R_BUF = {1.71: 150, 1.8: 150, 1.82: 150, 1.9: 150, 2.5: 100, 3.3: 80, 4.0: 112, 4.05: 112, 5.0: 112, 5.42: 112}
+T_VT = tuple(R_BUF)                              # J3 pin 1, before F2, including both edges of the fast SWD range
 R_DOWN = 100e3                                   # pull-down on the receiving line, loads the target side
 EXTRA = float(os.environ.get("EXTRA", 6800))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
 # Capacitance in pF on the emulator side of one line. Datasheet maximum where there is one, otherwise the typical value
@@ -55,15 +62,31 @@ C_MIDDLE = 6.25 + 1.75                           # between the PCA9306 and its 2
 TRACK_DELAY_NS = float(os.environ.get("TRACK_DELAY_NS", 2 * (0.0059 * (TRACK_MM + 80 + 54) + 0.005 * 200)))
 
 
-# SWCLK out: SN74LV4T125's largest delay (13 ns at 1.8 V, 30 pF, p7), then 220 ohm into UIO2's load, to 70%.
-# The path through the two-way switch is off but still attached: at most 6 pF (SCPS113O p6) and 1.5 pF of track
-CLOCK_OUT_NS = 13 + 0.220 * 1.2 * (sum(C_T["UIO2"].values()) + 7.5 + LOAD_SWD)
+# SWCLK out: 220 ohm into UIO2's load, including 6 pF of switch (SCPS113O p6) and 1.5 pF of track.
+CLOCK_RC_NS = 0.220 * (sum(C_T["UIO2"].values()) + 7.5 + LOAD_SWD)
 
 
-def deck(vt, vth, beta, drive, c_load):
-    """c_load: pF outside this board, on top of C_BOARD. drive: 'send' emulator pushes, 'reply' target pushes, 'od_send'/'od_reply' pull low only."""
-    ref = min(vt, 3.3)
-    hi = 3.3 if "send" in drive else vt
+def supplies():
+    """Check both the ideal feed and the loaded pull-up rail, in volts."""
+    for target in T_VT:
+        yield target, target
+        # Even a 4% high reading at 1.82 V is below the 1.895 V minimum for analog.
+        load = DIGITAL_A if target <= 1.82 else DIGITAL_A + ANALOG_A
+        yield target, target - F2_R1_MAX * load
+
+
+def deck(target, vth, beta, drive, c_load, vt=None, pull_scale=1.0, main_v=3.3, icepi=False):
+    """The target drives and senses at T_VT. Its pull-up sees VT after F2.
+
+    U3 feeds the reference and emulator-side pull-ups even when the Icepi powers itself.
+    c_load is in pF outside this board. The emulator drives on send, the target on reply.
+    The od_ cases pull low only.
+    """
+    if vt is None:
+        vt = target
+    ref = min(vt, main_v)
+    emulator = ICEPI_V if icepi else main_v
+    hi = emulator if "send" in drive else target
     node = "e" if "send" in drive else "t"
     od = drive.startswith("od")
     if od:
@@ -72,7 +95,7 @@ def deck(vt, vth, beta, drive, c_load):
     else:
         src = f"Vd d 0 PULSE(0 {hi} 1u 2n 2n 1u 10u)\nRd d {node} 50"
         up, down = 1e-6, 2.002e-6
-    far, vmax = ("t", vt) if node == "e" else ("e", 3.3)
+    far, vmax = ("t", target) if node == "e" else ("e", emulator)
     # The FPGA's push-pull input uses absolute thresholds (ECP5 p57).
     if not od and far == "e":
         vih, vil = 2.0, 0.8
@@ -87,7 +110,7 @@ def deck(vt, vth, beta, drive, c_load):
 .model bat54 D(IS=7.6e-9 N=1.05 CJO=10p)
 Vref vref 0 {ref}
 V5 v5 0 5
-V33 v33 0 3.3
+V33 v33 0 {main_v}
 Vt vt 0 {vt}
 Rb v5 g 200k
 Cg g 0 100p
@@ -98,7 +121,7 @@ Rline m t {R_LINE}
 Dpu v33 pu bat54
 Rpe pu e {PULL_E}
 {"" if od else f"Rswd v33 e {EXTRA}"}
-Rpt vt t {PULL + R_BUF[vt]}
+Rpt vt t {PULL * pull_scale + R_BUF[target]}
 Rpd t 0 {R_DOWN}
 Ce e 0 {C_EMULATOR}p
 Cm m 0 {C_MIDDLE}p
@@ -145,48 +168,71 @@ def run(case):
     return case, measurements
 
 
-def timing_limit_ns(drive, vt):
+def swd_mhz(target, icepi=False):
+    """Fastest controller clock to check at each J3 sample, or the stand-in's own clock."""
+    if icepi:
+        return ICEPI_MHZ
+    # The controller uses measured VT. Test /9 out to 1.82 and 4.05 V at J3 to cover both transitions.
+    divider = 10 if target < 1.82 else 11 if target > 4.05 else 9
+    return 150 / divider
+
+
+def timing_limit_ns(drive, target, vt=None, core_mhz=None):
     if drive.startswith("od"):
         return 300  # I2C 30%-to-70% rise time
-    divider = 9 if vt <= 4.0 else 10
-    two_cycles_ns = 2 * divider * 1000 / 150  # 150 MHz controller clock
+    two_cycles_ns = 2000 / (swd_mhz(target) if core_mhz is None else core_mhz)
     if drive == "send":
         # Reserve 20 ns of target setup before rising SWCLK OUT (design allowance).
         return two_cycles_ns - 20
-    # Turnaround rise to first ACK IN. Allow for outbound SWCLK, target and capture.
-    return two_cycles_ns - CLOCK_OUT_NS - 20 - 10 - TRACK_DELAY_NS
+    # SWCLK charges towards VT but must cross 70% of the target's supply.
+    # Allow 13 ns of buffer delay (SN74LV4T125, SCLS749C p7, 1.8 V at 30 pF).
+    if vt is None:
+        vt = target
+    clock_out_ns = 13 - CLOCK_RC_NS * math.log1p(-0.7 * target / vt)
+    return two_cycles_ns - clock_out_ns - 20 - 10 - TRACK_DELAY_NS
 
 
-def within_limits(drive, vt, measured):
+def within_limits(drive, target, measured, vt=None, core_mhz=None):
     edge_ns = measured["rise"]
     if drive in ("send", "reply"):
         edge_ns = max(edge_ns, measured["fall"])
-    low_limit = 0.8 if "reply" in drive else 0.3 * vt
-    return (edge_ns <= (1 - MARGIN) * timing_limit_ns(drive, vt)
+    low_limit = 0.8 if "reply" in drive else 0.3 * target
+    return (edge_ns <= (1 - MARGIN) * timing_limit_ns(drive, target, vt, core_mhz)
             and measured["low"] <= low_limit
             and measured["emax"] <= 3.465
-            and measured["tmax"] <= vt + 0.3)
+            and measured["tmax"] <= target + 0.3)
+
+
+def cases():
+    loads = {"send": LOAD_SWD, "reply": LOAD_SWD, "od_send": LOAD_I2C, "od_reply": LOAD_I2C}
+    for (drive, load), (target, vt), icepi in itertools.product(loads.items(), supplies(), (False, True)):
+        for main_v, t, b, scale in itertools.product(MAIN_V, VTH, BETA, (1 - PULL_TOL, 1 + PULL_TOL)):
+            yield target, t, b, drive, load, vt, scale, main_v, icepi
 
 
 def main():
-    cases = [(v, t, b, d, c) for v, t, b in itertools.product(VT, VTH, BETA)
-             for d, c in (("send", LOAD_SWD), ("reply", LOAD_SWD), ("od_send", LOAD_I2C), ("od_reply", LOAD_I2C))]
+    groups = {}
     with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", 2))) as ex:
-        res = list(ex.map(run, cases))
-    print(f"{len(res)} runs. Worst over threshold and gain. This board's own load on the target side is {C_BOARD:.1f} pF.")
-    print(f"External load: {LOAD_SWD:.0f} pF for SWD (send, reply), {LOAD_I2C:.0f} pF for I2C (od_). Limits: send {timing_limit_ns('send', 4):.1f} and "
-          f"{timing_limit_ns('send', 5):.1f} ns, reply {timing_limit_ns('reply', 4):.1f} and {timing_limit_ns('reply', 5):.1f} ns up to and above 4 V, I2C 300 ns; "
-          f"{MARGIN:.0%} of each must stay free.")
-    print(f"{'case':9}{'VT':>6}{'rise ns':>9}{'to 70% ns':>11}{'fall ns':>9}{'low V':>8}{'emulator max V':>16}{'target max V':>14}")
+        for (target, _, _, drive, _, vt, _, _, icepi), measured in ex.map(run, cases()):
+            groups.setdefault((drive, target, vt, icepi), []).append(measured)
+    print(f"{sum(map(len, groups.values()))} runs. Worst over U3 {MAIN_V} V, threshold, gain and ±{PULL_TOL:.1%} pull-ups. "
+          f"Icepi I/O {ICEPI_V} V. Board load {C_BOARD:.1f} pF.")
+    print(f"External load: {LOAD_SWD:.0f} pF for SWD, {LOAD_I2C:.0f} pF for I2C (od_). "
+          f"F2: ideal and {F2_R1_MAX} Ω at {DIGITAL_A * 1000:g} mA plus {ANALOG_A * 1000:g} mA above 1.82 V. "
+          f"Keep {MARGIN:.0%} of each limit free.")
+    print(f"{'case':9}{'supply':8}{'T_VT':>6}{'VT':>7}{'MHz':>7}{'limit ns':>10}{'rise ns':>9}{'to 70% ns':>11}{'fall ns':>9}{'low V':>8}{'emulator max V':>16}{'target max V':>14}")
     bad = []
-    for d in ("send", "reply", "od_send", "od_reply"):
-        for v in VT:
-            r = [x for c, x in res if c[0] == v and c[3] == d]
-            w = {k: max(x[k] for x in r) for k in r[0]}
-            fall = f"{w['fall']:.2f}" if "fall" in w else "—"
-            print(f"{d:9}{v:6}{w['rise']:9.2f}{w['chip']:11.2f}{fall:>9}{w['low']:8.3f}{w['emax']:16.3f}{w['tmax']:14.3f}")
-            if not within_limits(d, v, w):
-                bad.append(f"{d} at {v} V")
+    for (drive, target, vt, icepi), results in groups.items():
+        w = {k: max(x[k] for x in results) for k in results[0]}
+        fall = f"{w['fall']:.2f}" if "fall" in w else "—"
+        supply = "Icepi" if icepi else "shared"
+        core = swd_mhz(target, icepi)
+        mhz = "—" if drive.startswith("od") else f"{core:.2f}"
+        limit = timing_limit_ns(drive, target, vt, core)
+        print(f"{drive:9}{supply:8}{target:6}{vt:7.3f}{mhz:>7}{limit:10.2f}{w['rise']:9.2f}{w['chip']:11.2f}{fall:>9}"
+              f"{w['low']:8.3f}{w['emax']:16.3f}{w['tmax']:14.3f}")
+        if not within_limits(drive, target, w, vt, core):
+            bad.append(f"{drive} ({supply}) at T_VT={target} V, VT={vt:.3f} V")
     print("Outside a limit: " + (", ".join(bad) or "none"))
     if "--check" in sys.argv and bad:
         sys.exit(1)

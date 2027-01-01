@@ -1,5 +1,4 @@
 "Refs","Value","Tolerance","Footprint","MPN","Qty","DNP"
-"J1","Icepi Zero","","Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical","","1",""
-"J2","Emulator daughterboard contacts","","emulator_daughterboard:Emulator_Daughterboard_Edge","","1",""
-"J3","Run","","Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical","","1",""
-"R1-R11","1k","","Resistor_SMD:R_0402_1005Metric","","11",""
+"J1","Icepi Zero","","Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical","SSW-120-01-G-D","1",""
+"J3","Run","","Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical","TSW-103-07-G-S","1",""
+"R1-R11","1k","","Resistor_SMD:R_0402_1005Metric","ERJ2RKF1001X","11",""

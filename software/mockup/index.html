@@ -110,10 +110,10 @@ let tab = 'i2c', rec = null, blocks = [], view = [0, 1], mark = null, hover = nu
 // The bus and clock of the current run, fixed when the target's voltage is measured, as in the firmware. Null before that
 let live = null;
 
-// Outputs work from about 1.7 to 5.3 V, inside the trip range in docs/parts.md. SWD slows above 3.8 V, as in firmware/core/session.c
+// Outputs work from about 1.7 to 5.3 V, inside the trip range in docs/parts.md. SWD follows firmware/core/session.c.
 const volts = () => +$('volts').value, inRange = () => volts() >= 1.7 && volts() <= 5.3;
 const bus = () => tab === 'program' ? $('f-bus').value : tab;
-const clock = b => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() > 3.8 ? 10 : 9}[b]);
+const clock = b => 150 / ({i2c: 3, jtag: 3, uart: 3, spi: 6, swd: volts() < 1.9 ? 10 : volts() > 3.8 ? 11 : 9}[b]);
 
 function log(text, cmd) {
   const p = document.createElement(cmd ? 'b' : 'span');
@@ -334,7 +334,8 @@ function stop(reason) {
   job++; clearTimeout(timer); running = false; live = null; head = null; power(false); status();
   if (reason !== 'stopped') {
     steps(3, true); log('status', true); log(`ok state=stopped reason=${reason} vt_mv=${Math.round(volts() * 1000)}`);
-    say(reason === 'fault' ? 'The target left the safe range, so the board turned its outputs off.' : 'The voltage rose above 3.8 V, which needs a slower SWD clock. Run it again.', true);
+    say(reason === 'fault' ? 'The target left the safe range, so the board turned its outputs off.' :
+      `The voltage ${volts() < 1.9 ? 'fell below 1.9 V' : 'rose above 3.8 V'}, which needs a slower SWD clock. Run it again.`, true);
   }
   else { log('stop', true); log(`ok state=stopped reason=${reason} vt_mv=${Math.round(volts() * 1000)}`); steps(5); }
 }

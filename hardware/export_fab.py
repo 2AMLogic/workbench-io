@@ -4,6 +4,7 @@
   export_fab.py --check   verify the committed BOMs and fabrication checksums
 """
 import argparse
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -62,7 +63,7 @@ def write(source, out, render_size=RENDER_SIZE):
         bom = board / "bom.csv"
         run("kicad-cli", "sch", "export", "bom", "--output", out / bom, "--fields",
             "Reference,Value,Tolerance,Footprint,MPN,QUANTITY,DNP",
-            "--labels", "Refs,Value,Tolerance,Footprint,MPN,Qty,DNP", "--group-by", "Value,Tolerance,Footprint,MPN", sch)
+            "--labels", "Refs,Value,Tolerance,Footprint,MPN,Qty,DNP", "--group-by", "Value,Tolerance,Footprint,MPN,DNP", sch)
         files.append(bom)
         for side in ("top", "bottom"):
             png = Path("docs/images") / f"{name}-{side}.png"
@@ -73,6 +74,13 @@ def write(source, out, render_size=RENDER_SIZE):
     return files + [MANIFEST]
 
 
+def missing_mpns(bom):
+    """KiCad omits parts excluded from the BOM and marks unpopulated rows DNP."""
+    with bom.open(encoding="utf-8", newline="") as f:
+        return {row["Refs"] for row in csv.DictReader(f)
+                if row.get("DNP") != "DNP" and not (row.get("MPN") or "").strip()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
@@ -81,15 +89,27 @@ def main():
         out = Path(scratch)
         files = write(ROOT, out, render_size=CHECK_RENDER_SIZE if args.check else RENDER_SIZE)
         if args.check:
-            stale = []
+            stale, missing = [], []
             for f in files:
                 if f.parent.name == "fab":
                     continue
                 committed = ROOT / f
-                if not committed.is_file() or (f.suffix != ".png" and committed.read_bytes() != (out / f).read_bytes()):
+                generated = out / f
+                if not committed.is_file() or (f.suffix != ".png" and committed.read_bytes() != generated.read_bytes()):
                     stale.append(str(f))
-            print("Out of date: " + ", ".join(stale) if stale else "All fabrication checksums and BOMs are up to date.")
-            return int(bool(stale))
+                if f.name == "bom.csv":
+                    refs = missing_mpns(generated)
+                    if committed.is_file():
+                        refs.update(missing_mpns(committed))
+                    missing.extend(f"{f.parent.name}: {ref}" for ref in sorted(refs))
+            if stale:
+                print("Out of date: " + ", ".join(stale))
+            if missing:
+                print("Missing MPN: " + ", ".join(missing))
+            if stale or missing:
+                return 1
+            print("All fabrication checksums and BOMs are up to date.")
+            return 0
         for f in files:
             (ROOT / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(out / f, ROOT / f)

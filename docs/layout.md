@@ -1,7 +1,7 @@
 # Layout
 
 **Design only, 2026-12-27. No board has been ordered, built or tested.** Both boards are placed and every net is routed.
-KiCad's design-rule checks report no errors and no open connections, and two accepted warnings on the adapter; see [Checks](#checks-2026-12-27). The two questions
+KiCad's design-rule checks report no errors and no open connections, and one accepted warning on the adapter. See [Checks](#checks-2027-01-01). The two questions
 for the maker under [Design rules](#design-rules) come before any order. Schematics: [schematics.md](schematics.md).
 Parts: [parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
 
@@ -228,13 +228,15 @@ version and timestamps.
 | Gerbers | `kicad-cli pcb export gerbers --layers <copper, paste, silk, mask, Edge.Cuts> --no-x2 --disable-aperture-macros --subtract-soldermask` |
 | Drill files | `kicad-cli pcb export drill --format excellon --excellon-units mm --excellon-separate-th` |
 | Placement | `kicad-cli pcb export pos --format csv --units mm --side both` |
-| Bill of materials | `kicad-cli sch export bom --group-by Value,Tolerance,Footprint,MPN`. Seven 0.1% resistors set the voltage windows and have their own rows |
+| Bill of materials | `kicad-cli sch export bom --group-by Value,Tolerance,Footprint,MPN,DNP`. The seven voltage-window resistors and two target pull-ups have separate 0.1% rows |
 | Renders | `kicad-cli pcb render --side top` and `--side bottom` |
 
-These files are for review until Robb approves an order. The slot `J2` has no part to buy: solder the
-daughterboard flat on its lands, or fit two 20-way 2.54 mm sockets with position 40 of each socket plugged.
+Both boards exclude `J2` from the BOM. The main board provides the lands and the adapter provides the edge contacts.
+Contact 40 is the key. Solder the daughterboard flat or fit two optional 20-way 2.54 mm sockets with position 40 blocked.
+The check reports the board and references for any missing manufacturer part number on a populated BOM row.
+See [parts and stock](parts.md#ordering-parts) before review. Robb approves any order.
 
-## Checks, 2026-12-27
+## Checks, 2027-01-01
 
 `kicad-cli` checks design rules and schematic parity after refilling the zones. Each committed DRC JSON report and each
 section below records the exact KiCad version used. The generator supplies the footprint libraries it used for placement to DRC.
@@ -267,7 +269,6 @@ Written with KiCad 10.0.9.
 
 | Result | Count |
 |---|---:|
-| warning footprint_symbol_mismatch | 1 |
 | warning net_conflict | 1 |
 
 Checks switched off, and why:
@@ -280,7 +281,6 @@ Checks switched off, and why:
 
 Other findings
 
-- warning footprint_symbol_mismatch — Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ (Footprint J2 at (13.0, 27.0)). Accepted: J2 is the adapter's own edge contacts, not a part to buy, so the footprint leaves it out of the bill of materials.
 - warning net_conflict — No pad found for pin 40 in schematic (Footprint J2 at (13.0, 27.0)). Accepted: contact 40 is the key position of daughterboard.md; it has no copper on purpose.
 <!-- drc:icepi-adapter:end -->
 <!-- drc:end -->

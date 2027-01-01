@@ -134,7 +134,7 @@ class HostTest(unittest.TestCase):
             self.assertEqual(tool("--engine", "1", paths[4]).returncode, 1)
 
     def test_swd_clock_follows_the_target(self):
-        for volts, khz in ((1.8, "16666"), (3.3, "16666"), (5.0, "15000")):
+        for volts, khz in ((1.8, "15000"), (3.3, "16666"), (5.0, "13636")):
             self.control(f"vt {volts}")
             s = self.board.run("swd", [0xF000])
             self.assertEqual(s["clock_khz"], khz)
@@ -142,10 +142,12 @@ class HostTest(unittest.TestCase):
 
     def test_run_clock_limit(self):
         for bus, baseline in (("spi", 6), ("jtag", 3), ("swd", 9), ("i2c", 3), ("uart", 3)):
-            for volts in (1.72, 3.8, 3.802, 5.29):
+            for volts in (1.72, 1.898, 1.902, 3.8, 3.802, 5.29):
                 self.control(f"vt {volts}")
-                default = 10 if bus == "swd" and volts > 3.8 else baseline
-                # Divide-by-9 falls between whole kHz. The two adjacent caps must select different clocks.
+                default = baseline
+                if bus == "swd":
+                    default = 10 if volts < 1.9 else 11 if volts > 3.8 else baseline
+                # Divide-by-9 and divide-by-11 fall between whole kHz. Check both adjacent caps.
                 ceiling = (150000 + default - 1) // default
                 for cap, divider in ((8000, 19), (ceiling - 1, default + 1), (ceiling, default),
                                      (150000, default), (3, 50000), (None, default)):

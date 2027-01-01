@@ -20,12 +20,13 @@ RP2350's registers has only been compiled.**
 3. Wait until the target's voltage has been in range for 50 ms, then measure it.
 4. Choose the smallest integer divider of 150 MHz that keeps the emulator clock within the bus limit for the measured
    voltage and the requested clock cap.
-   The default dividers are 6 for SPI, 3 for JTAG, I2C and UART, and 9 for SWD through 3800 mV measured or 10 above it.
-   Practice uses the lower-voltage default. The voltage limits come from the [simulation](../docs/parts.md#two-way-path-simulation).
+   The default dividers are 6 for SPI and 3 for JTAG, I2C and UART. For SWD the controller uses 10 below
+   1900 mV measured, 9 from 1900 through 3800 mV, and 11 above 3800 mV. Practice SWD always defaults to 9
+   because the external path is off. See the [timing simulation](../docs/parts.md#two-way-path-simulation).
 5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock. With
    `trigger`, the trigger lines are among them.
 
-`session_poll()` stops everything if the hardware turned the outputs off, or if the voltage rises enough to need a slower
+`session_poll()` stops everything if the hardware turned the outputs off, or if the voltage changes enough to need a slower
 clock. The hardware latch cuts outputs independently for faults outside its voltage window. During a USB reply the
 controller keeps polling, including when the computer stops accepting bytes.
 
@@ -64,6 +65,10 @@ The board appears as a USB serial port. Each command is one line of text, and ge
 `max_khz` takes a decimal integer from 3 to 150000 kHz. The RP2350's clock output can divide by up to 65536,
 so 3 kHz (divider 50000) is the lowest whole-kHz cap. Omit the cap to use the bus and voltage default.
 A malformed or out-of-range cap leaves the current run and its outputs alone.
+
+At 5 V, SWD runs at 150 / 11 MHz (`clock_khz=13636`) even with `max_khz=15000`.
+That keeps the [simulated setup margin with a loaded fuse and low main rail](../docs/parts.md#voltage-drop-across-f2).
+The Icepi Zero uses its own FPGA clock. Neither this default nor `max_khz` controls it.
 
 Use the shortest SWCLK period in the program to convert a target's maximum SWCLK to an emulator cap.
 The shipped `swd_probe` takes nine emulator cycles per SWCLK period during requests and writes, but only four
@@ -198,8 +203,8 @@ the options load. The lights work without this, but the practice target stays of
 
 The emulator side is not written. The tests use a model that sends the frames. In the emulator repo:
 
-1. A UART transmitter on `UO3` with the settings above. One bit is 434 emulator clocks at 50 MHz, 145 at
-   150 / 9 MHz (SWD) and 130 at 150 / 10 MHz (SWD above 3.8 V).
+1. A UART transmitter on `UO3` with the settings above. One bit is 434 emulator clocks at 50 MHz.
+   At the SWD defaults it takes 130 clocks below 1.9 V, 145 from 1.9 through 3.8 V and 118 above 3.8 V.
 2. It runs on a spare engine that owns `UO3` only (`UO` mask `08`), while Engine 0 works on the target.
 3. Set `UO3` high as soon as it starts, since `UO` resets to 0, and wait 100 µs or more before the first frame.
 4. State bits 4 and 5 are always 0.

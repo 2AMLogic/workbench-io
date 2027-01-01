@@ -368,8 +368,6 @@ IGNORED_REASONS = {     # checks KiCad switches off by default; the project leav
 
 
 ACCEPTED = {            # warnings that stay, and why
-    ("icepi-adapter", "footprint_symbol_mismatch"): "J2 is the adapter's own edge contacts, not a part to buy, so the footprint leaves it out "
-                                                    "of the bill of materials",
     ("icepi-adapter", "net_conflict"): "contact 40 is the key position of daughterboard.md; it has no copper on purpose",
 }
 
