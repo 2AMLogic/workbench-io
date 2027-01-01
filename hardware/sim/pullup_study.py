@@ -112,6 +112,50 @@ def check_swd():
     return not failed
 
 
+def target_line(external, sign):
+    """J3, K1 and the loaded ADC divider, common to sensing and operation."""
+    scale = 1 + sign * bus.TOL
+    pull = "" if math.isinf(external) else f"Rext target t {external}"
+    return f"""{pull}
+Rseries a t {bus.RMAX}
+Rtop a sense {bus.TOP * scale}
+Rbottom sense 0 {(bus.DIV - bus.TOP) * scale}
+Csense sense 0 30p
+Ca a 0 {bus.CAP_A - 70}p
+Ct t 0 70p"""
+
+
+def probe_peak(target, external, held=False):
+    """Peak from K1 closure through both passes of idle, down and up.
+
+    Start discharged, source all leakage at J3, use maximum divider
+    resistance and take no credit for F2 drop on the up probe. Allow
+    10 ms to settle, 3 ms per reading and 250 us after each release.
+    """
+    deck = f"""I2C startup
+Vt target 0 {target}
+{target_line(external, 1)}
+{"Vshort t 0 0" if held else ""}
+Ileak 0 t {bus.LEAK}
+Vdown down 0 PULSE(0 1 13m 1n 1n 3m 9.5m)
+Vup up 0 PULSE(0 1 16.25m 1n 1n 3m 9.5m)
+Sdown a 0 down 0 sink
+Sup a target up 0 source
+.model sink SW(VT=.5 RON={bus.DOWN * (1 + bus.TOL) + bus.RON} ROFF=1e12)
+.model source SW(VT=.5 RON={bus.UP * (1 - bus.TOL)} ROFF=1e12)
+.tran 1u 29m uic
+.control
+run
+meas tran tmax max v(t)
+meas tran amax max v(a)
+quit
+.endc
+.end
+"""
+    m = spice(deck, ("tmax", "amax"))
+    return max(m["tmax"], m["amax"])
+
+
 def transient(case):
     """TCA9517A behavioural model for one direction at a time (SCPS245E p16).
 
@@ -123,7 +167,6 @@ def transient(case):
     emulator = board.ICEPI_V if icepi else main
     send = drive == "od_send"
     pull = "" if mode == bus.OFF else f"Rpull vt a {bus.PULL[mode] * 1.001 + bus.RON}"
-    target_pull = "" if math.isinf(ext) else f"Rext target t {ext}"
     driver = f"""Sdriver e 0 run 0 driver
 .model driver SW(VT=.5 RON=50 ROFF=1e12)
 Vfloor floor 0 .2
@@ -145,15 +188,9 @@ Rpe pu e 2222
 Rbleed e 0 81180
 Ce e 0 {bus.CAP_B}p
 Ie e 0 {bus.LEAK}
-{target_pull}
+{target_line(ext, -1)}
 {pull}
-Rseries a t {bus.RMAX}
-Rtop a sense {bus.DIV * .999 / 2}
-Rbottom sense 0 {bus.DIV * .999 / 2}
-Csense sense 0 30p
 Ia a 0 {bus.LEAK}
-Ca a 0 {bus.CAP_A - 70}p
-Ct t 0 70p
 Vrun run 0 PWL(0 1 1u 1 1.001u 0)
 {driver}
 .tran .5n 4u
@@ -217,8 +254,18 @@ def check_i2c():
 
 
 def check_probes():
-    print("T_VT, Rext, A idle/down/up V, inferred ohms and disposition")
     ok = True
+    # The limit applies before classification, even for rejected probes.
+    lines = ((math.inf, False), (1500, False), (10000, False), (4700, True))
+    for t, (r, held) in itertools.product(bus.RAILS, lines):
+        peak = probe_peak(t, r, held)
+        bound = bus.preflight_peak(t)
+        if not peak <= bound <= min(5.5, t + .3):
+            print("Outside preflight voltage limit", t, r, held, peak, bound)
+            ok = False
+    print(f"Preflight: {len(bus.RAILS) * len(lines)} transients,",
+          f"bound at {bus.LOW} V: {bus.preflight_peak(bus.LOW):.4f} V")
+    print("T_VT, Rext, A idle/down/up V, inferred ohms and disposition")
     for t, r, held, expected in (
             (1.8, math.inf, False, bus.STRONG), (1.8, 2000, False, bus.OFF),
             (3.3, 22000, False, bus.STRONG), (3.3, 10000, False, bus.WEAK),

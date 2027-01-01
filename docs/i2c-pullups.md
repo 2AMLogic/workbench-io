@@ -105,9 +105,10 @@ bus has no connection to J3's I2C. Power both devices from U3 and bypass each wi
 
 * [ADS1115 DGS](https://www.ti.com/lit/ds/symlink/ads1115.pdf#page=3), SBAS444E pp3–5,14,18,20.
   Pins 8/3 supply/ground, 9/10 SDA/SCL, ADDR 1 grounded (0x48), poll status, leave 2 open and ground 7.
-  Put separate 49.9 kΩ over 49.9 kΩ 0.1% dividers on T, SCL A and SDA A. Route their midpoints through
-  U39 S2/D2, S3/D3, S4/D4 to AIN0/1/2 (4/5/6), selects tied to U3. The T tap before F2 is sense only,
-  at most 55 µA. Even at 5.5 V each midpoint is below 2.76 V. U39 isolates the ADC with U3 down
+  Use 0.1% dividers, 49.9 kΩ over 49.9 kΩ on T and **49.9 kΩ over 24.9 kΩ** on each A line.
+  Route their midpoints through U39 S2/D2, S3/D3, S4/D4 to AIN0/1/2 (4/5/6), selects tied to U3.
+  The T tap before F2 is sense only, at most 55 µA. Even at 5.5 V each midpoint is below 2.76 V.
+  U39 isolates the ADC with U3 down
   (2 µA per switch powered off). Use the existing [U39 pinout](schematics.md#symbols-against-the-datasheets-2026-12-28).
 * [TCA9539 PW](https://www.ti.com/lit/ds/symlink/tca9539.pdf#page=3), SCPS202C pp3–4,21–23.
   Pins 24/12 supply/ground, 23/22 SDA/SCL, A0/A1 (21/2) grounded (0x74), INT 1 unused.
@@ -216,18 +217,20 @@ settling, with a controller watchdog that drops ARM on a hang. Allow at most 0.6
 Only use the stronger SCL hold **after** qualifying SCL. The least accepted resistance is 1.5 kΩ. Even
 including an operating pull, the loaded divider with the 330 Ω hold gives under 0.25 T at J3.
 
-Double the calibrated ADC result to obtain A or T. Require total indicated error ≤1% of actual plus 3 mV,
-including quantization, offset, settling, resistor ratio, switch leakage, rail variation and input loading.
+Scale the calibrated ADC readings by 2 for T and by 74.8/24.9 for A. Require total indicated error
+≤1% of actual plus 3 mV, including quantization, offset, settling, resistor ratio, switch leakage,
+rail variation and input loading.
 This is a **calibration requirement**. At ±4.096 V the ADS1115 has typical 6 MΩ common-mode and
-15 MΩ differential input impedances (SBAS444E p5), significant against 24.95 kΩ. Do not extrapolate
-the gain spec at ±2.048 V. Refuse if calibration or load assumptions are unavailable.
+15 MΩ differential input impedances (SBAS444E p5), significant against the divider source resistances
+of 24.95 kΩ for T and 16.61 kΩ for A. Do not extrapolate the gain spec at ±2.048 V.
+Refuse if calibration or load assumptions are unavailable.
 
 For each line record idle with all four switches open, then `down` and `up` separately. With leakage
 positive into A and the link off, the settled down reading obeys
 
 ```
 (T - A) / (Rext + Rs) = A / Rdiv + A / (Rdown + Ron) - Ileak
-Rs = 118.8…121.7 Ω including contact, Rdiv = 99.8 kΩ ±0.1%, Ron = 0…4.5 Ω
+Rs = 118.8…121.7 Ω including contact, Rdiv = 74.8 kΩ ±0.1%, Ron = 0…4.5 Ω
 ```
 
 [`resistance()`](../hardware/sim/i2c_pullups.py) divides the smallest possible voltage difference by
@@ -237,37 +240,80 @@ per segment, independently for each observation. On A budget 10 µA for the targ
 0.5 µA for five switches, 0.01 µA for U34 and 4.49 µA for the ADC tap, contacts and board. These extend
 specified test points to the working range and require validation (SCPS245E p7, SCDS390B p6,
 [SLVSBO7O p7](https://www.ti.com/lit/ds/symlink/tpd4e05u06.pdf#page=7)).
-In off mode the 99.8 kΩ divider sinks at most 55 µA at 5.42 V. Residual board sourcing is budgeted
+In off mode the 74.8 kΩ divider sinks at most 73 µA at 5.42 V. Residual board sourcing is budgeted
 at **15 µA**, excluding the target. The repeater can still actively pull down during data.
+
+### Voltage before the decision
+
+K1 connects the line for 10 ms before the first reading. A floating line with +25 µA and a 99.8 kΩ
+divider would reach 2.495 V, above the 2.1 V limit at T = 1.8 V. The smaller lower resistor bleeds
+that current while keeping the same 49.9 kΩ between A and the tap capacitance.
+
+For the entire probe sequence, let `M = max(T, 25 µA × 74.8 kΩ × 1.001)`. Neither the external pull
+nor the up probe can source above T. At M the divider sinks at least 25 µA. Even if all leakage enters
+at J3, its extra drop across Rs is at most 25 µA × 121.7 Ω. Thus [the peak bound](../hardware/sim/i2c_pullups.py)
+is **M + 3.043 mV** at J3, below both T + 0.3 V and 5.5 V throughout 1.71–5.42 V. This covers open,
+shorted and unsupported lines alike. It also bounds the passive RC transient starting discharged or
+with each node below its limiting voltage. At A = M the tap cannot exceed its divided value of M,
+so the divider draws at least its steady current. Switching in a load to ground can only lower the peak.
+Check initial charge, contact bounce and switch charge injection on hardware.
+
+[The runner](../hardware/sim/pullup_study.py) checks 68 startup transients across 17 rails with an
+open circuit, 1.5 kΩ, 10 kΩ and a short with 4.7 kΩ. It starts discharged, puts +25 µA at J3 and
+uses maximum divider and series resistances. After 10 ms settling it runs two passes of idle, down
+and up with 3 ms per reading and 250 µs open after each probe. It checks peaks at J3 and A even
+when startup would refuse the line.
+At 1.8 V with no pull the simulated peak is 1.875 V.
+
+### Checking the three readings together
 
 Require the entire interval from each reading. A high starts at 0.7 T, a low ends at 0.3 T.
 If even the highest possible up result is low, report that line held low. Otherwise require a definite
 high on up. An idle low can qualify only if the resistance interval extends to infinity. A floating wire
-at 1.71 V with VT at 1.635 V, 25 µA opposing leakage and worst up resistance reaches over 1.31 V.
+at 1.71 V with VT at 1.635 V, 25 µA opposing leakage and worst up resistance reaches over 1.28 V.
 A short at J3 stays within 0.09 V at A even with 0.662 mA and 25 µA entering Rs. Intermediate levels,
 inconsistent idle or up readings and any interval crossing a setting boundary cause refusal. A floating
 wire whose idle leakage gives an uncertain level may also be refused.
 
+Require **one common path** `g = 1 / (Rext + Rs)` for idle, down and up. For probe conductance
+`p` to voltage `V` (zero conductance at idle), the line voltage is
+
+```
+A = (T × g + V × p + Ileak) / (g + p + 1 / Rdiv)
+```
+
+[`consistent()`](../hardware/sim/i2c_pullups.py) fixes T at its indicated value and uses nominal resistors
+and 2 Ω switches. Allow independent ±25 µA leakage and an up supply from loaded VT to T. For each
+reading, require the highest modeled A to reach the bottom of its ADC interval and the lowest A to
+stay below its top. These give two linear inequalities in g. Intersect all six with 0 ≤ g ≤ 1/Rs,
+including g = 0 for open. An empty intersection vetoes **both** lines. Requiring a solution at nominal
+values can reject a valid circuit near a tolerance limit. Use the full T and down-derived resistance
+intervals for setting selection, even if the intersection is narrow.
+
+For example, at 3.3 V an idle/down/up triplet of 3.200/0.581/2.860 V must fail. Even allowing the
+full tolerance ranges, idle requires Rext + Rs below 9.90 kΩ while up requires more than 10.99 kΩ.
+Each limit separately overlaps the range inferred from down.
+
 ### Simulated readings
 
-Nominal resistors, 2 Ω switches, zero leakage and loaded F2. Voltages refer to A, before halving.
+Nominal resistors, 2 Ω switches, zero leakage and loaded F2. Voltages refer to A, before division.
 The decision still includes all error bounds. Running either line through the table gives the same result.
 
 | T (V) | External | Idle (V) | Down (V) | Up (V) | Inferred kΩ | Decision |
 |---:|---|---:|---:|---:|---:|---|
-| 1.8 | Absent | 0 | 0 | 1.594 | 67.15–∞ | Strong |
-| 1.8 | 2 kΩ | 1.763 | 0.909 | 1.755 | 1.778–2.258 | Off |
-| 3.3 | 22 kΩ | 2.701 | 0.294 | 3.026 | 17.96–28.13 | Strong |
-| 3.3 | 10 kΩ | 2.996 | 0.581 | 3.089 | 8.84–11.44 | Weak |
-| 3.3 | 2.2 kΩ | 3.225 | 1.593 | 3.214 | 2.021–2.396 | Off |
-| 3.3 | 1.5 kΩ | 3.247 | 1.887 | 3.235 | 1.369–1.642 | Refuse |
+| 1.8 | Absent | 0 | 0 | 1.555 | 67.124–∞ | Strong |
+| 1.8 | 2 kΩ | 1.750 | 0.906 | 1.745 | 1.778–2.257 | Off |
+| 3.3 | 22 kΩ | 2.547 | 0.292 | 2.969 | 17.962–28.130 | Strong |
+| 3.3 | 10 kΩ | 2.907 | 0.578 | 3.045 | 8.845–11.441 | Weak |
+| 3.3 | 2.2 kΩ | 3.201 | 1.587 | 3.195 | 2.022–2.396 | Off |
+| 3.3 | 1.5 kΩ | 3.230 | 1.881 | 3.221 | 1.370–1.641 | Refuse |
 | 3.3 | Short with 4.7 kΩ | 0 | 0 | 0.046 | Down alone admits open | Held low |
-| 5.3 | 10 kΩ | 4.812 | 0.934 | 5.002 | 9.16–10.97 | Weak |
-| 5.42 | 10 kΩ | 4.921 | 0.955 | 5.117 | 9.17–10.95 | Refuse at supply check |
+| 5.3 | 10 kΩ | 4.668 | 0.928 | 4.931 | 9.162–10.970 | Weak |
+| 5.42 | 10 kΩ | 4.774 | 0.949 | 5.044 | 9.174–10.954 | Refuse at supply check |
 
 At 3.3 V with 2.2 kΩ on SCL and 10 kΩ on SDA choose off/weak. Swap them and the selections swap.
 Short SCL alone or SDA alone and neither setting commits. With the 2.2 kΩ idle/up readings above,
-down readings of 1.570, 1.580, 1.600 and 1.610 V give refusal, off, off and refusal. With idle and down
+down readings of 1.560, 1.570, 1.590 and 1.600 V give refusal, off, off and refusal. With idle and down
 both zero, 0.966 V on up is held low and 0.967 V is ambiguous. Both refuse.
 At an indicated **5.42 V** the upper T bound exceeds 5.42 V. The last row shows hypothetical probe
 values for comparison. Stop before probing in that case.
@@ -343,9 +389,9 @@ room-temperature studies. The assumed load ceilings below must become routing an
 
 | Setting | Calculated A worst (ns) | Calculated B worst (ns) | Simulated send worst (ns) | Simulated reply worst (ns) |
 |---|---:|---:|---:|---:|
-| Off | 282.95 | 241.13 | 269.05 | 268.19 |
-| Weak | 269.86 | 241.13 | 256.32 | 254.83 |
-| Strong | 261.53 | 241.13 | 246.33 | 244.84 |
+| Off | 282.95 | 241.13 | 269.53 | 269.05 |
+| Weak | 269.86 | 241.13 | 256.96 | 256.08 |
+| Strong | 261.53 | 241.13 | 246.92 | 246.03 |
 
 This checks edge times. The behavioural model omits internal propagation delay. SCPS245E p8 gives
 up to 350 ns for B-to-A release at different loads. Verify actual START, STOP, ACK, turnaround,

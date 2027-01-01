@@ -3,12 +3,37 @@ import itertools
 import math
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
 from sim import i2c_pullups as bus
 from sim import pullup_study as study
 
 
 class SenseTest(unittest.TestCase):
+    def test_one_passive_path_must_explain_all_three_readings(self):
+        good = bus.sample(3.3, 2200)
+        # Each extreme paired with nominal readings fits a weak setting.
+        # Together they require disjoint paths, even with the same down reading.
+        mixed = bus.Readings(3.170, .581, 2.900)
+        self.assertEqual(bus.classify(3.3, replace(mixed, up=3.045)), bus.WEAK)
+        self.assertEqual(bus.classify(3.3, replace(mixed, idle=2.907)), bus.WEAK)
+        for bad in (bus.Readings(3.300, .581, 2.900), bus.Readings(3.200, .581, 2.860),
+                    mixed, replace(good, down=.581)):
+            self.assertEqual(bus.classify(3.3, bad), "ambiguous")
+            self.assertIsNone(bus.select(3.3, bad, good))
+            self.assertIsNone(bus.select(3.3, good, bad))
+
+    def test_common_path_allows_independent_leakage_signs(self):
+        # Check feasibility alone. A consistent circuit can still be unsafe.
+        pulls = (0, 1000, 1500, 2200, 4700, 10000, 22000, 100000, 1e6, math.inf)
+        for t, r in itertools.product(bus.RAILS, pulls):
+            for vt in (t, bus.loaded(t)):
+                low = bus.sample(t, r, vt, -bus.LEAK)
+                high = bus.sample(t, r, vt, bus.LEAK)
+                for values in itertools.product((low.idle, high.idle), (low.down, high.down),
+                                                (low.up, high.up)):
+                    self.assertTrue(bus.consistent(t, *map(bus.bounds, values)), (t, r, vt, values))
+
     def test_select_both_or_neither(self):
         t = 3.3
         for a, b in itertools.product((math.inf, 10000, 2200), repeat=2):
@@ -36,9 +61,9 @@ class SenseTest(unittest.TestCase):
             self.assertEqual(bus.classify(3.3, bus.Readings(0, 0, v)), label)
 
     def test_guard_bands_are_not_rounded_to_the_nearest_setting(self):
-        for down, expected in ((1.57, "unsupported"), (1.58, bus.OFF),
-                               (1.60, bus.OFF), (1.61, "unsupported")):
-            self.assertEqual(bus.classify(3.3, bus.Readings(3.225, down, 3.214)), expected)
+        for down, expected in ((1.56, "unsupported"), (1.57, bus.OFF),
+                               (1.59, bus.OFF), (1.60, "unsupported")):
+            self.assertEqual(bus.classify(3.3, bus.Readings(3.201, down, 3.195)), expected)
         for t, expected in ((1.71, "supply"), (1.8, bus.WEAK), (5.3, bus.WEAK), (5.42, "supply")):
             self.assertEqual(bus.classify(t, bus.sample(t, 10000, bus.loaded(t))), expected)
 
@@ -56,7 +81,7 @@ class SenseTest(unittest.TestCase):
             for _, lower, upper in bus.bands(t):
                 for r, rs, rd, rt, leak, et, ea in itertools.product(
                         (lower - 1, lower, upper, upper + 1), (118.8, 121.7),
-                        (99800 * .999, 99800 * 1.001), (2210 * .999, 2210 * 1.001 + 4.5),
+                        (74800 * .999, 74800 * 1.001), (2210 * .999, 2210 * 1.001 + 4.5),
                         (-25e-6, 25e-6), (-1, 1), (-1, 1)):
                     a = max(0, (t / (r + rs) + leak) / (1 / (r + rs) + 1 / rd + 1 / rt))
                     lo, hi = bus.resistance(t + et * (.01 * t + .003), max(0, a + ea * (.01 * a + .003)))
@@ -65,6 +90,20 @@ class SenseTest(unittest.TestCase):
 
 
 class ElectricalTest(unittest.TestCase):
+    def test_preflight_voltage_before_any_decision(self):
+        floating = bus.sample(1.8, math.inf, bus.loaded(1.8), leak=bus.LEAK)
+        self.assertLess(floating.idle, 2.1)
+        for t in bus.RAILS:
+            self.assertLessEqual(bus.preflight_peak(t), min(5.5, t + .3))
+        # A refused line is still connected throughout relay settling and sensing.
+        for t, r, held in ((1.8, math.inf, False), (3.3, 1500, False), (3.3, 4700, True)):
+            peak = study.probe_peak(t, r, held)
+            self.assertLessEqual(peak, bus.preflight_peak(t))
+            self.assertLessEqual(peak, min(5.5, t + .3))
+        with patch.object(bus, "DIV", 99800):
+            self.assertGreater(bus.preflight_peak(1.8), 2.1)
+            self.assertGreater(study.probe_peak(1.8, math.inf), 2.1)
+
     def test_original_board_dc(self):
         self.assertAlmostEqual(study.baseline(), 2.866, places=3)
         self.assertAlmostEqual(study.baseline(10000), 3.368, places=3)

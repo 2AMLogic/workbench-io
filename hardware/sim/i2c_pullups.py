@@ -15,9 +15,10 @@ else:
 
 OFF, WEAK, STRONG = "off", "weak", "strong"
 PULL = {OFF: math.inf, WEAK: 2320, STRONG: 1820}
-DIV = 2 * 49900
+TOP = 49900                         # A to sense, keep the rising-edge load
+DIV = TOP + 24900                   # through the ADC tap to ground
 DOWN, UP, HOLD = 2210, 8200, 330
-RON = 4.5                           # TMUX1511
+RON_NOM, RON = 2, 4.5               # nominal model and maximum, TMUX1511
 TOL = 0.001                         # divider, probes and operating pulls
 SERIES = 120
 CONTACT_R = .5                      # relay contact acceptance ceiling
@@ -52,14 +53,25 @@ class Readings:
     up: float
 
 
+def preflight_peak(target):
+    """Upper bound at A and J3 before we know anything about the line.
+
+    Both pull sources are at most T. Even with all positive leakage and
+    no pull, the divider sinks LEAK at LEAK * Rdiv. Allow the entire
+    leakage through the series path too, in case it enters at J3.
+    """
+    return max(target, LEAK * DIV * (1 + TOL)) + LEAK * RMAX
+
+
 def sample(target, external, vt=None, leak=0, held=False):
     """Settled divider voltages referred to port A. A held line is shorted at J3."""
     vt = target if vt is None else vt
     g = 1 / SERIES if held else 1 / (SERIES + external)
     source = leak + (0 if held else g * target)
     load = g + 1 / DIV
-    return Readings(max(0, source / load), max(0, source / (load + 1 / (DOWN + 2))),
-                    max(0, (source + vt / (UP + 2)) / (load + 1 / (UP + 2))))
+    down, up = 1 / (DOWN + RON_NOM), 1 / (UP + RON_NOM)
+    return Readings(max(0, source / load), max(0, source / (load + down)),
+                    max(0, (source + vt * up) / (load + up)))
 
 
 def bounds(v):
@@ -80,16 +92,29 @@ def resistance(target, down):
     return max(0, (tl - ah) / imax - RMAX), math.inf if imin <= 0 else (th - al) / imin - RMIN
 
 
-def consistent(tl, th, lo, hi, reading, probe):
-    """A passive line must also explain the idle and weak-up observations."""
-    possible = []
-    for sign, path in product((-1, 1), (lo + RMIN, hi + RMAX)):
-        t = tl if sign < 0 else th
-        vt = tl - .017 * board.F2_R1_MAX if sign < 0 else th
-        g = 0 if not probe else 1 / (UP * (1 - sign * TOL) + (RON if sign < 0 else 0))
-        current = t / path + vt * g + sign * LEAK
-        possible.append(current / (1 / path + g + 1 / (DIV * (1 + sign * TOL))))
-    return reading[0] <= max(possible) and reading[1] >= min(possible)
+def consistent(target, idle, down, up):
+    """Require one feasible g = 1/(Rext + Rs), including g = 0 for open.
+
+    Use indicated T and nominal components as a sufficient test only.
+    Never narrow the full resistance() interval used to select a setting.
+    """
+    lower, upper = 0, 1 / SERIES
+    for (al, ah), probe, vmin, vmax in (
+            (idle, 0, 0, 0),
+            (down, 1 / (DOWN + RON_NOM), 0, 0),
+            (up, 1 / (UP + RON_NOM), loaded(target), target)):
+        # A = (T*g + Vprobe*probe + Ileak) / (g + load). Intersect the
+        # two inequalities Amax >= al and Amin <= ah, each k*g <= rhs.
+        load = 1 / DIV + probe
+        for k, rhs in ((al - target, vmax * probe + LEAK - al * load),
+                       (target - ah, ah * load + LEAK - vmin * probe)):
+            if k > 0:
+                upper = min(upper, rhs / k)
+            elif k < 0:
+                lower = max(lower, rhs / k)
+            elif rhs < 0:
+                return False
+    return lower <= upper
 
 
 def classify(target, readings):
@@ -109,7 +134,7 @@ def classify(target, readings):
     # An idle low must behave as an open circuit with both probes.
     if idle[0] < .7 * th and not (idle[1] <= .3 * tl and hi == math.inf):
         return "ambiguous"
-    if not (consistent(tl, th, lo, hi, idle, False) and consistent(tl, th, lo, hi, up, True)):
+    if not consistent(target, idle, down, up):
         return "ambiguous"
     # Each endpoint of a band's resistance window is nondecreasing in T.
     # Off disappears above MID. Intersect the two sets of safe settings.
@@ -169,7 +194,7 @@ def i2c(target, vt, main, icepi, mode, external, cap=CAP_A):
     ga = 1 / (PULL[mode] * (1 + TOL) + RON + RMAX)
     gx = 1 / (external + RMAX)
     # During a rising edge the ADC divider midpoint could still be at zero.
-    ra = 1 / (ga + gx + 2 / (DIV * (1 - TOL)))
+    ra = 1 / (ga + gx + 1 / (TOP * (1 - TOL)))
     high_a = (vt * ga + target * gx - LEAK) * ra
     # D4 blocks reverse current. Use 0.45 V forward drop and add a B-side bleed.
     rb = 1 / (1 / 2222 + 1 / 81180)
