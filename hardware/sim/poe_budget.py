@@ -20,19 +20,22 @@ R_FUSE = 0.180         # ohms cold, the example on SLUSBX9J p89, which asks for 
 I_VPWR, I_VDD, V_DD = 0.007, 0.006, 3.3   # controller supply currents, maximum (SLUSBX9J p5)
 V_RAIL = 54.0          # assumed regulation point of the isolated converter, inside 44 to 57 V (SLUSBX9J p4)
 R_WIRE = 0.100         # assumed: connector, copper and any choke on the power pairs
+R_SWITCH = 0.100       # assumed: port switch in the positive lead
 V_DIODE = 0.5          # assumed: blocking diode in the positive lead
-P_ISO = 0.1            # assumed: isolators and the island's 3.3 V regulator loss
+P_ISO = 0.1            # assumed: isolators, sense circuit and the island's 3.3 V regulator loss
 ETA = 0.85             # assumed isolated 24 V to 54 V converter efficiency. No part chosen
 ETAS = (0.80, 0.85, 0.90)
-V_IN = 24.0 * 0.95     # DC input at the low end of an assumed ±5% adapter
-R_IN = 0.150           # assumed: jack, fuse, reverse-polarity FET and input switch
-RESERVE = 0.20         # assumed share of the adapter rating kept free
-# Load without PoE at the DC jack. Both come from the unmerged front-end proposal, PR #64 at f90e921: 0.8 A on 3V3_I
-# supervised up to 3.45 V, a 5 V 0.5 A target supply, 80% conversion, and its 22.3 W with every rail granted.
+V_ADAPTER = 24.0       # nominal output, the voltage an adapter's watts are rated at
+V_IN = V_ADAPTER * 0.95  # DC input at the low end of an assumed ±5% adapter
+R_IN = 0.150           # assumed: jack, fuse, reverse-polarity FET and input switch, shared by every load
+RESERVE = 0.20         # assumed share of the adapter's rated current kept free
+# Load without PoE, taken after the shared input path. Both come from the unmerged front-end proposal, PR #64 at
+# f90e921: 0.8 A on 3V3_I supervised up to 3.45 V, a 5 V 0.5 A target supply, 80% conversion, and its 22.3 W with every
+# rail granted.
 BASE = {"low-voltage pins and a 5 V, 0.5 A target": (3.45 * 0.8 + 5.0 * 0.5) / 0.80,
         "every rail and module granted": 22.3}
 
-R_PORT = R_SENSE + R_FET + R_FUSE + R_WIRE
+R_PORT = R_SENSE + R_FET + R_FUSE + R_SWITCH + R_WIRE
 P_HOUSE = I_VPWR * V_RAIL + I_VDD * V_DD + P_ISO
 
 
@@ -41,12 +44,27 @@ def current(volts, ohms, watts):
     return (volts - math.sqrt(volts * volts - 4 * ohms * watts)) / (2 * ohms)
 
 
-def at_jack(amps, eta=None):
-    """(W at the RJ45, W from the 54 V rail, W at the DC jack, A at the DC jack) for one port current."""
+def at_jack(amps, eta=None, other=0.0):
+    """(W at the RJ45, W from the 54 V rail, W at the DC jack, A at the DC jack) for one port current.
+
+    `other` is the load without PoE. It shares the jack and fuse, so their loss follows the total current."""
     port = (V_RAIL - V_DIODE - amps * R_PORT) * amps
     rail = V_RAIL * amps + P_HOUSE
-    amps_in = current(V_IN, R_IN, rail / (eta or ETA))
+    amps_in = current(V_IN, R_IN, rail / (eta or ETA) + other)
     return port, rail, V_IN * amps_in, amps_in
+
+
+def adapter_w(amps_in):
+    """Smallest whole-watt 24 V rating whose rated current still has RESERVE free at `amps_in`."""
+    return math.ceil(amps_in / (1 - RESERVE) * V_ADAPTER)
+
+
+def whole_box():
+    """(base load, base W, PoE case, W at the DC jack, A at the DC jack) for every combination budgeted."""
+    for base, watts in BASE.items():
+        for kind in TYPES:
+            for name, amps in list(cases(kind))[1:]:
+                yield (base, watts, name, *at_jack(amps, other=watts)[2:])
 
 
 def cases(kind):
@@ -78,14 +96,10 @@ def tables():
             "|---|---:|---:|"]
     for eta in ETAS:
         out.append(f"| {eta:.0%} | " + " | ".join(f"{at_jack(list(cases(k))[1][1], eta)[2]:.1f} W" for k in TYPES) + " |")
-    out += ["", "| Load without PoE | PoE case | Whole box | DC current | Adapter for 20% reserve |",
+    out += ["", "| Load without PoE | PoE case | Whole box | DC current | Smallest 24 V adapter |",
             "|---|---|---:|---:|---:|"]
-    for base, watts in BASE.items():
-        for kind in TYPES:
-            for name, amps in list(cases(kind))[1:]:
-                total = watts + at_jack(amps)[2]
-                out.append(f"| {base}, {watts:.1f} W | {name} | {total:.1f} W | {total / V_IN:.2f} A "
-                           f"| {total / (1 - RESERVE):.0f} W |")
+    for base, watts, name, total, amps_in in whole_box():
+        out.append(f"| {base}, {watts:.1f} W | {name} | {total:.1f} W | {amps_in:.2f} A | {adapter_w(amps_in)} W |")
     return out
 
 
