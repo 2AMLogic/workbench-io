@@ -56,14 +56,23 @@ simple adapter from its 40-pin header.
 
 ## Safety rules
 
-Driving a board can damage it, so these are requirements:
+Driving a board can damage it. Rules 1–4 apply to both main boards. For rule 2, the allowed range depends on the output.
+The next board must measure an unpowered port before sourcing power, then a valid operating voltage before driving signals.
 
 1. Every output is off at power-up, during reset and while a program is loading. This has to be done in hardware,
    because the emulator's `uo_out` pins are driven and reset to 0.
 2. Outputs turn on only after the target's voltage has been measured and is in range.
 3. An unpowered target must not be powered through its signal pins.
 4. Every line has a current limit and ESD protection.
-5. The target supplies its own power. This tool does not power it.
+5. **First board.** The target supplies its own power. This tool does not power it.
+
+**Rule 5 for the next board only** (Robb, 2027-01-01). The tool may power one target only when the user requests it
+for that run and hardware measures the port as unpowered. The output defaults off at power-up, reset, program load
+and after a fault. It limits current, blocks reverse current and monitors voltage and current while on. A fault
+requires a fresh user action. A self-powered target can still run with the supply output off.
+
+The [target supply proposal](target-power.md) covers the circuit, power budget and simulation. This is planned work.
+Neither the supply nor the first board has been built or measured.
 
 ## Known limits
 

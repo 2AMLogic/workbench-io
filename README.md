@@ -6,6 +6,10 @@ slow analog output.
 **Status: schematics and layouts done, nothing built.** Both designs pass KiCad's checks. **No board has been ordered, built
 or tested.** Every result here is a calculation, a simulation or a design check.
 
+**Target power is planned for the next main board.** The first board requires a self-powered target. The proposed
+[switched 3.3 V and 5 V supply](docs/target-power.md) is off by default. Its limits are estimates and simulation
+results pending a build and measurements.
+
 It is built around our [protocol emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), a chip with no
 fixed peripherals. Four small CPUs drive the pins with exact timing, and every protocol is a program. Loading another
 program gives the same pins another protocol. The emulator sits on a small daughterboard with
