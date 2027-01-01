@@ -6,6 +6,10 @@ The digital design targets 1.8 V to 5 V logic. The controller has been tested in
 **Status: schematics and layouts done, nothing built.** Both designs pass KiCad's checks. **No board has been ordered, built
 or tested.** Every result here is a calculation, a simulation or a design check.
 
+**Target power is planned for the next main board.** The first board requires a self-powered target. The proposed
+[switched 3.3 V and 5 V supply](docs/target-power.md) is off by default. Its limits are estimates and simulation
+results pending a build and measurements.
+
 The design uses our [protocol emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator).
 Four small CPUs drive pins under program control. The emulator would sit on a daughterboard with
 0.1 inch castellated edges. The plan is to start with an FPGA while there is no silicon.
