@@ -6,6 +6,10 @@ The digital design targets 1.8 V to 5 V logic. The controller has been tested in
 **Status: schematics and layouts done, nothing built.** Both designs pass KiCad's checks. **No board has been ordered, built
 or tested.** Every result here is a calculation, a simulation or a design check.
 
+**Target power is planned for the next main board.** The first board requires a self-powered target. The proposed
+[switched 3.3 V and 5 V supply](docs/target-power.md) is off by default. Its limits are estimates and simulation
+results pending a build and measurements.
+
 The design uses our [protocol emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator).
 Four small CPUs drive pins under program control. The emulator would sit on a daughterboard with
 0.1 inch castellated edges. The plan is to start with an FPGA while there is no silicon.
@@ -29,6 +33,8 @@ and untested: nothing has been built.
 - [docs/schematics.md](docs/schematics.md): schematics, how each safety rule is met, and the checks
 - [docs/layout.md](docs/layout.md): board placement, design rules, ground returns and rule-check results
 - [docs/housing.md](docs/housing.md): printed case, checked against the board's 3D model
+- [docs/front-end.md](docs/front-end.md): future front-end proposal for a later board, with USB isolation, one
+  configurable circuit for every pin and plug-in modules
 - [docs/poe.md](docs/poe.md): feasibility study of an optional Power over Ethernet output for a later board. An idea with
   estimates: not designed, simulated or built. The emulator only transmits 10BASE-T frames, with no receiver and no link
   pulses, and a separate controller chip would handle PoE detection and power
