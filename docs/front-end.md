@@ -633,8 +633,9 @@ DC ─┬─ 3.3 V buck ────────── reverse block ──┘  
 ### Power for the target
 
 **The next board may power a target, off by default** (Robb, 2027-01-01). The first board keeps safety rule 5. The
-circuit, sequence and tests belong to [#72](https://github.com/2AMLogic/workbench-io/issues/72). This proposal only
-reserves the power and sets the boundaries:
+[target supply proposal](target-power.md) covers the circuit, sequence and tests. Its power budget is for the barrier
+position in #75, so its figures differ from the ones here. This proposal only reserves the power and sets the
+boundaries:
 
 - The output is 3.3 or 5 V on `GND_I`, the target side of the barrier, with its own contact. It is never joined to a
   reference contact on the board.
@@ -837,7 +838,7 @@ Every recovery requires a new user-authorized run, which resets and reloads the 
 | 2. Measure before drive | Reference trips veto both connection and drive. A contact connects only after its supply has settled and its own voltage has passed the too-high check. Main checks the ADC before arming. A fault consumes the grant. |
 | 3. No back-power through signals | The default supply is the target's own. A board rail needs a live reference no more than 0.2 V below it. Loss of the reference is a fault. Open selectors, pull-up pairs and the `VH` diodes block reverse current, and the reference feeds always do. C1 supplies its transceiver. Verify leakage and rail decay in both power orders. |
 | 4. Current limit and ESD on every line | 220 Ω or the sink limiter, pull-up resistors, both fast trips, clamp and TVS in each cell. Reverse blocking and current trips on each reference, rail and module feed. Return each clamp to its own side of the barrier. |
-| 5. Target powers itself (the first board's rule; [#72](https://github.com/2AMLogic/workbench-io/issues/72) replaces it for this board) | `VTA`, `VTB` and `VC` contacts are inputs only. No connection to board rails, to one another, to VBUS or to the DC input. The separate target supply is off unless granted, current limited and blocks reverse current. |
+| 5. Target powers itself (the first board's rule; [concept.md](concept.md#safety-rules) has a separate rule 5 for this board) | `VTA`, `VTB` and `VC` contacts are inputs only. No connection to board rails, to one another, to VBUS or to the DC input. The separate target supply is off unless granted, current limited and blocks reverse current. |
 
 Use [ESD2CAN24-Q1](https://www.ti.com/lit/ds/symlink/esd2can24-q1.pdf) on CANH/L (TI SLVSFW5D p6, ±24 V stand-off).
 TCAN1042H limits dominant steady-state short current to 100 mA magnitude per pin in the p10 single-pin tests. Protect
