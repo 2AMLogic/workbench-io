@@ -63,6 +63,9 @@ def check_offline(tmp):
     run("--coverage", copy, error="uart_tx.asm: no port entry")
     copy.write_text(text.replace("| RJ45 |", "| RJ11 |"), encoding="utf-8")
     run("--coverage", copy, error="eth_10bt_p.asm: undefined port RJ11")
+    for name in ("USB-C", "DC barrel"):  # inputs, defined outside the markers
+        copy.write_text(text.replace("| First · UART send | Header |", f"| First · UART send | {name} |"), encoding="utf-8")
+        run("--coverage", copy, error=f"uart_tx.asm: undefined port {name}")
     copy.write_text(text.replace("| First · UART send | Header |", "| First · UART send |"), encoding="utf-8")
     run("--coverage", copy, error="incomplete coverage: uart_tx.asm")
     ports = (DOCS / "ports.md").read_text(encoding="utf-8")

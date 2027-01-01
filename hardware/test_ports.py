@@ -42,10 +42,44 @@ class Ports(unittest.TestCase):
         self.assertAlmostEqual(ports.pull_time(154), 307.1, places=1)
         self.assertLessEqual(ports.pull_time(119 + 31), 300)
         self.assertGreater(ports.pull_time(119 + 32), 300)
-        self.assertEqual(ports.load("UIO3", 0), 35 + 2 * 20 + 4 * 16)
-        self.assertLessEqual(ports.qwiic(9), 300)
-        self.assertGreater(ports.qwiic(10), 300)
+        self.assertEqual(ports.load("UIO3", 0), 35 + 2 * 20 + 3 + 4 * 16)
+        self.assertLessEqual(ports.qwiic(5), 300)
+        self.assertGreater(ports.qwiic(6), 300)
         self.assertLess(ports.qwiic(200), 1000)
+
+    def test_lost_bias_with_one_shorted_stage(self):
+        for contact in (0, 1.2, 3.3, 5.31):
+            for b_short, a_short in ((False, False), (True, False), (False, True)):
+                after = ports.dead_bias(contact, b_short, a_short)
+                self.assertEqual((after["cell"], after["shared"]), (0, 0))
+                self.assertLessEqual(after["middle"] - after["rail"], 0.7)
+        # The reviewed circuit: a common 12 V feed is back-powered from Pmod 4.
+        self.assertGreater(ports.dead_bias(3.3, b_short=True, blocked=False)["shared"], 2)
+        # Isolation rests on one good stage.
+        self.assertEqual(ports.dead_bias(3.3, b_short=True, a_short=True)["cell"], 3.3)
+
+    def test_rj45_feedback_needs_a_rail(self):
+        ramp = [0, 1, 2.5, 4, 4.7, 4.9, 5, 5]
+        # Cold start, or another port selected: both enables read low, yet this is off.
+        self.assertTrue(ports.tx_off(0))
+        self.assertEqual(ports.tx_arm(ramp), "QUALIFIED")
+        # After a run the next port waits for the rail, then may arm.
+        self.assertEqual([ports.tx_off(v) for v in (5, 4.6, 1, 0.31, 0.29, 0)], [False] * 4 + [True] * 2)
+        self.assertEqual(ports.tx_arm(ramp), "QUALIFIED")
+        # A sink stuck on passes the dead-rail check but never lets the relay close.
+        for low in ((0,), (1,), (0, 1)):
+            self.assertEqual(ports.tx_arm(ramp, low), "STUCK")
+        for n in range(6):
+            self.assertEqual(ports.tx_arm(ramp[:n]), "NO_RAIL")
+        self.assertEqual(ports.tx_arm([4.7, 4, 4.7, 4]), "NO_RAIL")
+        # A live gate, coil or rail is never off.
+        self.assertFalse(ports.tx_off(0, gates=(0, 1)) or ports.tx_off(0, coil=1) or ports.tx_off(5))
+
+    def test_i2s_uses_the_codec_contacts(self):
+        text = (HERE.parent / "docs/ports.md").read_text(encoding="utf-8")
+        for contact, signal, source, cell in ((1, "LRCLK", "UO5", "UIO0"), (2, "DATA", "UO7", "UIO1"), (4, "BCLK", "UO6", "UIO3")):
+            self.assertEqual(ports.I2S[signal], cell)
+            self.assertRegex(text, rf"\| {contact} \| [^|]+ \| `{source}` \w+ \| `{cell}` \|")
 
     def test_jtag_clock_uses_physical_pad(self):
         self.assertEqual(ports.TCK, {"Arm debug": "UIO2", "Pmod": "UIO3"})
@@ -80,6 +114,11 @@ class Ports(unittest.TestCase):
             (r"SWD hold (\d+) ns, .* SWCLK ([\d.]+) MHz, line reset ([\d.]+) MHz",
              "needs {0} ns before SWCLK", "**{1} MHz** SWCLK, {2} MHz"),
             (r"UART edge (\d+) ns", "{0} ns edge delay"),
+            (r"I2S at ([\d.]+) MHz BCLK: setup (\d+) ns, hold (\d+) ns",
+             "{1} ns setup and {2} ns hold", "BCLK **{0} MHz**"),
+            (r"Switch bias: ([\d.]+) V .* drain ([\d.]+) V above its rail, ([\d.]+) mA, ([\d.]+) uC",
+             "leaves {0} V from", "follows, {1} V below", "at TI's {2} mA maximum", "{3} µC"),
+            (r"RJ45 local rail below ([\d.]+) V in (\d+) ms", "from 5.25 V to {0} V in {1} ms"),
             (r"I2C rise ([\d.]+) ns at (\d+) pF outside, ([\d.]+) ns at (\d+) pF",
              "Rise {0} ns at {1} pF outside, {2} ns at {3} pF"),
             (r"I2C standard rise (\d+) ns", "Rise {0} ns with 200 pF outside"),

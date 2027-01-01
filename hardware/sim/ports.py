@@ -11,7 +11,10 @@ import sys
 CELL = 35
 OPEN, CLOSED = 13 + 3, 16 + 4
 STAGES, R_ON = 2, 15
+# BAS70, DS11007 Rev. 28-2 pp1-2: one on each outer-stage drain, 2 pF maximum at 0 V plus pads.
+CLAMP, VF = 3, 0.41
 PULL_PATH = 2222 + STAGES * R_ON
+LEAK, BLEED = 20e-6, 4e-6  # front-end.md's allowance, and 1 Mohm on the node between the stages
 EXTERNAL = 35
 PORTS = {
     "Header": {f"UIO{i}" for i in range(8)} | {"UO0", "UO1", "UI0", "UI1"},
@@ -21,6 +24,7 @@ PORTS = {
     "Terminals": {"UO0", "UIO0", "UIO1", "UIO3"},
 }
 TCK = {"Arm debug": "UIO2", "Pmod": "UIO3"}
+I2S = {"LRCLK": "UIO0", "DATA": "UIO1", "BCLK": "UIO3"}  # Pmod contacts 1, 2 and 4, by routing
 ISO, ISO_SKEW, ISO_PWD = 18.5, 4.4, 5.9  # ISO776x, SLLSER1H p20
 LOGIC, OUT, IN, FLIGHT, TARGET, CAPTURE, EMU = 10, 13, 13, 5, 20, 10, 2
 COMP, RETURN = 55, 84
@@ -36,22 +40,22 @@ def banks(code, portn, grant, enable):
 def load(cell, external=EXTERNAL):
     # The innermost open channel screens the rest of each idle branch.
     idle = sum(cell in used for used in PORTS.values()) - 1
-    return CELL + STAGES * CLOSED + idle * OPEN + external
+    return CELL + STAGES * CLOSED + CLAMP + idle * OPEN + external
 
 
 def edge(cell):
     return 1.204 * (230 + STAGES * R_ON) * load(cell) * 1e-3
 
 
-def pull_time(capacitance, start=0.3, resistance=2222):
-    """Time to 70% including 1% feed drop and 20 µA leakage at 3.0 V (front-end.md)."""
-    x = 0.99 - 20e-6 * resistance / 3.0
+def pull_time(capacitance, start=0.3, resistance=2222, leak=LEAK):
+    """Time to 70% including 1% feed drop and leakage at 3.0 V (front-end.md)."""
+    x = 0.99 - leak * resistance / 3.0
     return resistance * capacitance * 1e-3 * math.log((x - start) / (x - 0.7))
 
 
 def qwiic(external):
     # Charge the entire lumped capacitance through both switches.
-    return pull_time(load("UIO3", external), resistance=PULL_PATH)
+    return pull_time(load("UIO3", external), resistance=PULL_PATH, leak=LEAK + BLEED)
 
 
 def clock(wait, cycles):
@@ -69,7 +73,7 @@ def timing():
     print(f"SPI reply {reply('UIO3'):.0f} ns, {spi:.1f} MHz. Send only needs {send:.0f} ns, {clock(send, 2) / 4:.2f} MHz")
     for port, cell in TCK.items():
         print(f"{port} JTAG reply {reply(cell):.0f} ns, emulator clock {min(clock(reply(cell), 4), 50):.1f} MHz")
-    pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH)
+    pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED)
     hold = COMP + 2 * LOGIC + pull + TARGET + ISO_SKEW + ISO_PWD
     read = LOGIC + OUT + edge("UIO2") + TARGET + COMP + LOGIC + RETURN + CAPTURE + FLIGHT + 2 * ISO
     swd = min(clock(hold, 2), clock(read, 2))
@@ -78,7 +82,13 @@ def timing():
     print(f"UART edge {uart:.0f} ns")
     need(uart < 100, "UART edge")
     need(send <= 0.95 * 2 * 7 / 0.15, "SPI send with divider 7")
-    ns_per_pf = pull_time(1, resistance=PULL_PATH)
+    # i2s_tx.asm: data and LRCLK change on the falling BCLK edge, 8 cycles before the rising one.
+    half, apart = 8 * 1000 / 50, ISO_SKEW + ISO_PWD
+    setup = half - max(edge(I2S["DATA"]), edge(I2S["LRCLK"])) - apart
+    hold = half - edge(I2S["BCLK"]) - apart
+    print(f"I2S at {500 / half:.3f} MHz BCLK: setup {setup:.0f} ns, hold {hold:.0f} ns")
+    need(min(setup, hold) >= 8, "I2S setup and hold")
+    ns_per_pf = pull_time(1, resistance=PULL_PATH, leak=LEAK + BLEED)
     fast = math.floor(300 / ns_per_pf) - load("UIO3", 0)
     print(f"I2C rise {qwiic(fast):.1f} ns at {fast} pF outside, {qwiic(fast + 1):.1f} ns at {fast + 1} pF")
     print(f"I2C standard rise {qwiic(200):.0f} ns with 200 pF outside")
@@ -109,6 +119,32 @@ def shutdown():
     need(2700 < POWER_DELAY and power_open(None) + POWER_DELAY <= CUTOFF, "forced power cut-off")
 
 
+IDD = 0.5  # mA, TMUX7412F maximum to 85 C at 13.2 V (SCDS404B p14)
+LOCAL = 0.1  # uF at each VDD pin, TI's minimum (p3)
+
+
+def dead_bias(contact, b_short=False, a_short=False, blocked=True):
+    """Settled node voltages after the shared 12 V is lost, with the contact still driven.
+
+    An open stage passes nothing from S. A shorted outer stage puts the contact on its
+    drain, and that package's own rail follows through the clamp. The feed diode blocks it
+    from the shared rail. blocked=False is the same circuit with a common, unblocked feed.
+    """
+    middle = contact if b_short else 0
+    rail = max(0, middle - VF)
+    return {"middle": middle, "rail": rail, "shared": 0 if blocked else rail, "cell": middle if a_short else 0}
+
+
+def bias():
+    worst = 5.31
+    after = dead_bias(worst, b_short=True)
+    over = after["middle"] - after["rail"]
+    print(f"Switch bias: {12 * 0.95 - VF:.2f} V at each package. With 12 V lost and an outer stage shorted, "
+          f"drain {over:.2f} V above its rail, {IDD} mA, {LOCAL * after['rail']:.2f} uC")
+    need(12 * 0.95 - VF >= 10.8, "switch bias after the feed diode")
+    need(over <= 0.7 and not after["cell"] and not after["shared"], "contact isolation without bias")
+
+
 def usb():
     # target-power.md, limited by front-end.md's guaranteed input current
     print("USB alone, at the limiter's guaranteed 1.0 A")
@@ -122,6 +158,35 @@ def injector(initial, final, resistance=75, capacitance=10e-9):
     """Two equal series RC branches. Return initial mA and total dissipated µJ."""
     step = abs(final - initial)
     return step / (2 * resistance) * 1e3, 0.5 * (capacitance / 2) * step**2 * 1e6
+
+
+TX_DEAD, TX_GOOD = 0.3, 4.65
+TX_BLEED = 1000 * 1.01, 22e-6  # bleed and the most local capacitance, ohms and farads
+
+
+def tx_off(vcc, gates=(0, 0), coil=0):
+    """Off proof for loading, grants and every other port. Enable pins are not used: they follow VCC_TX."""
+    return vcc < TX_DEAD and not any(gates) and not coil
+
+
+def tx_arm(rail, low=()):
+    """Qualify the buffer before the relay may close, both sinks commanded off.
+
+    rail is VCC_TX each millisecond. low names the enables that a stuck sink holds down.
+    """
+    good = 0
+    for vcc in rail:
+        good = good + 1 if vcc >= TX_GOOD else 0  # the pins mean nothing below this
+        if good == 2:
+            pins = [0 if i in low else vcc for i in range(2)]
+            return "QUALIFIED" if all(pin >= 0.7 * vcc for pin in pins) else "STUCK"
+    return "NO_RAIL"
+
+
+def tx_discharge():
+    wait = TX_BLEED[0] * TX_BLEED[1] * math.log(5.25 / TX_DEAD) * 1000
+    print(f"RJ45 local rail below {TX_DEAD} V in {wait:.0f} ms")
+    need(wait <= 100, "RJ45 discharge")
 
 
 def ethernet():
@@ -197,8 +262,10 @@ if __name__ == "__main__":
         print(f"  {cell}: {load(cell)} pF with {EXTERNAL} pF outside")
     timing()
     shutdown()
+    bias()
     usb()
     ethernet()
+    tx_discharge()
     termination()
     board()
     print("All within limits." if not bad else "OUTSIDE LIMIT: " + ", ".join(bad))

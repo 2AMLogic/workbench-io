@@ -138,7 +138,7 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 | `lin` | **333 ×** | LIN commander frame | 1 →UO0 TX | — | LIN | Field · needs single-wire LIN driver and commander pull-up | Terminals |
 | `sent` | 133 | SENT fast channel | 1 →UO0 pulses | — | L/? | Logic · check sensor output stage and receiver thresholds | Terminals |
 | `dshot600` | 96 | DShot600 stop command | 1 →UO0 TX | — | L/? | Logic · verify ESC input, no telemetry return | Header |
-| `spdif` | **693 ×** | S/PDIF diagnostic frames | 1 →UO0 biphase | — | L/? | Audio · needs coax driver or optical transmitter | Audio card |
+| `spdif` | **693 ×** | S/PDIF diagnostic frames | 1 →UO0 biphase | — | L/? | Audio · needs coax driver or optical transmitter | External |
 | `wiegand26` | **453 ×** | Wiegand 26-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release | Terminals |
 | `wiegand34` | **598 ×** | Wiegand 34-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release | Terminals |
 | `iso7816` | 58 | ISO 7816 card ATR | 1 →UIO0 I/O OD | — | ? | Drain · no release path, needs card interface | External |
