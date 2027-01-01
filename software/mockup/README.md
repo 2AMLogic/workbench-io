@@ -13,9 +13,11 @@ the command log and the voltage slider are imitated in the page.
 | Change the target's voltage: the outputs stay off outside the safe range, and SWD slows below 1.9 V or above 3.8 V | Imitated, with the limits in the firmware |
 | Load any program and turn it off again | Imitated. The program is not run |
 
-- The SWD recordings use a target that answers without a proper connection sequence. See the first known limit in
-  [firmware/README.md](../../firmware/README.md).
-- Analog output and the trigger are not in the mockup. The firmware does not control them yet.
+- No board has been built or tested. See the [program table](../../docs/protocols.md) for the five
+  design modes, proposed modules and external equipment.
+- The SWD recordings use a target that answers without a proper connection sequence. See the
+  [firmware limitations](../../firmware/README.md#known-limits).
+- Analog output and the trigger are in the firmware simulation and omitted here.
 
 ## Files
 

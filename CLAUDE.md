@@ -1,7 +1,8 @@
 # workbench-io: agent instructions
 
-An open-hardware instrument that drives I2C, SPI, SWD, JTAG, UART and slow analog signals on a target board. It is built
-around the protocol emulator. Read [README.md](README.md), then [docs/concept.md](docs/concept.md).
+An open-hardware instrument design for I2C, SPI, SWD, JTAG, logic-level UART and slow analog output.
+No board has been built or tested. Read [README.md](README.md), [docs/concept.md](docs/concept.md)
+and the [program table](docs/protocols.md) for design and simulation limits.
 
 - **This repo is public.** Everything here, issues and history included, can be read by anyone. Put no costs, margins,
   supplier conversations or unannounced ideas here. A new idea for the product that is not already in `docs/` needs

@@ -1,0 +1,61 @@
+"""Exercise the coverage CLI against the pinned sources and deliberately broken copies."""
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check_protocols import DOCS, TABLE
+
+
+def run(*args, error=None):
+    result = subprocess.run(
+        [sys.executable, DOCS / "check_protocols.py", *args], capture_output=True, text=True, check=False
+    )
+    if error is None:
+        if result.returncode:
+            raise AssertionError(result.stderr)
+        print(result.stdout.strip())
+    else:
+        if result.returncode != 1 or error not in result.stderr:
+            raise AssertionError(f"expected exit 1 and {error!r}, got {result.returncode}: {result.stderr}")
+        print(f"exit 1 as expected: {error}")
+
+
+def check_copies(source, tmp):
+    run("--emulator", source)
+    text = (DOCS / "protocols.md").read_text(encoding="utf-8")
+    copy = tmp / "coverage.md"
+    for name in ("uart_rx_9600.asm", "eth_10bt_n.asm", "gpib"):
+        rows = [line for line in text.splitlines() if not line.startswith(f"| `{name}` |")]
+        copy.write_text("\n".join(rows), encoding="utf-8")
+        run("--coverage", copy, error=f"missing coverage: {name}")
+    copy.write_text(text.replace("12 →UO0–7 DIO", "11 →UO0–7 DIO"), encoding="utf-8")
+    run("--coverage", copy, error="gpib: check line count")
+    copy.write_text(text.replace("→UO0 TX | — | L | First", "→UO7 TX | — | L | First"), encoding="utf-8")
+    run("--coverage", copy, error="uart_tx.asm: first-board claim")
+    copy.write_text(text.replace("**333 ×**", "333"), encoding="utf-8")
+    run("--coverage", copy, error="lin: expected **333 ×**")
+
+    # Borrow the local objects read-only. Only the lists and word counts need a working copy.
+    root = tmp / "emulator"
+    subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", source, root], check=True)
+    subprocess.run(["git", "-C", root, "checkout", "HEAD", "--", "README.md", TABLE, "firmware/build"], check=True)
+    run("--emulator", root)
+    table = root / TABLE
+    original = table.read_text(encoding="utf-8")
+    table.write_text(original.replace("`gpib`", "`gpib_renamed`"), encoding="utf-8")
+    run("--emulator", root, error="missing coverage: gpib_renamed")
+    table.write_text(original, encoding="utf-8")
+    for path in (root / "README.md", table):
+        saved = path.rename(path.with_suffix(".saved"))
+        run("--emulator", root, error=str(path))
+        saved.rename(path)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("emulator", type=Path)
+    with TemporaryDirectory() as directory:
+        check_copies(parser.parse_args().emulator.resolve(), Path(directory))
