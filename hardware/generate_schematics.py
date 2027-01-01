@@ -63,11 +63,12 @@ RESISTORS = {
     "27": "ERJ2RKF27R0X", "33": "ERJ2RKF33R0X", "100": "ERJPA2F1000X", "120": "ERJ2RKF1200X",
     "150": "ERJ2RKF1500X", "220": "ERJPA2F2200X", "270": "CRCW0402270RFKEDHP", "330": "ERJPA2F3300X",
     "470": "ERJ2RKF4700X", "560": "ERJ2RKF5600X", "1k": "ERJ2RKF1001X", "2.2k": "ERJ2RKF2201X",
-    "2.7k": "ERJ2RKF2701X", "4.7k": "ERJ2RKF4701X", "5.1k": "ERJ2RKF5101X", "6.8k": "ERJ2RKF6801X",
+    "4.7k": "ERJ2RKF4701X", "5.1k": "ERJ2RKF5101X", "6.8k": "ERJ2RKF6801X",
     "8.2k": "ERJ2RKF8201X", "10k": "ERJ2RKF1002X", "22k": "ERJ2RKF2202X", "47k": "ERJ2RKF4702X",
     "100k": "ERJ2RKF1003X", "200k": "ERJ2RKF2003X",
 }
-WINDOW_RESISTORS = {
+PRECISION_RESISTORS = {
+    "2.7k": "ERA2VEB2701X",
     "10k": "RT0402BRD0710KL", "22.1k": "RT0402BRD0722K1L", "31.6k": "RT0402BRD0731K6L",
     "102k": "RT0402BRD07102KL", "124k": "ARG02BTC1243",
 }
@@ -104,7 +105,7 @@ class Board:
         return s
 
     def r(self, a, b, value, ref=None, **fields):
-        parts = WINDOW_RESISTORS if fields.get("Tolerance") == "0.1%" else RESISTORS
+        parts = PRECISION_RESISTORS if fields.get("Tolerance") == "0.1%" else RESISTORS
         self.s.two(ref or self.ref("R"), "Device:R", a, b, value, R0402, {**fields, "MPN": parts[value]})
 
     def c(self, a, value, b="GND", ref=None):
@@ -174,7 +175,7 @@ def main_board(lib):
     b.u("Regulator_Linear:AP7361C-33E", {"1": "+5V", "2": "GND", "3": "+3V3"}, "AP7361C-33E")
     b.c("+3V3", "10uF"); b.c("+3V3", "10uF"); b.c("+3V3", "100nF")
     s.heading("Target voltage, input only")
-    s.two("F2", "Device:Polyfuse", "T_VT", "VT", "0.1 A hold, 6 V", "Fuse:Fuse_1206_3216Metric", fields={"MPN": "MF-NSMF010/30X-2"})
+    s.two("F2", "Device:Polyfuse", "T_VT", "VT", "0.1 A hold, 6 V", "Fuse:Fuse_1206_3216Metric", fields={"MPN": "NANOASMDCH010F-2"})
     b.c("VT", "1uF")
     b.r("VT", "GND", "10k")          # keeps leakage from lifting VT when no target is attached
     b.r("VT", "VT_DIV", "100k"); b.r("VT_DIV", "GND", "100k"); b.c("VT_SENSE", "100nF")
@@ -315,7 +316,8 @@ def main_board(lib):
             if name == "PU2":
                 b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": "SEL_TW", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
                 b.r("VT", oe, "22k")
-            b.r(y, f"T_{name.replace('PU', 'UIO')}", "2.7k")
+            # F2's voltage drop and the pull-up tolerance both cost SWDIO rise time.
+            b.r(y, f"T_{name.replace('PU', 'UIO')}", "2.7k", Tolerance="0.1%")
     s.column(); s.heading("Supplies")
     for ref, rail in ref4:
         b.u(BUF, {"14": rail, "7": "GND"}, "SN74LV4T125PW", ref=ref, unit=5, footprint=TSSOP14)

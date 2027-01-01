@@ -228,7 +228,7 @@ version and timestamps.
 | Gerbers | `kicad-cli pcb export gerbers --layers <copper, paste, silk, mask, Edge.Cuts> --no-x2 --disable-aperture-macros --subtract-soldermask` |
 | Drill files | `kicad-cli pcb export drill --format excellon --excellon-units mm --excellon-separate-th` |
 | Placement | `kicad-cli pcb export pos --format csv --units mm --side both` |
-| Bill of materials | `kicad-cli sch export bom --group-by Value,Tolerance,Footprint,MPN,DNP`. Seven 0.1% resistors set the voltage windows and have their own rows |
+| Bill of materials | `kicad-cli sch export bom --group-by Value,Tolerance,Footprint,MPN,DNP`. The seven voltage-window resistors and two target pull-ups have separate 0.1% rows |
 | Renders | `kicad-cli pcb render --side top` and `--side bottom` |
 
 Both boards exclude `J2` from the BOM. The main board provides the lands and the adapter provides the edge contacts.

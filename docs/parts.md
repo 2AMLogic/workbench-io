@@ -1,9 +1,9 @@
 # Main board and adapter parts
 
-**Design only, 2026-12-27: nothing has been built or tested, and only the two-way path has been simulated.** Limits come from full datasheets, listed with
-their revisions at the end; "p6" means page 6 of the PDF. Speeds are calculated. Emulator facts are from commit
+**Design only as of 2027-01-01. No hardware has been built or tested.** Speeds are calculated or simulated.
+The parts tables cite datasheet revisions and PDF page numbers. Emulator facts are from commit
 [`267ac84`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/tree/267ac84e199e9c166766bb65046255d6f75231f1).
-`VT` is the target board's own voltage, taken from the target connector.
+`T_VT` is the target supply at J3 pin 1. `VT` is the rail on this board after resettable fuse F2.
 
 ## Choices
 
@@ -136,7 +136,7 @@ for SPI, JTAG and SWD, 60 pF for I2C.** That is the target's pin, the cable and 
 | JTAG, shipped program | yes | yes | yes | needs its reply within 80 ns; the round trip takes 74 ns at 1.8 V, with at most 35 pF of cable and target |
 | SWD, switch / request / write | 1.85 MHz | 1.85 MHz | 1.67 MHz | 9 emulator cycles per SWCLK period. At most 35 pF of cable and target |
 | SWD, line reset / idle (peak SWCLK) | 4.17 MHz | 4.17 MHz | 3.75 MHz | 4 emulator cycles per period. Use this rate to check the target's maximum SWCLK |
-| I2C, 400 kHz | yes | yes | yes | rise time up to 264 ns with at most 60 pF of cable and target, against a 300 ns limit |
+| I2C, 400 kHz | yes | yes | yes | rise time up to 273 ns with at most 60 pF of cable and target, against a 300 ns limit |
 | UART, 1 Mbaud | yes | yes | yes | |
 
 - **SPI replies.** The round trip is SCLK's sending buffer (p7 at 30 pF), 220 Ω into 62 pF (16 ns to 70%), 20 ns for the target,
@@ -154,13 +154,12 @@ for SPI, JTAG and SWD, 60 pF for I2C.** That is the target's pin, the cable and 
   the falling SWCLK `OUT` one cycle later and samples with `IN` on the next cycle. At the original 50 MHz that is
   only 40 ns, even though the request/write rate is 5.56 MHz and reset/idle reach 12.5 MHz.
   [Pinned SWD program](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/267ac84e199e9c166766bb65046255d6f75231f1/firmware/asm/swd_probe.asm#L195-L206)
-- **Reply timing estimate.** Reserve 29 ns for outbound SWCLK at all rails. This uses the largest listed
-  SN74LV4T125 delay at 30 pF (13 ns at 1.8 V, p7) plus 16 ns for 220 Ω into 61 pF to reach 70%.
-  Applying the same allowance between and outside the listed rails is a design assumption. Add 20 ns for the
-  target, 10 ns for capture and 5.0 ns of flight: SWCLK out and SWDIO back, each over the board, 200 mm of cable and the
-  adapter. The simulated return path gets two core cycles minus 64.1 ns, which is 55.9 ns at divide-by-9 and 69.2 ns at
-  divide-by-10. The worst reply takes 50.4 ns through 4 V, leaving 5.5 ns (10%), and 44.9 ns above it, leaving 24.3 ns.
-  At 50 MHz the fixed allowances alone exceed the sample interval.
+- **Reply timing estimate.** SWCLK charges towards `VT` through 220 Ω into 61 pF. Reaching 70% of `T_VT` takes
+  `−RC × ln(1 − 0.7 × T_VT / VT)`, or 16.2–17.2 ns in the sweep. Allow another 13 ns for the buffer, the largest
+  SN74LV4T125 delay at 30 pF (1.8 V, p7). Applying it between and outside the listed rails is an assumption.
+  Subtract those delays, 20 ns for the target, 10 ns for capture and 5.0 ns for flight over board, 200 mm cable
+  and adapter both ways from two core cycles. That leaves at least 54.79 ns at divide-by-9 and 68.65 ns at
+  divide-by-10. At 50 MHz the fixed allowances alone exceed the sample interval.
 - **Slower than first planned.** An earlier version divided by 7 and 9. That left out the flight time and used
   25 pF for the emulator's side, a figure without a source. With the itemised 46 pF the reply no longer fits in divide-by-7.
 - **Sending SWDIO** has two core cycles from the data change to the rising SWCLK output. The simulation reserves
@@ -173,24 +172,26 @@ for SPI, JTAG and SWD, 60 pF for I2C.** That is the target's pin, the cable and 
 
 ### Two-way path simulation
 
-[`hardware/sim/two_way_path.py`](../hardware/sim/two_way_path.py) runs 252 cases in ngspice: seven target voltages, sending
-and replying, push-pull and pull-down only, with the switch's threshold and gain varied. The model includes the pull-up diode, the target pull-up buffer's
-output resistance, the 100 kΩ pull-down on the receiving line and the capacitance below. Outside the board it assumes 35 pF for SWD and 60 pF for I2C. Worst results
-with 270 Ω, over all target voltages unless stated:
+[`hardware/sim/two_way_path.py --check`](../hardware/sim/two_way_path.py) runs 1,008 cases in ngspice. For each of
+seven target voltages it tests an ideal feed and a [loaded F2](#voltage-drop-across-f2), both ends of the 0.1%
+target pull-up tolerance, send and reply, push-pull and pull-down only, three switch thresholds and three gains.
+The target drives and senses at `T_VT`. The pull-ups run from `VT` and the reference tracks the lower of `VT` and 3.3 V.
+The model includes the pull-up diode, buffer resistance, 100 kΩ pull-down and capacitance below. The table gives
+the worst edges and shortest deadlines in each range with 270 Ω in series, 35 pF outside for SWD and 60 pF for I2C.
 
 | | Result | Limit |
 |---|---|---|
 | Highest voltage on the emulator side | 3.32 V | 3.465 V (ECP5 p57) |
-| Highest voltage on the target side | `VT` | `VT` + 0.3 V |
+| Highest voltage on the target side | `T_VT` | `T_VT` + 0.3 V |
 | Low level reaching the emulator, SWD | 0.585 V | 0.8 V (ECP5 p57) |
-| SWDIO send at 1.71–4 V, worst rise / fall to 70% / 30% of `VT` | 35.5 / 34.6 ns | 100 ns each |
-| SWDIO send at 5 V, rise / fall | 83.8 / 28.6 ns | 113.3 ns each |
-| SWDIO send at 5.42 V, rise / fall | 104.2 / 28.5 ns | 113.3 ns each |
-| SWDIO reply at 1.71–4 V, worst rise / fall to 2.0 / 0.8 V | 50.4 / 48.9 ns | 55.9 ns each |
-| SWDIO reply at 5–5.42 V, worst rise / fall | 9.9 / 44.9 ns | 69.2 ns each |
-| I2C rise time | 264 ns | 300 ns |
+| SWDIO send at 1.71–4 V, rise / fall to 70% / 30% of `T_VT` | 35.80 / 34.57 ns | 100 ns each |
+| SWDIO send at 5 V, rise / fall | 86.30 / 28.64 ns | 113.33 ns each |
+| SWDIO send at 5.42 V, rise / fall | 107.43 / 28.54 ns | 113.33 ns each |
+| SWDIO reply at 1.71–4 V, rise / fall to 2.0 / 0.8 V | 50.37 / 50.64 ns | 54.79 ns each |
+| SWDIO reply at 5–5.42 V, rise / fall | 9.95 / 44.93 ns | 68.65 ns each |
+| I2C rise time | 272.78 ns | 300 ns |
 
-The slowest send edge at 5.42 V leaves 9.1 ns (8%) beyond the 20 ns design allowance for target setup.
+At 5.42 V the slowest send edge leaves 5.90 ns (5.2%) beyond the 20 ns setup allowance.
 
 **Capacitance on the emulator's side of one line, 46 pF:**
 
@@ -225,9 +226,37 @@ board's own load out and allowed 50 pF for SWD and 80 pF for I2C, so those figur
 
 A target has to sink about 2.9 mA at 5.42 V (calculated), and I2C asks devices for 3 mA.
 
-The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6). The model uses the same 112 Ω
-target pull-up buffer resistance at 4.0 V and 5.42 V as at 5 V. Both are estimates because the SN74LV4T125
-datasheet (p6) gives no loaded high-output voltage at either rail. The path still needs measuring on the first board.
+The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6). The model keeps the nominal
+rail's estimated buffer resistance after the drop. It uses 112 Ω at 4.0 V and 5.42 V as at 5 V because the
+SN74LV4T125 datasheet (p6) gives no loaded high-output voltage at either rail.
+
+### Voltage drop across F2
+
+At `T_VT` = 5.42 V the target still needs 3.794 V for a high. With 35 pF outside the board, the simulated
+SWDIO rise takes 104.20 ns with an ideal feed and nominal pull-up. A 15 Ω fuse at just 6 mA leaves 5.33 V
+at the pull-up and takes 108.01 ns. That exceeds the 107.67 ns allowed after reserving 5% of 113.33 ns.
+The 15 Ω is the maximum for MF-NSMF010/30X one hour after reflow at 23 °C (Bourns MF-NSMF AF p1).
+
+The selected F2 allows **7.5 Ω** one hour after reflow at 25 °C (Littelfuse GD 2026-06-18 p2). Budget 6 mA
+through F2 plus 2 mA per analog output where enabled. At 1.71 and 1.8 V the firmware keeps analog off
+([rule 8](schematics.md#rules-for-the-controllers-firmware)), so the sweep uses a 45 mV drop there and 75 mV at the other five rails.
+At 5.42 V and 10 mA the pull-up sees 5.345 V. A 2.7 kΩ part at +1% gives 108.18 ns. At +0.1% it gives 107.43 ns.
+The regression also checks 1% high series and emulator pull-up resistors and a 1% low pull-down together,
+giving 107.62 ns. Keep the 0.1% grade on R89 and R90.
+
+The 6 mA is a load estimate for SWD, with the trigger off. At 5.42 V allow 1.6 mA for U32 (two amplifiers,
+SBOS839N p14), 0.8 mA for the bleed and dividers, 0.5 mA for the two selected 22 kΩ enables and 0.2 mA
+for buffer and switch supply current (SCLS749C p6, SCDS390B p6). The remaining 2.9 mA covers the two pull-ups
+and clock switching. A separate ngspice check used 7.5 Ω feeding 1.6 µF on `VT`, both analog channels sourcing
+2 mA each and [SWCLK low for two of nine cycles](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/267ac84e199e9c166766bb65046255d6f75231f1/firmware/asm/swd_probe.asm#L79-L90).
+It used 2 mA through the clock pull-up when low and 55 µA when high, plus 0.71 mA to charge 61 pF and
+16 pF internal (SCLS749C p8) at 1.67 MHz. After 200 µs the simulated
+fuse current peaked at 9.27 mA with data alternating every 600 ns and 9.95 mA after holding data low.
+
+These estimates leave little room for variation. The comparator and controller measure `VT` downstream of F2.
+They cannot enforce the simulated 5.42 V ceiling at J3. Check the target voltage, loaded drop and both edges
+on the first build, including temperature, recovery after a trip and any extra trigger load. For operation
+outside these assumptions, recheck timing and use the [firmware clock cap](../firmware/README.md#choosing-a-clock-cap) as needed.
 
 ## Analog outputs
 
@@ -398,7 +427,8 @@ The circuits are in [schematics.md](schematics.md).
 1. Whether the 1 A regulator is enough, once the daughterboard's current is known.
 2. The chip's damage limit for current into `UIO2` and `UIO3`, and the voltage it reads as high.
 3. Measure SWD on a nominal 5 V target. TI specifies 4.5 to 5.5 V for the MSPM0H3216 (p33). A 5 V supply at +5%
-   (5.25 V) is inside the board's voltage window. The upper trip is 5.30–5.42 V, so the board cannot arm at 5.5 V.
+   (5.25 V) is inside the board's voltage window. The upper trip is 5.30–5.42 V at `VT`, after F2. The timing
+   simulation covers targets up to 5.42 V at J3. It does not cover a 5.5 V target.
 4. Measuring the PCA9306 path on the first board. The tracking reference is our own arrangement, not a circuit from its
    datasheet.
 
@@ -423,8 +453,15 @@ and housing hardware are separate. Robb approves any order.
 - **C54.** TI SBAS793A p21 calls for at least 150 nF on the DAC's 2.5 V reference for noise filtering. The drawing
   specifies 150 nF nominal. At −10% that is 135 nF before DC bias. The selected part matches the drawing.
   Qualify the effective capacitance at 2.5 V or review a larger value before relying on that filtering.
-- **Fuses.** The BOM values give the required hold current and minimum voltage. F2 is rated above the 6 V requirement.
-  The table uses hold current at 23 °C. Check temperature derating against the eventual loads (MF-NSMF AF p3).
+- **F1.** Bourns marks MF-NSMF075 as not recommended for new designs (MF-NSMF AF p1). Review continued supply
+  or qualify an alternative before ordering. Check hold-current derating on both fuses (each datasheet, p3).
+- **F2.** The [catalogue code](https://jlcpcb.com/partdetail/C7245747) maps to Littelfuse
+  [RF5029-000](https://www.digikey.com/en/products/detail/littelfuse-inc/RF5029-000/18716784).
+  Keep the [voltage drop](#voltage-drop-across-f2) within the timing budget. Review fault protection for the
+  0.30 A trip rating and 5 s maximum at 0.50 A (p2). Check assembly on the existing 1.25 × 1.75 mm pads with
+  a 1.55 mm gap against the suggested 1.00 × 2.00 mm pads with a 1.60 mm gap (p9).
+- **TSW headers on both boards.** Samtec F-226 p1 specifies leaded wave soldering only for TSW-102, TSW-103
+  and TSW-104. Confirm the assembly process or qualify a lead-free alternative before ordering.
 
 ### Resistor power and tolerance
 
@@ -434,10 +471,10 @@ of resistance for power, `P = V² / (0.99 × R)` for 1% parts. At 5 V the 220 Ω
 Derate above that. Check the terminal and case limits for the Panasonic PA2 (pp2–3) and keep the Vishay
 CRCW-HP film at or below 155 °C (20043 p1). Board cooling still needs checking under load.
 R132 and R133 use the 250 mW 1206 part. This covers the resistors only. The [pin current limits](#safety-rules)
-still apply. The seven 0.1% window resistors have separate rows from ordinary 1% parts.
+still apply. The seven window resistors and the two target pull-ups have separate 0.1% rows in the BOM.
 
 For the other resistors the table uses a conservative 5.5 V across each part of 330 Ω or more, including
-the window resistors at 99.9% of nominal. For 100–150 Ω it uses 3.63 V on the local logic side, including the
+the window resistors and target pull-ups at 99.9% of nominal. For 100–150 Ω it uses 3.63 V on the local logic side, including the
 150 Ω in series with the red light’s 120 Ω. R6 has at most 0.495 V across it with both rails in regulation
 (RP2350 r9 pp1341–1342). R11, R12 and R15 are series terminations. The RP guide uses 33 Ω in the filter and
 27 Ω at USB (r3 pp8,16). For a switching load, assume 100 pF and assign the entire charging loss to the resistor.
@@ -508,7 +545,7 @@ For the undated C&K drawing the date identifies the PDF edition. RP guide means
 | `ERJ2RKF4702X` | R51, R52 | 47 kΩ ±1%, 0.7 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C413103 | 333,790 |
 | `ERJ2RKF2202X` | R55, R58, R61, R64, R67, R70, R73, R76, R79, R82, R85, R88 | 22 kΩ ±1%, 1.4 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 12 | C413100 | 18,930 |
 | `ERJPA2F2200X` | R57, R60, R63, R66, R69, R72, R75, R78, R81, R84, R87, R91, R94, R97, R100, R103, R106, R109, R112, R115, R118, R120, R150-R153 | 220 Ω ±1%, 135 mW short | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 26 | C427236 | 17,653 |
-| `ERJ2RKF2701X` | R89, R90 | 2.7 kΩ ±1%, 11.4 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C413089 | 62,418 |
+| `ERA2VEB2701X` | R89, R90 | 2.7 kΩ ±0.1%, 11.3 mW | 0402 ±0.1%, 100 mW | [Panasonic ERA2V 2026-01-30 pp1–2](https://industrial.panasonic.com/cdbs/www-data/pdf/RDM0000/RDM0000C331.pdf) | 2 | C543677 | 7,516 |
 | `ERJ2RKF2003X` | R122 | 200 kΩ ±1%, 0.2 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C413111 | 94,525 |
 | `CRCW0402270RFKEDHP` | R123, R124 | 270 Ω ±1%, 110 mW short | 0402 ±1%, 200 mW | [Vishay 20043 Mar 2026 pp1–3](https://www.vishay.com/docs/20043/crcwhpe3.pdf) | 2 | C313380 | 178 |
 | `ERJPA2F3300X` | R127 | 330 Ω ±1%, 92.6 mW | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 1 | C427237 | 8,125 |
@@ -552,7 +589,7 @@ For the undated C&K drawing the date identifies the PDF edition. RP guide means
 | `APT1608LZGCK` | D27, D29, D30, D31, D32 | Green 0603, ≤7.3 mA | 25 mA DC | [Kingbright DSAN8392 v7B p2](https://datasheet.lcsc.com/datasheet/pdf/57829fdfabda08d324c798b735ee57df.pdf?productCode=C5246833) | 5 | C5246833 | 3,312 |
 | `APT1608LSECK/J3-PRV` | D28 | Red 0603, ≤7.3 mA | 30 mA DC | [Kingbright DSAN8387 v6A p2](https://datasheet.lcsc.com/datasheet/pdf/d0a916550651140325163c412c380446.pdf?productCode=C5357909) | 1 | C5357909 | 2,115 |
 | `MF-NSMF075-2` | F1 | VBUS, 1206, 0.75 A hold, ≥6 V | 0.75 A hold at 23 °C, 6 V | [Bourns MF-NSMF AF pp1,7](https://www.bourns.com/docs/product-datasheets/mfnsmf.pdf) | 1 | C89653 | 8,113 |
-| `MF-NSMF010/30X-2` | F2 | VT, 1206, 0.10 A hold, ≥6 V | 0.10 A hold at 23 °C, 30 V | [Bourns MF-NSMF AF pp1,7](https://www.bourns.com/docs/product-datasheets/mfnsmf.pdf) | 1 | C20606973 | 73 |
+| `NANOASMDCH010F-2` | F2 | VT, 1206, 0.10 A hold, ≥6 V, ≤75 mV at 10 mA | 0.10 A hold at 25 °C, 30 V, 7.5 Ω max one hour after reflow | [Littelfuse RF5029-000 GD 2026-06-18 pp2–3,7,9](https://www.littelfuse.com/assetdocs/littelfuse-ptc-auto-hightemp-smd-datasheet?assetguid=eb355431-c672-4f9e-aeb0-4d3e11a483c0) | 1 | C7245747 | 2,655 |
 | `AOTA-B201610S3R3-101-T` | L1 | VREG_LX to DVDD, 3.3 µH, RP2350 design | 3.3 µH, 20 V, approved for RP235x | [Abracon A Sep 2024 p1, RP guide r3 p8](https://datasheet.lcsc.com/datasheet/pdf/0ca6a1bbc70fd13a89f7695ff7dd8558.pdf?productCode=C42411119) | 1 | C42411119 | 3,854 |
 | `DMG2302UK-7` | Q1-Q3 | Logic gate drive at 3.3 V, sink 58 mA per row | 20 V, 0.12 Ω max at 2.5 V gate | [Diodes DS38439 r2-2 pp1–2](https://www.diodes.com/assets/Datasheets/DMG2302UK.pdf) | 3 | C460977 | 10,116 |
 | `ABM8-272-T3` | Y1 | 12 MHz, 3225, 15 pF pair plus stray | 12 MHz, 10 pF load | [Abracon 456603 B p1, RP guide r3 p14](https://abracon.com/datasheets/ABM8-272-T3.pdf) | 1 | C20625731 | 9,592 |

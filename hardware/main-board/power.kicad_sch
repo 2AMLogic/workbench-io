@@ -2639,7 +2639,7 @@
 (property "Value" "0.1 A hold, 6 V" (at 114.30 148.84 90) (effects (font (size 1.27 1.27))))
 (property "Footprint" "Fuse:Fuse_1206_3216Metric" (at 114.30 146.05 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (property "Datasheet" "" (at 114.30 146.05 0) (effects (font (size 1.27 1.27)) (hide yes)))
-(property "MPN" "MF-NSMF010/30X-2" (at 114.30 146.05 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "MPN" "NANOASMDCH010F-2" (at 114.30 146.05 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (pin "1" (uuid "c396dea5-300e-5516-9225-ba47f7ef6ce7"))
 (pin "2" (uuid "7a7fc77e-2a97-531c-9ca0-7d4834fa530f"))
 (instances (project "main-board" (path "/d87b3e96-45f4-5866-bcfc-7ea7d02e0737/37b79963-14b6-50f7-abbe-3febed0db4b6" (reference "F2") (unit 1)))))

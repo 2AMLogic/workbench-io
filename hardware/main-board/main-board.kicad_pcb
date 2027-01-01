@@ -26381,7 +26381,7 @@
 				)
 			)
 		)
-		(property "MPN" "MF-NSMF010/30X-2"
+		(property "MPN" "NANOASMDCH010F-2"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -27285,7 +27285,18 @@
 				)
 			)
 		)
-		(property "MPN" "ERJ2RKF2701X"
+		(property "Tolerance" "0.1%"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "15c9ccd5-8d90-543e-9456-a786d2e5123d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "ERA2VEB2701X"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -67911,7 +67922,18 @@
 				)
 			)
 		)
-		(property "MPN" "ERJ2RKF2701X"
+		(property "Tolerance" "0.1%"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "f50a96ea-1ea4-53fc-baa7-1f82a9fdeeab")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "ERA2VEB2701X"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
