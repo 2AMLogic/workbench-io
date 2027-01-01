@@ -4,11 +4,11 @@ Draft, 2026-12-27. **The schematics are drawn ([schematics.md](schematics.md)) a
 been built, bought or tested.** Figures are targets unless a source is given.
 Part names are candidates. Check every one against its full datasheet before using it.
 
-## What it does
+## First board design
 
 | Job | First version |
 |---|---|
-| Digital buses | I2C, SPI, SWD, JTAG and UART, as programs on the emulator |
+| Digital buses | I2C, SPI, SWD, JTAG and logic-level UART. Controller tests are simulation only |
 | Voltage | Follows the target board. Goal: 1.8 V to 5 V |
 | Analog output | One or two slow channels from an external DAC, for bias and test levels |
 | Trigger | One input and one output, to line up with a logic analyzer |
@@ -71,11 +71,13 @@ Driving a board can damage it, so these are requirements:
 
 ## Known limits
 
-- The emulator has 8 two-way pins, 8 outputs and 8 inputs. The I2C, SWD and JTAG programs share pins today, so running
-  two at once needs versions on other pins.
-- Those programs run fixed transactions.
-  [Emulator issue #1045](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/issues/1045) covers letting the host
-  choose the address and data.
+- The emulator has 8 two-way pins, 8 outputs and 8 inputs. Only 14 reach J3 and J4. SPI, JTAG, I2C
+  and SWD overlap and the controller selects one bus setting per run, even with multiple engines.
+- The [program table](protocols.md) separates routing, electrical requirements and the 256-word
+  limit per engine. CAN, RS-485, higher-voltage buses and GPIB are proposals for future modules.
+  Other operations require external equipment or remain unsupported.
+- The fixed images and host-generated I2C and SWD transactions have different result handling.
+  A strict simulated SWD target rejects the connection sequence. See the [simulation limits](../firmware/README.md#known-limits).
 - The emulator has no analog pins. A 16-bit DAC on its fastest SPI program (12.5 MHz) could not pass about 0.8 million
   samples per second, and the real rate will be lower.
 

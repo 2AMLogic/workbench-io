@@ -1,16 +1,18 @@
 # workbench-io
 
-An open-hardware instrument that talks to a circuit board: I2C, SPI, SWD, JTAG and UART at the board's own voltage, plus
-slow analog output.
+An open-hardware instrument design for I2C, SPI, SWD, JTAG and logic-level UART, plus slow analog output.
+The digital design targets 1.8 V to 5 V logic. The controller has been tested in simulation only.
 
 **Status: schematics and layouts done, nothing built.** Both designs pass KiCad's checks. **No board has been ordered, built
 or tested.** Every result here is a calculation, a simulation or a design check.
 
-It is built around our [protocol emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), a chip with no
-fixed peripherals. Four small CPUs drive the pins with exact timing, and every protocol is a program. Loading another
-program gives the same pins another protocol. The emulator sits on a small daughterboard with
-0.1 inch castellated edges, so the main board works with any chip package. There is no silicon yet, so the first version
-runs the same design on an FPGA.
+The design uses our [protocol emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator).
+Four small CPUs drive pins under program control. The emulator would sit on a daughterboard with
+0.1 inch castellated edges. The plan is to start with an FPGA while there is no silicon.
+
+**[Which programs can reach a target?](docs/protocols.md)** The first board routes 14 of 24 digital signals.
+The table checks 154 program identifiers against those routes and the loader. Interfaces such as CAN,
+RS-485 and GPIB need future modules or external equipment. Some programs remain unsupported.
 
 - [docs/concept.md](docs/concept.md): what it does, how it is built, open questions and build order
 - [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
@@ -20,11 +22,15 @@ runs the same design on an FPGA.
 - [docs/schematics.md](docs/schematics.md): schematics, how each safety rule is met, and the checks
 - [docs/layout.md](docs/layout.md): board placement, design rules, ground returns and rule-check results
 - [docs/housing.md](docs/housing.md): printed case, checked against the board's 3D model
-- [Future front-end proposal](docs/front-end.md) for a later board with USB isolation, one configurable circuit for every pin and plug-in modules
+- [docs/front-end.md](docs/front-end.md): future front-end proposal for a later board, with USB isolation, one
+  configurable circuit for every pin and plug-in modules
+- [docs/poe.md](docs/poe.md): feasibility study of an optional Power over Ethernet output for a later board. An idea with
+  estimates: not designed, simulated or built. The emulator only transmits 10BASE-T frames, with no receiver and no link
+  pulses, and a separate controller chip would handle PoE detection and power
 - [WORK_PLAN.md](WORK_PLAN.md) summarizes backlog status, and [WORK_LOG.md](WORK_LOG.md) records completed work.
 
-It is meant to sit beside a logic analyzer on the [Agent Workbench](https://workbench.2amlogic.com). This tool drives
-the board, and the analyzer independently records what happened.
+It is meant to sit beside a logic analyzer on the [Agent Workbench](https://workbench.2amlogic.com). The instrument
+would drive the target while the analyzer independently records what happened.
 
 ## License
 

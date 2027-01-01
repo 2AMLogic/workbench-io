@@ -6,6 +6,10 @@ before starting the emulator. The [present receivers](parts.md#how-a-line-works)
 proposal changes no first-board circuit, firmware or emulator. It is independent of [the first-board pull-up
 work](https://github.com/2AMLogic/workbench-io/issues/62).
 
+**[#75](https://github.com/2AMLogic/workbench-io/issues/75) changes the barrier position** (Robb, 2027-01-01). It moves
+the isolation from USB to between the emulator and the pin cells. This version still isolates at USB, and its power and
+speed figures are for that position.
+
 **One pin circuit, repeated for all 24 emulator signals** (Robb, 2027-01-01). An I/O controller gives each pin a few
 bits: direction, pull-up, supply up to 24 V, receiver and destination. Buses that need other circuits, such as CAN,
 RS-485 or GPIB, go on modules. **CAN is the first module.** It exercises a differential pair, termination and
@@ -341,7 +345,9 @@ estimate. The whole probe's capacitance includes more than a single I2C pin.
 
 M1 carries **all 24 emulator signals**, so a wide interface such as GPIB is not ruled out. Its signals are 3.3 V logic
 only. A module's bus voltages stay on the module and its own target contacts. **The pinout is not fixed.** The [adapter
-cards](https://github.com/2AMLogic/workbench-io/issues/69) still have to confirm it.
+cards](https://github.com/2AMLogic/workbench-io/issues/69) still have to confirm it. The [48-position
+estimate](protocols.md#module-connector) in the program table was a first sizing. This version has 60, mainly for the
+5 V and 24 V supplies, more ground returns and a separate setup link.
 
 | Contacts | Count | Use |
 |---|---:|---|
@@ -533,8 +539,8 @@ DC ─┬─ 3.3 V buck ────────── reverse block ──┘  
   0.25 A for `24V_M` and 0.5 A for the target supply. All 24 pins driven high at 23 V take 3.09 W before any load. With
   `3V3_I` fully loaded and an assumed 80% efficiency the input needs 22.3 W, of 25.1 W at 22.8 V and 1.1 A.
 - **DC alone** powers the board, but nothing can be granted without the computer.
-- [Power over Ethernet](https://github.com/2AMLogic/workbench-io/issues/68) would need its own branch before the limiter
-  and a larger adapter. It is not in this budget.
+- [Power over Ethernet](poe.md) would need its own isolated supply, a branch before the limiter and a larger adapter. It
+  is not in this budget.
 
 ### Power for the target
 
@@ -768,13 +774,16 @@ Before enabling real targets, check on a fixture:
 
 ## Decisions for Robb
 
-1. **Two high voltages at a time.** Shared rails cut the high part of each pin to four P-channel FETs (two duals), two
-   N-channel FETs (one dual) and three Schottky diodes. For 24 pins that is 96, 48 and 72, plus 16 P-channel FETs on the
-   board. The `VL` pull-ups need another 144 N-channel FETs. Is a limit of two high voltages in a run acceptable?
-2. **Ordinary USB ports.** At default current 62 mA is left for the daughterboard. If the FPGA board needs more, is a 1.5
-   A port or the DC input acceptable for it?
-3. **Signals above every target supply.** This proposal refuses them, because they could power the target through its
-   pins. An open-collector input rated for 24 V on a 3.3 V board would need its own rule.
+All three questions were answered on 2027-01-01.
+
+1. **Two high voltages at a time: accepted.** Shared rails cut the high part of each pin to four P-channel FETs (two
+   duals), two N-channel FETs (one dual) and three Schottky diodes. For 24 pins that is 96, 48 and 72, plus 16 P-channel
+   FETs on the board. The `VL` pull-ups need another 144 N-channel FETs.
+2. **Ordinary USB ports: accepted.** At default current 62 mA is left for the daughterboard. A run may require the DC
+   input when USB power is not enough.
+3. **Signals above every target supply: decided in [#75](https://github.com/2AMLogic/workbench-io/issues/75).** The user
+   will set pin levels, and the tool will measure, advise and ask for confirmation instead of refusing. **This version
+   still refuses them,** because they could power the target through its pins. #75 covers the change.
 
 Parts still to choose: sink and series FETs, contact TVS, direct logic, rail and DC input converters, ideal diodes, the
 input switch and the reference comparators.
