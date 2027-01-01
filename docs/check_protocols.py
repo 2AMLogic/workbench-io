@@ -95,11 +95,11 @@ def signal_pins(cell):
 
 
 def ports(text):
-    """Port names from the table between the markers in ports.md."""
-    try:
-        body = text.split("<!-- ports:begin -->")[1].split("<!-- ports:end -->")[0]
-    except IndexError:
-        raise ValueError("ports.md: missing ports markers")
+    """Port names from the table between one ordered pair of markers in ports.md."""
+    begin, end = "<!-- ports:begin -->", "<!-- ports:end -->"
+    if text.count(begin) != 1 or text.count(end) != 1 or text.index(begin) > text.index(end):
+        raise ValueError("ports.md: needs one ports:begin marker followed by one ports:end marker")
+    body = text.partition(begin)[2].partition(end)[0]
     names = re.findall(r"^\| (`[^|`]+`) \|", body, re.MULTILINE)
     if not names:
         raise ValueError("ports.md: no ports between the markers")

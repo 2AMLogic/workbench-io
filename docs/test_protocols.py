@@ -65,10 +65,17 @@ def check_offline(tmp):
     run("--coverage", copy, error="eth_10bt_p.asm: undefined port RJ11")
     copy.write_text(text.replace("| First · UART send | Header |", "| First · UART send |"), encoding="utf-8")
     run("--coverage", copy, error="incomplete coverage: uart_tx.asm")
-    ports = (DOCS / "ports.md").read_text(encoding="utf-8").replace("<!-- ports:begin -->", "")
+    ports = (DOCS / "ports.md").read_text(encoding="utf-8")
+    begin, end = "<!-- ports:begin -->", "<!-- ports:end -->"
+    # Without an end marker, a name that is only in a later table must not count as a port.
+    renamed = ports.replace("| `GPIB card` |", "| `GPIB gone` |", 1)
+    swapped = ports.replace(begin, "@").replace(end, begin).replace("@", end)
     broken = tmp / "ports.md"
-    broken.write_text(ports, encoding="utf-8")
-    run("--ports", broken, error="ports.md: missing ports markers")
+    for text in (ports.replace(begin, ""), renamed.replace(end, ""), swapped, ports + begin, ports + end):
+        broken.write_text(text, encoding="utf-8")
+        run("--ports", broken, error="ports.md: needs one ports:begin marker")
+    broken.write_text(renamed, encoding="utf-8")
+    run("--ports", broken, error="gpib: undefined port GPIB card")
     broken.write_text("<!-- ports:begin -->\n| Port | Board |\n|---|---|\n<!-- ports:end -->\n", encoding="utf-8")
     run("--ports", broken, error="ports.md: no ports between the markers")
 

@@ -38,7 +38,7 @@ Of the other 135, **29 also exceed the loader limit**. A module alone cannot fix
   enable receivers and report UART timing. It does not provide a verified mode for that program.
 - **Port** names where the next board would carry the operation, from the [port table](ports.md#the-kept-ports).
   It is a proposal: nothing has been built. `External` means no port here can carry it without equipment of its
-  own, and `Unsupported` means it stays unsupported. The reason is in the last column. The column does not change
+  own, and `Unsupported` means it stays unsupported. **Path and reason** says why. The column does not change
   the first-board status in **Path**: that is still the `J3`/`J4` route.
 
 ## First board
@@ -114,16 +114,16 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 | `i2c_fast_sr.asm` | 152 | I2C fast repeated start | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, fixed clock | Qwiic |
 | `i2c_fast_sr_poll.asm` | 192 | I2C fast repeated start | 2 ↔UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, polls SCL | Qwiic |
 | `ws2812.asm` | 60 | WS2812B LED word | 1 →UO7 DIN | — | LED | Logic · UO7 absent, check DIN threshold | Header |
-| `ps2_device.asm` | 213 | PS/2 device send/receive | 2 ↔UIO2 CLK, ↔UIO3 DATA, both OD | — | T/? | Drain · pair fits, host pulls unknown | Keyboard/USB card |
+| `ps2_device.asm` | 213 | PS/2 device send/receive | 2 ↔UIO2 CLK, ↔UIO3 DATA, both OD | — | T/? | Drain · pair fits, host pulls unknown | PS/2 card |
 | `swd_probe.asm` | 256 | SWD request, write and read | 2 →UIO2 SWCLK, ↔UIO3 SWDIO | UO3 samples | T | First · SWD turnaround, strict target fails | Arm debug |
-| `usb_ls_tx.asm` | 247 | Low-speed USB packet TX | 2 →UO0 D+, →UO1 D− | — | ? | External USB line interface · UO1 disabled, pair drive and idle bias missing | Keyboard/USB card |
+| `usb_ls_tx.asm` | 247 | Low-speed USB packet TX | 2 →UO0 D+, →UO1 D− | — | ? | External USB line interface · UO1 disabled, pair drive and idle bias missing | USB card |
 | `can_2a.asm` | 253 | CAN 2.0A TX/RX | 2 →UO0 TXD, ←UI0 RXD | UO status shares TXD | CAN | CAN · UI0 absent, needs CANH/L pair | CAN card |
 | `onewire_master.asm` | 252 | 1-Wire reset, ROM and scratchpad | 1 ↔UIO3 DQ OD | UO bytes/status | T/1W | Drain · DQ fits, check pulls and power | Terminals |
 | `modbus_rtu.asm` | 236 | Modbus RTU server | 3 ←UI1 RX, →UO0 TX, →UO1 DE | — | 485 | RS-485 · DE disabled, needs A/B pair | RS-485 card |
 | `dmx512_tx.asm` | 90 | DMX512 break and slots | 1 →UO0 TX | — | 485 | RS-485 · fixed send, DMX pair and isolation review | RS-485 card |
 | `dmx512_rx.asm` | 158 | DMX512 channels 1–3 | 1 ←UI1 RX | UO byte, UIO5–7 strobes | 485 | RS-485 · fixed receive, DMX pair and custom capture | RS-485 card |
 | `dali_master.asm` | 230 | DALI level and query | 2 →UIO0 TX, ←UIO1 RX | UO reply | DALI | Field · RX direction wrong, isolated two-wire sink/sense | Two-wire bus card |
-| `midi_tx.asm` | 108 | MIDI serial messages | 1 →UO0 TX | — | L/? | Optical · needs current-loop output to isolated input | MIDI/audio card |
+| `midi_tx.asm` | 108 | MIDI serial messages | 1 →UO0 TX | — | L/? | Optical · needs current-loop output to isolated input | MIDI card |
 | `nec_ir.asm` | 164 | NEC IR carrier bursts | 1 →UO7 TX | — | ? | Optical · UO7 absent, needs emitter driver | External |
 | `nec_ir_rx.asm` | 139 | NEC IR envelope | 1 ←UI4 RX | UO address/command | L/? | Optical · needs demodulator, trigger would expose UO2 | External |
 | `i2s_tx.asm` | 256 | I²S stereo TX | 3 →UO5 WS, →UO6 BCLK, →UO7 SD | — | ? | Audio · all three absent, needs digital codec input | Pmod |
@@ -138,7 +138,7 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 | `lin` | **333 ×** | LIN commander frame | 1 →UO0 TX | — | LIN | Field · needs single-wire LIN driver and commander pull-up | Terminals |
 | `sent` | 133 | SENT fast channel | 1 →UO0 pulses | — | L/? | Logic · check sensor output stage and receiver thresholds | Terminals |
 | `dshot600` | 96 | DShot600 stop command | 1 →UO0 TX | — | L/? | Logic · verify ESC input, no telemetry return | Header |
-| `spdif` | **693 ×** | S/PDIF diagnostic frames | 1 →UO0 biphase | — | L/? | Audio · needs coax driver or optical transmitter | MIDI/audio card |
+| `spdif` | **693 ×** | S/PDIF diagnostic frames | 1 →UO0 biphase | — | L/? | Audio · needs coax driver or optical transmitter | Audio card |
 | `wiegand26` | **453 ×** | Wiegand 26-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release | Terminals |
 | `wiegand34` | **598 ×** | Wiegand 34-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release | Terminals |
 | `iso7816` | 58 | ISO 7816 card ATR | 1 →UIO0 I/O OD | — | ? | Drain · no release path, needs card interface | External |
@@ -171,7 +171,7 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 | `camera` | 43 | Camera contact sequence | 3 ←UI0 trigger, →UO0 focus, →UO1 shutter | — | ? | Optical · UI0 absent, two isolated closures | External |
 | `irig_b` | 43 | IRIG-B DC pulse decoder | 1 ←UI0 pulse | UO0–1 symbol, UO7 valid | ? | Logic · UI0 absent, needs conditioned pulses | Header |
 | `irig_a` | 40 | IRIG-A DC pulse decoder | 1 ←UI0 pulse | UO0–1 symbol, UO7 valid | ? | Logic · UI0 absent, needs conditioned pulses | Header |
-| `ltc` | **967 ×** | SMPTE LTC timecode word | 1 →UO0 biphase | — | L/? | Audio · needs output level control | MIDI/audio card |
+| `ltc` | **967 ×** | SMPTE LTC timecode word | 1 →UO0 biphase | — | L/? | Audio · needs output level control | Audio card |
 | `endat` | 63 | EnDat position request | 3 →UO0 clock, →UO1 data, →UO2 enable | — | ? | Serial · UO1 disabled, two pairs with data release, no reply read | RS-485 card |
 | `teds` | 243 | TEDS DS2430A register read | 1 ↔UIO0 bus OD | UO0 data, UO7 valid | TEDS | Drain · no release/readback, digital interface only | Terminals |
 
@@ -224,8 +224,8 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 | Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
 |---|---:|---|---|---|---|---|---|
 | `commodore_iec` | 157 | Addressed IEC listener | 2 ←UIO0 CLK, ↔UIO7 DATA OD | UO byte, UIO1–2 EOI/valid | ? | Drain · grouped DATA cannot release/read back | Header |
-| `ibm_xt` | 152 | XT scan code | 2 ←UIO0 clock, ←UIO7 data | UO code, UIO1–2 valid/error | ? | Logic · missing RX setup, check pulls | Keyboard/USB card |
-| `ibm_at` | **425 ×** | AT command and reply | 2 ↔UIO0 clock, ↔UIO7 data, both OD | UO reply, UIO1–2 valid/error | ? | Drain · neither pin on switch | Keyboard/USB card |
+| `ibm_xt` | 152 | XT scan code | 2 ←UIO0 clock, ←UIO7 data | UO code, UIO1–2 valid/error | ? | Logic · missing RX setup, check pulls | PS/2 card |
+| `ibm_at` | **425 ×** | AT command and reply | 2 ↔UIO0 clock, ↔UIO7 data, both OD | UO reply, UIO1–2 valid/error | ? | Drain · neither pin on switch | PS/2 card |
 | `sun_type4` | 160 | Inverted reset exchange | 2 →UO0 TX, ←UI7 RX | UIO bytes, UO1–2 valid/error | ? | Unsupported · UI7 lock-out | Unsupported |
 | `lk201` | 208 | LK201 lamp command | 5 ←UI0–3 mask, →UO0 TX | UO1 done | ? | Serial · UI0/3 absent, needs RS-423 driver | RS-232 card |
 | `amiga_keyboard` | 147 | Key decode and ACK | 2 ←UIO7 clock, ↔UIO0 data OD | UO code, UIO1 valid | ? | Drain · no data release/readback | Header |
@@ -260,13 +260,13 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 | `american_morse` | 41 | Landline Morse symbols | 1 →UO0 envelope | — | L/? | External telegraph simulator · no loop drive | External |
 | `ita2` | 77 | ITA2 character | 1 →UO0 envelope | — | L/? | External teleprinter simulator · no loop drive | External |
 | `rtty` | 78 | RTTY character | 1 →UO0 envelope | — | L/? | External decoder · logic input only | External |
-| `bell103` | **273 ×** | Bell 103 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control | MIDI/audio card |
-| `bell202` | 95 | Bell 202 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control | MIDI/audio card |
+| `bell103` | **273 ×** | Bell 103 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control | Audio card |
+| `bell202` | 95 | Bell 202 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control | Audio card |
 | `caller_id` | **299 ×** | Bell 202 seizure prefix | 1 →UO0 crossings | — | L/? | External modem simulator · no telephone interface | External |
-| `kansas` | **302 ×** | Kansas City tape symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching | MIDI/audio card |
-| `bbc_tape` | 111 | BBC cassette symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching | MIDI/audio card |
-| `spectrum` | 197 | Spectrum pilot and byte | 1 →UO0 pulses | — | L/? | Audio · needs tape level matching | MIDI/audio card |
-| `datasette` | **374 ×** | Datasette marker and byte | 1 →UO0 pulses | — | L/? | Logic · verify deck input and polarity | MIDI/audio card |
+| `kansas` | **302 ×** | Kansas City tape symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching | Audio card |
+| `bbc_tape` | 111 | BBC cassette symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching | Audio card |
+| `spectrum` | 197 | Spectrum pilot and byte | 1 →UO0 pulses | — | L/? | Audio · needs tape level matching | Audio card |
+| `datasette` | **374 ×** | Datasette marker and byte | 1 →UO0 pulses | — | L/? | Logic · verify deck input and polarity | Audio card |
 | `wwvb` | 30 | WWVB reduction marker | 1 →UO0 envelope | — | L/? | External time decoder · logic input only | External |
 | `dcf77` | 30 | DCF77 one symbol | 1 →UO0 envelope | — | L/? | External time decoder · logic input only | External |
 | `msf` | 29 | MSF minute marker | 1 →UO0 envelope | — | L/? | External time decoder · logic input only | External |
