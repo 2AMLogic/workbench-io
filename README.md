@@ -23,6 +23,7 @@ RS-485 and GPIB need future modules or external equipment. Some programs remain 
 - [firmware/](firmware/README.md): the main board's controller code, tested in simulation only
 - [software/mockup/](software/mockup/README.md): clickable mockup of the control software
 - [docs/parts.md](docs/parts.md): main board parts, safety lock-out and calculated speeds
+- [The I2C pull-up study](docs/i2c-pullups.md) simulates proposed line sensing and pull-up selection before a transaction.
 - [docs/schematics.md](docs/schematics.md): schematics, how each safety rule is met, and the checks
 - [docs/layout.md](docs/layout.md): board placement, design rules, ground returns and rule-check results
 - [docs/housing.md](docs/housing.md): printed case, checked against the board's 3D model
