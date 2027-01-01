@@ -48,7 +48,7 @@ module for each domain.
 | Setting | Choices | Bits |
 |---|---|---:|
 | Mode | off, input, push-pull, open-drain | 2 |
-| Pull-up | off, weak 47 kΩ, medium 4.7 kΩ, strong 2.2 kΩ | 2 |
+| Pull-up | off, weak 47 kΩ, medium 4.7 kΩ, strong 2.2 kΩ. Only medium above 5 V | 2 |
 | Supply | off, follow `VTA`, follow `VTB`, 1.2, 1.8, 2.5, 3.3, 5, 12 or 24 V. Other codes are invalid | 4 |
 | Direction | fixed, automatic (open-drain), or follows direction signal A or B | 2 |
 | Receiver | comparator, or fast Schmitt input (5 V and below). Both follow the pin's supply | 1 |
@@ -56,10 +56,11 @@ module for each domain.
 | Destination | logic contact, or module connector | 1 |
 | Spare | must be zero | 3 |
 
-That is 16 bits for each pin, 48 bytes for the board, sent as pin index then two bytes. All zeros means off. **Three more
-bytes describe the run:** its type (00 fixed, 01 requesting), then the emulator outputs used as direction signals A and B
-(pin index 8–23, or FF for none). The direction signals reach the cells through gates, never through a controller. All 51
-bytes are sent, held in the direct logic, read back from there and compared in the same way.
+That is 16 bits for each pin, 48 bytes for the board, sent as pin index then two bytes. All zeros means off. **Four more
+bytes describe the run:** its type (00 fixed, 01 requesting), the emulator outputs used as direction signals A and B
+(pin index 8–23, or FF for none), and the sources of the two high rails. The direction signals reach the cells through
+gates, never through a controller. All 52 bytes are sent, held in the direct logic, read back from there and compared in
+the same way.
 
 ```text
 emulator pin ─┬─ direct logic ── SN74LXC1T45 ── 220 Ω ── series FET ──┬── contact
@@ -69,7 +70,9 @@ emulator pin ─┬─ direct logic ── SN74LXC1T45 ── 220 Ω ── seri
               └─ 2.2 kΩ to 3V3_I                                      │
                  (two-way mode only)                                  │
   VL, up to 5.31 V ── N-channel pairs ── 47, 4.7 or 2.2 kΩ ───────────┤
-  VH, 10.8–25.45 V ── P-channel pairs ── 47 or 4.7 kΩ ────────────────┤
+  VH, 10.3–25.45 V ─┬─ P-channel drive ── 470 Ω ──┬── Schottky ───────┤
+                    └─ P-channel ─────── 4.7 kΩ ──┘                   │
+  HA, HB ── one P-channel FET and Schottky for each ──► VH            │
                                                                       └─ TVS to GND_I
 ```
 
@@ -80,9 +83,11 @@ emulator pin ─┬─ direct logic ── SN74LXC1T45 ── 220 Ω ── seri
   the recommended current but below the 50 mA absolute limit (p4), so it must trip, not persist.
 - **Open-drain, any supply.** The series FET stays off. A transistor sinks the contact, limited to 22–35 mA by a sense
   resistor and a second transistor. Budget 80 Ω total at low current, so 0.24 V at 3 mA. Add a controlled slew.
-- **High above 5 V** comes from the pull-up alone, and strong is refused. The pull-up stays connected while the sink is
-  on, so push-pull acts as open-drain here. With 4.7 kΩ and 100 pF the 30–70% rise is about 0.40 µs. A faster 24 V
-  driver is deferred.
+- **High above 5 V** comes from a P-channel drive through 470 Ω, or from the 4.7 kΩ pull-up alone in open-drain mode. In
+  [Robb's simulation](https://github.com/2AMLogic/workbench-io/pull/64#issuecomment-8288882518) with simplified models, a
+  contact took at most 0.2 µs to reach 70% with 200 pF, and 0.7 µs with 1 nF. It was not repeated here. Drive and sink
+  must never be on together. That needs a break-before-make circuit, which is not designed. A short to ground takes up to
+  54 mA and 1.4 W in the 470 Ω until the trip.
 - **Receive.** A [TLV3202](https://www.ti.com/lit/ds/symlink/tlv3202.pdf) compares the contact with half the pin's
   supply, both divided by the same ratio. The fast path uses the SN74LXC1T45's Schmitt input for SPI and JTAG replies.
   At 1.65 V TI guarantees a low only below 0.35 V and a high above 1.13 V (p6). That misses the I2C low level, so I2C
@@ -141,18 +146,24 @@ low so that ordinary 12 V and 24 V supplies qualify. These comparators need ±1%
 a precision reference with separate comparators.
 
 **Selecting a supply.** Each pin has two supply nodes that never join. `VL` feeds the shifter and the pull-ups for 5 V
-and below. `VH` feeds separate pull-ups for the higher supplies. So 12 V or 24 V has no path to a 5 V part.
+and below. `VH` feeds a separate drive and pull-up for the higher supplies. So 12 V or 24 V has no path to a 5 V part.
 
 - **`VL`: one [TMUX1208](https://www.ti.com/lit/ds/symlink/tmux1208.pdf) per pin** picks a reference, a board rail or a
   2.2 kΩ discharge resistor. It breaks before it makes (TI SCDS389C §8.1.5), with at most 9 Ω at a 5 V ±10% supply (p6)
   and 30 mA absolute (p5). Its signal pins are limited to its supply + 0.5 V (p5), so run it from 5.32–5.48 V, above the
   5.313 V trip. For a higher supply it stays on the discharge resistor. The shifter's outputs are off with `VL` below
   0.1 V (SCES934A p1).
-- **`VH`: four pairs of back-to-back P-channel FETs,** for `VTA`, `VTB`, 11.5 V and 23 V. Neither direction conducts
-  when off. Hardware decodes one source at a time.
-- **Discharge.** With no source selected, hardware connects `VH` to `GND_I` through 2.2 kΩ (0.5 W) and a 60 V N-channel
-  FET. From 25.45 V with at most 120 nF it is below 0.5 V in 1.1 ms, at a peak of 0.30 W. `VL`, with at most 1.2 µF,
-  takes 6.3 ms from 5.31 V. Allow 2 and 10 ms. The switch opens before a source closes.
+- **`VH`: two shared high rails, `HA` and `HB`** (Robb, 2027-01-01). Each is connected once per run to `VTA`, `VTB`, 11.5
+  V or 23 V, through back-to-back P-channel FETs on the board. Any pin can use either, so at most two high voltages exist
+  in a run, and all modes of a run share them. Each pin has one P-channel FET and one Schottky diode per rail. The diodes
+  stop a pin, or the higher rail, feeding the other rail.
+- **A third Schottky at the contact.** Without it, a 5 V signal would charge the unused `VH` through the body diode of
+  the drive FET, and load the line. With it, no contact voltage reaches `VH`. The low path needs no extra pair, because
+  its series FET and the `VL` pull-up pairs already block the contact.
+- **Discharge.** `VH` has no added capacitor, so keep it below 1 nF. Its own reference divider, rated for the highest
+  supply, always discharges it and takes 2.0 ms from 25.45 V. `HA` and `HB` each have a 2.2 kΩ, 0.5 W resistor and a 60 V
+  FET to `GND_I`. With at most 1.2 µF that takes 10.5 ms, at a peak of 0.30 W. `VL`, with at most 1.2 µF, takes 6.3 ms
+  from 5.31 V. Allow 10 ms for a pin and 20 ms for a rail. A discharge switch opens before a source closes.
 - **Change supply only with the cell off.** Open every source, wait, and measure both nodes below 0.5 V. Then turn off
   the reference and rail feeds, close the new source and ramp the feeds over about 10 ms. The ramp keeps the charging
   current inside the 30 mA limit. Check again before the final confirmation. A selection that changes while armed is a
@@ -167,13 +178,20 @@ and below. `VH` feeds separate pull-ups for the higher supplies. So 12 V or 24 V
 | Switch | Passes | Blocks | Gate drive | Candidate |
 |---|---:|---:|---|---|
 | `VL` pull-ups, three N-channel pairs | 0–5.31 V | 25.45 V | Gate on a 12 V ±5% rail: 6.1–12.9 V | [DMN65D8L](https://www.diodes.com/assets/Datasheets/DMN65D8L.pdf): 60 V, ±20 V gate, 4 Ω at 5 V (Diodes DS35923 Rev. 7-2 p2) |
-| `VH` sources (four) and pull-ups (two), P-channel pairs | 10.79–25.45 V | 25.45 V | Gate at half the supply: 5.3–12.9 V | [DMP610DL](https://www.diodes.com/assets/Datasheets/DMP610DL.pdf): 60 V, ±30 V gate, 10 Ω at 5 V (Diodes DS39193 Rev. 4-2 p2) |
+| `VH` rail selects, drive and pull-up, single P-channel | 10.3–25.45 V | 25.45 V | Gate at half the supply: 5.1–12.9 V | [BSS84DW](https://www.diodes.com/assets/Datasheets/ds30204.pdf), two in one package: 50 V, 20 V gate, 10 Ω at 5 V (Diodes DS30204 Rev. 21-2 p2) |
+| `HA` and `HB` sources, P-channel pairs on the board | 10.79–25.45 V | 25.45 V | The same | [DMP6110SVT](https://www.diodes.com/assets/Datasheets/DMP6110SVT.pdf): 60 V, ±20 V gate, 0.13 Ω at 4.5 V (Diodes DS37594 Rev. 2-2 p2) |
 
-Off, an N-channel gate is at `GND_I` and a P-channel gate is at its source. The `VL` path adds at most 17 Ω to a pull-up,
-so a 0.1% 2.2 kΩ resistor stays within 1% at 25 °C. Check it hot. With 100 kΩ from gate to source and typical
-capacitance, a `VH` pull-up opens in about 13 µs.
+Off, an N-channel gate is at `GND_I` and a P-channel gate is at its source. The `VL` path adds at most 17 Ω to a
+pull-up, so a 0.1% 2.2 kΩ resistor stays within 1% at 25 °C. Check it hot. The high sink and the drive's gate transistor
+are N-channel, driven from 3.15 V logic. [BSS138DW](https://www.diodes.com/assets/Datasheets/ds30203.pdf) is specified
+only at 10 V (Diodes DS30203 Rev. 16-2 p2), so choose a 50 V dual that is specified at 3 V or less, or raise the gate
+voltage.
 
-**A contact above its supply** pushes current back through a pull-up that is on, until the too-high trip opens it. At
+A [TPIC6C595](https://www.ti.com/lit/ds/symlink/tpic6c595.pdf) shift register could switch the rail selects and pull-ups
+and hold their settings. Its outputs withstand 33 V (TI SLIS061D p4) and are off while its enable pin is high (p1), so
+pull that pin up and let only the lock-out lower it. It needs 5 V logic inputs, high from 0.85 of its supply (p4).
+
+**A contact above its supply** pushes current back through a `VL` pull-up that is on, until the too-high trip opens it. At
 25.45 V that is 9.2 mA through 2.2 kΩ into 5.31 V. With at least 0.8 µF on `VL`, it rises 0.23 V in 20 µs, which stays
 inside the selector's limit. The reference feeds block this current from the target.
 
@@ -183,7 +201,7 @@ inside the selector's limit. The reference feeds block this current from the tar
 | Voltage | This proposal |
 |---|---|
 | 1.2–5 V logic | Any pin. Push-pull, open-drain or input |
-| 12 V and 24 V single-wire or open-collector signals | Any pin. Open-drain, slow drive high, or input, within the power limit. LIN and K-line also need their own pull-ups, slew and bus limits checked |
+| 12 V and 24 V single-wire or open-collector signals | Any pin. Open-drain, push-pull with edges of up to about 1 µs, or input, within the power limit. LIN and K-line also need their own pull-ups, slew and bus limits checked |
 | Below 1.14 V, 5.3–10.8 V, above 25.2 V | Refused |
 | Negative voltages, RS-232, RS-485, CAN | Module. Never on a pin cell |
 | Fast 24 V push-pull, high-current drive such as GPIB, transformer and isolated interfaces | Module, later |
@@ -485,10 +503,10 @@ The 300 mA for the daughterboard is an allowance for a board that does not exist
 than 62 mA. Measure it first. The slot and module connector each have a current limit set from the grant.
 
 At 1.5 A the converter takes 4.23 W (1.27 W loss), or 0.940 A at 4.5 V, and 0.965 A with the upstream 25 mA. Board rails
-may then take **0.200 W from `3V3_I`**. At an assumed 75% conversion efficiency that is 27 mA at 5 or 3.3 V, 58 mA at 2.5
-V or less, 13 mA at 11.5 V or 6.5 mA at 23 V, for all pins together. A 4.7 kΩ pull-up held low from the board's 23 V rail
-takes 0.121 W with its dividers, so one fits. With 47 kΩ it takes 17.0 mW, so eight fit. Following the target avoids this
-cost, because the target supplies its own pull-ups.
+may then take **0.200 W from `3V3_I`**. At an assumed 75% conversion efficiency that is 27 mA at 5 or 3.3 V, 58 mA at
+2.5 V or less, 13 mA at 11.5 V or 6.5 mA at 23 V, for all pins together. On the board's 23 V rail a pin takes 0.124 W
+held low through 4.7 kΩ or 0.129 W driven high, before any load, so one pin fits in the 0.150 W. Following the target
+avoids this cost, because the target supplies its own pull-ups.
 
 ### Board rails and the DC input
 
@@ -511,9 +529,9 @@ DC ─┬─ 3.3 V buck ────────── reverse block ──┘  
   out of the DC jack. The 3.3 V buck connects before that diode, so the boost can never supply its own source.
 - **The 23 V rail is regulated, not passed straight through.** A 25.2 V adapter would lift pins up to 2.2 V above the
   lowest target supply that passes the 23.263 V trip. An adapter at 22.8 V could not reach 23 V without the boost stage.
-- **Limits with DC.** 3.0 W for the 11.5 and 23 V rails together, 0.2 A for the 5.0 and 3.3 V rails, 0.5 A for `5V_M`,
-  0.25 A for `24V_M` and 0.5 A for the target supply. All 24 pins held low from 23 V through 4.7 kΩ take 2.91 W. With
-  `3V3_I` fully loaded and an assumed 80% efficiency the input needs 21.7 W, of 25.1 W at 22.8 V and 1.1 A.
+- **Limits with DC.** 3.5 W for the 11.5 and 23 V rails together, 0.2 A for the 5.0 and 3.3 V rails, 0.5 A for `5V_M`,
+  0.25 A for `24V_M` and 0.5 A for the target supply. All 24 pins driven high at 23 V take 3.09 W before any load. With
+  `3V3_I` fully loaded and an assumed 80% efficiency the input needs 22.3 W, of 25.1 W at 22.8 V and 1.1 A.
 - **DC alone** powers the board, but nothing can be granted without the computer.
 - [Power over Ethernet](https://github.com/2AMLogic/workbench-io/issues/68) would need its own branch before the limiter
   and a larger adapter. It is not in this budget.
@@ -559,7 +577,7 @@ to 24, which the omitted DAC frees.
 **Permission lasts one run.** Default deny. While stopped the user specifies the start setting, any modes the program
 may ask for, target profiles, allowed pull-ups and the highest supply for each pin. After loading, with ARM low, the
 main RP computes the safe pull-ups and power above, intersects them with the grant and installs the result. The I/O RP
-reads the settings back from the cells, and the main RP compares all 51 bytes with its own copy. A change or revocation
+reads the settings back from the cells, and the main RP compares all 52 bytes with its own copy. A change or revocation
 first disarms. The emulator cannot write this link or issue individual switch commands. The mode describes a timing
 budget. The program and clock still determine the waveform, so use only programs trusted to meet that budget.
 
@@ -586,7 +604,7 @@ A requesting run asks for a named mode. The grant holds the complete pin and mod
 - **Unchanged programs** get no READY. The main RP confirms the start setting before it starts their clock, and stops
   the clock on any fault.
 - **Main to I/O RP and back.** Use SPI mode 0 at 1 MHz. Each packet is `type run sequence length`, up to 64 data bytes,
-  then CRC-16. INSTALL sends one mode: its number, 48 bytes of pin settings, the 3 run bytes and up to 12 bytes of
+  then CRC-16. INSTALL sends one mode: its number, 48 bytes of pin settings, the 4 run bytes and up to 12 bytes of
   module settings. All modes of a run must carry the same run bytes. POLL returns state (idle, checking, staged,
   connected, ready or error), mode, settings read back or fault code, tagged with the run, sequence and echoed poll
   counter on the next exchange. Main checks the proposal against its own grant before raising ARM. Poll every 5 ms with
@@ -617,9 +635,9 @@ disconnected in adapter mode. The Icepi has its own loader and clock.
 ## Hardware interlock
 
 Retain the [asynchronous lock-out](parts.md#the-lock-out). Freeze the settings while armed. Hardware, not the I/O RP's
-firmware, decides `settings valid`: legal supply codes, zero spare bits, a legal run type, direction
-signals that are outputs or FF, one destination per pin, no strong pull-up,
-shifter path or fast receiver above 5 V, request-port pins off in a requesting run, and a passing reference for every
+firmware, decides `settings valid`: legal supply codes, zero spare bits, a legal run type, direction signals that are
+outputs or FF, one destination per pin, only the medium pull-up and no shifter path or fast receiver above 5 V, a high
+supply only if `HA` or `HB` carries it, request-port pins off in a requesting run, and a passing reference for every
 board rail. A setting that changes while live is a fault.
 
 ```text
@@ -718,7 +736,7 @@ Every recovery requires a new user-authorized run, which resets and reloads the 
 |---|---|
 | 1. Off at startup, reset and load | `FAULT_SEEN` powers up set. Reset and load clear `RUN_VALID`. Pulls keep gates, supplies and module switches off even if the emulator drives zeros. |
 | 2. Measure before drive | Reference trips veto both connection and drive. Main checks the ADC before arming. A fault consumes the grant. |
-| 3. No back-power through signals | The default supply is the target's own. A board rail needs a live reference no more than 0.2 V below it. Loss of the reference is a fault. Open selectors and pull-up switches block reverse current, and the reference feeds always do. C1 supplies its transceiver. Verify leakage and rail decay in both power orders. |
+| 3. No back-power through signals | The default supply is the target's own. A board rail needs a live reference no more than 0.2 V below it. Loss of the reference is a fault. Open selectors, pull-up pairs and the `VH` diodes block reverse current, and the reference feeds always do. C1 supplies its transceiver. Verify leakage and rail decay in both power orders. |
 | 4. Current limit and ESD on every line | 220 Ω or the sink limiter, pull-up resistors, both fast trips, clamp and TVS in each cell. Reverse blocking and current trips on each reference, rail and module feed. Return each clamp to its own side of the barrier. |
 | 5. Target powers itself (the first board's rule; [#72](https://github.com/2AMLogic/workbench-io/issues/72) replaces it for this board) | `VTA`, `VTB` and `VC` contacts are inputs only. No connection to board rails, to one another, to VBUS or to the DC input. The separate target supply is off unless granted, current limited and blocks reverse current. |
 
@@ -750,11 +768,9 @@ Before enabling real targets, check on a fixture:
 
 ## Decisions for Robb
 
-1. **Size and cost of identical pins.** Supplies above 5 V need six P-channel pairs for each pin: 288 FETs in all, or 144
-   dual packages, each pair with a gate driver. The low pull-ups need another 144 N-channel FETs at any supply. Fewer
-   pins with the two higher rails would save most of the first group. A 24 V input/output chip with four channels, such
-   as the MAX14906, might replace the `VH` switches and sink. Its datasheet could not be opened here. Check whether each
-   channel can have its own supply, its leakage while `VL` is in use, its speed and its state at power-up.
+1. **Two high voltages at a time.** Shared rails cut the high part of each pin to four P-channel FETs (two duals), two
+   N-channel FETs (one dual) and three Schottky diodes. For 24 pins that is 96, 48 and 72, plus 16 P-channel FETs on the
+   board. The `VL` pull-ups need another 144 N-channel FETs. Is a limit of two high voltages in a run acceptable?
 2. **Ordinary USB ports.** At default current 62 mA is left for the daughterboard. If the FPGA board needs more, is a 1.5
    A port or the DC input acceptable for it?
 3. **Signals above every target supply.** This proposal refuses them, because they could power the target through its

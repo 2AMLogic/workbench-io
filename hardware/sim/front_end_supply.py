@@ -20,14 +20,15 @@ def need(ok, what):
 
 
 print("Supply switches")
-r_hi, c_hi, c_lo = 2200 * 1.01, 0.12e-6, 1.2e-6         # discharge resistor, largest capacitance on VH and VL
-t_hi = r_hi * c_hi * math.log(HIGH_MAX / 0.5) * 1e3
+r_hi, c_lo = 2200 * 1.01, 1.2e-6                        # discharge resistor, largest capacitance on VL, HA and HB
+t_hi = 496.7e3 * 1.001 * 1e-9 * math.log(HIGH_MAX / 0.5) * 1e3  # VH, 1 nF at most, through its own reference divider
+t_rail = r_hi * c_lo * math.log(HIGH_MAX / 0.5) * 1e3
 t_lo = (r_hi + 9) * c_lo * math.log(LOW_MAX / 0.5) * 1e3
 p_dis = HIGH_MAX ** 2 / (2200 * 0.99)
-print(f"  VH discharge {t_hi:.2f} ms, {p_dis:.2f} W peak.  VL discharge {t_lo:.1f} ms")
-need(t_hi < 2 and t_lo < 10 and p_dis < 0.5, "discharge")
+print(f"  VH discharge {t_hi:.1f} ms.  VL discharge {t_lo:.1f} ms.  HA and HB discharge {t_rail:.1f} ms, {p_dis:.2f} W peak")
+need(t_hi < 10 and t_lo < 10 and t_rail < 20 and p_dis < 0.5, "discharge")
 n_min, n_max = 12 * 0.95 - LOW_MAX, 12 * 1.05 + 0.3     # N-channel pull-up pair, gate on a 12 V +-5% rail
-p_min, p_max = HIGH_MIN * 0.99 / 2, HIGH_MAX * 1.01 / 2 # P-channel pairs, gate at half the supply, 1% resistors
+p_min, p_max = (HIGH_MIN - 0.5) * 0.99 / 2, HIGH_MAX * 1.01 / 2  # P-channel, gate at half the supply, after one diode
 print(f"  N-channel gate drive {n_min:.2f} to {n_max:.1f} V.  P-channel gate drive {p_min:.2f} to {p_max:.1f} V")
 need(n_min >= 5 and n_max <= 20 and p_min >= 5 and p_max <= 20, "gate drive")
 lift = (HIGH_MAX - LOW_MAX) / (2200 * 0.99) * 20e-6 / 0.8e-6   # foreign voltage through an on pull-up until the trip
@@ -52,18 +53,19 @@ print(f"  board rails: {out / 5.6 * 1e3:.0f} mA at 5 or 3.3 V, {RAIL_DRAW / V3_M
       f"{out / 11.615 * 1e3:.0f} mA at 11.5 V, {out / 23.23 * 1e3:.1f} mA at 23 V")
 
 V = 23.23                                               # V, the 23 V rail 1% high
-extra = V * V * (1 / 522.3e3 + 1 / 492.7e3 + 1 / 1e6 + 1 / 200e3)  # both input dividers and both P-channel gate dividers
-pin = {r: V * V / (r * 0.99) + extra for r in (4700, 47000)}
-fit = {r: int(out / p) for r, p in pin.items()}
-print(f"  pin held low from 23 V: {pin[4700]:.3f} W with 4.7k ({fit[4700]} fits), {pin[47000] * 1e3:.1f} mW with 47k ({fit[47000]} fit)")
+extra = V * V * (1 / 522.3e3 + 1 / 492.7e3 + 1 / 200e3)  # both input dividers and the rail select's gate divider
+low = V * V / (4700 * 0.99) + V * V / 200e3 + extra     # held low through the pull-up, with the pull-up's gate divider
+high = V * V / (4400 * 0.99) + extra                    # driven high, through the 2.2k + 2.2k gate divider. Load comes on top
+print(f"  one pin on 23 V: {low:.3f} W held low through 4.7k, {high:.3f} W driven high, of {out:.3f} W")
+need(max(low, high) < out < 2 * min(low, high), "one 23 V pin on USB")
 
 print("Power with the 24 V DC input")
-every = 24 * pin[4700]
+every = 24 * max(low, high)
 target = 5.25 * 0.5                                     # W, the target supply at 5 V + 5%
-load = (total * V3_MAX / 1e3 + 5.6 * 0.7 + 3.0 + target) / 0.80 + 25.2 * 0.25
+load = (total * V3_MAX / 1e3 + 5.6 * 0.7 + 3.5 + target) / 0.80 + 25.2 * 0.25
 source = 22.8 * 1.1
-print(f"  all 24 pins held low: {every:.2f} W of 3.0 W.  Input {load:.1f} W of {source:.1f} W")
-need(every <= 3.0 and load <= source, "DC budget")
+print(f"  all 24 pins driven high: {every:.2f} W of 3.5 W.  Input {load:.1f} W of {source:.1f} W")
+need(every <= 3.5 and load <= source, "DC budget")
 
 print("Speed, from the SN74LXC1T45's largest delays at 85 C (SCES934A p13) and 10 ns for each pass through the direct logic")
 LOGIC, FLIGHT, TARGET, CAPTURE, LOAD = 10, 5, 20, 10, 2  # ns, assumed as in docs/parts.md. LOAD is for 46 pF at the emulator
