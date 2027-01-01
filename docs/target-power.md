@@ -136,7 +136,7 @@ ordered command. Never depend on target power to release a switch.
 
 | Condition | Hardware action and first status | Before a new user grant |
 |---|---|---|
-| Port reads at least 150 mV before connection | Veto connection, `LIVE`. Leave external supply alone | Select self-powered mode or remove source and wait for decay |
+| Port reads at least 150 mV before connection | Veto connection. Report `LIVE` only if no earlier status is recorded. Leave any external supply alone | Select self-powered mode or disconnect the source and let the charge decay before arming again |
 | Invalid, stale or inconsistent sense | Refuse or trip, `SENSE` | Repair sense and repeat self-test |
 | Negative port reading | Independent polarity detector vetoes or trips immediately, `POLARITY`, even during rise with forward current | Correct the polarity and repeat the checks |
 | Short or heavy startup load | Clamp, then `RISE` at deadline. A failed clamp trips `OVERLOAD` sooner | Remove short or reduce capacitance and initial load |
@@ -363,7 +363,13 @@ The table reports absolute peaks. At the nominal reverse threshold, 50 mV initia
 dead-port check. Adding 0.509 V brings it to 0.559 V. The trip is still `RISE` and drive stays off. Even allowing
 the full 150 mV dead threshold in this model, the peak stays below 0.66 V, far below the 3.135 V minimum for
 drive. Limiting the worst-case increase to 0.40 V would need a deadline under 31.4 ms. That leaves too little
-margin over the 28.1 ms charge time above. A retry while the capacitor still reads at least 150 mV reports `LIVE`.
+margin over the 28.1 ms charge time above.
+
+If the capacitor still reads at least 150 mV on the next arm edge, the interlock refuses the retry and
+keeps power off. The status stays `RISE` after a failed rise or `STOP` after a normal stop. Any lockouts
+remain recorded. Disconnect any external source and wait for the charge to decay. Once all checks pass,
+lower arm and raise it again. An accepted edge clears the record. If the port then reaches 150 mV during
+the 1 ms check, the interlock reports `LIVE`.
 
 This is a sequencing and charge calculation. It assumes accurate samples, ideal isolation, immediate CC response
 and a working bias reservoir. It cannot establish sub-tick peaks, loop stability, input sag, switch leakage or

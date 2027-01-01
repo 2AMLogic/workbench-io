@@ -135,6 +135,35 @@ class TargetPowerTest(unittest.TestCase):
         tick(11_020)
         self.assertEqual(gate.phase, "RAMP")
 
+    def test_charged_port_retry_keeps_first_status_until_a_clean_edge(self):
+        for reason, charge in (("RISE", 0.150), ("RISE", 0.5), ("STOP", 5.0)):
+            with self.subTest(reason=reason, charge=charge):
+                gate = sim.Interlock(5, 500)
+
+                def tick(t, arm=True, volts=0, inhibit=""):
+                    gate.step(t, arm=arm, inhibit=inhibit, valid=True, volts=volts,
+                              current=0, reverse=False)
+                    return gate.phase, gate.reason, gate.lockouts
+
+                # Let the rise time out or stop a running target.
+                for t in range(0, 50_000, sim.DT):
+                    stop = reason == "STOP" and t == sim.EVENT
+                    if stop:
+                        self.assertEqual(gate.phase, "DRIVE")
+                    tick(t, arm=t >= 1_000, volts=charge if t > 2_000 else 0,
+                         inhibit="STOP" if stop else "")
+
+                # Retry at 51 ms. Let the port decay at 53 ms with arm still high.
+                for t in range(50_000, 55_000, sim.DT):
+                    status = tick(t, arm=t >= 51_000, volts=charge if t < 53_000 else 0)
+                    self.assertEqual(status, ("OFF", reason, ()))
+                    self.assertFalse(gate.power)
+
+                tick(55_000, arm=False)
+                self.assertEqual(tick(55_010), ("CHECK", "", ()))
+                self.assertEqual(tick(55_510, volts=charge), ("OFF", "LIVE", ()))
+                self.assertFalse(gate.power)
+
     def test_discharge_failure_blocks_reconnection(self):
         gate = sim.Interlock(5, 50, phase="BLEED")
         for t, arm in ((90, False), (1000, False), (1010, False), (1020, True), (2020, True)):
