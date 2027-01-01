@@ -54,8 +54,31 @@ def check_copies(source, tmp):
         saved.rename(path)
 
 
+def check_offline(tmp):
+    """Break the port column in copies. No emulator checkout is needed."""
+    text = (DOCS / "protocols.md").read_text(encoding="utf-8")
+    copy = tmp / "coverage.md"
+    run()
+    copy.write_text(text.replace("| First · UART send | Header |", "| First · UART send |  |"), encoding="utf-8")
+    run("--coverage", copy, error="uart_tx.asm: no port entry")
+    copy.write_text(text.replace("| RJ45 |", "| RJ11 |"), encoding="utf-8")
+    run("--coverage", copy, error="eth_10bt_p.asm: undefined port RJ11")
+    copy.write_text(text.replace("| First · UART send | Header |", "| First · UART send |"), encoding="utf-8")
+    run("--coverage", copy, error="incomplete coverage: uart_tx.asm")
+    ports = (DOCS / "ports.md").read_text(encoding="utf-8").replace("<!-- ports:begin -->", "")
+    broken = tmp / "ports.md"
+    broken.write_text(ports, encoding="utf-8")
+    run("--ports", broken, error="ports.md: missing ports markers")
+    broken.write_text("<!-- ports:begin -->\n| Port | Board |\n|---|---|\n<!-- ports:end -->\n", encoding="utf-8")
+    run("--ports", broken, error="ports.md: no ports between the markers")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("emulator", type=Path)
+    parser.add_argument("emulator", type=Path, nargs="?", help="also check the source lists in this emulator checkout")
+    args = parser.parse_args()
     with TemporaryDirectory() as directory:
-        check_copies(parser.parse_args().emulator.resolve(), Path(directory))
+        tmp = Path(directory)
+        check_offline(tmp)
+        if args.emulator:
+            check_copies(args.emulator.resolve(), tmp)

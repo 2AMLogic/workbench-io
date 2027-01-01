@@ -10,7 +10,7 @@ Of the other 135, **29 also exceed the loader limit**. A module alone cannot fix
 [Parallel](#parallel-and-terminal-links) · [Storage](#storage-and-peripherals) ·
 [Telegraphy](#telegraphy-and-time) · [Industrial](#industrial) ·
 [Voltage references](#voltage-references) · [Connector](#module-connector) ·
-[Build order](#module-priorities) · [Coverage check](#checking-coverage)
+[Ports](ports.md) · [Build order](#module-priorities) · [Coverage check](#checking-coverage)
 
 ## Reading a row
 
@@ -36,6 +36,10 @@ Of the other 135, **29 also exceed the loader limit**. A module alone cannot fix
   “Absent” means no J3/J4 route. “Disabled” means wired but never selected for that use.
   A single output on UO0, for example, could use the UART send path electrically. That would also
   enable receivers and report UART timing. It does not provide a verified mode for that program.
+- **Port** names where the next board would carry the operation, from the [port table](ports.md#the-kept-ports).
+  It is a proposal: nothing has been built. `External` means no port here can carry it without equipment of its
+  own, and `Unsupported` means it stays unsupported. The reason is in the last column. The column does not change
+  the first-board status in **Path**: that is still the `J3`/`J4` route.
 
 ## First board
 
@@ -90,207 +94,207 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 
 ## README programs
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `uart_tx.asm` | 34 | UART 8N1 TX, 1 Mbaud | 1 →UO0 TX | — | L | First · UART send |
-| `uart_tx_115200.asm` | 177 | UART 8N1 TX, 115200 | 1 →UO0 TX | — | L | First · UART send, baud caveat |
-| `uart_tx_9600.asm` | 177 | UART 8N1 TX, 9600 | 1 →UO0 TX | — | L | First · UART send, baud caveat |
-| `uart_rx.asm` | 132 | UART 8N1 RX, 1 Mbaud | 1 ←UI1 RX | UO byte | L | First · UART receive, isolate TX |
-| `uart_rx_115200.asm` | 168 | UART 8N1 RX, 115200 | 1 ←UI1 RX | UO byte | L | First · UART receive, isolate TX, baud caveat |
-| `uart_rx_9600.asm` | 168 | UART 8N1 RX, 9600 | 1 ←UI1 RX | UO byte | L | First · UART receive, isolate TX, baud caveat |
-| `spi_mode0.asm` | 142 | SPI controller mode 0 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match |
-| `spi_mode1.asm` | 141 | SPI controller mode 1 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match |
-| `spi_mode2.asm` | 142 | SPI controller mode 2 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match |
-| `spi_mode3.asm` | 141 | SPI controller mode 3 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match |
-| `spi_mode0_burst3.asm` | 113 | SPI mode 0 burst | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | — | L | First · SPI, samples overwritten |
-| `i2c_std.asm` | 245 | I2C standard write | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | — | T | First · I2C switch, fixed clock |
-| `i2c_fast.asm` | 245 | I2C fast write | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | — | T | First · I2C switch, fixed clock |
-| `i2c_std_sr.asm` | 152 | I2C standard repeated start | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, fixed clock |
-| `i2c_std_sr_poll.asm` | 192 | I2C standard repeated start | 2 ↔UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, polls SCL |
-| `i2c_fast_sr.asm` | 152 | I2C fast repeated start | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, fixed clock |
-| `i2c_fast_sr_poll.asm` | 192 | I2C fast repeated start | 2 ↔UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, polls SCL |
-| `ws2812.asm` | 60 | WS2812B LED word | 1 →UO7 DIN | — | LED | Logic · UO7 absent, check DIN threshold |
-| `ps2_device.asm` | 213 | PS/2 device send/receive | 2 ↔UIO2 CLK, ↔UIO3 DATA, both OD | — | T/? | Drain · pair fits, host pulls unknown |
-| `swd_probe.asm` | 256 | SWD request, write and read | 2 →UIO2 SWCLK, ↔UIO3 SWDIO | UO3 samples | T | First · SWD turnaround, strict target fails |
-| `usb_ls_tx.asm` | 247 | Low-speed USB packet TX | 2 →UO0 D+, →UO1 D− | — | ? | External USB line interface · UO1 disabled, pair drive and idle bias missing |
-| `can_2a.asm` | 253 | CAN 2.0A TX/RX | 2 →UO0 TXD, ←UI0 RXD | UO status shares TXD | CAN | CAN · UI0 absent, needs CANH/L pair |
-| `onewire_master.asm` | 252 | 1-Wire reset, ROM and scratchpad | 1 ↔UIO3 DQ OD | UO bytes/status | T/1W | Drain · DQ fits, check pulls and power |
-| `modbus_rtu.asm` | 236 | Modbus RTU server | 3 ←UI1 RX, →UO0 TX, →UO1 DE | — | 485 | RS-485 · DE disabled, needs A/B pair |
-| `dmx512_tx.asm` | 90 | DMX512 break and slots | 1 →UO0 TX | — | 485 | RS-485 · fixed send, DMX pair and isolation review |
-| `dmx512_rx.asm` | 158 | DMX512 channels 1–3 | 1 ←UI1 RX | UO byte, UIO5–7 strobes | 485 | RS-485 · fixed receive, DMX pair and custom capture |
-| `dali_master.asm` | 230 | DALI level and query | 2 →UIO0 TX, ←UIO1 RX | UO reply | DALI | Field · RX direction wrong, isolated two-wire sink/sense |
-| `midi_tx.asm` | 108 | MIDI serial messages | 1 →UO0 TX | — | L/? | Optical · needs current-loop output to isolated input |
-| `nec_ir.asm` | 164 | NEC IR carrier bursts | 1 →UO7 TX | — | ? | Optical · UO7 absent, needs emitter driver |
-| `nec_ir_rx.asm` | 139 | NEC IR envelope | 1 ←UI4 RX | UO address/command | L/? | Optical · needs demodulator, trigger would expose UO2 |
-| `i2s_tx.asm` | 256 | I²S stereo TX | 3 →UO5 WS, →UO6 BCLK, →UO7 SD | — | ? | Audio · all three absent, needs digital codec input |
-| `jtag_probe.asm` | 128 | JTAG IDCODE and BYPASS | 4 →UIO0 TMS, →UIO1 TDI, ←UIO2 TDO, →UIO3 TCK | UO2 samples | L | First · JTAG directions match |
-| `eth_10bt_p.asm` | 216 | 10BASE-T TX engine 0 | 1 →UO0 TD+ | — | ? | Line · requires N, clock and magnetics |
-| `eth_10bt_n.asm` | 209 | 10BASE-T TX engine 1 | 1 →UIO0 TD− | — | ? | Line · requires P, clock and magnetics |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `uart_tx.asm` | 34 | UART 8N1 TX, 1 Mbaud | 1 →UO0 TX | — | L | First · UART send | Header |
+| `uart_tx_115200.asm` | 177 | UART 8N1 TX, 115200 | 1 →UO0 TX | — | L | First · UART send, baud caveat | Header |
+| `uart_tx_9600.asm` | 177 | UART 8N1 TX, 9600 | 1 →UO0 TX | — | L | First · UART send, baud caveat | Header |
+| `uart_rx.asm` | 132 | UART 8N1 RX, 1 Mbaud | 1 ←UI1 RX | UO byte | L | First · UART receive, isolate TX | Header |
+| `uart_rx_115200.asm` | 168 | UART 8N1 RX, 115200 | 1 ←UI1 RX | UO byte | L | First · UART receive, isolate TX, baud caveat | Header |
+| `uart_rx_9600.asm` | 168 | UART 8N1 RX, 9600 | 1 ←UI1 RX | UO byte | L | First · UART receive, isolate TX, baud caveat | Header |
+| `spi_mode0.asm` | 142 | SPI controller mode 0 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match | Pmod |
+| `spi_mode1.asm` | 141 | SPI controller mode 1 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match | Pmod |
+| `spi_mode2.asm` | 142 | SPI controller mode 2 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match | Pmod |
+| `spi_mode3.asm` | 141 | SPI controller mode 3 | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | UO echo | L | First · SPI directions match | Pmod |
+| `spi_mode0_burst3.asm` | 113 | SPI mode 0 burst | 4 →UIO0 CS, →UIO1 MOSI, ←UIO2 MISO, →UIO3 SCLK | — | L | First · SPI, samples overwritten | Pmod |
+| `i2c_std.asm` | 245 | I2C standard write | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | — | T | First · I2C switch, fixed clock | Qwiic |
+| `i2c_fast.asm` | 245 | I2C fast write | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | — | T | First · I2C switch, fixed clock | Qwiic |
+| `i2c_std_sr.asm` | 152 | I2C standard repeated start | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, fixed clock | Qwiic |
+| `i2c_std_sr_poll.asm` | 192 | I2C standard repeated start | 2 ↔UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, polls SCL | Qwiic |
+| `i2c_fast_sr.asm` | 152 | I2C fast repeated start | 2 →UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, fixed clock | Qwiic |
+| `i2c_fast_sr_poll.asm` | 192 | I2C fast repeated start | 2 ↔UIO2 SCL, ↔UIO3 SDA, both OD | UO byte | T | First · I2C switch, polls SCL | Qwiic |
+| `ws2812.asm` | 60 | WS2812B LED word | 1 →UO7 DIN | — | LED | Logic · UO7 absent, check DIN threshold | Header |
+| `ps2_device.asm` | 213 | PS/2 device send/receive | 2 ↔UIO2 CLK, ↔UIO3 DATA, both OD | — | T/? | Drain · pair fits, host pulls unknown | Keyboard/USB card |
+| `swd_probe.asm` | 256 | SWD request, write and read | 2 →UIO2 SWCLK, ↔UIO3 SWDIO | UO3 samples | T | First · SWD turnaround, strict target fails | Arm debug |
+| `usb_ls_tx.asm` | 247 | Low-speed USB packet TX | 2 →UO0 D+, →UO1 D− | — | ? | External USB line interface · UO1 disabled, pair drive and idle bias missing | Keyboard/USB card |
+| `can_2a.asm` | 253 | CAN 2.0A TX/RX | 2 →UO0 TXD, ←UI0 RXD | UO status shares TXD | CAN | CAN · UI0 absent, needs CANH/L pair | CAN card |
+| `onewire_master.asm` | 252 | 1-Wire reset, ROM and scratchpad | 1 ↔UIO3 DQ OD | UO bytes/status | T/1W | Drain · DQ fits, check pulls and power | Terminals |
+| `modbus_rtu.asm` | 236 | Modbus RTU server | 3 ←UI1 RX, →UO0 TX, →UO1 DE | — | 485 | RS-485 · DE disabled, needs A/B pair | RS-485 card |
+| `dmx512_tx.asm` | 90 | DMX512 break and slots | 1 →UO0 TX | — | 485 | RS-485 · fixed send, DMX pair and isolation review | RS-485 card |
+| `dmx512_rx.asm` | 158 | DMX512 channels 1–3 | 1 ←UI1 RX | UO byte, UIO5–7 strobes | 485 | RS-485 · fixed receive, DMX pair and custom capture | RS-485 card |
+| `dali_master.asm` | 230 | DALI level and query | 2 →UIO0 TX, ←UIO1 RX | UO reply | DALI | Field · RX direction wrong, isolated two-wire sink/sense | Two-wire bus card |
+| `midi_tx.asm` | 108 | MIDI serial messages | 1 →UO0 TX | — | L/? | Optical · needs current-loop output to isolated input | MIDI/audio card |
+| `nec_ir.asm` | 164 | NEC IR carrier bursts | 1 →UO7 TX | — | ? | Optical · UO7 absent, needs emitter driver | External |
+| `nec_ir_rx.asm` | 139 | NEC IR envelope | 1 ←UI4 RX | UO address/command | L/? | Optical · needs demodulator, trigger would expose UO2 | External |
+| `i2s_tx.asm` | 256 | I²S stereo TX | 3 →UO5 WS, →UO6 BCLK, →UO7 SD | — | ? | Audio · all three absent, needs digital codec input | Pmod |
+| `jtag_probe.asm` | 128 | JTAG IDCODE and BYPASS | 4 →UIO0 TMS, →UIO1 TDI, ←UIO2 TDO, →UIO3 TCK | UO2 samples | L | First · JTAG directions match | Arm debug |
+| `eth_10bt_p.asm` | 216 | 10BASE-T TX engine 0 | 1 →UO0 TD+ | — | ? | Line · requires N, clock and magnetics | RJ45 |
+| `eth_10bt_n.asm` | 209 | 10BASE-T TX engine 1 | 1 →UIO0 TD− | — | ? | Line · requires P, clock and magnetics | RJ45 |
 
 ## Sensors and buses
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `lin` | **333 ×** | LIN commander frame | 1 →UO0 TX | — | LIN | Field · needs single-wire LIN driver and commander pull-up |
-| `sent` | 133 | SENT fast channel | 1 →UO0 pulses | — | L/? | Logic · check sensor output stage and receiver thresholds |
-| `dshot600` | 96 | DShot600 stop command | 1 →UO0 TX | — | L/? | Logic · verify ESC input, no telemetry return |
-| `spdif` | **693 ×** | S/PDIF diagnostic frames | 1 →UO0 biphase | — | L/? | Audio · needs coax driver or optical transmitter |
-| `wiegand26` | **453 ×** | Wiegand 26-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release |
-| `wiegand34` | **598 ×** | Wiegand 34-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release |
-| `iso7816` | 58 | ISO 7816 card ATR | 1 →UIO0 I/O OD | — | ? | Drain · no release path, needs card interface |
-| `rc5` | 227 | RC-5 IR bursts | 1 →UO0 TX | — | L/? | Optical · needs emitter driver |
-| `ft12` | **616 ×** | FT1.2 link frame | 1 →UO0 TX | — | L/? | Serial · select physical port and driver |
-| `lin_sync` | 177 | LIN sync and ID reader | 1 ←UIO0 RX | UO count/ID | LIN | Field · missing LIN receiver and input setup |
-| `quadrature` | 77 | Encoder count | 2 ←UI0 A, ←UI1 B | UO count, UIO0 fault | ? | Logic · UI0 absent, condition encoder outputs |
-| `mdio` | 238 | Clause 22 PHY read | 2 →UIO1 MDC, ↔UIO0 MDIO | UO bytes | ? | Logic · UIO0 cannot turn around, check PHY bias |
-| `ssi` | 183 | SSI position read | 2 →UIO1 CLK, ←UIO0 DATA | UO bytes | ? | Serial · wrong RX direction, differential option needs two pairs |
-| `biss_c` | **399 ×** | BiSS-C position read | 2 →UIO1 MA, ←UIO0 SLO | UO bytes/status | ? | Serial · wrong RX direction, differential clock and data pairs |
-| `hub75` | 185 | HUB75 bit-plane scan | 13 →UO0–5 RGB, →UO6 CLK, →UO7 LAT, →UIO0–3 A–D, →UIO4 nOE | — | ? | Wide · UO3–7 absent, grouped enables |
-| `sd_1bit` | **704 ×** | SD selected-card block check | 3 →UIO2 CLK, ↔UIO1 CMD, ←UIO0 DAT0 | UO status | ? | Logic · no CMD turnaround or DAT0 setup |
-| `adb` | 216 | Apple Desktop Bus Talk | 1 ↔UIO0 bus OD | UO bytes | ? | Drain · no release/readback |
-| `dht22` | 130 | DHT22 sample and checksum | 1 ↔UIO0 bus OD | UO bytes/status | ? | Drain · no release/readback |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `lin` | **333 ×** | LIN commander frame | 1 →UO0 TX | — | LIN | Field · needs single-wire LIN driver and commander pull-up | Terminals |
+| `sent` | 133 | SENT fast channel | 1 →UO0 pulses | — | L/? | Logic · check sensor output stage and receiver thresholds | Terminals |
+| `dshot600` | 96 | DShot600 stop command | 1 →UO0 TX | — | L/? | Logic · verify ESC input, no telemetry return | Header |
+| `spdif` | **693 ×** | S/PDIF diagnostic frames | 1 →UO0 biphase | — | L/? | Audio · needs coax driver or optical transmitter | MIDI/audio card |
+| `wiegand26` | **453 ×** | Wiegand 26-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release | Terminals |
+| `wiegand34` | **598 ×** | Wiegand 34-bit send | 2 →UIO0 D0, →UIO1 D1, both OD | — | ? | Drain · neither output can release | Terminals |
+| `iso7816` | 58 | ISO 7816 card ATR | 1 →UIO0 I/O OD | — | ? | Drain · no release path, needs card interface | External |
+| `rc5` | 227 | RC-5 IR bursts | 1 →UO0 TX | — | L/? | Optical · needs emitter driver | External |
+| `ft12` | **616 ×** | FT1.2 link frame | 1 →UO0 TX | — | L/? | Serial · select physical port and driver | Two-wire bus card |
+| `lin_sync` | 177 | LIN sync and ID reader | 1 ←UIO0 RX | UO count/ID | LIN | Field · missing LIN receiver and input setup | Terminals |
+| `quadrature` | 77 | Encoder count | 2 ←UI0 A, ←UI1 B | UO count, UIO0 fault | ? | Logic · UI0 absent, condition encoder outputs | Header |
+| `mdio` | 238 | Clause 22 PHY read | 2 →UIO1 MDC, ↔UIO0 MDIO | UO bytes | ? | Logic · UIO0 cannot turn around, check PHY bias | Header |
+| `ssi` | 183 | SSI position read | 2 →UIO1 CLK, ←UIO0 DATA | UO bytes | ? | Serial · wrong RX direction, differential option needs two pairs | RS-485 card |
+| `biss_c` | **399 ×** | BiSS-C position read | 2 →UIO1 MA, ←UIO0 SLO | UO bytes/status | ? | Serial · wrong RX direction, differential clock and data pairs | RS-485 card |
+| `hub75` | 185 | HUB75 bit-plane scan | 13 →UO0–5 RGB, →UO6 CLK, →UO7 LAT, →UIO0–3 A–D, →UIO4 nOE | — | ? | Wide · UO3–7 absent, grouped enables | Blank card |
+| `sd_1bit` | **704 ×** | SD selected-card block check | 3 →UIO2 CLK, ↔UIO1 CMD, ←UIO0 DAT0 | UO status | ? | Logic · no CMD turnaround or DAT0 setup | Header |
+| `adb` | 216 | Apple Desktop Bus Talk | 1 ↔UIO0 bus OD | UO bytes | ? | Drain · no release/readback | Header |
+| `dht22` | 130 | DHT22 sample and checksum | 1 ↔UIO0 bus OD | UO bytes/status | ? | Drain · no release/readback | Terminals |
 
 ## Instruments
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `gpib` | 117 | GPIB addressed talker | 12 →UO0–7 DIO1–8, ←UI0 NRFD, ←UI1 NDAC, →UIO0 DAV OD, →UIO1 EOI OD | — | 488 | GPIB · UI0 and UO3–7 absent, no OD on handshake |
-| `hpil` | 231 | HP-IL two frames | 2 →UO0 positive, →UO1 negative | — | ? | Line · UO1 disabled, three-level loop driver |
-| `digimatic` | 71 | Digimatic d1 reading | 3 ←UI0 CK, ←UI1 DATA, →UIO0 REQ OD | UO0–3 nibble, UO7 valid | ? | Drain · UI0 absent, no REQ release |
-| `spacewire` | 25 | SpaceWire startup NULLs | 2 →UO0 data, →UO1 strobe | — | ? | Serial · UO1 disabled, needs two LVDS pairs |
-| `caliper` | 66 | 48-bit caliper read | 2 ←UI0 clock, ←UI1 data | UO0–3 nibble, UO7 valid | ? | Logic · UI0 absent, check low-voltage inputs |
-| `camac` | 52 | CAMAC fixed low-byte reads | 12 →UO0–3 B/N1/S1/S2, ←UI0–7 R1–8 | UIO byte | ? | Wide · UI7 lock-out, missing pins, needs crate interface |
-| `nim` | 14 | NIM pulse overlap | 3 ←UI0–1 pulses, →UO0 gate | — | ? | External NIM receivers and gate converter · UI0 absent |
-| `sdi12` | 185 | SDI-12 measurement request | 2 →UO0 inverted data, →UO1 enable | — | ? | Serial · UO1 disabled, needs one releasable data line |
-| `hart` | **282 ×** | HART ID query | 2 →UO0 data, →UO1 enable | — | ? | External FSK modem and loop coupling · UO1 disabled |
-| `nmea0183` | **991 ×** | NMEA heading sentence | 2 →UO0 data, →UO1 enable | — | ? | Serial · UO1 disabled, differential talker pair |
-| `camera` | 43 | Camera contact sequence | 3 ←UI0 trigger, →UO0 focus, →UO1 shutter | — | ? | Optical · UI0 absent, two isolated closures |
-| `irig_b` | 43 | IRIG-B DC pulse decoder | 1 ←UI0 pulse | UO0–1 symbol, UO7 valid | ? | Logic · UI0 absent, needs conditioned pulses |
-| `irig_a` | 40 | IRIG-A DC pulse decoder | 1 ←UI0 pulse | UO0–1 symbol, UO7 valid | ? | Logic · UI0 absent, needs conditioned pulses |
-| `ltc` | **967 ×** | SMPTE LTC timecode word | 1 →UO0 biphase | — | L/? | Audio · needs output level control |
-| `endat` | 63 | EnDat position request | 3 →UO0 clock, →UO1 data, →UO2 enable | — | ? | Serial · UO1 disabled, two pairs with data release, no reply read |
-| `teds` | 243 | TEDS DS2430A register read | 1 ↔UIO0 bus OD | UO0 data, UO7 valid | TEDS | Drain · no release/readback, digital interface only |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `gpib` | 117 | GPIB addressed talker | 12 →UO0–7 DIO1–8, ←UI0 NRFD, ←UI1 NDAC, →UIO0 DAV OD, →UIO1 EOI OD | — | 488 | GPIB · UI0 and UO3–7 absent, no OD on handshake | GPIB card |
+| `hpil` | 231 | HP-IL two frames | 2 →UO0 positive, →UO1 negative | — | ? | Line · UO1 disabled, three-level loop driver | External |
+| `digimatic` | 71 | Digimatic d1 reading | 3 ←UI0 CK, ←UI1 DATA, →UIO0 REQ OD | UO0–3 nibble, UO7 valid | ? | Drain · UI0 absent, no REQ release | Header |
+| `spacewire` | 25 | SpaceWire startup NULLs | 2 →UO0 data, →UO1 strobe | — | ? | Serial · UO1 disabled, needs two LVDS pairs | External |
+| `caliper` | 66 | 48-bit caliper read | 2 ←UI0 clock, ←UI1 data | UO0–3 nibble, UO7 valid | ? | Logic · UI0 absent, check low-voltage inputs | Header |
+| `camac` | 52 | CAMAC fixed low-byte reads | 12 →UO0–3 B/N1/S1/S2, ←UI0–7 R1–8 | UIO byte | ? | Wide · UI7 lock-out, missing pins, needs crate interface | External |
+| `nim` | 14 | NIM pulse overlap | 3 ←UI0–1 pulses, →UO0 gate | — | ? | External NIM receivers and gate converter · UI0 absent | External |
+| `sdi12` | 185 | SDI-12 measurement request | 2 →UO0 inverted data, →UO1 enable | — | ? | Serial · UO1 disabled, needs one releasable data line | Terminals |
+| `hart` | **282 ×** | HART ID query | 2 →UO0 data, →UO1 enable | — | ? | External FSK modem and loop coupling · UO1 disabled | External |
+| `nmea0183` | **991 ×** | NMEA heading sentence | 2 →UO0 data, →UO1 enable | — | ? | Serial · UO1 disabled, differential talker pair | RS-485 card |
+| `camera` | 43 | Camera contact sequence | 3 ←UI0 trigger, →UO0 focus, →UO1 shutter | — | ? | Optical · UI0 absent, two isolated closures | External |
+| `irig_b` | 43 | IRIG-B DC pulse decoder | 1 ←UI0 pulse | UO0–1 symbol, UO7 valid | ? | Logic · UI0 absent, needs conditioned pulses | Header |
+| `irig_a` | 40 | IRIG-A DC pulse decoder | 1 ←UI0 pulse | UO0–1 symbol, UO7 valid | ? | Logic · UI0 absent, needs conditioned pulses | Header |
+| `ltc` | **967 ×** | SMPTE LTC timecode word | 1 →UO0 biphase | — | L/? | Audio · needs output level control | MIDI/audio card |
+| `endat` | 63 | EnDat position request | 3 →UO0 clock, →UO1 data, →UO2 enable | — | ? | Serial · UO1 disabled, two pairs with data release, no reply read | RS-485 card |
+| `teds` | 243 | TEDS DS2430A register read | 1 ↔UIO0 bus OD | UO0 data, UO7 valid | TEDS | Drain · no release/readback, digital interface only | Terminals |
 
 ## Measurement
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `photon` | 12 | Detector pulse count | 1 ←UIO0 pulse | UO count | ? | Logic · RX setup missing, conditioned detector only |
-| `coincidence` | 12 | Overlap count | 2 ←UIO0–1 pulses | UO count | ? | Logic · both RX paths disabled |
-| `reciprocal` | 34 | Period stamps | 1 ←UIO0 pulse | UO bytes, UIO6–7 strobes | ? | Logic · RX setup and dual-strobe capture missing |
-| `pulse_width` | 31 | Width stamps | 1 ←UIO0 pulse | UO bytes, UIO6–7 strobes | ? | Logic · RX setup and dual-strobe capture missing |
-| `interval` | 32 | Interval stamps | 2 ←UIO0 start, ←UIO1 stop | UO bytes, UIO6–7 strobes | ? | Logic · RX setup and dual-strobe capture missing |
-| `delay` | 11 | Triggered one-shot | 2 ←UIO0 trigger, →UO0 pulse | — | ? | Logic · RX setup missing |
-| `pulse_train` | 8 | Periodic logic pulses | 1 →UO0 pulse | — | L/? | Logic · TX route fits, verify load and clock |
-| `quad_decode` | 73 | Quadrature count | 2 ←UIO0 A, ←UIO1 B | UO count | ? | Logic · both RX paths disabled |
-| `geiger` | 13 | Digital pulse count with holdoff | 1 ←UIO0 pulse | UO count | ? | External detector logic · RX setup missing |
-| `laser_sync` | 11 | Gated timing pulse | 3 ←UIO0 trigger, ←UIO1 gate, →UO0 sync | — | ? | External trigger simulator · RX setup missing |
-| `lock_in` | 13 | Quadrature reference | 2 →UO0 I, →UO1 Q | — | ? | Logic · UO1 disabled |
-| `spi_monitor` | 139 | Passive SPI mode 0 MOSI read | 3 ←UIO0 SCK, ←UIO1 MOSI, ←UIO2 CS | UO bytes | ? | Logic · SPI mode would drive two inputs |
-| `manchester` | 64 | Manchester prefix read | 1 ←UIO0 signal | UO prefix | ? | Logic · RX setup missing |
-| `divider` | 14 | Divide input by four | 2 ←UIO0 clock, →UO0 divided | UO1–6 upper count bits | ? | Logic · RX setup missing |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `photon` | 12 | Detector pulse count | 1 ←UIO0 pulse | UO count | ? | Logic · RX setup missing, conditioned detector only | Header |
+| `coincidence` | 12 | Overlap count | 2 ←UIO0–1 pulses | UO count | ? | Logic · both RX paths disabled | Header |
+| `reciprocal` | 34 | Period stamps | 1 ←UIO0 pulse | UO bytes, UIO6–7 strobes | ? | Logic · RX setup and dual-strobe capture missing | Header |
+| `pulse_width` | 31 | Width stamps | 1 ←UIO0 pulse | UO bytes, UIO6–7 strobes | ? | Logic · RX setup and dual-strobe capture missing | Header |
+| `interval` | 32 | Interval stamps | 2 ←UIO0 start, ←UIO1 stop | UO bytes, UIO6–7 strobes | ? | Logic · RX setup and dual-strobe capture missing | Header |
+| `delay` | 11 | Triggered one-shot | 2 ←UIO0 trigger, →UO0 pulse | — | ? | Logic · RX setup missing | Header |
+| `pulse_train` | 8 | Periodic logic pulses | 1 →UO0 pulse | — | L/? | Logic · TX route fits, verify load and clock | Header |
+| `quad_decode` | 73 | Quadrature count | 2 ←UIO0 A, ←UIO1 B | UO count | ? | Logic · both RX paths disabled | Header |
+| `geiger` | 13 | Digital pulse count with holdoff | 1 ←UIO0 pulse | UO count | ? | External detector logic · RX setup missing | External |
+| `laser_sync` | 11 | Gated timing pulse | 3 ←UIO0 trigger, ←UIO1 gate, →UO0 sync | — | ? | External trigger simulator · RX setup missing | External |
+| `lock_in` | 13 | Quadrature reference | 2 →UO0 I, →UO1 Q | — | ? | Logic · UO1 disabled | Header |
+| `spi_monitor` | 139 | Passive SPI mode 0 MOSI read | 3 ←UIO0 SCK, ←UIO1 MOSI, ←UIO2 CS | UO bytes | ? | Logic · SPI mode would drive two inputs | Header |
+| `manchester` | 64 | Manchester prefix read | 1 ←UIO0 signal | UO prefix | ? | Logic · RX setup missing | Header |
+| `divider` | 14 | Divide input by four | 2 ←UIO0 clock, →UO0 divided | UO1–6 upper count bits | ? | Logic · RX setup missing | Header |
 
 ## Controllers
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `atari_joystick` | 6 | Atari contact scan | 5 ←UIO0–4 directions/fire | UO0–4 pressed | ? | Logic · needs contact bias and five receivers |
-| `atari_paddles` | 30 | Atari RC timing | 3 →UO7 discharge, ←UI0–1 comparators | UO0–1 levels, UIO ticks | ? | External RC and comparators · UO7 and UI0 absent |
-| `nes` | 39 | NES eight-bit scan | 3 →UO0 clock, →UO1 latch, ←UI0 data | UIO byte, UO2 valid | ? | Logic · UI0 absent |
-| `snes` | 63 | SNES sixteen-bit scan | 3 →UO0 clock, →UO1 latch, ←UI0 data | UIO bytes, UO2 valid | ? | Logic · UI0 absent |
-| `n64_joybus` | 115 | Joybus status poll | 1 ↔UIO0 bus OD | UO bytes, UIO1 valid | ? | Drain · no release/readback |
-| `gamecube` | 251 | GameCube poll | 1 ↔UIO0 bus OD | UO bytes, UIO1 valid | ? | Drain · no release/readback |
-| `genesis3` | 35 | Three-button bank scan | 7 →UO0 select, ←UI0–5 data | UIO0–5 pressed, UO7 valid | ? | Wide · UI0/3/5 absent |
-| `genesis6` | 119 | Six-button phase scan | 7 →UO0 select, ←UI0–5 data | UIO0–5 banks, UO7 valid | ? | Wide · UI0/3/5 absent |
-| `saturn` | 63 | Saturn nibble scan | 6 →UO0–1 selects, ←UI0–3 data | UIO0–3 pressed, UO7 valid | ? | Wide · UI0/3 absent |
-| `dreamcast_maple` | **302 ×** | Maple device request | 2 →UO0 SDCKA, →UO1 SDCKB | — | ? | Serial · needs two-line driver, UO1 disabled |
-| `playstation` | **603 ×** | Digital pad poll | 5 →UO0–2 CLK/CMD/ATT, ←UI7 DAT, ←UI0 ACK | UIO bytes, UO3 valid | ? | Unsupported · UI7 lock-out, UI0 absent |
-| `gameboy` | 192 | Link Cable byte | 3 →UO0 clock, →UO1 TX, ←UI0 RX | UIO byte | ? | Logic · UI0 absent |
-| `gameboy_color` | 96 | Fast link byte | 3 →UO0 clock, →UO1 TX, ←UI0 RX | UIO byte | ? | Logic · UI0 absent |
-| `pc_engine` | 41 | Pad nibble scan | 6 →UO0 SEL, →UO1 CLR, ←UI0–3 data | UIO0–3 pressed, UO7 valid | ? | Wide · UI0/3 absent |
-| `neo_geo` | 18 | AES contact scan | 10 ←UI0–7 directions/buttons, ←UIO0–1 start/select | UO and UIO4–5 pressed | ? | Wide · UI7 lock-out, missing inputs and contact bias |
-| `wii_nunchuk` | 254 | I2C report read | 2 ↔UIO0 SDA OD, →UIO1 SCL OD | UO bytes | ? | Drain · wrong pair for switch, no stretch handling |
-| `amiga_mouse` | 75 | Mouse motion and clicks | 6 →UO0–3 axes, →UO4–5 buttons | — | ? | Wide · UO3–5 absent, adapt contact outputs |
-| `atari_st_mouse` | 75 | Mouse motion and clicks | 6 →UO0–3 axes, →UO4–5 buttons | — | ? | Wide · UO3–5 absent, adapt contact outputs |
-| `pc_gameport` | 30 | Gameport RC timing | 5 →UO7 trigger, ←UI0–3 timers | UO0–3 levels, UIO ticks | ? | External one-shots · UO7 and UI0/3 absent |
-| `three_do` | 99 | 3DO two-pad scan | 2 →UO0 clock, ←UI0 data | UIO bytes, UO2 valid | ? | Logic · UI0 absent |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `atari_joystick` | 6 | Atari contact scan | 5 ←UIO0–4 directions/fire | UO0–4 pressed | ? | Logic · needs contact bias and five receivers | Header |
+| `atari_paddles` | 30 | Atari RC timing | 3 →UO7 discharge, ←UI0–1 comparators | UO0–1 levels, UIO ticks | ? | External RC and comparators · UO7 and UI0 absent | External |
+| `nes` | 39 | NES eight-bit scan | 3 →UO0 clock, →UO1 latch, ←UI0 data | UIO byte, UO2 valid | ? | Logic · UI0 absent | Header |
+| `snes` | 63 | SNES sixteen-bit scan | 3 →UO0 clock, →UO1 latch, ←UI0 data | UIO bytes, UO2 valid | ? | Logic · UI0 absent | Header |
+| `n64_joybus` | 115 | Joybus status poll | 1 ↔UIO0 bus OD | UO bytes, UIO1 valid | ? | Drain · no release/readback | Header |
+| `gamecube` | 251 | GameCube poll | 1 ↔UIO0 bus OD | UO bytes, UIO1 valid | ? | Drain · no release/readback | Header |
+| `genesis3` | 35 | Three-button bank scan | 7 →UO0 select, ←UI0–5 data | UIO0–5 pressed, UO7 valid | ? | Wide · UI0/3/5 absent | Header |
+| `genesis6` | 119 | Six-button phase scan | 7 →UO0 select, ←UI0–5 data | UIO0–5 banks, UO7 valid | ? | Wide · UI0/3/5 absent | Header |
+| `saturn` | 63 | Saturn nibble scan | 6 →UO0–1 selects, ←UI0–3 data | UIO0–3 pressed, UO7 valid | ? | Wide · UI0/3 absent | Header |
+| `dreamcast_maple` | **302 ×** | Maple device request | 2 →UO0 SDCKA, →UO1 SDCKB | — | ? | Serial · needs two-line driver, UO1 disabled | External |
+| `playstation` | **603 ×** | Digital pad poll | 5 →UO0–2 CLK/CMD/ATT, ←UI7 DAT, ←UI0 ACK | UIO bytes, UO3 valid | ? | Unsupported · UI7 lock-out, UI0 absent | Unsupported |
+| `gameboy` | 192 | Link Cable byte | 3 →UO0 clock, →UO1 TX, ←UI0 RX | UIO byte | ? | Logic · UI0 absent | Header |
+| `gameboy_color` | 96 | Fast link byte | 3 →UO0 clock, →UO1 TX, ←UI0 RX | UIO byte | ? | Logic · UI0 absent | Header |
+| `pc_engine` | 41 | Pad nibble scan | 6 →UO0 SEL, →UO1 CLR, ←UI0–3 data | UIO0–3 pressed, UO7 valid | ? | Wide · UI0/3 absent | Header |
+| `neo_geo` | 18 | AES contact scan | 10 ←UI0–7 directions/buttons, ←UIO0–1 start/select | UO and UIO4–5 pressed | ? | Wide · UI7 lock-out, missing inputs and contact bias | Unsupported |
+| `wii_nunchuk` | 254 | I2C report read | 2 ↔UIO0 SDA OD, →UIO1 SCL OD | UO bytes | ? | Drain · wrong pair for switch, no stretch handling | Qwiic |
+| `amiga_mouse` | 75 | Mouse motion and clicks | 6 →UO0–3 axes, →UO4–5 buttons | — | ? | Wide · UO3–5 absent, adapt contact outputs | Header |
+| `atari_st_mouse` | 75 | Mouse motion and clicks | 6 →UO0–3 axes, →UO4–5 buttons | — | ? | Wide · UO3–5 absent, adapt contact outputs | Header |
+| `pc_gameport` | 30 | Gameport RC timing | 5 →UO7 trigger, ←UI0–3 timers | UO0–3 levels, UIO ticks | ? | External one-shots · UO7 and UI0/3 absent | External |
+| `three_do` | 99 | 3DO two-pad scan | 2 →UO0 clock, ←UI0 data | UIO bytes, UO2 valid | ? | Logic · UI0 absent | Header |
 
 ## Keyboards and serial peripherals
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `commodore_iec` | 157 | Addressed IEC listener | 2 ←UIO0 CLK, ↔UIO7 DATA OD | UO byte, UIO1–2 EOI/valid | ? | Drain · grouped DATA cannot release/read back |
-| `ibm_xt` | 152 | XT scan code | 2 ←UIO0 clock, ←UIO7 data | UO code, UIO1–2 valid/error | ? | Logic · missing RX setup, check pulls |
-| `ibm_at` | **425 ×** | AT command and reply | 2 ↔UIO0 clock, ↔UIO7 data, both OD | UO reply, UIO1–2 valid/error | ? | Drain · neither pin on switch |
-| `sun_type4` | 160 | Inverted reset exchange | 2 →UO0 TX, ←UI7 RX | UIO bytes, UO1–2 valid/error | ? | Unsupported · UI7 lock-out |
-| `lk201` | 208 | LK201 lamp command | 5 ←UI0–3 mask, →UO0 TX | UO1 done | ? | Serial · UI0/3 absent, needs RS-423 driver |
-| `amiga_keyboard` | 147 | Key decode and ACK | 2 ←UIO7 clock, ↔UIO0 data OD | UO code, UIO1 valid | ? | Drain · no data release/readback |
-| `mac_m0110` | 214 | M0110 model query | 2 ←UIO7 clock, ↔UIO0 data OD | UO model, UIO1 valid | ? | Drain · no data release/readback |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `commodore_iec` | 157 | Addressed IEC listener | 2 ←UIO0 CLK, ↔UIO7 DATA OD | UO byte, UIO1–2 EOI/valid | ? | Drain · grouped DATA cannot release/read back | Header |
+| `ibm_xt` | 152 | XT scan code | 2 ←UIO0 clock, ←UIO7 data | UO code, UIO1–2 valid/error | ? | Logic · missing RX setup, check pulls | Keyboard/USB card |
+| `ibm_at` | **425 ×** | AT command and reply | 2 ↔UIO0 clock, ↔UIO7 data, both OD | UO reply, UIO1–2 valid/error | ? | Drain · neither pin on switch | Keyboard/USB card |
+| `sun_type4` | 160 | Inverted reset exchange | 2 →UO0 TX, ←UI7 RX | UIO bytes, UO1–2 valid/error | ? | Unsupported · UI7 lock-out | Unsupported |
+| `lk201` | 208 | LK201 lamp command | 5 ←UI0–3 mask, →UO0 TX | UO1 done | ? | Serial · UI0/3 absent, needs RS-423 driver | RS-232 card |
+| `amiga_keyboard` | 147 | Key decode and ACK | 2 ←UIO7 clock, ↔UIO0 data OD | UO code, UIO1 valid | ? | Drain · no data release/readback | Header |
+| `mac_m0110` | 214 | M0110 model query | 2 ←UIO7 clock, ↔UIO0 data OD | UO model, UIO1 valid | ? | Drain · no data release/readback | Header |
 
 ## Parallel and terminal links
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `centronics` | 78 | Centronics print | 11 →UO0–7 data, ←UI0 BUSY, ←UI1 nACK, →UIO0 nSTROBE OD | — | ? | Wide · UI0 and UO3–7 absent, needs OD strobe |
-| `epp` | 51 | IEEE 1284 address write and data read | 12 ↔UIO0–7 data, ←UI0 WAIT, →UO0–2 nWrite/nAddrStrobe/nDataStrobe | UO4–7 nibbles, UO3 valid | ? | Wide · UI0 absent, needs byte turnaround |
-| `ti_link` | 98 | Calculator DBus send | 2 ↔UIO0 tip, ↔UIO1 ring, both OD | UO0 done | ? | Drain · neither pin on switch |
-| `ibm3270` | 111 | 3270 response | 2 →UO0 biphase, →UO1 enable | — | ? | Line · UO1 disabled, needs coax transceiver |
-| `ibm5250` | 120 | 5250 poll | 2 →UO0 biphase, →UO1 enable | — | ? | Line · UO1 disabled, needs twinax transceiver |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `centronics` | 78 | Centronics print | 11 →UO0–7 data, ←UI0 BUSY, ←UI1 nACK, →UIO0 nSTROBE OD | — | ? | Wide · UI0 and UO3–7 absent, needs OD strobe | Header |
+| `epp` | 51 | IEEE 1284 address write and data read | 12 ↔UIO0–7 data, ←UI0 WAIT, →UO0–2 nWrite/nAddrStrobe/nDataStrobe | UO4–7 nibbles, UO3 valid | ? | Wide · UI0 absent, needs byte turnaround | Blank card |
+| `ti_link` | 98 | Calculator DBus send | 2 ↔UIO0 tip, ↔UIO1 ring, both OD | UO0 done | ? | Drain · neither pin on switch | Header |
+| `ibm3270` | 111 | 3270 response | 2 →UO0 biphase, →UO1 enable | — | ? | Line · UO1 disabled, needs coax transceiver | External |
+| `ibm5250` | 120 | 5250 poll | 2 →UO0 biphase, →UO1 enable | — | ? | Line · UO1 disabled, needs twinax transceiver | External |
 
 ## Storage and peripherals
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `disk_ii` | **363 ×** | Disk II GCR data field | 1 →UO0 flux polarity | — | L/? | External write channel · logic waveform only |
-| `c1541` | **945 ×** | 1541 GCR header | 3 ←UI0–1 zone, →UO0 flux polarity | — | ? | External write channel · UI0 absent |
-| `mfm` | 184 | MFM aligned pulse read | 1 ←UI0 read pulses | UO byte, UIO0 strobe | ? | External read channel · UI0 absent |
-| `fm` | **423 ×** | FM sector header | 1 →UO0 flux polarity | — | L/? | External write channel · logic waveform only |
-| `hp_ir` | **886 ×** | HP printer character bursts | 1 →UO0 IR TX | — | L/? | Optical · needs emitter driver |
-| `ibutton` | 178 | DS1920 Read ROM | 1 ↔UIO0 bus OD | UO bytes/status | Button | Drain · no release/readback |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `disk_ii` | **363 ×** | Disk II GCR data field | 1 →UO0 flux polarity | — | L/? | External write channel · logic waveform only | External |
+| `c1541` | **945 ×** | 1541 GCR header | 3 ←UI0–1 zone, →UO0 flux polarity | — | ? | External write channel · UI0 absent | External |
+| `mfm` | 184 | MFM aligned pulse read | 1 ←UI0 read pulses | UO byte, UIO0 strobe | ? | External read channel · UI0 absent | External |
+| `fm` | **423 ×** | FM sector header | 1 →UO0 flux polarity | — | L/? | External write channel · logic waveform only | External |
+| `hp_ir` | **886 ×** | HP printer character bursts | 1 →UO0 IR TX | — | L/? | Optical · needs emitter driver | External |
+| `ibutton` | 178 | DS1920 Read ROM | 1 ↔UIO0 bus OD | UO bytes/status | Button | Drain · no release/readback | Terminals |
 
 ## Telegraphy and time
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `morse` | 216 | International Morse keying | 1 →UO0 envelope | — | L/? | External keying simulator · logic input only |
-| `american_morse` | 41 | Landline Morse symbols | 1 →UO0 envelope | — | L/? | External telegraph simulator · no loop drive |
-| `ita2` | 77 | ITA2 character | 1 →UO0 envelope | — | L/? | External teleprinter simulator · no loop drive |
-| `rtty` | 78 | RTTY character | 1 →UO0 envelope | — | L/? | External decoder · logic input only |
-| `bell103` | **273 ×** | Bell 103 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control |
-| `bell202` | 95 | Bell 202 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control |
-| `caller_id` | **299 ×** | Bell 202 seizure prefix | 1 →UO0 crossings | — | L/? | External modem simulator · no telephone interface |
-| `kansas` | **302 ×** | Kansas City tape symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching |
-| `bbc_tape` | 111 | BBC cassette symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching |
-| `spectrum` | 197 | Spectrum pilot and byte | 1 →UO0 pulses | — | L/? | Audio · needs tape level matching |
-| `datasette` | **374 ×** | Datasette marker and byte | 1 →UO0 pulses | — | L/? | Logic · verify deck input and polarity |
-| `wwvb` | 30 | WWVB reduction marker | 1 →UO0 envelope | — | L/? | External time decoder · logic input only |
-| `dcf77` | 30 | DCF77 one symbol | 1 →UO0 envelope | — | L/? | External time decoder · logic input only |
-| `msf` | 29 | MSF minute marker | 1 →UO0 envelope | — | L/? | External time decoder · logic input only |
-| `pocsag` | 211 | POCSAG preamble and sync | 1 →UO0 bits | — | L/? | External paging decoder · logic input only |
-| `ax25` | **919 ×** | AX.25 UI frame | 1 →UO0 NRZI | — | L/? | External packet decoder · logic input only |
-| `rotary` | 63 | Rotary digit pulses | 1 →UO0 envelope | — | L/? | External dialing simulator · no telephone interface |
-| `card` | 18 | Hollerith columns | 13 ←UI0–7 rows, ←UIO0–3 rows, ←UIO7 strobe | UO bytes | ? | Wide · UI7 lock-out, needs conditioned reader |
-| `paper` | 14 | Paper tape bytes | 9 ←UI0–7 data, ←UIO7 sprocket | UO bytes | ? | Wide · UI7 lock-out, needs conditioned reader |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `morse` | 216 | International Morse keying | 1 →UO0 envelope | — | L/? | External keying simulator · logic input only | External |
+| `american_morse` | 41 | Landline Morse symbols | 1 →UO0 envelope | — | L/? | External telegraph simulator · no loop drive | External |
+| `ita2` | 77 | ITA2 character | 1 →UO0 envelope | — | L/? | External teleprinter simulator · no loop drive | External |
+| `rtty` | 78 | RTTY character | 1 →UO0 envelope | — | L/? | External decoder · logic input only | External |
+| `bell103` | **273 ×** | Bell 103 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control | MIDI/audio card |
+| `bell202` | 95 | Bell 202 FSK symbols | 1 →UO0 crossings | — | L/? | Audio · needs filtering and level control | MIDI/audio card |
+| `caller_id` | **299 ×** | Bell 202 seizure prefix | 1 →UO0 crossings | — | L/? | External modem simulator · no telephone interface | External |
+| `kansas` | **302 ×** | Kansas City tape symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching | MIDI/audio card |
+| `bbc_tape` | 111 | BBC cassette symbols | 1 →UO0 crossings | — | L/? | Audio · needs tape level matching | MIDI/audio card |
+| `spectrum` | 197 | Spectrum pilot and byte | 1 →UO0 pulses | — | L/? | Audio · needs tape level matching | MIDI/audio card |
+| `datasette` | **374 ×** | Datasette marker and byte | 1 →UO0 pulses | — | L/? | Logic · verify deck input and polarity | MIDI/audio card |
+| `wwvb` | 30 | WWVB reduction marker | 1 →UO0 envelope | — | L/? | External time decoder · logic input only | External |
+| `dcf77` | 30 | DCF77 one symbol | 1 →UO0 envelope | — | L/? | External time decoder · logic input only | External |
+| `msf` | 29 | MSF minute marker | 1 →UO0 envelope | — | L/? | External time decoder · logic input only | External |
+| `pocsag` | 211 | POCSAG preamble and sync | 1 →UO0 bits | — | L/? | External paging decoder · logic input only | External |
+| `ax25` | **919 ×** | AX.25 UI frame | 1 →UO0 NRZI | — | L/? | External packet decoder · logic input only | External |
+| `rotary` | 63 | Rotary digit pulses | 1 →UO0 envelope | — | L/? | External dialing simulator · no telephone interface | External |
+| `card` | 18 | Hollerith columns | 13 ←UI0–7 rows, ←UIO0–3 rows, ←UIO7 strobe | UO bytes | ? | Wide · UI7 lock-out, needs conditioned reader | Unsupported |
+| `paper` | 14 | Paper tape bytes | 9 ←UI0–7 data, ←UIO7 sprocket | UO bytes | ? | Wide · UI7 lock-out, needs conditioned reader | Unsupported |
 
 ## Industrial
 
-| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason |
-|---|---:|---|---|---|---|---|
-| `track2` | **522 ×** | Synthetic ABA clock/data | 2 →UO0 inverted data, →UO1 strobe | — | ? | Logic · UO1 disabled, verify reader bias |
-| `aiken` | 111 | F2F encoded byte | 1 →UO0 transitions | — | L/? | External decoder · no magnetic head drive |
-| `x10` | **494 ×** | X10 synthetic timing gate | 1 →UO0 gate | — | L/? | External test simulator · logic input only |
-| `knx` | 70 | KNX TP1 octet | 1 →UO0 pulses | — | L/? | Field · needs powered twisted-pair transceiver |
-| `bacnet` | **299 ×** | BACnet MS/TP token | 1 →UO0 TX | — | 485 | RS-485 · A/B driver and enable timing missing |
-| `profibus` | 143 | PROFIBUS PA preamble and delimiter | 1 →UO0 Manchester | — | L/? | Field · needs powered pair coupler |
-| `io_link` | 38 | IO-Link COM3 request | 1 →UO0 TX | — | L/? | Field · needs master C/Q driver |
-| `mbus` | 223 | M-Bus short frame | 1 →UO0 TX | — | L/? | Field · needs two-wire master voltage modulation |
-| `opentherm` | **567 ×** | OpenTherm read request | 1 →UO0 Manchester | — | L/? | Field · needs two-wire boiler interface |
-| `ebus` | 74 | eBUS SYN symbol | 1 →UO0 TX | — | L/? | Field · needs two-wire sink and bias |
-| `microlan` | 119 | MicroLAN presence and Skip ROM | 1 ↔UIO0 bus OD | UO status | ? | Drain · no release/readback, device unspecified |
-| `psi5` | 60 | PSI5 sensor word | 1 →UO0 TX | — | L/? | Field · needs current modulation on sensor pair |
-| `vpw` | **455 ×** | J1850 VPW request | 1 →UO0 TX | — | L/? | Field · single-wire pulse driver missing |
-| `pwm` | **499 ×** | J1850 PWM request | 1 →UO0 TX | — | L/? | Field · differential pulse driver missing |
-| `kline` | **275 ×** | ISO 9141-2 request | 1 →UO0 TX | — | L/? | Field · K-line driver and bias missing |
+| Program | Words | Operation | Lines at emulator | Extra outputs | V | Path and reason | Port |
+|---|---:|---|---|---|---|---|---|
+| `track2` | **522 ×** | Synthetic ABA clock/data | 2 →UO0 inverted data, →UO1 strobe | — | ? | Logic · UO1 disabled, verify reader bias | Header |
+| `aiken` | 111 | F2F encoded byte | 1 →UO0 transitions | — | L/? | External decoder · no magnetic head drive | External |
+| `x10` | **494 ×** | X10 synthetic timing gate | 1 →UO0 gate | — | L/? | External test simulator · logic input only | External |
+| `knx` | 70 | KNX TP1 octet | 1 →UO0 pulses | — | L/? | Field · needs powered twisted-pair transceiver | Two-wire bus card |
+| `bacnet` | **299 ×** | BACnet MS/TP token | 1 →UO0 TX | — | 485 | RS-485 · A/B driver and enable timing missing | RS-485 card |
+| `profibus` | 143 | PROFIBUS PA preamble and delimiter | 1 →UO0 Manchester | — | L/? | Field · needs powered pair coupler | External |
+| `io_link` | 38 | IO-Link COM3 request | 1 →UO0 TX | — | L/? | Field · needs master C/Q driver | Terminals |
+| `mbus` | 223 | M-Bus short frame | 1 →UO0 TX | — | L/? | Field · needs two-wire master voltage modulation | Two-wire bus card |
+| `opentherm` | **567 ×** | OpenTherm read request | 1 →UO0 Manchester | — | L/? | Field · needs two-wire boiler interface | External |
+| `ebus` | 74 | eBUS SYN symbol | 1 →UO0 TX | — | L/? | Field · needs two-wire sink and bias | Terminals |
+| `microlan` | 119 | MicroLAN presence and Skip ROM | 1 ↔UIO0 bus OD | UO status | ? | Drain · no release/readback, device unspecified | Terminals |
+| `psi5` | 60 | PSI5 sensor word | 1 →UO0 TX | — | L/? | Field · needs current modulation on sensor pair | External |
+| `vpw` | **455 ×** | J1850 VPW request | 1 →UO0 TX | — | L/? | Field · single-wire pulse driver missing | External |
+| `pwm` | **499 ×** | J1850 PWM request | 1 →UO0 TX | — | L/? | Field · differential pulse driver missing | External |
+| `kline` | **275 ×** | ISO 9141-2 request | 1 →UO0 TX | — | L/? | Field · K-line driver and bias missing | Terminals |
 
 ## Voltage references
 
@@ -464,30 +468,37 @@ program capture before claiming support. Parts or board orders require Robb's ap
 ## Checking coverage
 
 Run from the workbench-io root with Python 3.9 or later. `npm test` includes the first,
-offline check. The rest also need Git and a local emulator clone at the inventory commit.
+offline check. The first test command needs only the repository. The rest also need Git and a local emulator clone
+at the inventory commit.
 
 ```sh
 python3 docs/check_protocols.py
-emu=/path/to/sg13cmos5l-protocol-emulator
-git -C "$emu" rev-parse HEAD
+python3 docs/test_protocols.py
+emulator=/path/to/sg13cmos5l-protocol-emulator
+git -C "$emulator" rev-parse HEAD
 head -1 docs/protocols.txt
-python3 docs/check_protocols.py --emulator "$emu"
-python3 docs/test_protocols.py "$emu"
+python3 docs/check_protocols.py --emulator "$emulator"
+python3 docs/test_protocols.py "$emulator"
 ```
 
 [protocols.txt](protocols.txt) records the full source commit followed by source group, identifier
-and word count. The offline check compares this independent list with the seven-column rows here.
+and word count. The offline check compares this independent list with the eight-column rows here.
 It checks names, duplicates, nonempty cells, lengths, oversize marks, source links and signal counts.
 It rejects reversed fixed directions and checks First rows against J3/J4 nets and the size limit.
-Bus settings, pin roles, timing and electrical judgments still need human review.
+It also reads the port names between the markers in [ports.md](ports.md) and requires every row to name one
+of them, or `External` or `Unsupported`. A row with an empty port cell fails with `no port entry`, and a name that
+is not in the table fails with `undefined port`. Bus settings, pin roles, timing and electrical judgments still
+need human review.
 
 `--emulator` rereads README.md (Protocols image column and Ethernet pair), counts words in
 `firmware/build/*.hex` for those images and reads the keys and Words column in
 `firmware/examples/protocols/TABLE.md`. It checks coverage against those inputs **and** compares
 them with the snapshot. Missing lists, images or groups are errors. It never runs upstream code.
 
-[The regression test](test_protocols.py) first verifies the complete table. In temporary copies it then
-drops `uart_rx_9600.asm`, `eth_10bt_n.asm` and `gpib` individually and renames the upstream key
+[The regression test](test_protocols.py) first verifies the complete table. Without an emulator checkout it then
+empties the port cell of `uart_tx.asm` (`no port entry`), renames `RJ45` to `RJ11` (`undefined port`), removes a
+row's last cell and breaks the port table's markers, and each case must exit 1 with that message. With an emulator
+checkout it drops `uart_rx_9600.asm`, `eth_10bt_n.asm` and `gpib` individually and renames the upstream key
 to `gpib_renamed`. Each case must exit 1 with `missing coverage` and the specific name. Removing
 either source list must also exit 1 and name the file. The original checkout stays untouched.
 

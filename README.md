@@ -14,7 +14,14 @@ Four small CPUs drive pins under program control. The emulator would sit on a da
 The table checks 154 program identifiers against those routes and the loader. Interfaces such as CAN,
 RS-485 and GPIB need future modules or external equipment. Some programs remain unsupported.
 
+**[Which connector would each program use?](docs/ports.md)** A proposal for the next board: an RJ45 for 10BASE-T
+transmit only, Qwiic, the Arm debug connector, a Pmod, screw terminals, a 26-way header and plug-in cards, with only
+one target port connected at a time and an optional DC input. Every row of the program table names a port. Planned
+and untested: nothing has been built.
+
 - [docs/concept.md](docs/concept.md): what it does, how it is built, open questions and build order
+- [docs/ports.md](docs/ports.md): the next board's connectors, which program goes where, one active port, the DC
+  input, target power per port and the RJ45. A design proposal, not built or tested
 - [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
 - [firmware/](firmware/README.md): the main board's controller code, tested in simulation only
 - [software/mockup/](software/mockup/README.md): clickable mockup of the control software

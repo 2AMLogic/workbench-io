@@ -8,8 +8,11 @@ from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent
 INVENTORY = DOCS / "protocols.txt"
+PORTS = DOCS / "ports.md"
 TABLE = Path("firmware/examples/protocols/TABLE.md")
 LIMIT = 256
+COLUMNS = 8
+NO_PORT = {"External", "Unsupported"}
 
 
 def readme_images(text):
@@ -91,7 +94,19 @@ def signal_pins(cell):
     return pins if pins and cell.startswith(f"{len(pins)} ") else None
 
 
-def check(text, commit, programs):
+def ports(text):
+    """Port names from the table between the markers in ports.md."""
+    try:
+        body = text.split("<!-- ports:begin -->")[1].split("<!-- ports:end -->")[0]
+    except IndexError:
+        raise ValueError("ports.md: missing ports markers")
+    names = re.findall(r"^\| (`[^|`]+`) \|", body, re.MULTILINE)
+    if not names:
+        raise ValueError("ports.md: no ports between the markers")
+    return [name.strip("`") for name in names]
+
+
+def check(text, commit, programs, port_names):
     errors = []
     links = re.findall(r"sg13cmos5l-protocol-emulator/(?:tree|blob)/([\w.-]+)", text)
     if set(links) != {commit}:
@@ -109,8 +124,12 @@ def check(text, commit, programs):
         seen.add(name)
         if name not in programs:
             errors.append(f"unknown program: {name}")
-        elif len(cells) != 7 or not all(cells):
+        elif len(cells) != COLUMNS or not all(cells[: COLUMNS - 1]):
             errors.append(f"incomplete coverage: {name}")
+        elif not cells[COLUMNS - 1]:
+            errors.append(f"{name}: no port entry")
+        elif cells[COLUMNS - 1] not in port_names + sorted(NO_PORT):
+            errors.append(f"{name}: undefined port {cells[COLUMNS - 1]}")
         else:
             words = programs[name]
             expected = str(words) if words <= LIMIT else f"**{words} ×**"
@@ -130,13 +149,14 @@ def main():
     parser.add_argument("--emulator", type=Path, help="also check the source lists in this emulator checkout")
     parser.add_argument("--refresh", action="store_true", help="replace protocols.txt from a clean --emulator")
     parser.add_argument("--coverage", type=Path, default=DOCS / "protocols.md")
+    parser.add_argument("--ports", type=Path, default=PORTS, help="port table with ports markers")
     args = parser.parse_args()
     if args.refresh and not args.emulator:
         parser.error("--refresh needs --emulator")
     try:
         source = extract(args.emulator, args.refresh) if args.emulator else INVENTORY.read_text(encoding="ascii")
         commit, programs = inventory(source)
-        errors = check(args.coverage.read_text(encoding="utf-8"), commit, programs)
+        errors = check(args.coverage.read_text(encoding="utf-8"), commit, programs, ports(args.ports.read_text(encoding="utf-8")))
         if args.refresh:
             INVENTORY.write_text(source, encoding="ascii")
         elif args.emulator and source != INVENTORY.read_text(encoding="ascii"):

@@ -77,6 +77,14 @@ Driving a board can damage it, so these are requirements:
 - The emulator has no analog pins. A 16-bit DAC on its fastest SPI program (12.5 MHz) could not pass about 0.8 million
   samples per second, and the real rate will be lower.
 
+### Next board
+
+The connectors of a later board are a [proposal](ports.md), planned and untested. It would add an RJ45 for 10BASE-T
+transmit only, Qwiic, the Arm debug connector, a Pmod, screw terminals, a 26-way header and plug-in cards, with only
+one target port connected at a time. Robb decided on 2027-01-01 that it may also power a target, switched and off by
+default, under [#72](https://github.com/2AMLogic/workbench-io/issues/72), and take an optional 24 V input. Rule 5 above
+still applies to the first board. An optional PoE output is a [study](poe.md).
+
 ## Open questions
 
 1. **Daughterboard contacts.** Answered in [daughterboard.md](daughterboard.md).
