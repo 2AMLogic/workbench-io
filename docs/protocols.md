@@ -227,7 +227,7 @@ AX.25 stop at logic inputs of external test equipment. Mains and radio transmitt
 | `ibm_xt` | 152 | XT scan code | 2 ←UIO0 clock, ←UIO7 data | UO code, UIO1–2 valid/error | ? | Logic · missing RX setup, check pulls | PS/2 card |
 | `ibm_at` | **425 ×** | AT command and reply | 2 ↔UIO0 clock, ↔UIO7 data, both OD | UO reply, UIO1–2 valid/error | ? | Drain · neither pin on switch | PS/2 card |
 | `sun_type4` | 160 | Inverted reset exchange | 2 →UO0 TX, ←UI7 RX | UIO bytes, UO1–2 valid/error | ? | Unsupported · UI7 lock-out | Unsupported |
-| `lk201` | 208 | LK201 lamp command | 5 ←UI0–3 mask, →UO0 TX | UO1 done | ? | Serial · UI0/3 absent, needs RS-423 driver | RS-232 card |
+| `lk201` | 208 | LK201 lamp command | 5 ←UI0–3 mask, →UO0 TX | UO1 done | ? | Serial · UI0/3 absent, needs RS-423 driver | External |
 | `amiga_keyboard` | 147 | Key decode and ACK | 2 ←UIO7 clock, ↔UIO0 data OD | UO code, UIO1 valid | ? | Drain · no data release/readback | Header |
 | `mac_m0110` | 214 | M0110 model query | 2 ←UIO7 clock, ↔UIO0 data OD | UO model, UIO1 valid | ? | Drain · no data release/readback | Header |
 
