@@ -349,11 +349,49 @@ def export_dsn(b, path):
     Path(path).write_text(re.sub(r'^\(pcb "[^"]*"', f'(pcb "{Path(path).name}"', text), encoding="utf-8")
 
 
+DRU = """(version 1)
+# The USB-C socket's own land pattern puts ground pads 0.19 mm from its locating holes
+(rule "USB-C locating holes"
+  (condition "A.Pad_Type == 'NPTH, mechanical' || B.Pad_Type == 'NPTH, mechanical'")
+  (constraint hole_clearance (min 0.19mm)))
+"""
+
+
+def finish(nl, ses, folder):
+    """Import the routing, pour ground on the outer layers, run the rule check. Returns the findings."""
+    b = board(nl)
+    with tempfile.TemporaryDirectory() as t:
+        tracks, vias = b.import_session(ses, t)
+    host, target = (0.5, 0.5, BAR - GAP, H - 0.5), (BAR + GAP, 0.5, W - 0.5, H - 0.5)
+    for layer in (0, 1):
+        b.zone("GND_H", layer, host, name=f"GND_H outer {layer}")
+        b.zone("GND", layer, target, name=f"GND outer {layer}")
+    pcb = Path(folder) / "next-board.kicad_pcb"
+    b.save(str(pcb))
+    pcb.with_suffix(".kicad_pro").write_text(gen.project("next-board"), encoding="utf-8")
+    pcb.with_suffix(".kicad_dru").write_text(DRU, encoding="utf-8")
+    rep = pcb.with_name("next-board-drc.json")
+    subprocess.run(["kicad-cli", "pcb", "drc", *(["--schematic-parity"] if Path(folder) == HERE else []), "--severity-all", "--refill-zones", "--save-board", "--format", "json", "--units", "mm", "-o", str(rep), str(pcb)],
+                   check=True, stdout=subprocess.DEVNULL)
+    r = json.loads(rep.read_text(encoding="utf-8"))
+    print(f"{tracks} tracks, {vias} vias, {len(r['unconnected_items'])} unconnected, {len(r['schematic_parity'])} parity, {len(r['violations'])} other findings")
+    print(dict(collections.Counter(v["type"] for v in r["violations"])))
+    thin = collections.defaultdict(float)                       # how much of each supply runs narrower than intended
+    for t in b.pcb.GetTracks():
+        n = t.GetNetname()
+        if n in POWER and t.Type() != pcbnew.PCB_VIA_T and pcbnew.ToMM(t.GetWidth()) < POWER[n] - 0.01:
+            thin[n] += pcbnew.ToMM(t.GetLength())
+    print("narrow supply tracks, mm:", {k: round(v) for k, v in sorted(thin.items(), key=lambda kv: -kv[1])})
+    for v in (r["unconnected_items"] + r["violations"] + r["schematic_parity"])[:60]:
+        print("  ", v["type"], [f"{i['description'][:60]} ({i['pos']['x']:.1f}, {i['pos']['y']:.1f})" for i in v["items"]])
+    return len(r["unconnected_items"]) + len(r["violations"]) + len(r["schematic_parity"])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--place", action="store_true"); p.add_argument("--warm", action="store_true")
     p.add_argument("--moves", type=int, default=30_000_000); p.add_argument("--seeds", type=int, default=10)
-    p.add_argument("--pins", action="store_true"); p.add_argument("--dsn"); p.add_argument("--pcb")
+    p.add_argument("--pins", action="store_true"); p.add_argument("--dsn"); p.add_argument("--pcb"); p.add_argument("--try", dest="trial", nargs=2, metavar=("SES", "FOLDER"))
     a = p.parse_args()
     with tempfile.TemporaryDirectory() as t:
         nl = netlist(t)
@@ -361,6 +399,10 @@ def main():
             return place(nl, a.moves, a.seeds, read_placement() if a.warm else None)
         if a.pins:
             return choose_pins(nl)
+        if a.trial:
+            return finish(nl, a.trial[0], a.trial[1])
+        if not (a.pcb or a.dsn):
+            return int(finish(nl, HERE / "next-board.ses", HERE) > 0)
         b = board(nl)
         if a.pcb:
             b.save(a.pcb)
