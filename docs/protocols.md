@@ -9,7 +9,7 @@ Of the other 135, **29 also exceed the loader limit**. A module alone cannot fix
 [Measurement](#measurement) · [Controllers](#controllers) · [Keyboards](#keyboards-and-serial-peripherals) ·
 [Parallel](#parallel-and-terminal-links) · [Storage](#storage-and-peripherals) ·
 [Telegraphy](#telegraphy-and-time) · [Industrial](#industrial) ·
-[Voltage references](#voltage-references) · [Connector](#module-connector) ·
+[Voltage references](#voltage-references) · [Cards](#card-designs) · [Connector](#module-connector) ·
 [Ports](ports.md) · [Build order](#module-priorities) · [Coverage check](#checking-coverage)
 
 ## Reading a row
@@ -360,6 +360,33 @@ for the named endpoint. Use the same checks on any proposed replacement for a ci
   any loop or emitter current, isolation rating, codec levels, coupling and load. No optical power,
   analog, telephone, radio or mains interface is rated by these examples.
 
+## Card designs
+
+[Numbered M1 and M2](cards/README.md) · [Power and limits](cards/power.md) · [Unbuilt test plans](cards/bench.md)
+
+These are next-board designs only. Keep the pin directions and results in the inventory
+above. They describe emulator **pads**, even when the [router](cards/README.md#route-before-numbering)
+remaps them. Of 28 programs naming cards, nine exceed the per-engine limit. The table
+lists those nine with their word counts. Use the pinned inventory `c018ba5` for these
+maps. The separate first-board RTL test pin in `firmware/emulator.sha` remains `8095fec`.
+
+| Design | Image limits and independent equipment |
+|---|---|
+| [CAN card](cards/can.md) | Isolated CAN peer and arbitration fixture. Standard data demo only |
+| [RS-485 card](cards/rs485.md) | Modbus master, DMX source and decoder or differential encoder fixture. Reject bacnet 299, biss_c 399 and nmea0183 991. No EnDat reply |
+| [PS/2 card](cards/ps2.md) | Host and keyboard fixtures with checked pulls. Reject ibm_at 425 |
+| [USB card](cards/usb.md) | Passive packet analyzer and bench load only |
+| [MIDI card](cards/midi.md) | Isolated MIDI input and decoder |
+| [Audio card](cards/audio.md) | Scope and decoder, no line interface. Reject bell103 273, kansas 302, datasette 374 and ltc 967 |
+| [RS-232 card](cards/rs232.md) | Alternative for all six UART Header rows, one direction per run. Use an RS-232 peer. Reject 1 Mbaud with the selected driver |
+| [Two-wire bus card](cards/two-wire.md) | Separately powered isolated fixtures, DALI gear first. FT1.2 uses an isolated RS-485 pair, reject ft12 616 |
+| [GPIB card](cards/gpib.md) | Addressed talker needs a listener. Receive needs a new image |
+| [Blank card](cards/blank.md) | Verified EPP peripheral or HUB75 panel fixture. No raw bypass |
+
+LIN, K-line and IO-Link on Terminals need [external physical interfaces](cards/field.md).
+No field voltages on logic contacts. Leave LK201 on external RS-423 and S/PDIF on
+external coax or optical equipment. No first-board status changes.
+
 ## Module connector
 
 For [#63](https://github.com/2AMLogic/workbench-io/issues/63) I recommend **all 24 signals** on the
@@ -367,7 +394,8 @@ emulator side of the translators, plus separate setup and safety lines. J3 and J
 and UO3–7, and even their eight UIO lines cannot all reverse. A passive header adapter cannot
 recover either capability.
 
-One possible budget is 48 positions. This is a sizing exercise. Signal integrity, connector current,
+The following 48-position sizing exercise is superseded by the
+[60 + 24 mating views](cards/README.md#mating-faces). Signal integrity, connector current,
 supply capacity and pin placement have not been qualified.
 
 | Positions | Proposed use |
@@ -380,8 +408,8 @@ supply capacity and pin placement have not been qualified.
 | 3 | Key and reserves |
 
 Keep the [safety rules](concept.md#safety-rules) in hardware. Unknown ID, reset, loading, lost
-permission, missing supply or invalid target sense must leave the module disconnected. Keep the
-target self-powered. Isolate the controller's loading and strap drivers before enabling module inputs.
+permission, missing supply or invalid target sense must leave the module disconnected. Default to self-power. Only PS/2 and USB may use the
+[separate target branch](cards/power.md#target-branch) among cards. Isolate the controller's loading and strap drivers before enabling module inputs.
 UI7 currently clears the [output latch](parts.md#the-lock-out) when high. Routing it to a connector
 does **not** free it for data. Any future use needs separate, verified load-state interlocking.
 Allow for UO3 light traffic and UIO7 capture. There are no spare [controller pins](parts.md#controller-pins)
@@ -400,6 +428,10 @@ and two OD outputs on UIO0/1 (DAV/EOI). Even with both headers, UI0 and UO3–7 
 The module must translate low/release into defined transceiver input levels, including local bias
 for DAV/EOI, and put only the addressed talker on the bus. The local pull values still need a
 sink-current and timing check.
+
+Use the [card map](cards/gpib.md) for this talker. Its listener proposal uses a new
+image with UI0–7 as data, UIO2/3 as DAV/EOI inputs and UIO0/1 as NRFD/NDAC outputs.
+The controller example below is **a different design**.
 
 A [complete GPIB connection](https://www.ni.com/docs/en-US/bundle/ni-488-2/page/sending-messages-across-the-gpib.html)
 has 16 signal wires plus eight returns. There are eight DIO, three handshakes (DAV, NRFD, NDAC)
@@ -466,6 +498,11 @@ program capture before claiming support. Parts or board orders require Robb's ap
    measurements. Use suitable external test equipment until the electrical requirements are known.
 
 ## Checking coverage
+
+The checker also follows the ten design links above, checks names against the port
+table and matches program identifiers in code spans on the sheets to the assignments
+in both directions. Use plain text for references to other programs. It checks the
+RS-232 alternative for every UART even though the main table has one port column.
 
 Run from the workbench-io root with Python 3.9 or later. `npm test` includes the first,
 offline check. The first test command needs only the repository. The rest also need Git and a local emulator clone
