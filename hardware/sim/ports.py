@@ -6,6 +6,11 @@ unless noted. Component limits and the estimates used with them are in the propo
 import math
 import sys
 
+if __package__:
+    from . import target_power
+else:
+    import target_power
+
 
 # TMUX7412F, SCDS404B pp13–14. Typical capacitances plus allowances for spread and stubs.
 CELL = 35
@@ -26,8 +31,8 @@ PORTS = {
 TCK = {"Arm debug": "UIO2", "Pmod": "UIO3"}
 I2S = {"LRCLK": "UIO0", "DATA": "UIO1", "BCLK": "UIO3"}  # Pmod contacts 1, 2 and 4, by routing
 ISO, ISO_SKEW, ISO_PWD = 18.5, 4.4, 5.9  # ISO776x, SLLSER1H p20
-LOGIC, OUT, IN, FLIGHT, TARGET, CAPTURE, EMU = 10, 13, 13, 5, 20, 10, 2
-COMP, RETURN = 55, 84
+LOGIC, FLIGHT, TARGET, CAPTURE, EMU = 10, 5, 20, 10, 2
+RETURN = 84
 
 
 def banks(code, portn, grant, enable):
@@ -44,12 +49,12 @@ def load(cell, external=EXTERNAL):
 
 
 def edge(cell):
-    return 1.204 * (230 + STAGES * R_ON) * load(cell) * 1e-3
+    return -math.log(1 - 0.7 / 0.99) * (230 + STAGES * R_ON) * load(cell) * 1e-3
 
 
-def pull_time(capacitance, start=0.3, resistance=2222, leak=LEAK):
-    """Time to 70% including 1% feed drop and leakage at 3.0 V (front-end.md)."""
-    x = 0.99 - leak * resistance / 3.0
+def pull_time(capacitance, start=0.3, resistance=2222, leak=LEAK, rail=3.0):
+    """Time to 70% including 1% feed drop and leakage (front-end.md)."""
+    x = 0.99 - leak * resistance / rail
     return resistance * capacitance * 1e-3 * math.log((x - start) / (x - 0.7))
 
 
@@ -63,36 +68,86 @@ def clock(wait, cycles):
     return 150 / math.ceil(wait / 0.95 / cycles * 0.15)
 
 
-def reply(cell):
-    return LOGIC + OUT + edge(cell) + TARGET + IN + EMU + LOGIC + CAPTURE + FLIGHT + 2 * ISO
+# SCES934A p13, sending and receiving at 85 C. All times in ns.
+SHIFTER = {1.2: (57, 34), 1.8: (18, 16), 2.5: (14, 13), 3.3: (13, 13), 5: (12, 12)}
+# Use max-minus-min between packages instead of assuming matched conditions.
+APART = max(ISO_SKEW, ISO - 6) + ISO_PWD
+CROSS = ISO + ISO_PWD + LOGIC
+PAD = 3  # additional RC to receiver
+SENSE = 80  # divider, comparator and local gating
+
+
+def send(cell, rail):
+    return CROSS + SHIFTER[rail][0] + edge(cell)
+
+
+def reply(cell, rail=3.3):
+    return send(cell, rail) + TARGET + PAD + SHIFTER[rail][1] + EMU + CROSS + CAPTURE + FLIGHT + APART
+
+
+def timing_rows():
+    """Select an integer divider satisfying *every* deadline with 5% reserve."""
+    for rail, (out, receive) in SHIFTER.items():
+        dwell = (160 if rail == 3.3 else 250) + ISO_PWD + LOGIC
+        setup = out + edge("UIO3") + LOGIC + APART + TARGET + FLIGHT
+        spi = reply("UIO3", rail)
+        half = max(dwell, spi, setup)
+        core = clock(half, 2)
+        send_only = clock(max(setup, dwell), 2)
+        jtag = max(reply(cell, rail) for cell in TCK.values())
+        # One-cycle TCK high and one-cycle setup, *four* cycles for TDO.
+        jclock = clock(max(jtag / 4, dwell, setup), 1)
+        uart = max(send("UO0", rail) + FLIGHT, receive + PAD + CROSS + EMU + FLIGHT) + APART
+        baud = 1 if uart <= 100 else 0.5
+        margins = (2000/core - spi, 2000/send_only - setup, 1000/jclock - setup, 4000/jclock - jtag, 100/baud - uart)
+        need(min(margins) >= 0 and min(2000/core, 2000/send_only, 1000/jclock) >= dwell, "clock or monitor")
+        yield (f"| {rail:g} V | {spi:.0f} ns | {core/4:.3f} / {margins[0]:.0f} | {send_only/4:.3f} / {margins[1]:.0f} | "
+               f"{jclock:.3f} / {margins[2]:.0f}, {margins[3]:.0f} | {uart:.0f} ns | {baud:g} / {margins[4]:.0f} |")
+
+    for rail in SHIFTER:
+        pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=rail)
+        # The local detector must let go first. Allow pad release, detector,
+        # route and flight even if the clock arrived instantly.
+        release = RETURN + SENSE + CROSS + FLIGHT + APART
+        hold = release + max(pull, 175) + TARGET
+        read = send("UIO2", rail) + TARGET + SENSE + CROSS + RETURN + CAPTURE + FLIGHT + APART
+        for image, setup, sample, bit, turn in (("Probe", 2, 2, 9, 1), ("Host", 1, 5, 16, 2)):
+            core = clock(max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC), 1)
+            cycle = 1000 / core
+            margins = (setup*cycle - hold, sample*cycle - read, turn*cycle - release, 3*cycle - read)
+            need(min(margins) >= 0, "SWD setup, ACK or turnaround")
+            yield (f"| {rail:g} V | {image} | {hold:.0f} / {read:.0f} | {core:.3f} | {core/bit:.3f} | {core/4:.3f} | "
+                   f"{margins[0]:.0f} / {margins[1]:.0f} / {min(margins[2:]):.0f} |")
 
 
 def timing():
-    spi = clock(reply("UIO3"), 2) / 4
-    send = edge("UIO3") + ISO_SKEW + ISO_PWD + TARGET
-    print(f"SPI reply {reply('UIO3'):.0f} ns, {spi:.1f} MHz. Send only needs {send:.0f} ns, {clock(send, 2) / 4:.2f} MHz")
+    rows = list(timing_rows())
+    need(len(rows) == 15, "missing rate")
+    print(*rows, sep="\n")
     for port, cell in TCK.items():
-        print(f"{port} JTAG reply {reply(cell):.0f} ns, emulator clock {min(clock(reply(cell), 4), 50):.1f} MHz")
-    pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED)
-    hold = COMP + 2 * LOGIC + pull + TARGET + ISO_SKEW + ISO_PWD
-    read = LOGIC + OUT + edge("UIO2") + TARGET + COMP + LOGIC + RETURN + CAPTURE + FLIGHT + 2 * ISO
-    swd = min(clock(hold, 2), clock(read, 2))
-    print(f"SWD hold {hold:.0f} ns, emulator clock {swd:.2f} MHz, SWCLK {swd / 9:.2f} MHz, line reset {swd / 4:.2f} MHz")
-    uart = LOGIC + OUT + edge("UO0") + ISO
-    print(f"UART edge {uart:.0f} ns")
-    need(uart < 100, "UART edge")
-    need(send <= 0.95 * 2 * 7 / 0.15, "SPI send with divider 7")
-    # i2s_tx.asm: data and LRCLK change on the falling BCLK edge, 8 cycles before the rising one.
-    half, apart = 8 * 1000 / 50, ISO_SKEW + ISO_PWD
+        print(f"{port} JTAG reply {reply(cell):.0f} ns at 3.3 V")
+    # i2s_tx.asm: data and LRCLK change on falling BCLK, eight cycles before rising.
+    half = 8 * 1000 / 50
+    apart = APART + LOGIC + SHIFTER[3.3][0] + FLIGHT
     setup = half - max(edge(I2S["DATA"]), edge(I2S["LRCLK"])) - apart
     hold = half - edge(I2S["BCLK"]) - apart
     print(f"I2S at {500 / half:.3f} MHz BCLK: setup {setup:.0f} ns, hold {hold:.0f} ns")
-    need(min(setup, hold) >= 8, "I2S setup and hold")
+    shortest = half - ISO_PWD - LOGIC
+    slower = 8 * 1000 / (150 / 4) - ISO_PWD - LOGIC
+    print(f"I2S pulse {shortest:.1f} ns, below 160 ns; divider 4 gives {slower:.1f} ns")
+    need(min(setup, hold) >= 8 and shortest < 160 <= slower, "I2S setup, hold and dwell")
     ns_per_pf = pull_time(1, resistance=PULL_PATH, leak=LEAK + BLEED)
     fast = math.floor(300 / ns_per_pf) - load("UIO3", 0)
     print(f"I2C rise {qwiic(fast):.1f} ns at {fast} pF outside, {qwiic(fast + 1):.1f} ns at {fast + 1} pF")
     print(f"I2C standard rise {qwiic(200):.0f} ns with 200 pF outside")
     need(fast >= 0 and qwiic(fast) <= 300 < qwiic(fast + 1) and qwiic(200) <= 1000, "I2C rise")
+    # i2c_txn.asm, minimum low, high and resolved SCL to ACK sample.
+    low, high, ack = 70*100 - 200, 55*100 - 1300, 28*100 - 200
+    print(f"I2C at 10 MHz core: low {low} ns, high {high} ns, ACK spare {ack} ns")
+    need(low >= 4700 and high >= 4000 and ack > 0 and 70*20 - 200 < 1300, "I2C phase budget")
+    can = 2*CROSS + APART + 2*10 + 175 + 150 + 100 + 2*50 + CAPTURE
+    print(f"CAN loop {can:.1f} ns, spare {1000-can:.1f} ns")
+    need(can < 1000, "CAN loop")
 
 
 # Both series switches open concurrently. Signal-off acknowledgement must also wait
@@ -102,12 +157,14 @@ CARD = 80
 TURN_OFF = 210
 GUARD = 500
 CUTOFF = 10_000
+HOST_LOSS = 300  # SLLSER1H p20, after input supply falls below 1.7 V
+DETECT = 100     # independent supervisor allowance
 POWER_DELAY = 4000  # includes 27 nC / 10 mA per pair, target-power.md
 
 
 def power_open(ack):
     """Time of the supply opening command, including a missing gate acknowledgement."""
-    forced = CUTOFF - POWER_DELAY
+    forced = CUTOFF - POWER_DELAY - HOST_LOSS - DETECT
     return forced if ack is None else min(forced, max(ack, GUARD))
 
 
@@ -116,7 +173,7 @@ def shutdown():
     print(f"Main signal release {release} ns, card {release + CARD} ns, power hold {GUARD} ns")
     need(release + CARD < power_open(GATE) <= 1000, "signal release before supply cut-off")
     print(f"Forced power command {power_open(None) / 1000:g} us, gate budget {POWER_DELAY / 1000:g} us")
-    need(2700 < POWER_DELAY and power_open(None) + POWER_DELAY <= CUTOFF, "forced power cut-off")
+    need(2700 < POWER_DELAY and DETECT + HOST_LOSS + power_open(None) + POWER_DELAY <= CUTOFF, "forced power cut-off")
 
 
 IDD = 0.5  # mA, TMUX7412F maximum to 85 C at 13.2 V (SCDS404B p14)
@@ -148,9 +205,9 @@ def bias():
 def usb():
     # target-power.md, limited by front-end.md's guaranteed input current
     print("USB alone, at the limiter's guaranteed 1.0 A")
-    for volts, pre, grade, clamp in ((3.3, 5.5, 50, 80), (5.0, 7.2, 50, 80), (3.3, 5.5, 100, 140)):
-        watts = 1.90 + (1.25 + 0.20 + pre * clamp / 1e3 / 0.80) / 0.70
-        print(f"  {volts} V, {grade} mA: {watts:.3f} W, so at least {watts / 1.0:.2f} V measured at the input")
+    for volts, grade in ((3.3, 50), (5.0, 50), (3.3, 100)):
+        watts = -target_power.headroom(volts, grade, usb_w=0)[0]
+        print(f"  {volts} V, {grade} mA: {watts:.3f} W, so at least {math.ceil(watts * 100) / 100:.2f} V measured at the input")
         need(watts > 4.5, "a grade fits at 4.5 V and 1.0 A: update the document")
 
 
@@ -195,7 +252,7 @@ def ethernet():
     weak = 4.75 * 100 / (100 + 2 * 56 * 1.01 + high + low + 2 + 0.2)
     strong = 5.25 * 100 / (100 + 2 * 56 * 0.99)
     short = 5.25 / (2 * 56 * 0.99)
-    skew = ISO_SKEW + ISO_PWD + (3.7 - 1.0) + 4.5
+    skew = ISO_SKEW + ISO_PWD + 5 + (3.7 - 1.0) + 4.5
     print(f"RJ45: {weak:.2f} to {strong:.2f} V peak, up to {strong * 10:.1f} mA. Shorted pair {short * 1e3:.1f} mA")
     print(f"  opposite edges up to {skew:.1f} ns apart, of a 50 ns half bit")
     need(strong / 100 <= 0.032 and short < 0.050, "buffer current")

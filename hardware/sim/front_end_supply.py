@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the proposed front end's supply switches, power budget and speed (docs/front-end.md). Arithmetic and ideal RC
+"""Check supply switches and reproduce the old USB-isolated comparison (docs/front-end.md). Arithmetic and ideal RC
 steps only, no circuit simulation.
 
   front_end_supply.py --check    exit 1 if a limit is missed
@@ -114,10 +114,12 @@ joined, fault = connect(3.3, 3.3, later=24)
 need(joined is not None and fault is not None and 20 <= fault < 20.01, "24 V arriving after connecting")
 print(f"  idle buses at every supply connect after {joined:.2f} ms without a fault. 24 V before that never connects, "
       f"and after it trips")
-frame, reply = 1 + 48 + 4 + 12, 1 + 1 + 1 + 1 + 52 + 12 # bytes: an install, and state, mode, fault, counter and settings
-print(f"  largest install {frame} bytes, its readback {reply} bytes, of 80")
-need(max(frame, reply) <= 80, "setup frame")
+settings = 48 + 4 + 24 + 4 + 2 + 12  # pins, run, routes, version, port, module
+frame, reply = 1 + settings, 4 + settings
+print(f"  largest install {frame} bytes, its readback {reply} bytes, of 128")
+need(max(frame, reply) <= 128, "setup frame")
 
+print("Historical comparison only (no pin isolation, no port switches). Do not use for grants.")
 print("Power on USB, worst case at 3.45 V")
 default = 4.5 * 0.43 * 0.70
 full = min(4.5 * 1.0 * 0.70, 3.15 * 1.0, 3.0)

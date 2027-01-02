@@ -33,9 +33,9 @@ class Ports(unittest.TestCase):
         self.assertGreater(ports.power_open(70), ports.GATE + ports.CARD + ports.TURN_OFF)
         self.assertEqual(ports.power_open(800), 800)
         self.assertGreater(ports.POWER_DELAY, 2700)
-        self.assertEqual(ports.power_open(None), 6000)
-        self.assertEqual(ports.power_open(9500), 6000)
-        self.assertLessEqual(ports.power_open(None) + ports.POWER_DELAY, 10_000)
+        self.assertEqual(ports.power_open(None), 5600)
+        self.assertEqual(ports.power_open(9500), 5600)
+        self.assertLessEqual(ports.power_open(None) + ports.POWER_DELAY + 400, 10_000)
 
     def test_i2c_rise_with_leakage_and_both_switches(self):
         # Sanity-check the original single-switch counterexample independently.
@@ -105,15 +105,11 @@ class Ports(unittest.TestCase):
             (r"UIO4: (\d+) pF", "| `UIO4` to `UIO7` | Header, Pmod | 1 | {0} pF |"),
             (r"UO0: (\d+) pF", "| `UO0` (UART TX) | Header, Terminals | 1 | {0} pF |"),
             (r"UI1: (\d+) pF", "| `UO1`, `UI0`, `UI1` (UART RX) | Header | 0 | {0} pF |"),
-            (r"SPI reply (\d+) ns, ([\d.]+) MHz. Send only needs (\d+) ns, ([\d.]+) MHz",
-             "{0} ns round trip", "**{1} MHz**", "{2} ns in all", "**{3} MHz** (divide by 7, then 4)"),
-            (r"Arm debug JTAG reply (\d+) ns, emulator clock ([\d.]+) MHz",
-             "| Arm debug, JTAG | `UIO2` cell, {0} ns reply in four cycles | Emulator clock **{1} MHz**"),
-            (r"Pmod JTAG reply (\d+) ns, emulator clock ([\d.]+) MHz",
-             "| Pmod, JTAG | `UIO3` cell, {0} ns reply in four cycles | Emulator clock **{1} MHz**"),
-            (r"SWD hold (\d+) ns, .* SWCLK ([\d.]+) MHz, line reset ([\d.]+) MHz",
-             "needs {0} ns before SWCLK", "**{1} MHz** SWCLK, {2} MHz"),
-            (r"UART edge (\d+) ns", "{0} ns edge delay"),
+            (r"Arm debug JTAG reply (\d+) ns at 3.3 V", "Arm UIO2 {0} ns"),
+            (r"Pmod JTAG reply (\d+) ns at 3.3 V", "Pmod UIO3 {0} ns"),
+            (r"I2S pulse ([\d.]+) ns, below 160 ns; divider 4 gives ([\d.]+) ns",
+             "{0} ns pulse below 160 ns", "Divider 4 gives {1} ns minimum pulse"),
+            (r"CAN loop ([\d.]+) ns, spare ([\d.]+) ns", "CAN loop {0} ns, spare {1} ns"),
             (r"I2S at ([\d.]+) MHz BCLK: setup (\d+) ns, hold (\d+) ns",
              "{1} ns setup and {2} ns hold", "BCLK **{0} MHz**"),
             (r"Switch bias: ([\d.]+) V .* drain ([\d.]+) V above its rail, ([\d.]+) mA, ([\d.]+) uC",
@@ -124,11 +120,11 @@ class Ports(unittest.TestCase):
             (r"I2C standard rise (\d+) ns", "Rise {0} ns with 200 pF outside"),
             (r"Main signal release (\d+) ns, card (\d+) ns, power hold (\d+) ns",
              "≤{0} ns main, ≤{1} ns card", "**{2} ns earliest**"),
-            (r"Forced power command (\d+) us, gate budget (\d+) us",
+            (r"Forced power command ([\d.]+) us, gate budget (\d+) us",
              "| {0} µs latest |", "Allow {1} µs for the FETs to open by the 10 µs deadline"),
             (r"3.3 V, 50 mA: ([\d.]+) W, so at least ([\d.]+) V", "| 3.3 V, 50 mA | {0} W | {1} V |"),
             (r"5.0 V, 50 mA: ([\d.]+) W, so at least ([\d.]+) V", "| 5 V, 50 mA | {0} W | {1} V |"),
-            (r"3.3 V, 100 mA: ([\d.]+) W, so at least ([\d.]+) V", "| 3.3 V, 100 mA | {0} W (1.188 A at 4.5 V) | {1} V |"),
+            (r"3.3 V, 100 mA: ([\d.]+) W, so at least ([\d.]+) V", "| 3.3 V, 100 mA | {0} W | {1} V |"),
             (r"RJ45: ([\d.]+) to ([\d.]+) V peak, up to ([\d.]+) mA. Shorted pair ([\d.]+) mA",
              "**{0} to {1} V**", "At most {2} mA", "could draw {3} mA"),
             (r"opposite edges up to ([\d.]+) ns", "Up to **{0} ns** of the 50 ns half bit"),
@@ -144,6 +140,13 @@ class Ports(unittest.TestCase):
                 self.assertIsNotNone(found, got.stdout)
                 for template in templates:
                     self.assertIn(template.format(*found.groups()), text)
+        rows = [r for r in got.stdout.splitlines() if r.startswith("|")]
+        self.assertEqual(len(rows), 15)
+        front = (HERE.parent / "docs/front-end.md").read_text(encoding="utf-8")
+        for row in rows:
+            self.assertIn(row, front)
+            if "Probe" not in row and "Host" not in row:
+                self.assertIn(row, text)
         for edge, (length, parts) in ports.EDGES.items():
             with self.subTest(edge=edge):
                 for name, (width, _, _) in parts.items():

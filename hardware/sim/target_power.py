@@ -20,18 +20,38 @@ RISE = 40_000
 VERIFY = 1_000
 
 
-def headroom(rail, grade, *, usb_w, dc_w=0, pins_w=0.2, card_w=0, poe_w=0):
+# Guaranteed downstream of the input limiter. Upstream housekeeping
+# has a separate 25 mA reservation. Limit estimates to the qualified range.
+DEFAULT_USB = 4.5 * 0.43
+HIGH_USB = 4.5 * 1.0
+MAX_USB = 5.25 * 1.0
+DC = 22.8 * 1.10
+PINS = 0.15
+
+
+def base_power(full=False):
+    # 10 ISO7763F packages, mA per side. Round allocations up to 10 mW.
+    iso = 10 * (22 if full else 9)
+    host = (100 + 300 if full else 60 + 150) + 50 + iso
+    secondary = (450 + 210 + 600 + 200 + 180 + math.ceil(3.45 * iso)) / 1000
+    return math.ceil(host * 3.45 / 0.85 / 10) / 100, math.ceil(secondary * 100) / 100
+
+
+def headroom(rail, grade, *, usb_w, dc_w=0, pins_w=PINS, card_w=0, poe_w=0, full=False):
     """Remaining input watts after reservations. Zero dc_w selects USB alone."""
     target = PRE[rail] * RESERVE[grade] / 1000
-    base = 1.25 + pins_w + card_w
+    host, base = base_power(full)
+    base += pins_w + card_w
+    usb_w = min(usb_w, MAX_USB)
+    dc_w = min(dc_w, DC)
     if poe_w and grade:
         raise ValueError("only one target port")
     if dc_w:
-        return (usb_w - 1.90, dc_w - (base + target) / 0.80 - poe_w / 0.75)
+        return (usb_w - host, dc_w - (base + target) / 0.80 - poe_w / 0.75)
     if poe_w:
         raise ValueError("PoE requires DC")
     secondary = base + target / 0.80
-    return (usb_w - 1.90 - secondary / 0.70, 3.0 - secondary)
+    return (usb_w - host - secondary / 0.70, 3.0 - secondary)
 
 
 def offer(port, rail, grade, *, usb_w, dc_w=0, card_w=0):
@@ -40,14 +60,44 @@ def offer(port, rail, grade, *, usb_w, dc_w=0, card_w=0):
     if (rail not in rails or grade not in RESERVE
             or not all(math.isfinite(w) and w >= 0 for w in (usb_w, dc_w, card_w))):
         return 0
-    if port in ("ps2", "usb-a") and card_w < 0.345:
+    if port in ("ps2", "usb-a") and (card_w < 0.345 or not dc_w):
         return 0
-    if not dc_w and card_w > 0.345:
+    if card_w > 9.445 or (not dc_w and card_w):
         return 0
     for option in reversed(RESERVE):
         if option <= min(grade, maximum) and min(headroom(rail, option, usb_w=usb_w, dc_w=dc_w, card_w=card_w)) >= 0:
             return option
     return 0
+
+
+def budgets():
+    """Watts. Include intentionally unaffordable combinations as controls."""
+    cases = [
+        ("USB", 3.3, 50, PINS, 0, 0, False),
+        ("USB", 3.3, 100, PINS, 0, 0, False),
+        ("USB", 5, 50, PINS, 0, 0, False),
+        ("USB", 5, 100, PINS, 0, 0, False),
+        ("USB", 3.3, 500, PINS, 0, 0, False),
+        ("USB", 5, 500, PINS, 0, 0, False),
+        ("DC", 3.3, 500, PINS, 0, 0, True),
+        ("DC", 5, 500, PINS, 0, 0, True),
+        ("DC card", 5, 100, 0, 9.445, 0, True),
+        ("DC stress", 3.3, 500, 4.62, 9.445, 0, True),
+        ("DC stress", 5, 500, 4.62, 9.445, 0, False),
+        ("DC RJ45", 5, 0, 0.81, 0, 15.4, True),
+        ("DC RJ45", 5, 0, 0.81, 0, 30, False),
+    ]
+    for name, rail, grade, pins, card, poe, expected in cases:
+        dc = name != "USB"
+        host, other = headroom(rail, grade, usb_w=HIGH_USB, dc_w=DC if dc else 0,
+                               pins_w=pins, card_w=card, poe_w=poe, full=dc)
+        if (min(host, other) >= 0) != expected:
+            raise ValueError(f"budget decision changed: {name}, {rail} V, {grade} mA")
+        margin = other if dc else host
+        used = (DC if dc else HIGH_USB) - margin
+        target = PRE[rail] * RESERVE[grade] / 1000
+        yield (f"| {name} | {rail:g} V × {grade} mA | {pins:g} | {card:g} | {target:.3f} | "
+               f"{poe:g} | {used:.3f} | {margin:.3f} |")
 
 
 def trip(grade):
@@ -180,7 +230,7 @@ EVENT = 34_000
 
 def simulate(case):
     """Hold ARM high after a single edge and request signal drive throughout."""
-    allowed = offer("terminals", case.rail, case.grade, usb_w=5.625, dc_w=25.08 if case.dc else 0)
+    allowed = offer("terminals", case.rail, case.grade, usb_w=MAX_USB, dc_w=DC if case.dc else 0)
     control = Interlock(case.rail, case.grade)
     limit, load = case.start, case.idle
     port, local, ma = case.initial, 0., 0.
@@ -242,7 +292,7 @@ def simulate(case):
 CASES = (
     (Case("3V3", 3.3), "STOP"),
     (Case("5V"), "STOP"),
-    (Case("USB only", grade=50, dc=False), "STOP"),
+    (Case("USB only", rail=3.3, grade=50, dc=False), "STOP"),
     (Case("low clamp", start=22), "STOP"),
     (Case("high clamp", start=28), "STOP"),
     (Case("short", short=True, event=""), "RISE"),
@@ -258,7 +308,7 @@ CASES = (
     (Case("reverse", 3.3, event="BACKFEED"), "REVERSE"),
     (Case("USB loss", event="USB_LOSS"), "USB_LOSS"),
     (Case("DC loss", event="DC_LOSS"), "DC_LOSS"),
-    (Case("USB only loss", grade=50, dc=False, event="USB_LOSS"), "USB_LOSS"),
+    (Case("USB only loss", rail=3.3, grade=50, dc=False, event="USB_LOSS"), "USB_LOSS"),
     (Case("stuck enable", stuck=True), "STOP", "STUCK"),
     (Case("stuck overload", event="OVERLOAD", stuck=True), "OVERLOAD", "STUCK"),
     (Case("reset", event="RESET"), "RESET"),
@@ -345,6 +395,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit nonzero on any failed limit")
     args = parser.parse_args()
+    budget_rows = list(budgets())
+    if len(budget_rows) != 13 or not CASES:
+        raise ValueError("missing budget or supply cases")
+    print(*budget_rows, sep="\n")
     failed = 0
     print("case           power ms      drive ms      port peak V  start/peak mA   first status + lockouts")
     for case, expected, *lockouts in CASES:
