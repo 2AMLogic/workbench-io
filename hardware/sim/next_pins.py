@@ -14,14 +14,14 @@ from pathlib import Path
 # Fast pin: shifter, pull-up and survey switches, small clamp - 110 ohm - strong clamp, protector - 51 ohm - contact
 R_IN, R_OUT = 110, 51
 PROT = (6, 13.5)                 # ohm, TMUX7462F on-resistance: lowest at -40 C (figure 6-4, p14), maximum at 85 C
-PROT_TIME = 380e-9               # s, longest fault response at 85 C (p8)
+PROT_TIME = 650e-9               # s, longest fault response at 85 C on a single 12 V supply (p11). 330 ns at 36 V (p13); this board has 26 V
 V_FP = 5.28                      # V, the protector's upper fault supply
 V_CLAMP = 5.18                   # V, the clamp supply. Separate, so that fault current cannot move the trip point
 V_TOL = 0.007                    # of both: 0.5% reference and 0.1% resistors
-V_TRIP = 0.7                     # V beyond the fault supply at which the protector opens, typical (p7). No maximum is given: 1.0 is tried too
+V_TRIP = 0.7                     # V beyond the fault supply at which the protector opens, typical (p5). No maximum is given: 1.0 is tried too
 I_LIMIT = 0.050                  # A, SN74LXC1T45 continuous output current, absolute (p4)
 # Absolute voltage limits of every part at the two inner nodes. test_next_board.py compares the lists with the netlist
-LIMITS = {"N": {"TMUX7462FRRP": (-0.7, V_FP * (1 - V_TOL) + 0.7)},                      # drain pin, p6
+LIMITS = {"N": {"TMUX7462FRRP": (-0.7, V_FP * (1 - V_TOL) + 0.7)},                      # drain pin, p4
           "B": {"SN74LXC1T45DCK": (-0.5, 6.5), "SN74LXC8T245PW": (-0.5, 6.5), "TMUX1511PW": (-0.5, 6.0)}}      # p4 of each
 SINK = 0.5                      # A, what the clamp supply can take without rising
 NODE_C, PROT_C = 25e-12, 45e-12  # F: at the shifter clamp diodes 12, shifter 6, pull-up and survey switches 7 (estimate). Protector 20, strong clamp 25
