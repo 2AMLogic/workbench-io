@@ -109,14 +109,13 @@ static bool analog_suits(uint32_t vt_mv, int pct) {
 }
 
 // ARM goes low first: that alone clears the hardware latch and turns every output off.
-static void all_off(void) {
+static void pins_off(void) {
     drive(PIN_ARM, false);
     drive(PIN_ARM_CLK, false);
     for (int p = PIN_RXOE_UIO3; p <= PIN_RXOE_UI; p++) drive(p, true);
     for (int p = PIN_SEL_UIO0; p <= PIN_SEL_UO2; p++) drive(p, false);
     drive(PIN_SEL_TW, false);
     drive(PIN_SEL_AN, false);
-    sense_stop();                        // every expander request off: I2C_MODE low clears Q, and the relays let go
     pulls[0] = pulls[1] = PULL_OFF;
     analog_on = trigger_out = false;
     analog_mv[0] = analog_mv[1] = 0;
@@ -125,11 +124,16 @@ static void all_off(void) {
     io_capture_stop();
     drive(PIN_RST_N, false);
     for (int p = PIN_C_UI0; p <= PIN_C_UI7; p++) drive(p, false);
+}
+
+static void all_off(void) {
+    pins_off();
+    sense_stop();
     io_watchdog(0);                      // last, so that a hang in here still ends. ARM is already low
 }
 
 void session_init(void) {
-    all_off();
+    pins_off();
     capture_started = false;
     running_divider = 0;
     practising = false;
@@ -145,6 +149,10 @@ void session_init(void) {
     drive(PIN_SEL_RST_N, true);
     drive(PIN_ENA, true);
     io_wait_us(SUPPLY_WAIT_US);
+    // U62 resets with HOST_OK, not with the controller. Clear any retained requests once its supplies are ready,
+    // including I2C_MODE which otherwise masks SEL_TW and prevents U9 from arming after a watchdog reset.
+    sense_stop();
+    io_watchdog(0);
     // The DAC has no reset line and keeps its registers while its own 5 V stays up, so zero is written, not assumed.
     // Gain 2 on both channels is also the power-up default (SBAS793A p31); p37 lists setting the gain before the data.
     dac_write(DAC_GAIN, 0x0003);

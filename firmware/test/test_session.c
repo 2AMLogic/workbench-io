@@ -196,9 +196,28 @@ static void dac_frame(uint8_t reg, uint16_t data) {
     io_put(PIN_DAC_CS_N, true);
 }
 
+// U62 stays powered across a controller watchdog reset. Seed the retained registers directly, before
+// any call to sense_start(), so the driver has no state from the previous controller instance.
+static void retained_expander(void) {
+    static const uint8_t mode[] = {0x02, 0x05, 0x02}, direction[] = {0x06, 0x00, 0xC0};
+    for (int bus = 0; bus <= BUS_COUNT; bus++) {
+        if (bus == BUS_I2C) continue;
+        board_reset();
+        check(io_i2c_write(0x74, mode, sizeof mode) && io_i2c_write(0x74, direction, sizeof direction) &&
+              board_requests() == (SENSE_I2C_MODE | SENSE_LINK), "controller reset", "missing retained requests");
+        session_init();
+        check(!board_requests() && board_all_off(), "controller reset", "expander still in I2C mode");
+        session_result_t result = bus == BUS_COUNT ? session_analog(1, 1000) : session_start(bus, program, 4, false);
+        check(result == SESSION_OK && board_out_en(), "controller reset", "could not arm without a prior I2C run");
+        session_stop();
+        end("controller reset");
+    }
+}
+
 int main(void) {
     for (int i = 0; i < PROGRAM_WORDS; i++) program[i] = (uint16_t)(i * 40503u + 12345u);
 
+    retained_expander();
     begin();
     check(board_time_us() >= 30000, "start-up", "did not wait for the supplies");
 

@@ -37,7 +37,6 @@
 #define CAL_GAIN_PPM 50000      // a correction beyond 5% or 50 mV is a fault, not a calibration
 #define CAL_OFFSET_UV 50000
 
-static bool started;
 static const sense_cal_t *cal;
 
 uint32_t sense_cal_crc(const sense_cal_t *c) {   // CRC-32 of everything before the crc field
@@ -77,11 +76,9 @@ static bool expander_read(uint8_t command, uint16_t *value) {
 
 bool sense_start(void) {
     uint16_t out, direction;
-    started = false;
     // After a reset every port is an input and every output latch is high, so the latches go inactive before any port drives
     if (!expander_write(EXPANDER_OUTPUT, SENSE_INACTIVE) || !expander_read(EXPANDER_OUTPUT, &out) || out != SENSE_INACTIVE) return false;
     if (!expander_write(EXPANDER_POLARITY, 0) || !expander_write(EXPANDER_CONFIG, EXPANDER_DIRECTION)) return false;
-    started = true;
     if (!expander_read(EXPANDER_CONFIG, &direction) || direction != EXPANDER_DIRECTION) return false;
     return sense_request(SENSE_INACTIVE);
 }
@@ -102,7 +99,7 @@ bool sense_inputs(bool *qualified, bool *idle) {
 }
 
 void sense_stop(void) {
-    if (started) expander_write(EXPANDER_OUTPUT, SENSE_INACTIVE);   // best effort: the interlocks drop everything with ARM anyway
+    expander_write(EXPANDER_OUTPUT, SENSE_INACTIVE);   // best effort: the interlocks drop everything with ARM anyway
 }
 
 bool sense_adc(uint8_t channel, uint32_t *mv) {
