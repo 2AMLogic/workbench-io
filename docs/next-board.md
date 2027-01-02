@@ -197,6 +197,31 @@ turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 | Outside equipment | Terminals to a modem or coupler | fast | 2 4 6 | VCC_IO, 5V_SW | `hart`, `x10`, `profibus` |
 <!-- end -->
 
+### Assembly of the adapters
+
+A machine places parts on the top only. `J1`, the through-hole connector underneath, is soldered by hand from the top after that, and so are the other
+through-hole parts. The breakout and the RS-232 adapter have only through-hole parts. They carry the same marks, so a machine can still align them.
+
+Each adapter has three [fiducials](layout.md#fiducials) on the board itself, not on panel rails: 1 mm of copper in a 2 mm solder mask opening.
+
+| Adapter | Marks, x and y in mm from the top left |
+|---|---|
+| Labelled breakout | (4, 4), (71.5, 4), (4, 40) |
+| RS-232 | (4, 4), (38, 4), (3.5, 34) |
+| RS-485 and RS-422 | (4, 4), (71.5, 4), (4, 34) |
+| CAN | (4, 4), (71.5, 4), (4, 38) |
+| 1-Wire | (4, 4), (71.5, 4), (4, 32) |
+| Pmod | (4, 4), (71.5, 4), (4, 28) |
+| Qwiic | (4, 4), (71.5, 4), (4, 22) |
+| Arm debug | (4, 4), (71.5, 4), (4, 24) |
+
+The picture of the eight adapters above was made before the marks were added.
+
+    python3 hardware/next-board/adapter_boards.py   # draw the adapters and check them
+    python3 hardware/export_fab.py                  # write Gerbers, drills and placement to adapters/<name>/fab/
+
+Away from a Mac, set `KICAD_SYMBOL_DIR` to KiCad's symbols folder for the first command.
+
 ### Which programs have a route
 
 <!-- routes -->
@@ -213,6 +238,8 @@ Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, 
 
 [Contact maps](contact-maps.md) trace the 52 programs of the drawn adapters and the RJ45 and record proposed contacts or
 missing prerequisites for 31 [planned peripheral programs](contact-maps.md#planned-peripherals).
+[Field bus proposals](planned-field.md) cover another 20 programs for vehicle, lighting and building buses and outside equipment.
+[USB, audio, timing and sensor maps](planned-maps.md) cover 38 programs across eight more planned adapters.
 
 "Outside equipment" means that the board supplies logic levels to a modem, coupler or transceiver that the user provides.
 
@@ -284,7 +311,8 @@ opposite corners of the main controller, whose pads are 0.4 mm apart.
 python3 hardware/next-board/generate.py --check   # files match the generator
 python3 hardware/next-board/check.py              # safety rules on the netlist, power budget
 python3 hardware/next-board/routes.py --check     # every program's route, through the gateware simulation
-python3 hardware/next-board/contact_maps.py --check  # drawn contacts and planned peripheral maps
+python3 hardware/next-board/contact_maps.py --check  # drawn contacts and all planned maps
+python3 hardware/next-board/planned_maps.py --check  # just the batches in planned/, no KiCad
 python3 hardware/sim/next_pins.py --check         # pin simulation against datasheet limits
 python3 hardware/test_next_board.py               # the above, with faults put in on purpose, and the gateware
 ```

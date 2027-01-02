@@ -5,8 +5,9 @@
   adapter_boards.py                write adapters/<name>/ with the routing saved there, and check it
 
 Design only. Nothing has been built or tested. Each adapter lies over the board's front edge, with its socket underneath.
+The top is the only side for a machine, so it has the fiducials. The socket underneath, J1, is through-hole and is soldered by hand.
 """
-import argparse, json, re, subprocess, sys, tempfile
+import argparse, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -15,7 +16,7 @@ import layout                                                   # noqa: E402  se
 import pcbnew                                                   # noqa: E402
 import design as d                                              # noqa: E402
 import generate as gen                                          # noqa: E402
-from kicpcb import Board, Netlist, Rules                        # noqa: E402
+from kicpcb import Board, Netlist, Rules, mark_faults, write_footprint_table     # noqa: E402
 
 G = "Connector_Generic:"
 SOCKET = "Connector_PinSocket_2.54mm:PinSocket_2x{}_P2.54mm_Vertical"
@@ -262,6 +263,8 @@ def board(name, out):
     net.unlink()
     p = Board(name, nl, Rules(layers=2, clearance=0.2, track=0.3, via_drill=0.3, via_dia=0.6, hole=0.25, pth=0.2))
     x, y = lay(p)
+    w, h = p.width, p.height
+    p.fiducials([(4, 4), (w - 4, 4), (3.5, 34) if name == "rs232" else (4, h - 4)])      # the RS-232 plug takes up both front corners
     wide = names is d.WIDE_HEADER                               # numbered from the right, like the socket that it enters
     x, way = (x + 2.54 * (len(names) // 2 - 1), -1) if wide else (x, 1)
     fp = p.place("J1", x, y, 0, hide_ref=True)
@@ -300,8 +303,13 @@ def main():
             print(name, "tracks and vias:", p.import_session(out / f"{name}.ses", t))
         p.save(str(pcb)); pcb.with_suffix(".kicad_pro").write_text(pro, encoding="utf-8")
         with tempfile.TemporaryDirectory() as t:
+            # In a copy of the project, with a table of the libraries used here: the result then does not depend on this computer's own table
             rep = out / f"{name}-drc.json"
-            subprocess.run(["kicad-cli", "pcb", "drc", "--schematic-parity", "--severity-all", "--refill-zones", "--save-board", "--format", "json", "-o", str(rep), str(pcb)], check=True, stdout=subprocess.DEVNULL)
+            for f in (pcb, pcb.with_suffix(".kicad_pro"), out / f"{name}.kicad_sch"):
+                shutil.copy(f, t)
+            write_footprint_table(Path(t) / "fp-lib-table", p.libdirs)
+            subprocess.run(["kicad-cli", "pcb", "drc", "--schematic-parity", "--severity-all", "--refill-zones", "--save-board", "--format", "json", "-o", str(rep), str(Path(t) / pcb.name)], check=True, stdout=subprocess.DEVNULL)
+            shutil.copy(Path(t) / pcb.name, pcb)
             r = json.loads(rep.read_text(encoding="utf-8"))
             erc = Path(t) / "erc.json"
             subprocess.run(["kicad-cli", "sch", "erc", "--severity-error", "--format", "json", "-o", str(erc), str(out / f"{name}.kicad_sch")], check=True, stdout=subprocess.DEVNULL)
@@ -310,7 +318,10 @@ def main():
         for v in found:
             print("  ", v["type"], [i["description"][:70] for i in v["items"]])
         print(f"{name}: {len(r['unconnected_items'])} unconnected, {len(r['schematic_parity'])} parity, {len(r['violations'])} layout and {len(e)} schematic findings")
-        bad += len(found)
+        faults = mark_faults(pcbnew.LoadBoard(str(pcb)))
+        for fault in faults:
+            print("  ", fault)
+        bad += len(found) + len(faults)
     return int(bad > 0)
 
 
