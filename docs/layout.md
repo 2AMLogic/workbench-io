@@ -1,7 +1,10 @@
 # Layout
 
-**Design only, 2026-12-27. No board has been ordered, built or tested.** Both boards are placed and every net is routed.
-KiCad's design-rule checks report no errors and no open connections, and one accepted warning on the adapter. See [Checks](#checks-2027-01-01). The two questions
+**Design only, 2027-01-02. No board has been ordered, built or tested.** The main board has a
+[new placement for the I2C branch](#i2c-placement). **Routing is incomplete. Do not fabricate this revision.**
+The saved session, PCB, renders, copper lengths and [checks](#checks-2027-01-01) below describe the
+previous four-layer board. Its checksums cannot establish agreement with the current schematic or BOM.
+The Icepi adapter is unchanged. The two questions
 for the maker under [Design rules](#design-rules) come before any order. Schematics: [schematics.md](schematics.md).
 Parts: [parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
 
@@ -24,7 +27,7 @@ The views are computer renders of the board files, not photos. A part shows only
 | `hardware/export_fab.py` | Gerbers, drill files, placement files, bills of materials, renders and fabrication checksums |
 
 Edit the scripts to update the generated layout. After a change to the placement, the netlist or a design rule, run
-`route_boards.py` first (it needs Java and the Freerouting jar, and takes about 15 minutes). The result is committed, so
+`route_boards.py` first (it needs Java and the Freerouting jar, and can take well over 15 minutes). The result is committed, so
 `generate_boards.py` needs only KiCad and gives the same board each time. `python3 hardware/generate_boards.py --check` regenerates both boards in a
 temporary directory and compares their KiCad files, DRC results and these layout notes. Use `--only=icepi-adapter` or
 `--only=main-board` to check one board. The generator assigns stable KiCad item IDs. The committed files were written with
@@ -97,20 +100,30 @@ Protection and output-enable parts stay where the schematics put them: every `T_
 resistor and before its connector, each gate sits beside the buffer it enables, and `OUT_EN` reaches the gates from the
 lock-out above. No schematic change was needed for the layout.
 
-### After #71: the I2C branch is not placed
+### I2C placement
 
-The schematic has the [I2C branch](i2c-pullups.md#what-71-fitted) of [#71](https://github.com/2AMLogic/workbench-io/issues/71)
-since 2027-01-02: 21 ICs, three G6K-2F relays, three FETs, four diodes and about 75 resistors and capacitors. **None of them is
-placed or routed.** `generate_boards.py` stops with `not placed: [...]` for the main board, `ModelOverrideTest` in
-`test_layout.py` fails for that reason, and the committed PCB, DRC report, position files and renders show the board without the
-branch. The BOM and the fabrication checksums are current for the committed PCB, which has not changed.
+For [#71](https://github.com/2AMLogic/workbench-io/issues/71), `pullups()` in
+[`generate_boards.py`](../hardware/generate_boards.py) places the three G6K relays on top, between the buffer
+lanes and the connectors. K1 faces J3, K2 is near U29 and K3 switches the supply between them. The other
+103 new parts fit on the back. U46 is below K2, the switched loads below K1 and K3, the coil drivers and
+clamps beside the relays, and the interlocks and sensing bus under the lanes. This requires two-sided assembly.
+The outline, mounting holes, connectors and housing stay in place.
 
-The floorplan above has no room for the branch: a 2 mm grid over the committed footprints leaves no free rectangle larger than
-a few square millimetres away from the fast lines. The relays need about 11 × 7.5 mm each and must sit between the lanes and J3 so
-that K1's contacts stay short and K3's `VT` feed does not cross the analog section. Before the first order: re-work the
-floorplan, place the parts in `generate_boards.py`, run `route_boards.py` (Java 25 and Freerouting 2.6.0), then
-`generate_boards.py`, DRC and `export_fab.py`, all with KiCad 10.0.9. Keep the 4 pF per side the study allows for the relay
-contacts on UIO2 and UIO3, and the 115 pF at A and 70 pF at B.
+The new design uses six layers. From the top they are signal, ground, two inner signal layers, power
+(3.3 V and the `VT` strip) and signal. Confirm the 1.6 mm stack, plane spacing, return paths across the
+split and cost before ordering. The 0.095 pF/mm estimate is conditional on geometry.
+
+To inspect this placement in a scratch checkout run
+`python3 hardware/generate_boards.py --only=main-board --no-route`.
+KiCad 10.0.9 found zero schematic parity differences and no courtyard overlaps among 472 footprints.
+The unrouted DRC report listed 499 open connections and an isolated `VT` strip. The [housing check](housing.md)
+included all 467 model entries. These are placement checks only.
+
+Before fabrication, run `route_boards.py --only=main-board` with Java 25 and Freerouting 2.6.0, then
+`generate_boards.py --only=main-board`. Require zero opens, errors and parity differences. Review the
+[SWD and I2C budgets](i2c-pullups.md#swd) against all copper on both sides of each relay including vias
+and stubs. Allow at most 4 pF per contact side, 115 pF at A including J3 and 70 pF at B. Repeat both sweeps
+and run `export_fab.py` and its `--check` before replacing the previous board outputs.
 
 ## Ground returns of the fast lines
 

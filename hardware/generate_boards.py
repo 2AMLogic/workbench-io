@@ -21,9 +21,9 @@ from generate_schematics import HEADERS, LIGHTS  # noqa: E402
 import pcbnew  # noqa: E402
 
 MM = pcbnew.ToMM
-PLANES = {"GND": 2, "+3V3": 3, "VT": 3}             # main board: net -> layer of its zone
+PLANES = {"GND": 2, "+3V3": 5, "VT": 5}             # main board: net -> layer of its zone
 SIZE = (120.0, 90.0)                                # main board, mm
-VT_STRIP = (72.0, 16.0, 84.0, 78.0)                 # x0, y0, x1, y1 of the VT zone on layer 3
+VT_STRIP = (72.0, 16.0, 84.0, 78.0)                 # x0, y0, x1, y1 of the VT zone on layer 5
 POWER_NETS = ["+5V", "VBUS", "VT", "T_VT", "DVDD", "VREG_LX", "VREG_AVDD"]
 WIDTH = {"VBUS": 0.5}                               # the other supply tracks use the Power class, 0.3 mm
 FAST = [f"UO{n}" for n in range(8)] + [f"UI{n}" for n in range(8)] + ["CLK"] + [f"UIO{n}" for n in range(8)] + [f"T_UIO{n}" for n in range(8)] \
@@ -101,7 +101,7 @@ class Placer:
 
 
 def main_board(nl):
-    rules = Rules(layers=4, pth=PTH, hole_to_hole=0.45, hole=0.19, via_drill=0.2, via_dia=0.45)
+    rules = Rules(layers=6, pth=PTH, hole_to_hole=0.45, hole=0.19, via_drill=0.2, via_dia=0.45)
     b = Board("main-board", nl, rules, {"emulator_daughterboard": f"{HERE}/daughterboard/emulator_daughterboard.pretty"})
     b.outline(*SIZE, radius=3)
     p = Placer(b)
@@ -215,6 +215,7 @@ def main_board(nl):
     p.two("C55", 97.5, 65.5, "B"); p.two("C56", 99.0, 65.5, "B"); p.two("R131", 101.5, 65.5, "L")
     p.two("R132", 104.0, 75.0, "R"); p.two("R133", 104.0, 77.3, "R")
     bring_up(b, p, ylane)
+    pullups(b, p)
     missing = [ref for ref in nl.comps if ref not in b.parts]
     if missing:
         raise SystemExit(f"not placed: {missing}")
@@ -228,7 +229,7 @@ def main_board(nl):
                priority=1 if net == "VT" else 0)
     for layer, side in ((0, "top"), (1, "bottom")):       # joins vias only: the pads already reach the plane
         b.zone("GND", layer, name=f"GND {side}", connection=pcbnew.ZONE_CONNECTION_NONE)
-    b.stitch_nets = [n for n in FAST if n != "CLK"] + ["CLK", "C_CLK"] + [f"C_UI{n}" for n in range(8)]
+    b.stitch_nets = FAST + ["C_CLK", "T_SCL", "T_SDA", "PCA_SCL", "PCA_SDA"] + [f"C_UI{n}" for n in range(8)]
     b.text("workbench-io main board  -  design only, not built or tested", 36, 88.75, size=1.0)
     return b, rules
 
@@ -304,6 +305,69 @@ def bring_up(b, p, ylane):
     p.two("R170", 48.7, 62.8, "L"); p.two("R171", 62.4, 69.6, "B"); p.two("R172", 37.4, 14.9, "L"); p.two("R184", 98.5, 75.4, "R")
     for k, ref in enumerate(("R178", "R179", "R180", "R181")):    # behind the line resistors and the buffer, so their place does not matter
         p.two(ref, 85.0 + 4.2 * k, 78.6, "L")
+
+
+def pullups(b, p):
+    """Keep the relays on top. Low-profile parts fit within the 5 mm under the board, clear of through-hole headers."""
+    # K1 at J3, K2 at U29. Both have the NC throws towards the two-way switch.
+    for k, y in ((1, 21.5), (3, 33), (2, 44.5)):
+        p.ic(f"K{k}", 96, y, 180, hide=True)
+
+    # Positions viewed through the board from the top. Mirroring around the horizontal axis puts pin 1 at lower left.
+    back = Placer(b)
+
+    def place(ref, x, y, angle=0):
+        fp = b.place(ref, x, y, angle, hide_ref=True)
+        fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_TOP_BOTTOM)
+        back.check(ref)
+
+    def row(first, count, x, y):
+        for i in range(count):
+            place(f"R{first + i}", x + i * 2.4, y)
+
+    # Interlocks and their bypass capacitors, below the controller's select lines and the buffer lanes.
+    for ic, cap, x, y in ((48, 72, 60, 5), (54, 73, 60, 15), (55, 81, 60, 25),
+                          (57, 83, 60, 35), (56, 82, 60, 45), (66, 92, 60, 55),
+                          (49, 84, 81, 24), (50, 85, 81, 34), (51, 86, 81, 44),
+                          (52, 87, 71, 55), (53, 88, 81, 55)):
+        place(f"U{ic}", x, y)
+        place(f"C{cap}", x + 3, y + 3.8)
+    for ic, cap, x, y in ((59, 70, 48, 6), (60, 71, 53, 6), (47, 74, 52, 14), (58, 89, 70, 45)):
+        place(f"U{ic}", x, y)
+        place(f"C{cap}", x + 1, y + 2.9)
+    row(200, 5, 48, 11)
+    place("U62", 70, 29)
+    place("C91", 73, 34.2)
+    row(237, 5, 65, 22)
+    row(242, 5, 65, 37)
+    row(247, 2, 68, 40)
+    place("U61", 69, 6)
+    place("C90", 71, 9)
+    row(249, 2, 67, 11)
+    # Coil drivers and clamps near the relays, between the protection arrays and the signal switches.
+    for k, y in ((1, 24), (3, 36), (2, 48)):
+        place(f"Q{k + 3}", 105, y)
+        place(f"D{32 + k}", 105, y + 4)
+    row(205, 2, 101, 32)
+    # Repeater and B-side bleeds towards K2. Keep the A dividers and switches towards K1.
+    place("U46", 94, 48)
+    place("C75", 91, 51)
+    place("C76", 97, 51)
+    row(207, 3, 92, 54)
+    row(210, 4, 91, 13)
+    row(214, 4, 91, 15)
+    place("R218", 89, 10)
+    place("D36", 83, 12)
+    place("C77", 88, 13)
+    place("C93", 88, 16)
+    for k, y in enumerate((21, 31, 41)):
+        place(f"U{63 + k}", 94, y)
+        place(f"C{78 + k}", 97, y + 3.8)
+        if k < 2:
+            row(219 + 8 * k, 4, 87, y + 5.5)
+            row(223 + 8 * k, 4, 86.6, y + 4)
+        else:
+            row(235, 2, 87, y + 4)
 
 
 def power_path(b):
@@ -536,24 +600,24 @@ def fast_line_table(board, disconnected):
     ground += [p.GetPosition() for fp in board.GetFootprints() for p in fp.Pads()
                if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and p.GetNetname() == "GND"]
 
-    lengths = defaultdict(lambda: [0, 0])
+    lengths = defaultdict(lambda: [0, 0, 0])
     vias = defaultdict(list)
     for track in board.GetTracks():
         net = track.GetNetname()
         if track.Type() == pcbnew.PCB_VIA_T:
             vias[net].append(track.GetPosition())
         else:
-            layer = 0 if track.GetLayer() == pcbnew.F_Cu else 1
+            layer = {pcbnew.F_Cu: 0, pcbnew.B_Cu: 1}.get(track.GetLayer(), 2)
             lengths[net][layer] += track.GetLength()
 
     def cells(net):
-        top, bottom = (MM(length) for length in lengths[net])
+        top, bottom, inner = (MM(length) for length in lengths[net])
         gaps = [min(MM((g - v).EuclideanNorm()) for g in ground) for v in vias[net]]
-        status = "Incomplete" if net in disconnected else "Connected"
-        return f"{status} | {top:.0f} / {bottom:.0f} mm | {len(gaps)} | {f'{max(gaps):.1f} mm' if gaps else '—'}"
+        status = "Incomplete" if net in disconnected or not any(lengths[net]) else "Connected"
+        return f"{status} | {top:.2f} / {bottom:.2f} / {inner:.2f} mm | {len(gaps)} | {f'{max(gaps):.1f} mm' if gaps else '—'}"
 
     nets = sorted(net.GetNetname() for net in board.GetNetsByName().values())
-    rows = ["| Line | Between | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |",
+    rows = ["| Line | Between | In the rule check | Top / bottom / inner copper | Layer changes | Farthest from a ground via |",
             "|---|---|---|---:|---:|---:|"]
     for net in sorted(nets, key=lambda n: (n.removeprefix("C_"), n.startswith("C_"))):
         if net in CONTROLLER_LINES:
@@ -567,11 +631,11 @@ def fast_line_table(board, disconnected):
         else:
             span = "slot J2 to buffers U10, U15 and U26, U27"
         rows.append(f"| `{net}` | {span} | {cells(net)} |")
-    rows += ["", "The target-side (`T_`) nets run from the series resistor through the ESD protection to the target connector.",
-             "", "| Line | In the rule check | Top / bottom copper | Layer changes | Farthest from a ground via |",
+    rows += ["", "K1 splits the target paths at `T_SCL` and `T_SDA`. K2 splits the emulator paths at `UIO2` and `UIO3`. The table includes the branch lengths on either side of each contact.",
+             "", "| Line | In the rule check | Top / bottom / inner copper | Layer changes | Farthest from a ground via |",
              "|---|---|---:|---:|---:|"]
     for net in nets:
-        if net.startswith("T_") and net != "T_VT":
+        if (net.startswith("T_") and net != "T_VT") or re.fullmatch(r"(A|B|P|PCA)_(SCL|SDA)|(TX|RX|TW)_UIO[23]", net):
             rows.append(f"| `{net}` | {cells(net)} |")
     return rows
 

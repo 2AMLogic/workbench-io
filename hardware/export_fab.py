@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-COPPER = {"main-board": "F.Cu,In1.GND,In2.PWR,B.Cu", "icepi-adapter": "F.Cu,B.Cu"}
+COPPER = {"main-board": "F.Cu,In1.GND,In2.Cu,In3.Cu,In4.PWR,B.Cu", "icepi-adapter": "F.Cu,B.Cu"}
 OTHER = "F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 MANIFEST = Path("hardware/fab-checksums.json")
 RENDER_SIZE = (2000, 1400)

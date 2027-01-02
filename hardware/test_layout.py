@@ -8,6 +8,7 @@ from pathlib import Path
 from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+import csv
 import json
 import re
 import sys
@@ -81,7 +82,7 @@ class ViaInPadTest(unittest.TestCase):
 class RouterInputTest(unittest.TestCase):
     DSN = ('(boundary\n (path pcb 0  1 -1\n 2 -2)\n )\n(layer In1.GND\n      (type signal)\n(plane GND (polygon F.Cu 0  1 -1\n 2 -2))\n(plane GND (polygon B.Cu 0  1 -1  2 -2))\n(plane GND (polygon In1.GND 0  1 -1  2 -2))\n(plane VT (polygon In2.PWR 0  1 -1  2 -2))\n(plane +3V3 (polygon In2.PWR 0  1 -1\n 2 -2))\n'
            '(via "V")\n(rule (clearance 37.5 (type smd_smd)))\n'
-           '    (class kicad_default A XIN XOUT\n XTAL2 RP_DP RP_DM USB_DP USB_DM UIO0 UIO1 UIO2 UIO3 Z\n      (circuit))\n'
+           '    (class kicad_default A XIN XOUT\n XTAL2 RP_DP RP_DM USB_DP USB_DM UIO0 UIO1 UIO2 UIO3 PCA_SCL PCA_SDA TW_UIO2 TW_UIO3 T_UIO2 T_UIO3 T_SCL T_SDA P_SCL P_SDA A_SCL A_SDA B_SCL B_SDA Z\n      (circuit))\n'
            '    (class Power +5V DVDD VBUS VT\n      (circuit\n        (use_via "V")\n      )\n      (rule\n        (width 300)\n      )\n    )\n')
 
     def test_router_gets_the_rules_kicad_leaves_out(self):
@@ -91,11 +92,21 @@ class RouterInputTest(unittest.TestCase):
         self.assertIn("(clearance 290 (type pin_via))", text)
         self.assertEqual(re.findall(r"plane GND \(polygon (\S+)", text), ["In1.GND"])
         self.assertRegex(text, r"\(class Critical XIN XOUT")
-        self.assertRegex(text, r"\(class Fast UIO0 UIO1 UIO2 UIO3\n")
+        self.assertRegex(text, r"\(class Fast UIO0 UIO1 UIO2 UIO3 PCA_SCL PCA_SDA .*T_SCL T_SDA .*B_SCL B_SDA\n")
         self.assertRegex(text, r"\(class kicad_default A\s+Z\n")
         for width, net in ((500, "VBUS"), (300, "+5V DVDD VT")):
             self.assertRegex(text, rf"\(class Power{width} {re.escape(net)}\n")
             self.assertIn(f"(width {width})", text)
+
+    def test_inner_signal_layers_are_routable_and_exported(self):
+        dsn = self.DSN.replace("In2.PWR", "In4.PWR") + "".join(
+            f"(layer In{i}.Cu (type signal))" for i in (2, 3)) + "(layer In4.PWR (type signal))"
+        text = rules_for_router(dsn, "main-board")
+        for layer in ("In2.Cu", "In3.Cu"):
+            self.assertIn(f"(layer {layer} (type signal))", text)
+        self.assertIn("(layer In4.PWR (type power))", text)
+        self.assertEqual(export_fab.COPPER["main-board"].split(","),
+                         ["F.Cu", "In1.GND", "In2.Cu", "In3.Cu", "In4.PWR", "B.Cu"])
 
     def test_missing_rule_is_an_error(self):
         with self.assertRaises(SystemExit):
@@ -185,6 +196,22 @@ class ExportCheckTest(unittest.TestCase):
     def test_check_fails_when_a_render_fails(self):
         with self.assertRaises(CalledProcessError):
             self.export(self.current_tree(), "--check", render_fails=True)
+
+
+class PartsTest(unittest.TestCase):
+    def test_order_codes_match_precision_values_and_have_ratings(self):
+        tables = (ROOT / "docs/parts.md").read_text(encoding="utf-8")
+        with (ROOT / "hardware/main-board/bom.csv").open(encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                mpn = row["MPN"]
+                with self.subTest(refs=row["Refs"]):
+                    self.assertIn(f"| `{mpn}` |", tables)
+                    if mpn.startswith("RT0402BRD07"):
+                        # Yageo RT v16 p2. K marks the decimal point, so 82K5 orders 82.5k.
+                        code = mpn.removeprefix("RT0402BRD07").removesuffix("L")
+                        self.assertEqual(float(code.replace("K", ".")), float(row["Value"].removesuffix("k")))
+                        self.assertTrue(row["Value"].endswith("k") and "K" in code)
+                        self.assertEqual(row["Tolerance"], "0.1%")
 
 
 class ModelOverrideTest(unittest.TestCase):

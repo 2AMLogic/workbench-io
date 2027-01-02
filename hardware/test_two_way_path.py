@@ -188,11 +188,33 @@ class SWDTimingTest(unittest.TestCase):
 
     def test_capacitance_uses_the_real_track_length(self):
         layout = (Path(__file__).parents[1] / "docs/layout.md").read_text(encoding="utf-8")
-        for line in ("UIO2", "UIO3"):
-            top, bottom = map(int, re.search(rf"^\| `{line}` \| slot.*\| (\d+) / (\d+) mm", layout, re.M).groups())
-            self.assertLessEqual(top + bottom, sim.TRACK_MM, line)
-            top, bottom = map(int, re.search(rf"^\| `T_{line}` \|.*?\| (\d+) / (\d+) mm", layout, re.M).groups())
-            self.assertLessEqual(top + bottom, sim.TARGET_MM[line][0], line)
+        table = layout.split("<!-- fast:begin -->")[1].split("<!-- fast:end -->")[0]
+        # The four-layer report predates K1/K2. The six-layer report includes their separate throws.
+        split = "Top / bottom / inner copper" in table
+
+        def length(net):
+            row = re.search(rf"^\| `{net}` .*?\| Connected \| ([\d. /]+) mm", table, re.M)
+            self.assertIsNotNone(row, net)
+            layers = list(map(float, row[1].split(" / ")))
+            self.assertEqual(len(layers), 3 if split else 2, net)
+            self.assertGreater(sum(layers), 0, net)
+            return sum(layers)
+
+        for line, bus in (("UIO2", "SCL"), ("UIO3", "SDA")):
+            emulator = length(line)
+            target = length("T_" + line)
+            if split:
+                # The SWD switch is behind K2, the connector behind K1. Count all branches, including stubs.
+                emulator += length("PCA_" + bus)
+                target += length("T_" + bus)
+                self.assertLessEqual(length("TX_" + line) + length("RX_" + line), sim.TARGET_MM[line][1], line)
+                self.assertLessEqual(length("TW_" + line), 15, line)
+                # I2C limits from docs/i2c-pullups.md. Pads and vias must fit in the remaining allowance.
+                self.assertLessEqual((length("T_" + bus) + length("P_" + bus)) * sim.TRACK_PF_MM + 62.5, 70, bus)
+                self.assertLessEqual(length("A_" + bus) * sim.TRACK_PF_MM, 6, bus)
+                self.assertLessEqual(length("B_" + bus) * sim.TRACK_PF_MM, 7.26, bus)
+            self.assertLessEqual(emulator, sim.TRACK_MM, line)
+            self.assertLessEqual(target, sim.TARGET_MM[line][0], line)
 
 
 if __name__ == "__main__":

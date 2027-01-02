@@ -13,13 +13,15 @@ from pathlib import Path
 from generate_boards import BOARDS, POWER_NETS, ROOT, SIZE, VT_STRIP, WIDTH, place_board
 
 CRITICAL = ("XIN", "XOUT", "XTAL2", "RP_DP", "RP_DM", "USB_DP", "USB_DM")
-FAST = ("UIO0", "UIO1", "UIO2", "UIO3")       # SWD and I2C have the least time to spare. UIO0 and UIO1 make the longest detours if they come later
+# Keep priority on both sides of K1 and K2. UIO0 and UIO1 make long detours if they come later.
+FAST = ("UIO0", "UIO1", "UIO2", "UIO3", "PCA_SCL", "PCA_SDA", "TW_UIO2", "TW_UIO3",
+        "T_UIO2", "T_UIO3", "T_SCL", "T_SDA", "P_SCL", "P_SDA", "A_SCL", "A_SDA", "B_SCL", "B_SDA")
 PIN_CLEARANCE = 290             # um: plated hole pad to track or via, the 0.28 mm custom rule plus 0.01 mm
 
 
 def rules_for_router(dsn, name):
     """Add what KiCad's export leaves out: plane layers, the plated-hole rule and the widths of the supply tracks."""
-    text = re.sub(r"(\(layer In[12]\.\w+\s+\(type )signal", r"\1power", dsn)
+    text = re.sub(r"(\(layer In\d+\.(?:GND|PWR)\s+\(type )signal", r"\1power", dsn)
     text, count = re.subn(r"\(clearance [\d.]+ \(type smd_smd\)\)",
                           lambda m: f"{m.group(0)}\n      (clearance {PIN_CLEARANCE} (type pin_wire))"
                                     f"\n      (clearance {PIN_CLEARANCE} (type pin_via))", text, count=1)
@@ -37,7 +39,7 @@ def rules_for_router(dsn, name):
     text, count = re.subn(r"\(plane GND \(polygon [FB]\.Cu 0[^)]*\)\)", "", text)
     if count != 2:
         raise SystemExit(f"expected ground fill on two outer layers, found {count}")
-    # VT and +3V3 share layer 3. Give the router areas that do not overlap, 0.3 mm inside each zone.
+    # VT and +3V3 share the inner power layer. Give the router areas that do not overlap, 0.3 mm inside each zone.
     x0, y0, x1, y1 = (round(v * 1000) for v in VT_STRIP)
     m = 300
     vt = [(x0 + m, y0 + m), (x1 - m, y0 + m), (x1 - m, y1 - m), (x0 + m, y1 - m)]

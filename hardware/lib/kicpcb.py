@@ -3,12 +3,12 @@
 Runs on pcbnew, the Python module of KiCad 10. Coordinates are mm with y down, as in a KiCad file.
 """
 import math, os, re
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 import pcbnew
 
-PCB_LAYERS = {0: pcbnew.F_Cu, 1: pcbnew.B_Cu, 2: pcbnew.In1_Cu, 3: pcbnew.In2_Cu}
+PCB_LAYERS = {0: pcbnew.F_Cu, 1: pcbnew.B_Cu, 2: pcbnew.In1_Cu, 3: pcbnew.In2_Cu, 4: pcbnew.In3_Cu, 5: pcbnew.In4_Cu}
 
 
 def parse(text):
@@ -40,7 +40,7 @@ class Netlist:
     """KiCad netlist: every component with its footprint, schematic path and pin nets."""
 
     def __init__(self, path):
-        root = parse(open(path, encoding="utf-8").read())
+        root = parse(Path(path).read_text(encoding="utf-8"))
         self.comps = {}
         for c in [x for x in root if x[0] == "components"][0][1:]:
             sheet = [x for x in c if x[0] == "sheetpath"][0]
@@ -107,9 +107,9 @@ class Board:
         self.pcb = pcbnew.BOARD()
         self._id_counts = Counter()
         self.pcb.SetCopperLayerCount(rules.layers)
-        if rules.layers == 4:
+        if rules.layers >= 4:
             self.pcb.SetLayerName(pcbnew.In1_Cu, "In1.GND")
-            self.pcb.SetLayerName(pcbnew.In2_Cu, "In2.PWR")
+            self.pcb.SetLayerName(PCB_LAYERS[rules.layers - 1], f"In{rules.layers - 2}.PWR")
         self.parts, self.stitch_nets = {}, []
         ds = self.pcb.GetDesignSettings()
         ds.m_TrackMinWidth, ds.m_ViasMinSize, ds.m_ViasMinAnnularWidth = (pcbnew.FromMM(v) for v in (rules.track, rules.via_dia, 0.12))
@@ -351,13 +351,26 @@ class Board:
         ground = [t.GetPosition() for t in self.pcb.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetCode() == gnd]
         edge = r.edge + r.via_dia / 2 + max(self.radius * 0.3, 0)
 
+        # Thousands of segments and hundreds of candidate positions per via. Index the same inflated
+        # boxes used below, including new ground vias as they are added, so the exact collision tests stay local.
+        cells = defaultdict(list)
+        pitch = mm(2.0)
+
+        def index(item):
+            box = item.GetBoundingBox()
+            box.Inflate(mm(1.0))
+            for x in range(box.GetLeft() // pitch, box.GetRight() // pitch + 1):
+                for y in range(box.GetTop() // pitch, box.GetBottom() // pitch + 1):
+                    cells[x, y].append((box, item))
+
+        for item in items:
+            index(item)
+
         def fits(pos):
             x, y = pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)
             if not (edge < x < self.width - edge and edge < y < self.height - edge):
                 return False
-            for item in items:
-                box = item.GetBoundingBox()
-                box.Inflate(mm(1.0))
+            for box, item in cells[pos.x // pitch, pos.y // pitch]:
                 if not box.Contains(pos):
                     continue
                 is_pad = isinstance(item, pcbnew.PAD)
@@ -384,7 +397,7 @@ class Board:
                          for a in range(24)]
                 spot = next((s for s in spots if fits(s)), None)
                 if spot:
-                    items.append(self.via("GND", pcbnew.ToMM(spot.x), pcbnew.ToMM(spot.y)))
+                    index(self.via("GND", pcbnew.ToMM(spot.x), pcbnew.ToMM(spot.y)))
                     ground.append(spot)
                     added += 1
                     break

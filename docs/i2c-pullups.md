@@ -5,7 +5,7 @@
 measured. The circuit below is now on the `pullups` sheet of [the main board](../hardware/main-board/pullups.kicad_sch),
 [checked](../hardware/check_safety.py) net by net, and the controller runs the sequence in
 [`core/sense.c`](../firmware/core/sense.c). [What #71 fitted](#what-71-fitted) lists where the schematic differs from this text and
-what is still open: the new parts are not placed or routed. This study for
+what remains to be routed. This study for
 [#70](https://github.com/2AMLogic/workbench-io/issues/70) gives [#71](https://github.com/2AMLogic/workbench-io/issues/71)
 a circuit, startup policy and load budgets to verify. It assumes the same emulator signals as
 [`8095fecf`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/tree/8095fecfdb23d6aa564e96ae9c09ef3f31c05885)
@@ -61,8 +61,8 @@ Sheet `pullups` of [the schematic](../hardware/generate_schematics.py), [exact n
   compiled only.
 * **SWD values.** R123/R124 are 221 Ω, R89/R90 2.49 kΩ ±0.1% and R25 5.6 kΩ, as [proposed below](#swd). [`two_way_path.py`](../hardware/sim/two_way_path.py) uses
   them with the relay contacts, and takes its I2C rows from `pullup_study.py`.
-* **Not done:** the new parts are not placed or routed ([layout.md](layout.md#after-71-the-i2c-branch-is-not-placed)), so the
-  PCB, DRC report and fabrication files still show the board without them, and with the old values of R25, R89, R90, R123 and R124.
+* **Layout.** The [placement generator](layout.md#i2c-placement) includes the complete branch. The saved routing,
+  board, DRC results and fabrication outputs still describe the previous circuit. Do not use them for fabrication.
 
 ## Repeat the experiment
 
@@ -141,6 +141,7 @@ low-side switch with 10 kΩ gate pull-down (DS38439 Rev 2-2 pp1–2). Allow abou
 5 V, up to 78 mA at 5.5 V and −10% coil resistance. Check the USB budget and relay fit in #71.
 
 Feed H from host 5 V through 33 Ω and a BAT54 with a local reservoir of at least 5 µF **effective**.
+C77 and C93 share this load. See the [bias and inrush estimates](parts.md#host-supply-and-relay-release).
 The diode blocks discharge into the host. Budget 0.35 mA discharge including three switches at 70 µA
 each. Starting at 4.55 V less 0.4 V and the resistor drop, H stays above 2.75 V for over 19 ms.
 Require **all contacts open on the NO side within 10 ms** of losing power including supervisor, flyback
