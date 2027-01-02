@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HERE = str(ROOT / "hardware")
 sys.path.insert(0, os.path.join(HERE, "lib"))
-from kicpcb import Board, Netlist, Rules  # noqa: E402
+from kicpcb import Board, Netlist, Rules, mark_faults, write_footprint_table  # noqa: E402
 from generate_schematics import HEADERS, LIGHTS  # noqa: E402
 import pcbnew  # noqa: E402
 
@@ -64,6 +64,9 @@ PARTS = {                                           # per lane: gate (NAND), its
 MODELS = {"U1": "RP2350B-clearance.step", "U31": "DAC80502DRX-clearance.step"}
 
 
+FINE_PITCH = {"main-board": "U1"}     # 0.4 mm pitch: also gets two local fiducials
+
+
 class Placer:
     """Places parts and refuses overlapping bounding boxes."""
     def __init__(self, board):
@@ -107,6 +110,7 @@ def main_board(nl):
     p = Placer(b)
     for i, (x, y) in enumerate(((4, 4), (116, 4), (4, SIZE[1] - 4), (116, SIZE[1] - 4)), 1):
         b.add(f"H{i}", "MountingHole:MountingHole_3.2mm_M3", x, y).Reference().SetVisible(False)
+    b.fiducials([(4, 9.5), (110, 4), (4, 77)], package=[(50.7, 17.1), (37.5, 31.8)])      # the local ones are for U1
 
     # --- emulator slot: contacts 1-20 on the right, beside the controller and its series resistors
     p.ic("J2", 17, 40, 180)
@@ -122,7 +126,7 @@ def main_board(nl):
 
     # --- controller. Each supply pin has a capacitor within about 3 mm, the core regulator's parts sit beside its pins on
     # the left, and the crystal is below right, next to XIN and XOUT.
-    p.ic("U1", 44.5, 24, 90); p.ref("U1", 50.9, 16.9)
+    p.ic("U1", 44.5, 24, 90); p.ref("U1", 53.0, 17.0)
     for ref, x in (("C20", 40.9), ("C12", 43.7), ("C19", 45.1), ("C18", 48.3)):               # top: pins 59/60, 51 (core), 50, 41
         p.two(ref, x, 16.9, "B")
     for ref, x in (("C22", 40.9), ("C23", 42.7), ("C24", 45.1), ("C25", 48.3)):
@@ -334,6 +338,7 @@ def adapter(nl):
     rules = Rules(layers=2, pth=PTH, hole_to_hole=0.45, hole=0.19)
     b = Board("icepi-adapter", nl, rules, {"emulator_daughterboard": f"{HERE}/daughterboard/emulator_daughterboard.pretty"})
     b.polygon([(1.4, 0), (26, 0), (26, 54), (0, 54), (0, 1.4)])
+    b.fiducials([(4, 4), (22, 4.75), (22, 50)])
     p = Placer(b)
     p.ic("J2", 13, 27, 0, False)
     p.ic("J1", 11.73, 51.13, 180)                              # pin 1 at the bottom right: the UI pins face the resistors
@@ -467,14 +472,6 @@ def stage_drc_inputs(out, names):
             (target / path.name).symlink_to(path)
 
 
-def write_footprint_table(path, libraries):
-    """Check footprints against the libraries used for placement on this run."""
-    rows = ["(fp_lib_table", "  (version 7)"]
-    for name, directory in sorted(libraries.items()):
-        rows.append(f'  (lib (name {json.dumps(name)})(type "KiCad")(uri {json.dumps(directory)})(options "")(descr ""))')
-    path.write_text("\n".join(rows + [")", ""]), encoding="utf-8")
-
-
 def place_board(name, scratch):
     """The unrouted board, built from a netlist exported into scratch."""
     net = scratch / f"{name}.net"
@@ -515,6 +512,9 @@ def write(out, names, drc=True, route_it=True):
             report = canonicalize_report(json.loads(report_path.read_text(encoding="utf-8")))
             report_path.write_text(json.dumps(report, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
             files.append(report_path.relative_to(out))
+            faults = mark_faults(pcbnew.LoadBoard(str(pcb)), FINE_PITCH.get(name)) if route_it else []
+            if faults:
+                raise SystemExit(f"{name}: " + "; ".join(faults))
             doc_updates.append((name, str(pcb), report))
             print(f"{name}: {len(report['unconnected_items'])} unconnected, {len(report['schematic_parity'])} parity, "
                   f"{len(report['violations'])} other DRC findings", flush=True)
