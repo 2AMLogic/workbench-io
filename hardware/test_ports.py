@@ -105,6 +105,13 @@ class Ports(unittest.TestCase):
         self.assertEqual(ports.TCK, {"Arm debug": "UIO2", "Pmod": "UIO3"})
         self.assertGreater(ports.reply("UIO3"), ports.reply("UIO2"))
 
+    def test_spi_select_must_pass_before_advertising_a_rate(self):
+        self.assertFalse(ports.spi_select_ok(1.2))
+        self.assertTrue(all(ports.spi_select_ok(v) for v in (1.8, 2.5, 3.3, 5)))
+        low, full = list(ports.timing_rows())[:2]
+        self.assertIn("| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) |", low)
+        self.assertIn("| 1.8 V | 218 ns | 21 |", full)
+
     def test_spi_samples_follow_the_pinned_launch_edges(self):
         delay = ports.reply("UIO3", 3.3)
         self.assertAlmostEqual(delay, 209.7, places=1)
@@ -153,6 +160,8 @@ class Ports(unittest.TestCase):
             (r"Pmod JTAG reply (\d+) ns at 3.3 V", "Pmod UIO3 {0} ns"),
             (r"SPI modes 1/3 at divider 17: first IN spare (-[\d.]+) ns, discarded",
              "first IN spare {0} ns, discarded"),
+            (r"1.2 V SPI: target CS pull at most (\d+) kΩ, low load at least (\d+) µA, refuse",
+             "the target pull must be at most {0} kΩ", "draws at least {1} µA when low"),
             (r"I2S pulse ([\d.]+) ns, below 160 ns; divider 4 gives ([\d.]+) ns",
              "{0} ns pulse below 160 ns", "Divider 4 gives {1} ns minimum pulse"),
             (r"CAN loop ([\d.]+) ns, spare ([\d.]+) ns", "CAN loop {0} ns, spare {1} ns"),

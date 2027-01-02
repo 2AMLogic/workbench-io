@@ -25,7 +25,7 @@ LOAD_1V2 = 45e-6  # additional DC load, including pulls, after parking and leaka
 # Shifter supply ranges with a qualified DC limit. SCES934A p5 gives 0.1 mA from
 # 1.1 V and 8 mA from 1.65 V. Parking current is checked up to 1.3 V.
 VL_1V2, VL_FULL = (1.1, 1.3), 1.65
-REF_ERROR, FEED_DROP = 0.01, 0.01
+BOARD_ERROR, FEED_DROP = 0.01, 0.01
 EXTERNAL = 35
 PORTS = {
     "Header": {f"UIO{i}" for i in range(8)} | {"UO0", "UO1", "UI0", "UI1"},
@@ -145,6 +145,15 @@ def spi_bursts(mode):
     return SPIBurst(4, 1 if phase else 3, False), SPIBurst(10, 4 if phase else 6, True)
 
 
+def spi_select_ok(rail):
+    """CS must idle high before drive and tolerate the same pull when selected."""
+    pull = 4700
+    high = rail * (1 - FEED_DROP) - (LEAK + BLEED) * (1.01 * pull + STAGES * R_ON)
+    current = rail / (0.99 * pull)  # worst case at zero volts
+    limit = LOAD_1V2 if rail < VL_FULL else 8e-3  # smallest full-drive rating
+    return high >= 0.7 * rail and current <= limit
+
+
 def can_loop(cable_contacts):
     # docs/cards/can.md: FET gate, TXD rise, transceiver, RXD divider,
     # comparator and capture. Replace the sheet's 67 ns crossing estimate.
@@ -174,8 +183,11 @@ def timing_rows():
         spare = 100/baud - uart
         need(min(send_spare, even, odd, jsetup, jreply, spare) >= 0
              and min(half, 1000/jclock) >= dwell, "clock or monitor")
-        yield (f"| {rail:g} V | {spi:.0f} ns | {150/core:.0f} | {core/first.cycles:.3f} / {send_spare:.0f} | "
-               f"{core/second.cycles:.3f} / {even:.0f}, {odd:.0f} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
+        rates = (f"{150/core:.0f} | {core/first.cycles:.3f} / {send_spare:.0f} | "
+                 f"{core/second.cycles:.3f} / {even:.0f}, {odd:.0f}")
+        if not spi_select_ok(rail):
+            rates = "— | Refuse (CS) | Refuse (CS)"
+        yield (f"| {rail:g} V | {spi:.0f} ns | {rates} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
                f"{uart:.0f} ns | {baud:g} / {spare:.0f} |")
 
     for rail in SHIFTER:
@@ -198,6 +210,13 @@ def timing():
     rows = list(timing_rows())
     need(len(rows) == 15, "missing rate")
     print(*rows, sep="\n")
+    # Even an ideal target pull (no tolerance, switch or feed loss) must hold
+    # CS above 70% against leakage, then allow selection at or below 30%.
+    max_pull = 0.3 * 1.2 / (LEAK + BLEED)
+    min_load = 0.7 * 1.2 / max_pull
+    print(f"1.2 V SPI: target CS pull at most {max_pull/1000:g} kΩ, low load at least {min_load*1e6:g} µA, refuse")
+    need(min_load > LOAD_1V2 and all(spi_select_ok(v) == (v != 1.2) for v in SHIFTER),
+         "SPI select idle or DC load")
     # The old two-cycle estimate at divider 17 fails the first CPHA=1 IN.
     first, second = spi_bursts(1)
     delay = reply("UIO3")

@@ -558,6 +558,13 @@ require separate isolation.
   | Arm debug, Pmod, Terminals, Header | 1.20 to 5.10 V | 1.14 and 5.26 V |
   | Any of them when the board supplies it | In the [target supply window](target-power.md#voltage-and-current) | 96.5 and 103.5% |
 
+  For self-powered ports the setup limits apply to the **entire possible voltage range**.
+  With [both sense errors included](front-end.md#joined-contact-and-short-detection) this
+  requires readings within **3.041–3.556 V** on Qwiic and **1.232–5.0485 V** on the other
+  logic ports. A nominal 1.2 V signal setting still needs a qualified reference. Require
+  50 ms continuously valid before signal arm. Keep the locked limits active throughout
+  the run in addition to the hardware trips.
+
 - **A 12 V or 24 V reference cannot qualify any port.** The high band of the front end (10.9 to 25.2 V) has no enable from
   these ports, so it reads as `RANGE`. Keep each device below 30 V including transients.
   The [target sense inputs](target-power.md#voltage-and-current) are for 0–5.5 V only. Protect each
@@ -577,12 +584,12 @@ connection. The table shows settled states. `SUPPLY` refers to the pin cells onl
 | 2 | **Stop, or a trip.** Clear the signal permits together. Signals are released first, then any target supply opens ([timing](#signals-first-then-power)) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 3 | **Everything disconnected.** `ANY_ON` is low, every branch gate is off, node `X` is below 150 mV, and the pin supplies and cell contacts are below 0.5 V | 0 | 0 | 0 | 0 | 0 | 0 |
 | 4 | The register and cell settings for Qwiic are written, then read back by the main controller. A new user grant is given | 0 | 0 | 0 | 0 | 0 | 0 |
-| 5a | **Self-powered:** the converter, `K`, all branches and the bleed are held off. Contact 2 must read 3.0 to 3.6 V for 50 ms | 0 | 0 | 0 | 0 | 0 | 0 |
+| 5a | **Self-powered** with the converter, `K`, all branches and the bleed off. Contact 2 must read 3.041 to 3.556 V for 50 ms continuously | 0 | 0 | 0 | 0 | 0 | 0 |
 | 5b | **Sourcing:** contact 2 must read below 150 mV on both paths at the power arm edge, or the result is `LIVE` and nothing closes. Then the branch rises at 25 mA. Require in-window voltage and under 10 mA within 40 ms. Change to the user's limit and hold 3.135 to 3.465 V for 1 ms | 0 | 0 | 0 | 0 | 0 | 0 |
 | 6 | One `ARM_CLK` pulse. Both Qwiic reference pairs close and the pin supplies ramp over 10 ms. Contacts are still isolated | 1 | 0 | 0 | 0 | 0 | 0 |
 | 7 | After 15 ms request both banks. Wait 1 µs for them to close before starting the 50 µs check. The cells put only their dividers on the contacts | 1 | 1 | 0 | 0 | 0 | **1** |
 | 8 | Both contacts stay below the too-high limit for 50 µs. Pull-ups and receivers turn on. If not done 25 ms after step 6, the run ends | 1 | 1 | 1 | 0 | 0 | 1 |
-| 9 | Both lines idle high. The main controller confirms, and the program starts | 1 | 1 | 1 | 1 | 0 | 1 |
+| 9 | Both lines idle high for another 50 µs. The main controller confirms on a later edge, then starts the program | 1 | 1 | 1 | 1 | 0 | 1 |
 
 From the end of release in step 2 through step 6 all signal paths are open. No pull-up connects before
 voltage verification. Use the same all-off interval for every change. On cards, follow the
@@ -659,9 +666,13 @@ spare ns for modes 0/2 and 1/3. Only the second burst keeps a reply, after six o
 core cycles respectively. At 3.3 V even divider 17 gives modes 1/3 just one cycle in
 the first burst (first IN spare -96.4 ns, discarded). Do not claim 2.206 MHz replies.
 
+**Refuse 1.2 V SPI on both Pmod and Header.** To [hold CS high](front-end.md#speed-of-each-protocol)
+the target pull must be at most 15 kΩ. Even an ideal pull then draws at least 56 µA
+when low, exceeding the 45 µA allowance. The reply delay alone cannot qualify either burst.
+
 | Supply | SPI reply | Divider | SPI first | SPI second | JTAG | UART delay | UART |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 1.2 V | 275 ns | 21 | 1.786 / 113 | 0.714 / 565, 285 | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
+| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
 | 1.8 V | 218 ns | 21 | 1.786 / 152 | 0.714 / 622, 342 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |

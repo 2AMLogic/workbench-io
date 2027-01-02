@@ -18,6 +18,8 @@ else:
 
 PADS = tuple(prefix + str(i) for prefix in ("UI", "UO", "UIO") for i in range(8))
 VERSION = 2
+QWIIC_WINDOW = (3.0, 3.6)
+LOGIC_WINDOW = (1.2, 5.1)
 
 
 @dataclass(frozen=True)
@@ -84,27 +86,36 @@ def routes_ok(routes, port, card_map=None):
     return bool(used)
 
 
+def reference_bounds(low, high):
+    """Invert the port sense error in target-power.md for a window of readings."""
+    # Both channels may err in the same direction by 0.5% of actual V + 26 mV.
+    return (low - 0.026) / 1.005, (high + 0.026) / 0.995
+
+
 def supply_range(rail, low, high):
-    """Shifter supply limits over a reference window, with error and feed drop."""
-    bottom, top = (rail, rail) if rail else (low, high)
-    return bottom * (1 - ports.REF_ERROR) * (1 - ports.FEED_DROP), top * (1 + ports.REF_ERROR)
+    """Shifter supply limits over a window of readings, including feed drop."""
+    if rail:
+        bottom, top = rail * (1 - ports.BOARD_ERROR), rail * (1 + ports.BOARD_ERROR)
+    else:
+        bottom, top = reference_bounds(low, high)
+    return bottom * (1 - ports.FEED_DROP), top
 
 
 def levels_ok(routes, port, reference, confirmed=(), sourcing=False):
     """reference is one reading, or the (low, high) window locked in the grant."""
-    minimum, maximum = (3, 3.6) if port == "Qwiic" else (1.2, 5.1)
+    minimum, maximum = QWIIC_WINDOW if port == "Qwiic" else LOGIC_WINDOW
     if not routes_ok(routes, port) or reference is None:
         return False
     low, high = reference if isinstance(reference, tuple) else (reference, reference)
-    if not minimum <= low <= high <= maximum:
+    ref_min, ref_max = reference_bounds(low, high)
+    if not (low <= high and minimum <= ref_min and ref_max <= maximum):
         return False
     for r in routes:
-        if r.rail and (sourcing or r.rail * (1 + ports.REF_ERROR) > low * (1 - ports.REF_ERROR)
-                       and r.cell not in confirmed):
+        bottom, top = supply_range(r.rail, low, high)
+        if r.rail and (sourcing or top > ref_min and r.cell not in confirmed):
             return False
         if r.mode not in ("out", "turn"):
             continue
-        bottom, top = supply_range(r.rail, low, high)
         if bottom >= ports.VL_FULL:
             continue
         # Below 1.65 V only 0.1 mA is guaranteed. Refuse any range that leaves
@@ -139,7 +150,7 @@ class Inputs:
     current: float = 0
     reverse: bool = False
     local: float = 0  # X, upstream of the selected branch
-    reference_ok: bool = False
+    reference_ok: bool = False  # both sense paths meet the locked signal profile
     contact_ok: bool = False  # includes both bank returns on a built-in port
     socks: tuple = ("off", "off")  # M2.3 and M2.4 window comparators: off, on or bad
     idle_ok: bool = True  # held pads and the select contact read their granted idle levels
@@ -150,10 +161,12 @@ class Inputs:
     ack_ns: int | None = ports.GATE  # signal-off feedback delay from local trip
 
 
-# Microseconds from signal arm or from verified card power, respectively.
+# All qualification times in microseconds.
+REFERENCE_STABLE = 50_000  # self-powered, before signal arm
 SETTLE = 15_000 + 1
 CONTACT_CHECK = 50
 CONNECT_LIMIT = 25_000
+IDLE_STABLE = 50  # after connect, before final confirmation
 MOD_ASSERT = 1_000
 MOD_STABLE = 50_000
 # Microseconds from the socket bank request on a sourcing card.
@@ -177,7 +190,7 @@ class Gates:
             raise ValueError("incompatible port")
         self.port = port
         self.card = card
-        self.window = {1: (3, 3.6), 7: (4.825, 5.175)}.get(port, (1.2, 5.1))
+        self.window = {1: QWIIC_WINDOW, 7: (4.825, 5.175)}.get(port, LOGIC_WINDOW)
         self.supply = target_power.Interlock(5 if card else 3.3, 50) if source else None
         self.previous = Inputs()
         self.fault = False
@@ -186,7 +199,17 @@ class Gates:
     def clear(self):
         self.valid = self.ready = self.armed = self.connected = self.settled = self.drive = False
         self.armed_at = self.contact_since = self.mod_since = self.connected_at = self.socks_since = None
-        self.socks_seen = [False, False]
+        self.reference_since = self.idle_since = self.confirm_after = None
+
+    def reference_ready(self, t, x):
+        """Qualify an external reference while the power branch stays open."""
+        low, high = reference_bounds(x.volts, x.volts)
+        if not (x.valid and x.reference_ok and self.window[0] <= low <= high <= self.window[1]):
+            self.reference_since = None
+            return False
+        if self.reference_since is None:
+            self.reference_since = t
+        return t - self.reference_since >= REFERENCE_STABLE
 
     def card_ready(self, t, x):
         """MOD_OK may first rise after verification. Once high it is a live veto."""
@@ -225,20 +248,32 @@ class Gates:
 
     def check_socks(self, t, socks):
         """Both socket returns must turn on, stay on and settle before any drive."""
-        for i, level in enumerate(socks):
-            # The old off code may remain only until this bank has changed.
-            if level == "on":
-                self.socks_seen[i] = True
-            elif level != "off" or self.socks_seen[i]:
-                self.fault = True
-        if self.fault or self.settled:
+        if not isinstance(socks, tuple) or len(socks) != 2:
+            self.fault = True
             return
-        if all(self.socks_seen):
+        # The old off code may remain only until that bank has changed.
+        for old, level in zip(self.previous.socks, socks):
+            if level not in ("off", "on") or (old == "on" and level == "off"):
+                self.fault = True
+                return
+        if self.settled:
+            return
+        deadline = self.connected_at + SOCK_LIMIT
+        if socks == ("on", "on"):
             if self.socks_since is None:
                 self.socks_since = t
-            self.settled = t - self.socks_since >= SOCK_SETTLE
-        if not self.settled and t - self.connected_at >= SOCK_LIMIT:
+            self.settled = self.socks_since + SOCK_SETTLE <= min(t, deadline)
+        if not self.settled and t >= deadline:
             self.fault = True
+
+    def check_idle(self, t, good):
+        """Time held pads and select independently of contact and socket feedback."""
+        if not good:
+            self.idle_since = self.confirm_after = None
+        elif self.idle_since is None:
+            self.idle_since = t
+        elif self.settled and self.confirm_after is None and t - self.idle_since >= IDLE_STABLE:
+            self.confirm_after = t
 
     def healthy(self, x, selected):
         if not (x.computer and x.secondary and x.configured and x.version == VERSION
@@ -263,6 +298,15 @@ class Gates:
 
     def step(self, t, x):
         """Advance to t (µs). Return powered branches, signal permits and drive permits."""
+        # Inputs hold between events. Service the hardware timeout at expiry
+        # even if the next observation skips past the entire power cut-off.
+        if self.card and self.connected and not self.settled:
+            deadline = self.connected_at + SOCK_LIMIT
+            if t > deadline:
+                self._step(deadline, self.previous)
+        return self._step(t, x)
+
+    def _step(self, t, x):
         a, b = ports.banks(x.code, x.complement, self.port, True)
         signal_edge = x.signal_arm and not self.previous.signal_arm
         power_edge = x.power_arm and not self.previous.power_arm
@@ -286,7 +330,7 @@ class Gates:
         else:
             if accept and signal_edge:
                 self.valid = True
-            live = x.valid
+            live = self.reference_ready(t, x)
         self.ready = not (self.fault or self.valid or x.power_arm or x.signal_arm or x.confirm)
 
         if self.card and not self.fault:
@@ -297,13 +341,12 @@ class Gates:
                 self.fault = True
             elif signal_edge:
                 self.armed, self.armed_at = True, t
-        # Confirmation must be a fresh edge after an earlier event qualified the
-        # outputs. An edge that coincides with qualification is too early.
-        qualified = self.settled
         if self.connected and self.card:
             self.check_socks(t, x.socks)
         if self.armed:
             self.check_contacts(t, x.contact_ok)
+        if self.connected and not self.drive:
+            self.check_idle(t, x.idle_ok)
 
         if self.fault:
             self.clear()
@@ -311,7 +354,8 @@ class Gates:
             # event, even if it followed a supply state change at the same t.
             if self.supply and not self.supply.reason:
                 self.supply.trip(t, "INHIBIT")
-        elif qualified and x.idle_ok and x.confirm and not self.previous.confirm:
+        elif (self.confirm_after is not None and t > self.confirm_after
+              and x.confirm and not self.previous.confirm):
             self.drive = True
         self.previous = x
 
@@ -429,7 +473,7 @@ def interlocks():
     for event, ack in product(events, (70, None)):
         gate = Gates()
         for t, state in ((0, grant), (10, power), (1010, power), (1020, rise), (2020, armed),
-                         (17_021, good), (17_071, good), (18_000, run)):
+                         (17_021, good), (17_071, good), (17_121, good), (18_000, run)):
             out = gate.step(t, state)
             expected_power = {1} if t >= 1010 else set()
             expected_signals = {1} if t >= 17_071 else set()
@@ -452,16 +496,18 @@ def interlocks():
         gate = Gates(port=5, source=False)
         header = replace(grant, code=5, complement=2, reference_ok=True, volts=3.3)
         gate.step(0, header)
-        gate.step(1, replace(header, signal_arm=True))
+        gate.step(50_000, replace(header, signal_arm=True))
         active = replace(header, signal_arm=True, confirm=True, contact_ok=True)
-        gate.step(15_002, replace(active, confirm=False))
-        if gate.step(15_052, replace(active, confirm=False)) != (set(), {5}, set()):
-            raise ValueError("self-powered header missing or sourced")
-        if gate.step(15_053, active)[2] != {5}:
+        good = replace(active, confirm=False)
+        gate.step(65_001, good)
+        for t in (65_051, 65_101):
+            if gate.step(t, good) != (set(), {5}, set()):
+                raise ValueError("self-powered header missing or sourced")
+        if gate.step(65_102, active)[2] != {5}:
             raise ValueError("self-powered header not confirmed")
         dead = replace(active, computer=False, secondary=False)
         for t, state in enumerate((replace(active, **{first: False}), dead,
-                                   replace(dead, **{restored: True}), active), 15_054):
+                                   replace(dead, **{restored: True}), active), 65_103):
             if any(gate.step(t, state)):
                 raise ValueError("loss or restoration left power, pulls or drive")
     return len(events)

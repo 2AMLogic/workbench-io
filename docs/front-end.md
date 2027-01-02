@@ -221,21 +221,29 @@ At 1.3 V and minimum parking resistance the new path draws 30.3 µA. Allow anoth
 24 µA leakage, leaving 45.7 µA. Limit additional steady loads to **45 µA** on a push-pull
 output or turn in this range, including pulls in either state. Refuse unknown or greater loads.
 
-Apply the limit to the **whole possible VL range**, not the probe reading. For a followed
-reference start from the window locked in the grant, allow ±1% error and take 1% feed drop
-off the bottom. TI guarantees only 0.1 mA below 1.65 V (p5), so the
-[grant check](../hardware/sim/routed_front_end.py) sorts that range into three:
+Apply the limit to the **whole possible VL range**. The [sense allowance](target-power.md#voltage-and-current)
+on each path is ±(0.5% of actual port voltage + 26 mV). Both channels can have the same error.
+For readings from L to H volts, the actual reference can be as low as `(L − 0.026)/1.005`
+or as high as `(H + 0.026)/0.995`. Require this entire interval inside the
+[port window](ports.md#voltage-references) and the user's limits. For a followed rail
+multiply only the lower bound by 0.99 for feed drop. For a board rail start with its own
+±1% tolerance instead, then apply the same drop.
 
-| Possible VL | Followed steady reference | Outputs and turns |
+TI guarantees only 0.1 mA below 1.65 V (p5). The [grant check](../hardware/sim/routed_front_end.py)
+uses these limits for the entire locked window. The readings shown are for a self-powered
+logic port other than Qwiic.
+
+| Possible VL | Followed reference readings | Outputs and turns |
 |---|---:|---|
-| 1.1–1.3 V throughout | 1.200–1.287 V | Declared load plus pulls ≤45 µA |
-| Any part between 1.3 and 1.65 V, or spanning both | 1.288–1.683 V | Refuse. Inputs and open drain only |
-| 1.65 V and above throughout | From 1.684 V | Limits for the selected rail |
+| 1.1–1.3 V throughout | 1.232–1.2675 V | Declared load plus pulls ≤45 µA |
+| Any part between 1.3 and 1.65 V, or spanning both | Any overlap with the open interval (1.2675, 1.701) V | Refuse. Inputs and open drain only |
+| 1.65 V and above throughout | 1.701–5.0485 V | Limits for the selected rail |
 
-For example a 1.22 V reference can put VL at 1.196 V. A 2.2 kΩ pull there is refused. The
-deck gives **492.1 µA** through the shifter at 1.2078 V with 2,222 Ω. The check charges each
-pull from the top of the range. A 47 kΩ ±1% pull leaves just under 19 µA for the target at
-1.212 V and 17 µA at 1.3 V. 2.2 and 4.7 kΩ never fit.
+A reading of 1.200 V cannot establish the 1.20 V minimum at the port. A reading of
+1.684 V can mean an actual 1.650 V, giving 1.6335 V after drop. With a 2,222 Ω pull
+the deck gives **665.5 µA** there and **492.1 µA** at 1.2078 V. Refuse both. Charge
+each pull from the top of the VL range. A 47 kΩ ±1% pull leaves just under 19 µA for the
+target at 1.212 V and 17 µA at 1.3 V. 2.2 and 4.7 kΩ never fit the 45 µA allowance.
 Qualify transient charging and loaded levels separately. The higher resistance also lets
 the idle shifter reach 3.27 V in the high-band experiment.
 
@@ -373,8 +381,22 @@ the selected program's pin roles. Voltage alone cannot identify a protocol.
 The user chooses supply, receiver and mode. Thresholds track that supply. For a self-powered
 Arm, Header, Terminals or Pmod target, allow a board **signal** rail of 1.2, 1.8, 2.5, 3.3 or 5 V
 with a valid VTA. Require the declared device input and injection limits to fit the selection.
-Compare the **upper** rail bound (+1%) to the **lower** measured reference including errors (−1%). If higher,
-name each affected physical pin and require explicit permission bound to run, map, port, measurement
+Compare the **upper** rail bound (+1%) to the **lower** reference bound
+[`(L − 0.026)/1.005`](#joined-contact-and-short-detection). A 1.837 V reading permits an actual
+1.802 V (rounded), below the 1.818 V board maximum. Require confirmation whenever the rail
+can be higher. The minimum reading that avoids this warning is `1.005 × upper rail + 0.026 V`,
+rounded up here to whole millivolts. The 5 V rail always needs confirmation because its
+threshold exceeds the maximum admitted reading of 5.0485 V.
+
+| Board rail | Upper rail | Minimum L without an above-reference warning |
+|---|---:|---:|
+| 1.2 V | 1.212 V | 1.245 V |
+| 1.8 V | 1.818 V | 1.854 V |
+| 2.5 V | 2.525 V | 2.564 V |
+| 3.3 V | 3.333 V | 3.376 V |
+| 5 V | 5.050 V | 5.102 V (outside window) |
+
+Name each affected physical pin and bind permission to the run, map, port, measurement
 range, rail and mode. For example, “Header 19 (UO0), 3.3 V push-pull on a 1.80 V supply may inject
 current or damage the input. Confirm for this run.” Cancel leaves it off. Confirmation replaces the
 old 0.2 V rule. It never creates a reference or overrides a trip, an unknown absolute rating,
@@ -656,10 +678,16 @@ board must hold those pads at the **same** levels until then:
   1% resistors that gives 0.98 and 0.10 of the supply, against limits of 0.7 and 0.3 (p7). Driving
   against a high hold takes up to 1.6 mA, as on a two-way pad. Include it in the pad load test.
 - **Contacts.** CS must already read high at the contact before confirmation. From `connect` use
-  a 4.7 kΩ cell pull, or the target's own. In the 1.2 V range rely on the target's own, because 24 µA
-  of leakage can overcome 47 kΩ. SCLK edges are then ignored while the contact is still open.
+  a 4.7 kΩ ±1% cell pull at 1.8 V and above. Check 70% high with 1% feed drop, two 15 Ω switches
+  and 24 µA opposing leakage. Check low current at zero volts with minimum pull resistance.
+  Include any target pull in the same load budget.
+- **Refuse 1.2 V SPI.** Even an ideal passive target pull needs at most
+  `0.30 × 1.2 V / 24 µA = 15 kΩ` to hold CS high. At the highest valid low it still draws
+  `0.70 × 1.2 V / 15 kΩ = 56 µA`, above the **45 µA** allowance. A stronger pull draws
+  more. Changing the clock cannot fix this. The 275 ns reply estimate is for comparison only.
 - **Handoff.** With the clock stopped, require every held pad and the CS contact at the
-  granted level for 50 µs. Any mismatch blocks confirmation. Confirm drive, read CS high and SCLK
+  granted level for 50 µs continuously starting no earlier than `connect`. A mismatch restarts
+  this timer. Confirm on a later rising edge, read CS high and SCLK
   at the selected polarity at the contacts, and only then start the clock. The program's first driven
   levels equal the held ones, so neither contact moves until it selects the target.
 
@@ -676,7 +704,7 @@ UART gives **Mbaud / spare ns**. Only the 3.3 V row uses the faster monitor.
 
 | Supply | SPI reply | Divider | SPI first | SPI second | JTAG | UART delay | UART |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 1.2 V | 275 ns | 21 | 1.786 / 113 | 0.714 / 565, 285 | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
+| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
 | 1.8 V | 218 ns | 21 | 1.786 / 152 | 0.714 / 622, 342 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
@@ -1136,17 +1164,22 @@ flip-flops. A low preset or clear overrides the clock (TI SCES794G Table 8-1):
 - **`RUN_VALID`**, **`OUT_EN`** and **`connect`** have their presets tied inactive. A local
   power-on lock requires HOST_OK to have been observed low and then high before accepting
   any arm edge. Loss of HOST_OK clears them and the power request asynchronously.
-- **Final confirmation** takes a fresh pulse from the main RP with all bus pins released or held idle, and clears
-  on loss of connect. Accept an edge only after `SETTLED` has been reported. Discard one that comes earlier or together
-  with it. A command held high from before cannot confirm later.
+- **Final confirmation** clears on loss of `connect`. Start the idle timer at `connect`,
+  independently of bank feedback. Require 50 µs continuously good, including held pads and any
+  SPI select. Restart on mismatch until confirmed. Accept a fresh rising edge from the main RP
+  only after both idle and `SETTLED` have qualified on an earlier event. Discard an early,
+  simultaneous or held command. Once driving, normal traffic can leave idle.
 
 **Socket banks settle separately.** On the built-in ports both switches close at JOIN, and their returns must
 be valid throughout the 50 µs contact check. On an M2 card `connect` only **requests** the two socket banks, so
 that check says nothing about them. Require both returns off from grant until `connect`. Then, on
 the PS/2 and USB-A cards, require both on for 50 µs continuously, finishing within a proposed **1 ms** of the request.
-Keep drive blocked until then. One bank may change first. An illegal level, a return that goes off
-again or a timeout trips the run, as does any later loss. Relay cards keep their [10 ms settling
-time](cards/README.md#common-parts). All these limits need qualification.
+Keep drive blocked until then. One bank may change first. Require exactly two valid returns at every
+event. A missing or illegal level, a return that goes off again or a timeout trips the run.
+If both first read on 951 µs after the request, the check would finish at 1,001 µs. Trip at
+1,000 µs even if the next sample comes later. Measure the power cut-off from that deadline.
+Relay cards keep their [10 ms settling time](cards/README.md#common-parts).
+All these limits need qualification.
 
 Each power or signal arm edge is single-use in the fixed-grant model. The pulse returning
 low leaves its latch set. A second edge while that latch is set trips the run, clears
@@ -1204,7 +1237,9 @@ coverage. Use separate pulled-low permission inputs at the final stage of every 
    reset and load, require healthy idle and a **new** grant. Until its own qualification phase
    starts, a missing target voltage inhibits drive without faulting an intentionally dead source
    port. A self-powered target keeps K and all power pairs open. Validate the reference directly
-   at the port for 50 ms with signal switches open. Never fall back to sourcing.
+   at the port for 50 ms continuously with signal switches open. Time from the first valid
+   reading. A stale, invalid or out-of-window reading restarts the check before arm.
+   A premature arm edge or loss after arm trips the grant. Never fall back to sourcing.
 2. For sourcing require a separate low then rising power arm on that grant. Use the
    [hardware sequence](target-power.md#hardware-sequence) with independent live, reverse and
    polarity vetoes. Discard an edge without healthy idle or with confirmation already high.
