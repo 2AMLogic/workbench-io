@@ -69,7 +69,7 @@ In the [simulation](../hardware/sim/next_pins.py):
 | +24 V | +5.78 V | +5.56 V |
 | −24 V | −0.59 V | −0.35 V |
 
-- These are peaks, in the first 0.4 µs. The limits are the absolute maximum of the weakest part at each point. The strong clamp is modelled at its datasheet maximum for 25 °C. The margins are small, so this is the first thing to measure.
+- These are peaks, in the first 0.7 µs. The limits are the absolute maximum of the weakest part at each point. The strong clamp is modelled at its datasheet maximum for 25 °C. The margins are small, so this is the first thing to measure. Measure it cold too: a diode drops more then, perhaps 60 mV, which would bring the protector's inner pin to about −0.65 V.
 - If an outside voltage stays on a driving pin, at most 47.7 mA flows in the shifter. The part's absolute limit is 50 mA, so this margin is small too. It is no reason to leave two drivers connected.
 - An outside voltage of about 6 to 9 V can stay below the protector's limit and push up to 60 mA into the clamp supply. That supply takes 0.5 A, which is eight pins at once. More pins than that are not covered.
 - **The resistors cost drive strength.** A device that pulls a pin up with 3 mA sees a low of about 0.6 V.
