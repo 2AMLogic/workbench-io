@@ -29,6 +29,14 @@ def groups():
     return {a["adapter"]: a for a in d.adapters() if not a["set"] and a["adapter"] not in cm.PERIPHERALS}
 
 
+def mating_roles(ref, connector):
+    """Contact roles from the mating view, keyed like the wiring lists (e.g. J2.4)."""
+    contacts = connector.get("contacts")
+    if not isinstance(contacts, dict) or not all(isinstance(role, str) and role for role in contacts.values()):
+        return {}
+    return {f"{ref}.{n}": role for n, role in contacts.items()}
+
+
 def check_variant(batch, name):
     """One way to build an adapter: its connectors, and what each contact is."""
     v, bad = batch["variants"][name], []
@@ -43,11 +51,22 @@ def check_variant(batch, name):
     for s in v["sources"]:
         need(s in batch["sources"], f"unknown source {s!r}")
     headers = [HEADERS[h] for h in (("fast", "wide") if row["header"] == "both" else (row["header"],))]
-    known = set()
+    roles = {}
     for ref, c in v["connectors"].items():
         need(c.get("name") and c.get("view"), f"{ref} needs a name and a mating view")
-        need(c.get("contacts"), f"{ref}: contacts are missing")
-        known |= {f"{ref}.{n}" for n in c.get("contacts") or {}}
+        declared = mating_roles(ref, c)
+        need(declared, f"{ref}: expected a role for each numbered contact")
+        roles.update(declared)
+    known = set(roles)
+
+    def check_contacts(field, actual, *expected):
+        declared = {t for t, role in roles.items() if role in expected}
+        different = set(actual) ^ declared
+        need(not different, f"{field}: contacts differ from the mating view at {sorted(different)}")
+
+    check_contacts("returns", v["returns"], "GND", "shield")
+    check_contacts("commons", v["commons"], "common")
+    check_contacts("open", v.get("open", []), "open")
     used = []
     for pin, c in v["channels"].items():
         for k in ("contact", "direction", "conversion"):
@@ -68,6 +87,7 @@ def check_variant(batch, name):
         need(sorted(r.get("header") or []) == rails.get(rail), f"{rail}: header contacts must be {rails.get(rail)}")
         need(r.get("supply", False) is (rail in allowed), f"{rail}: supply permission differs from adapters.csv")
         need(not r.get("targets") or rail == "VREF" or rail in v["grant"], f"{rail} reaches the target but is not in grant")
+        check_contacts(rail, r.get("targets", []), rail)
         used += r.get("targets", [])
     used += [*v["returns"], *v["commons"], *v.get("open", [])]
     need(len(used) == len(set(used)), f"contacts used twice: {sorted({x for x in used if used.count(x) > 1})}")
@@ -103,10 +123,17 @@ def check_path(batch, name, label, path, listed, row):
     channels = v.get("channels") or {}
     cm.check_signals(sigs, row["adapter"], channels, listed, None, need, allow_missing_enable=path.get("contacts") == "unavailable")
     if path.get("contacts") == "proposed":
+        refs = set()
         for pin in {s.get("pin") for s in sigs} & set(channels):
             need(channels[pin].get("targets") or channels[pin].get("controls"), f"{pin}: a proposed path needs a numbered target contact")
-        optical = v.get("connectors") and all(c.get("optical") for c in v["connectors"].values())
-        need(v.get("returns") or v.get("commons") or optical, "a proposed path needs a return contact")
+            refs.update(t.partition(".")[0] for t in channels[pin].get("targets") or {})
+        need(refs, "a proposed path needs a target connector")
+        returns = set(v.get("returns") or []) | set(v.get("commons") or {})
+        for ref in sorted(refs):
+            c = (v.get("connectors") or {}).get(ref, {})
+            # A grounded shield cannot replace the signal return on this connector.
+            signal_returns = {t for t, role in mating_roles(ref, c).items() if role in ("GND", "common")}
+            need(c.get("optical") or signal_returns & returns, f"{ref}: a proposed path needs a return contact")
     return bad
 
 
@@ -161,8 +188,11 @@ def simulate(batch):
         for _, p in paths(entry):
             table, flows = routes.settings(routes.pad_modes(listed[cm.norm(key)][1]), cm.where(cm.signals(batch, p)))
             rows.append(({"program": cm.norm(key), "adapter": p["variant"], "status": "routed"}, table, flows))
-    out = routes.simulate(rows)
-    return [] if out.startswith("PASS") else out.split("\n")[:-1]
+    # Icarus may print a $finish notice after PASS, or exit cleanly before any assertion.
+    lines = routes.simulate(rows).splitlines()
+    if any(line.startswith("FAIL") for line in lines):
+        return lines
+    return [] if "PASS" in lines else lines + ["routing simulation ended without PASS"]
 
 
 # --- written files
@@ -247,7 +277,8 @@ def run(check, folder=FOLDER, doc=DOC):
             taken.update(dict.fromkeys(batch.get("groups", []), f.stem))
             if not now and shutil.which("iverilog"):
                 now = simulate(batch)
-                lines.append(f"planned/{f.stem}: the routing logic passes every signal of these proposals in simulation")
+                if not now:
+                    lines.append(f"planned/{f.stem}: the routing logic passes every signal of these proposals in simulation")
             elif not now:
                 lines.append(f"skipped: simulating the settings of planned/{f.stem} needs Icarus Verilog")
             if not now:

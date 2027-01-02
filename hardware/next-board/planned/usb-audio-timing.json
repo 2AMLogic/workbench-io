@@ -95,7 +95,7 @@
     "board": {
       "title": "Next-board page",
       "revision": "commit 8bc2708",
-      "where": "The two pin types, and Adapters",
+      "where": "The two pin types, Adapters and Power",
       "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/docs/next-board.md#the-two-pin-types"
     },
     "audio_card": {
@@ -202,8 +202,8 @@
       "connectors": {
         "J2": {
           "name": "USB Standard-A receptacle, as on a host",
-          "view": "Contact numbers of USB 2.0 Table 6-1. The mating face of a chosen receptacle still has to be compared",
-          "contacts": {"1": "VBUS", "2": "D-", "3": "D+", "4": "GND", "SH": "shell"}
+          "view": "USB 2.0 Table 6-1 gives 1 VBUS, 2 D-, 3 D+, 4 GND. SH is the shell. The mating face of a chosen receptacle still has to be compared",
+          "contacts": {"1": "open", "2": "D-", "3": "D+", "4": "GND", "SH": "shield"}
         }
       },
       "channels": {
@@ -231,8 +231,8 @@
       "connectors": {
         "J2": {
           "name": "USB Standard-A receptacle, as on a host",
-          "view": "Contact numbers of USB 2.0 Table 6-1. The mating face of a chosen receptacle still has to be compared",
-          "contacts": {"1": "VBUS", "2": "D-", "3": "D+", "4": "GND", "SH": "shell"}
+          "view": "USB 2.0 Table 6-1 gives 1 VBUS, 2 D-, 3 D+, 4 GND. SH is the shell. The mating face of a chosen receptacle still has to be compared",
+          "contacts": {"1": "5V_SW", "2": "D-", "3": "D+", "4": "GND", "SH": "shield"}
         }
       },
       "channels": {
@@ -296,7 +296,7 @@
         "J2": {
           "name": "3.5 mm stereo jack, Same Sky SJ-3523-SMT",
           "view": "Contacts of a fitted plug from its end: T tip, R ring, S sleeve. Terminals of the jack: T is 2, R is 3, S is 1",
-          "contacts": {"T": "tip, signal", "R": "ring", "S": "sleeve, ground"}
+          "contacts": {"T": "tip, signal", "R": "open", "S": "GND"}
         }
       },
       "channels": {
@@ -348,7 +348,7 @@
         "J2": {
           "name": "RCA phono jack, 75 Ohm coax",
           "view": "Facing the jack: 1 the centre, 2 the shell around it. Our numbers",
-          "contacts": {"1": "centre, signal", "2": "shell, return"}
+          "contacts": {"1": "centre, signal", "2": "common"}
         }
       },
       "channels": {
@@ -396,10 +396,10 @@
     "Four BNC jacks, logic levels": {
       "adapter": "Timing and pulses",
       "connectors": {
-        "J2": {"name": "BNC jack, IN A", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}},
-        "J3": {"name": "BNC jack, IN B", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}},
-        "J4": {"name": "BNC jack, OUT A", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}},
-        "J5": {"name": "BNC jack, OUT B", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}}
+        "J2": {"name": "BNC jack, IN A", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "GND"}},
+        "J3": {"name": "BNC jack, IN B", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "GND"}},
+        "J4": {"name": "BNC jack, OUT A", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "GND"}},
+        "J5": {"name": "BNC jack, OUT B", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "GND"}}
       },
       "channels": {
         "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire", "targets": {"J2.1": "+"}},
@@ -457,7 +457,7 @@
         "J4": {
           "name": "3 screw terminals, board side",
           "view": "Wires enter from the front. From the left: trigger, GND, not used",
-          "contacts": {"1": "trigger in", "2": "GND", "3": "not used"}
+          "contacts": {"1": "trigger in", "2": "GND", "3": "open"}
         }
       },
       "channels": {
@@ -519,16 +519,16 @@
       "connectors": {
         "J2": {
           "name": "Cable to the I/O connector of a Mitutoyo ID-C",
-          "view": "The gauge's own numbers, 99MAH056A p89. The drawing marks (1) and (8) at the two ends of the row",
+          "view": "The gauge's own numbers, 99MAH056A p89. The drawing marks (1) and (8) at the two ends of the row. Contact 4 is the unused RD output and 6 to 8 are N.C.",
           "contacts": {
             "1": "GND",
             "2": "DATA out of the gauge",
             "3": "CK out of the gauge",
-            "4": "RD out of the gauge",
+            "4": "open",
             "5": "REQ into the gauge",
-            "6": "N.C.",
-            "7": "N.C.",
-            "8": "N.C."
+            "6": "open",
+            "7": "open",
+            "8": "open"
           }
         }
       },
@@ -581,8 +581,8 @@
       "connectors": {
         "J2": {
           "name": "Four edge contacts of an imported caliper",
-          "view": "Facing the display with the buttons below: 1 to 4 from the left. Our numbers. Two independent pictures agree, read by text recognition",
-          "contacts": {"1": "battery minus", "2": "data", "3": "clock", "4": "battery plus"}
+          "view": "Facing the display with the buttons below: 1 to 4 from the left. Contact 1 is battery minus and 4 is battery plus. Our numbers. Two independent pictures agree, read by text recognition",
+          "contacts": {"1": "GND", "2": "data", "3": "clock", "4": "VREF"}
         }
       },
       "channels": {
@@ -1316,7 +1316,7 @@
         "electrical": "not established",
         "signals": "irig",
         "extent": "Decodes each pulse of a 100 pulse/s code as 0, 1 or marker. Does not assemble the time",
-        "equipment": "An IRIG source with a DC level shift output from 1.2 to 5 V, at the level set on VCC_IO. Not the modulated carrier (3.10), which needs a demodulator",
+        "equipment": "An IRIG source with a DC level shift output at the VCC_IO level (2.5 to 5 V). Not the modulated carrier (3.10), which needs a demodulator",
         "sources": ["table", "instruments", "bnc", "board", "irig"],
         "prerequisites": ["An adapter schematic, and a check of this map against it", "Result capture from the emulator's own outputs. They go to no contact"]
       }
@@ -1331,7 +1331,7 @@
         "electrical": "not established",
         "signals": "irig",
         "extent": "Decodes each pulse of a 1000 pulse/s code as 0, 1 or marker. Does not assemble the time",
-        "equipment": "An IRIG source with a DC level shift output from 1.2 to 5 V, at the level set on VCC_IO. Not the modulated carrier (3.10), which needs a demodulator",
+        "equipment": "An IRIG source with a DC level shift output at the VCC_IO level (2.5 to 5 V). Not the modulated carrier (3.10), which needs a demodulator",
         "sources": ["table", "instruments", "bnc", "board", "irig"],
         "prerequisites": ["An adapter schematic, and a check of this map against it", "Result capture from the emulator's own outputs. They go to no contact"]
       }
@@ -1346,7 +1346,7 @@
         "electrical": "not established",
         "signals": "pulse_a",
         "extent": "Counts pulses, modulo 256. Looks every 80 ns, so shorter pulses can be missed",
-        "equipment": "A detector with a logic output from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "A detector with a logic output at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1366,7 +1366,7 @@
         "electrical": "not established",
         "signals": "pulse_ab",
         "extent": "Counts overlaps of two pulses, modulo 256. Looks every 80 ns",
-        "equipment": "Two detectors with logic outputs from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "Two detectors with logic outputs at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1387,7 +1387,7 @@
         "electrical": "not established",
         "signals": "pulse_a",
         "extent": "Takes the time of two rising edges, then stops. The host computes the frequency",
-        "equipment": "A logic signal from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "A logic signal at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1407,7 +1407,7 @@
         "electrical": "not established",
         "signals": "pulse_a",
         "extent": "Takes the time of a rising and a falling edge, then stops",
-        "equipment": "A logic signal from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "A logic signal at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1427,7 +1427,7 @@
         "electrical": "not established",
         "signals": "start_stop",
         "extent": "Takes the time of a start and a stop edge, then stops",
-        "equipment": "Two logic signals from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "Two logic signals at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1448,7 +1448,7 @@
         "electrical": "not established",
         "signals": "delay",
         "extent": "Gives one pulse of 200 ns about 1 us after the trigger, then stops",
-        "equipment": "A logic trigger and a logic input from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "A logic trigger and a logic input at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1468,7 +1468,7 @@
         "electrical": "not established",
         "signals": "train",
         "extent": "Sends pulses at 100 kHz without end",
-        "equipment": "A logic input from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "A logic input at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board"],
         "prerequisites": ["An adapter schematic, and a check of this map against it"]
       }
@@ -1483,7 +1483,7 @@
         "electrical": "not established",
         "signals": "pulse_a",
         "extent": "Counts pulses, modulo 256, and ignores 5 us after each",
-        "equipment": "An external detector with its own high-voltage supply and an isolated logic output from 1.2 to 5 V, at the level set on VCC_IO. Only that output goes to IN A, active high and longer than the sampling interval. No tube or high voltage on this board",
+        "equipment": "An external detector with its own high-voltage supply and an isolated logic output at the VCC_IO level (2.5 to 5 V). Only that output goes to IN A, active high and longer than the sampling interval. No tube or high voltage on this board",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1504,7 +1504,7 @@
         "electrical": "not established",
         "signals": "gated",
         "extent": "Gives one pulse of 200 ns about 1 us after the trigger if the gate is high, then stops",
-        "equipment": "A simulated trigger on IN A, a simulated gate on IN B and a scope or logic input on OUT A. Not an interlock and not for a real laser",
+        "equipment": "A simulated trigger on IN A, a simulated gate on IN B and a scope or logic input on OUT A, all at the VCC_IO level (2.5 to 5 V). For simulation only. Never use as an interlock or with a real laser",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1526,7 +1526,7 @@
         "electrical": "not established",
         "signals": "iq",
         "extent": "Sends two square waves at 500 kHz, a quarter period apart, without end",
-        "equipment": "A lock-in reference input at logic levels. Not 50 Ohm",
+        "equipment": "A lock-in reference input at the VCC_IO level (2.5 to 5 V), with at least 1 kOhm input impedance",
         "sources": ["table", "measurements", "bnc", "board"],
         "prerequisites": ["An adapter schematic, and a check of this map against it", "The skew between UO0 and UO1, not simulated"]
       }
@@ -1541,7 +1541,7 @@
         "electrical": "not established",
         "signals": "manchester",
         "extent": "Measures one training pulse, reads four bits at 50 to 100 kbit/s, then stops",
-        "equipment": "A Manchester source from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "A Manchester source at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
@@ -1560,7 +1560,7 @@
         "electrical": "not established",
         "signals": "divider",
         "extent": "Divides a clock by four without end",
-        "equipment": "A clock source and a logic input from 1.2 to 5 V, at the level set on VCC_IO",
+        "equipment": "A clock source and a logic input at the VCC_IO level (2.5 to 5 V)",
         "sources": ["table", "measurements", "bnc", "board", "slot"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",

@@ -21,6 +21,7 @@ the RJ45 and the separate set of planned peripherals.
 | USB, audio | The fast header has no contact that says "armed". The older card studies used one to mute | An adapter can only react to floating pins or a missing supply |
 | Programs that read UIO | At rest the board returns only a weak low to an emulator UIO pin | Firmware must turn on the full-strength return for each of these inputs |
 | `nim` | Fast NIM is a negative current into 50 Ω. A fast pin gives 0 to 5 V | Use external converters, or positive NIM logic at 5 V |
+| Timing inputs and outputs | The four logic-level BNC jacks use [switched VCC_IO](next-board.md#power) as the reference and leave VREF disconnected | Match the equipment to VCC_IO at 2.5 to 5 V. Lower levels would need a separate reference from the equipment on VREF |
 | Timing outputs | 161 Ω in series. A 50 Ω input would see about a quarter of the level (calculated) | Inputs of 1 kΩ or more only |
 | `digimatic` | The load limit of the gauge's outputs is not certain: the unit in the manual's text was not readable | Do not use the board's 10 kΩ pull-ups before this is settled |
 | `caliper` | Its data and clock contacts are also button inputs, and it runs from a 1.5 V cell | Pull-ups and VCC_IO stay off. The cell is the reference, on VREF |
@@ -103,7 +104,7 @@ emulator UIO0, and the BNC jack IN A is on board UI0, contact 29.
 
 | Program | What it needs |
 |---|---|
-| `geiger` | A detector with its own high-voltage supply and an isolated logic output, active high, 1.2 to 5 V. Only that output goes to IN A and on to emulator UIO0. No high voltage on this board |
+| `geiger` | A detector with its own high-voltage supply and an isolated logic output, active high, matching VCC_IO at 2.5 to 5 V. Only that output goes to IN A and on to emulator UIO0. No high voltage on this board |
 | `laser_sync` | A simulated trigger on IN A (emulator UIO0) and a simulated gate on IN B (UIO1). Sync comes out on OUT A (UO0). It is not an interlock |
 | `caller_id` | A Bell 202 receiver on the bench as modem simulator. The program sends the 12-bit channel seizure prefix and nothing more. No telephone line |
 | `morse`, `american_morse`, `ita2`, `rotary` | A simulator with an isolated supply of 48 V DC or less. No telephone line, historic loop or transmitter |
@@ -145,11 +146,16 @@ Paths, signals and sources follow the [contact map format](contact-maps.md#forma
 
 | Field of a variant | Meaning |
 |---|---|
-| `connectors` | Name, mating `view` and every contact. `optical` marks a light path, which needs no return. Empty if nothing is settled |
+| `connectors` | Name, mating `view` and a role for each contact number in `contacts`. `optical` marks a light path, which needs no return. Empty if nothing is settled |
 | `channels` | For each board pin: header `contact`, `direction`, `conversion` and `targets`. `+` follows the board pin, `-` is the inverse. For a relay contact, `+` is closed while the pin is high |
 | `grant` | Supplies the user must ask for. The adapter list must allow them |
 | `rails`, `returns`, `commons`, `open` | Supplies, board ground, returns apart from board ground, and unused contacts |
 | `pulls`, `termination`, `reference`, `pull_ups`, `release` | Proposed resistors, and how the pins get their level and let go |
+
+Each wired signal connector needs its own `GND` in `returns` or isolated `common` in `commons`. A grounded `shield` also
+belongs in `returns`, but cannot carry the signal return by itself. Use the rail name for a supply or reference contact and
+`open` for an unused contact. For example, USB contact 4 is `GND` on both variants. Contact 1 (VBUS) is `open` on the
+primary and a `5V_SW` target on the powered alternative.
 
 To add a batch: write its file, add a `<!-- planned name -->` marker pair here, and run the script. When an adapter is drawn, move its programs to `contact-maps.json`.
 
@@ -167,10 +173,12 @@ It stops with exit status 1 if:
 - a program of these adapters is missing, there twice (with or without `.asm`) or from another adapter
 - a length, direction, header contact, supply permission or loader result differs from its source
 - a path lacks a field, or a proposed path lacks a target contact or a return
-- a connector contact is used twice or not explained
-- the routing logic would need other settings, or does not pass a signal in simulation
+- a connector contact is used twice, has no entry, or its return, supply, reference or open role disagrees with the mating view
+- the routing logic would need other settings, or the simulation reports a failure or ends without a `PASS` line
 
-The USB test checks D+ and D− against the contact numbers in USB 2.0 Table 6-1. The checker cannot verify the
+If Icarus Verilog is missing, the checker reports that it skipped simulation.
+
+The USB test checks VBUS, D+, D− and GND against the contact numbers in USB 2.0 Table 6-1. The checker cannot verify the
 transcriptions against the original documents or a physical connector.
 
 ## Evidence

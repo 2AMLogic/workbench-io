@@ -82,11 +82,51 @@ class Batch(unittest.TestCase):
         self.assertIn("geiger: expected 13 words and one waiting row in routes.csv with no route", out)
 
     def test_usb_mating_contacts(self):
-        # Keep D+ and D- on the USB 2.0 Table 6-1 contacts even if the tables are regenerated.
+        # Keep the USB 2.0 Table 6-1 contacts even if the tables are regenerated.
         rows = [r for r in pm.rows(GOOD) if r["program"] == "usb_ls_tx.asm"]
-        for path in ("primary", "alternative"):
+        for path, p in pm.paths(GOOD["programs"]["usb_ls_tx.asm"]):
+            connector = GOOD["variants"][p["variant"]]["connectors"]["J2"]
+            vbus = "open" if path == "primary" else "5V_SW"
+            self.assertEqual(connector["contacts"], {"1": vbus, "2": "D-", "3": "D+", "4": "GND", "SH": "shield"})
             self.assertEqual({(r["signal"], r["name"], r["target_contacts"]) for r in rows if r["path"] == path},
                              {("UO0", "D+", "J2.3+"), ("UO1", "D-", "J2.2+")})
+
+    def test_return_and_supply_contacts(self):
+        def shield_only(m):
+            v = m["variants"]["USB-A, VBUS open"]
+            v["returns"].remove("J2.4")
+            v["open"].append("J2.4")
+
+        def swapped_power(m):
+            v = m["variants"]["USB-A, VBUS powered"]
+            v["returns"] = ["J2.1", "J2.SH"]
+            v["rails"]["5V_SW"]["targets"] = ["J2.4"]
+
+        def missing_shell(m):
+            v = m["variants"]["Four BNC jacks, logic levels"]
+            v["connectors"]["J2"]["contacts"]["2"] = "open"
+            v["returns"].remove("J2.2")
+            v["open"] = ["J2.2"]
+
+        def shield_instead_of_ground(m):
+            m["variants"]["USB-A, VBUS open"]["connectors"]["J2"]["contacts"]["4"] = "shield"
+
+        for fault, message in ((shield_only, "J2.4"), (swapped_power, "5V_SW: contacts differ"),
+                               (missing_shell, "J2: a proposed path needs a return"), (shield_instead_of_ground, "J2: a proposed path needs a return")):
+            with self.subTest(fault.__name__):
+                self.refused(fault, message)
+
+    def test_bnc_reference(self):
+        variant = "Four BNC jacks, logic levels"
+        v = GOOD["variants"][variant]
+        self.assertEqual(v["grant"], ["VCC_IO"])
+        self.assertEqual(v["rails"]["VREF"]["targets"], [])
+        self.assertIn("2.5 to 5 V", v["rails"]["VCC_IO"]["use"])
+        for key, entry in GOOD["programs"].items():
+            p = entry["primary"]
+            if p["variant"] == variant:
+                with self.subTest(program=key):
+                    self.assertIn("VCC_IO at 5 V" if cm.norm(key) == "nim" else "2.5 to 5 V", p["equipment"])
 
     def test_suffix_is_optional(self):
         m = copy.deepcopy(GOOD)
@@ -133,6 +173,7 @@ class Batch(unittest.TestCase):
             with self.subTest(field):
                 self.refused(lambda m: m["variants"]["USB-A, VBUS open"]["channels"]["UO1"].pop(field), f"channel UO1: {field}")
         self.refused(lambda m: m["variants"]["USB-A, VBUS open"]["connectors"]["J2"].pop("view"), "needs a name and a mating view")
+        self.refused(lambda m: m["variants"]["USB-A, VBUS open"]["connectors"]["J2"].update(contacts=["GND"]), "expected a role for each numbered contact")
         self.refused(lambda m: m["sources"]["usb20"].pop("revision"), "source usb20: revision is missing")
         self.refused(lambda m: primary(m, "card").pop("missing"), "says what is missing")
         self.refused(lambda m: primary(m, "ltc").pop("reason"), "needs its word count")
@@ -204,6 +245,17 @@ class Batch(unittest.TestCase):
             return {k: v ^ 1 if 24 <= k < 40 else v for k, v in table.items()}, flows
         routes.settings = deaf
         self.assertTrue(any("FAIL" in x for x in pm.simulate(GOOD)))
+
+    @patch.object(pm.shutil, "which", return_value="iverilog")
+    def test_simulation_must_report_pass(self, _which):
+        # A bench that calls $finish(0) early can exit successfully with no output.
+        for output, message in (("", "without PASS"), ("FAIL last signal", "FAIL last signal"),
+                                ("PASSING", "PASSING"), ("PASS\nFAIL late", "FAIL late")):
+            with self.subTest(output=output), patch.object(routes, "simulate", return_value=output):
+                status, out = self.run_main(GOOD)
+                self.assertEqual(status, 1, out)
+                self.assertIn(message, out)
+                self.assertNotIn("passes every signal", out)
 
     def test_exit_status_of_the_program(self):
         def missing(m): del m["programs"]["geiger"]
