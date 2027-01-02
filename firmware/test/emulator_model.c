@@ -87,3 +87,4 @@ bool emulator_trace(const char *path) { (void)path; return false; }
 int emulator_loaded(int b, int address) {   // the word a bank took in the last load, or -1
     return address < bank[b].words ? bank[b].memory[address] : -1;
 }
+int emulator_line(int line) { return (void)line, -1; }

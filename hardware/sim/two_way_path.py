@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulate the two-way path (PCA9306 with a tracking reference) with ngspice.
+"""Simulate the two-way paths with ngspice: SWD through the PCA9306 with a tracking reference, I2C through the TCA9517A.
 
   two_way_path.py            run every case and print the worst result for each
   JOBS=8 two_way_path.py     the same with 8 simulations at a time instead of 2
@@ -7,6 +7,7 @@
 
 TI publishes no transistor model, so each switch is a level-1 NMOS fitted to the on-resistance table in the PCA9306
 datasheet (SCPS113O p6). The threshold and gain are swept well beyond that fit. Results are only as good as the fit.
+I2C takes the relays and the repeater since #71, so its rows are the transients of pullup_study.py at the ends of every setting.
 """
 import concurrent.futures as cf, itertools, math, os, re, subprocess, sys, tempfile
 
@@ -16,17 +17,17 @@ ICEPI_MHZ = 10                                   # required cap in the stand-in 
 F2_R1_MAX = 7.5                                  # ohms, one hour after reflow at 25 °C (Littelfuse RF5029-000, GD 06/18/26 p2)
 DIGITAL_A = 0.006                                # estimated F2 load before sourcing analog current (docs/parts.md)
 ANALOG_A = 2 * 0.002                             # both outputs at their design load
-PULL_TOL = 0.001                                 # R89 and R90, Panasonic ERA2VEB, January 2026 p2
+PULL_TOL = 0.001                                 # R89 and R90, 0.1% parts
 VTH, BETA = (0.4, 0.6, 0.9), (0.035, 0.07, 0.10)   # V, A/V^2. Table fit: about 0.6 and 0.07
-R_LINE = float(os.environ.get("R_LINE", 270))    # series resistor between the switch and the target
-PULL = float(os.environ.get("PULL", 2700))       # pull-up on the target side
+R_LINE = float(os.environ.get("R_LINE", 221))    # R123 and R124, between the switch and the target
+PULL = float(os.environ.get("PULL", 2490))       # R89 and R90, pull-up on the target side
 PULL_E = float(os.environ.get("PULL_E", 2200))   # pull-up on the emulator side, fed through a BAT54A diode
 # Target pull-up buffer resistance estimated from loaded VOH (SN74LV4T125, SCLS749C p6).
 # Use the nearest nominal rail's estimate after the small F2 drop, and the 5 V estimate from 4 V up.
 R_BUF = {1.71: 150, 1.8: 150, 1.82: 150, 1.9: 150, 2.5: 100, 3.3: 80, 4.0: 112, 4.05: 112, 5.0: 112, 5.42: 112}
 T_VT = tuple(R_BUF)                              # J3 pin 1, before F2, including both edges of the fast SWD range
 R_DOWN = 100e3                                   # pull-down on the receiving line, loads the target side
-EXTRA = float(os.environ.get("EXTRA", 6800))     # emulator-side pull-up the controller adds for SWD (push-pull cases)
+EXTRA = float(os.environ.get("EXTRA", 5600))     # R25, emulator-side pull-up the controller adds for SWD (push-pull cases)
 # Capacitance in pF on the emulator side of one line. Datasheet maximum where there is one, otherwise the typical value
 TRACK_MM = float(os.environ.get("TRACK_MM", 122))     # longest of UIO2 and UIO3 on this board, all copper of the net (docs/layout.md)
 TRACK_PF_MM = 0.095                              # 0.15 mm track, 0.2 mm above its plane, er 4.4: about 62 ohm and 5.9 ps/mm (calculated)
@@ -56,14 +57,16 @@ C_BOARD = float(os.environ.get("C_BOARD", max(sum(c.values()) for c in C_T.value
 # What the user may add: target pin, cable and adapter together
 LOAD_SWD = float(os.environ.get("LOAD_SWD", 35))
 LOAD_I2C = float(os.environ.get("LOAD_I2C", 60))
+CONTACT_R = 0.5                                  # each closed relay contact, acceptance limit (docs/i2c-pullups.md)
+CONTACT_PF = 4                                   # pads, contacts and stubs of K1 and K2, on each side
 MARGIN = 0.05                                    # part of every timing limit that must stay unused
-C_MIDDLE = 6.25 + 1.75                           # between the PCA9306 and its 270 ohm resistor: its other half, pads and about 15 mm of track
+C_MIDDLE = 6.25 + 1.75                           # between the PCA9306 and its 221 ohm resistor: its other half, pads and about 15 mm of track
 # Flight time that the lumped model leaves out: SWCLK out and SWDIO back, each over this board, a 200 mm cable and the adapter
 TRACK_DELAY_NS = float(os.environ.get("TRACK_DELAY_NS", 2 * (0.0059 * (TRACK_MM + 80 + 54) + 0.005 * 200)))
 
 
 # SWCLK out: 220 ohm into UIO2's load, including 6 pF of switch (SCPS113O p6) and 1.5 pF of track.
-CLOCK_RC_NS = 0.220 * (sum(C_T["UIO2"].values()) + 7.5 + LOAD_SWD)
+CLOCK_RC_NS = (0.220 * 1.01 + CONTACT_R / 1000) * (sum(C_T["UIO2"].values()) + 7.5 + LOAD_SWD + CONTACT_PF)   # and K1, with the resistor 1% high
 
 
 def supplies():
@@ -76,11 +79,11 @@ def supplies():
 
 
 def deck(target, vth, beta, drive, c_load, vt=None, pull_scale=1.0, main_v=3.3, icepi=False):
-    """The target drives and senses at T_VT. Its pull-up sees VT after F2.
+    """The target drives and senses at T_VT. Its pull-up sees VT after F2. K1 and K2 are at rest, in series with the switch.
 
     U3 feeds the reference and emulator-side pull-ups even when the Icepi powers itself.
     c_load is in pF outside this board. The emulator drives on send, the target on reply.
-    The od_ cases pull low only.
+    The od_ cases pull low only. They are I2C on this path as it was before #71, kept for pullup_study.baseline().
     """
     if vt is None:
         vt = target
@@ -117,15 +120,15 @@ Cg g 0 100p
 .ic v(g)={ref + vth}
 Mref g g vref 0 nfet W=1u L=1u
 Msw m g e 0 nfet W=1u L=1u
-Rline m t {R_LINE}
+Rline m t {R_LINE + 2 * CONTACT_R}
 Dpu v33 pu bat54
 Rpe pu e {PULL_E}
 {"" if od else f"Rswd v33 e {EXTRA}"}
-Rpt vt t {PULL * pull_scale + R_BUF[target]}
+Rpt vt t {PULL * pull_scale + R_BUF[target] + CONTACT_R}
 Rpd t 0 {R_DOWN}
-Ce e 0 {C_EMULATOR}p
+Ce e 0 {C_EMULATOR + CONTACT_PF}p
 Cm m 0 {C_MIDDLE}p
-Ct t 0 {C_BOARD + c_load}p
+Ct t 0 {C_BOARD + CONTACT_PF + c_load}p
 {src}
 .tran 0.5n 8u uic
 .control
@@ -204,10 +207,20 @@ def within_limits(drive, target, measured, vt=None, core_mhz=None):
 
 
 def cases():
-    loads = {"send": LOAD_SWD, "reply": LOAD_SWD, "od_send": LOAD_I2C, "od_reply": LOAD_I2C}
-    for (drive, load), (target, vt), icepi in itertools.product(loads.items(), supplies(), (False, True)):
+    """SWD. I2C does not use this path any more: i2c_results()."""
+    for drive, (target, vt), icepi in itertools.product(("send", "reply"), supplies(), (False, True)):
         for main_v, t, b, scale in itertools.product(MAIN_V, VTH, BETA, (1 - PULL_TOL, 1 + PULL_TOL)):
-            yield target, t, b, drive, load, vt, scale, main_v, icepi
+            yield target, t, b, drive, LOAD_SWD, vt, scale, main_v, icepi
+
+
+def i2c_results(pool):
+    """The fitted I2C path through K1, K2 and the TCA9517A: both directions at both ends of each setting's range. (setting, drive, T, measured, ok)"""
+    if __package__:
+        from . import pullup_study as study
+    else:
+        import pullup_study as study
+    sweep = [(*case, drive) for case in study.bus.sweep() for drive in ("od_send", "od_reply")]
+    return [(case[4], case[-1], case[0], m, ok) for case, m, ok in pool.map(study.transient, sweep)]
 
 
 def main():
@@ -215,9 +228,11 @@ def main():
     with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("JOBS", 2))) as ex:
         for (target, _, _, drive, _, vt, _, _, icepi), measured in ex.map(run, cases()):
             groups.setdefault((drive, target, vt, icepi), []).append(measured)
+        i2c = i2c_results(ex)
     print(f"{sum(map(len, groups.values()))} runs. Worst over U3 {MAIN_V} V, threshold, gain and ±{PULL_TOL:.1%} pull-ups. "
           f"Icepi I/O {ICEPI_V} V. Board load {C_BOARD:.1f} pF.")
-    print(f"External load: {LOAD_SWD:.0f} pF for SWD, {LOAD_I2C:.0f} pF for I2C (od_). "
+    print(f"Fitted: {R_LINE:g} and {PULL:g} ohm on the target side, {EXTRA:g} ohm for SWD, {CONTACT_R} ohm a contact, {CONTACT_PF} pF a side. "
+          f"External load: {LOAD_SWD:.0f} pF for SWD, {LOAD_I2C:.0f} pF for I2C (od_). "
           f"F2: ideal and {F2_R1_MAX} Ω at {DIGITAL_A * 1000:g} mA plus {ANALOG_A * 1000:g} mA above 1.82 V. "
           f"Keep {MARGIN:.0%} of each limit free.")
     print(f"{'case':9}{'supply':8}{'T_VT':>6}{'VT':>7}{'MHz':>7}{'limit ns':>10}{'rise ns':>9}{'to 70% ns':>11}{'fall ns':>9}{'low V':>8}{'emulator max V':>16}{'target max V':>14}")
@@ -233,6 +248,11 @@ def main():
               f"{w['low']:8.3f}{w['emax']:16.3f}{w['tmax']:14.3f}")
         if not within_limits(drive, target, w, vt, core):
             bad.append(f"{drive} ({supply}) at T_VT={target} V, VT={vt:.3f} V")
+    print(f"I2C through the repeater: {len(i2c)} runs. Limit {(1 - MARGIN) * timing_limit_ns('od_send', 3.3):.0f} ns from 30% to 70%")
+    for key in sorted({r[:2] for r in i2c}):
+        rows = [r for r in i2c if r[:2] == key]
+        print(f"{key[1]:9}{key[0]:8} rise {max(r[3]['rise'] for r in rows):6.1f} ns, low {max(r[3]['low'] for r in rows):.3f} V")
+        bad += [f"{key[1]} ({key[0]}) at T_VT={r[2]} V" for r in rows if not r[4]]
     print("Outside a limit: " + (", ".join(bad) or "none"))
     if "--check" in sys.argv and bad:
         sys.exit(1)

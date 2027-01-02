@@ -6,7 +6,7 @@ built or tested on hardware.** Parts and limits are in [parts.md](parts.md). The
 
 | Board | PDF | KiCad project |
 |---|---|---|
-| Main board, 10 sheets | [main-board.pdf](schematics/main-board.pdf) | `hardware/main-board` |
+| Main board, 11 sheets | [main-board.pdf](schematics/main-board.pdf) | `hardware/main-board` |
 | Icepi Zero adapter | [icepi-adapter.pdf](schematics/icepi-adapter.pdf) | `hardware/icepi-adapter` |
 
 `hardware/generate_schematics.py` writes both from the contact list and the part choices. Change the script, not the KiCad
@@ -21,8 +21,14 @@ Part references are from the main board. `T_` nets are on the target connectors.
 | 1. Outputs off at power-up, in reset and while loading | U5, U6 and U7 pull `OUT_OK` low. That clears latch U9 through U8. Its output `OUT_EN` gates every sending buffer (U11-U14, U16-U19, U21-U24), the two-way switch (U6 to U29) and the analog switches (U33). Each also has its own select line with a pull-down. Supervisor U40 holds the two-way switch off while 3.3 V is down. The controller reads `OUT_OK` and `OUT_EN` through 2.2 kΩ (R194, R195), so firmware that drives them by mistake cannot hold them high |
 | 2. Outputs wait for the target's voltage | U5 compares `VT` with both limits. A 10 kΩ resistor stops leakage from looking like a target when nothing is attached |
 | 3. An unpowered target is not powered through its pins | Sending buffers U10, U15, U20 and U25, analog buffer U32 and analog switches U33 run from `VT`. The target-side pull-ups are outputs of U20 and U25. The DAC reaches U32 through 100 kΩ. See [Independent supplies](#independent-supplies) for this board being off |
-| 4. Current limit and ESD protection on every line | 220 Ω to 2.7 kΩ in every path that drives a line, 220 Ω in every path that reads one, and ESD arrays U34-U38 |
+| 4. Current limit and ESD protection on every line | 220 Ω at each directional buffer, 221 Ω at the PCA9306, 120 Ω at the I2C repeater, 270 Ω on analog outputs, and ESD arrays U34-U38 |
 | 5. The target supplies its own power | `VT` comes only from pin 1 of J3, through fuse F2 |
+| 1–5 for the I2C branch ([#71](https://github.com/2AMLogic/workbench-io/issues/71), [study](i2c-pullups.md#trace-to-the-five-safety-rules)) | **Off at power-up, reset and load:** every port of expander U62 is an input after reset, so its pull-downs hold the requests low; Q (U47) stays cleared unless `OUT_OK` and `I2C_MODE` are both high, and `OUT_OK` is low whenever U5, U6, U7 or the new U48 (host supplies, practice target) pulls. Q alone drives relay coils K1-K3 through Q4-Q6, so at rest K1 keeps the old path, K2 keeps U29 on the emulator lines and K3 opens `VT_P`. Every pull, probe and hold switch needs Q, plus `OUT_EN` for the pulls and the link, or `OUT_EN` low for the probes; U9's D is gated the same way in I2C mode. **Voltage first:** the ADC's T reading narrows U5's window at the bottom and cannot override it; even a probe needs Q after qualification. **No power through signals:** host alone gives no `VT_P`, Q or link; target alone leaves K1-K3 at rest and U39 cuts the ADC off without 3.3 V; the repeater has high-impedance I/O with either supply absent; no host pull is wired to A, which `check_safety.py` checks. **Current limit:** U34 stays at J3 ahead of K1, every A path goes through 120 Ω, and each load has its own 0.1% resistor. **Self-power:** `VT_P` is `VT` through K3 only, and H (switch logic) is host 5 V through 33 Ω and a diode. |
+
+`check_safety.py` works these out from the netlist: the wiring of every new part, the interlocks' truth table over all
+2<sup>13</sup> request combinations, the probe enable conditions, and the lock-out table with the practice target joined.
+`test_check_safety.py` wires in a bypassed enable, a host pull on A, a relay contact on the wrong side and a gate input moved
+to 3.3 V, and expects each to fail. Not shown: relay welding, power-down timing and fault currents, which need hardware.
 
 ## Bring-up aids
 
@@ -46,7 +52,16 @@ limits are in [parts.md](parts.md#lights-practice-target-and-test-headers), and 
 | Host first, or target missing | Off. No supply | Off. U5 holds `OUT_OK` low, so U6 holds the enable low | Off. No supply |
 | Both present, not armed | Off. The latch is clear | Off | Off |
 | Both present, then either fault or reset | Off, until the controller arms again | Off | Off |
+| USB weak or F1 drop excessive, even with a good target | Off. U60 pulls `HOST_OK` low and U48 vetoes `OUT_OK` for **every bus** | Off | Off |
 | 5 V present, 3.3 V down | Off | Off. U40 holds the enable low | Off |
+
+U59 and U60 supervise 3.3 V and **post-F1** 5 V respectively. U60 can trip on a falling rail at
+4.557–4.743 V. Rising voltage must also clear hysteresis and the reset delay
+([TPS3808 SBVS050N pp3,6–7](https://www.ti.com/lit/ds/symlink/tps3808.pdf#page=6)).
+[Include the relay load and F1 drop](parts.md#host-supply-and-relay-release) even if the controller itself still runs.
+Once either supervisor trips, recovering the supply alone cannot set Q or arm the outputs.
+A controller-only reset leaves U62 powered. Firmware drops ARM first and clears U62's retained requests
+after the 30 ms wait, including the mode bit that masks the SWD select.
 
 U40 is powered from 5 V and watches 3.3 V. It holds the switch's enable low below about 3.07 V, and releases it 12 to
 28 ms after 3.3 V is good (TPS3808 p3 and p7). `check_safety.py` switches the 5 V and 3.3 V rails separately.
@@ -158,13 +173,14 @@ SN74CB3Q3125PW (SCDS143E p3) and DMG2302UK (DS38439 Rev. 2-2). `check_pinouts.py
 | `kicad-cli` 10.0.9 electrical rules, all severities, both boards | 0 violations, nothing waived |
 | `kct` 0.37.0 `erc`, both boards | 0 errors, 0 warnings |
 | `hardware/check_safety.py` | Passes. It compares every control net, line and target net with the exact list of pins and resistors in `hardware/exact_nets.txt`, checks that every supply pin is on the rail listed for its part and that the resistors of the voltage windows are 0.1%, finds connectors by footprint, and that 5.5 V on all test headers lifts `VT` to 0.93 V at most. It reads KiCad's netlist, checks the rules above and every daughterboard contact, then works out which outputs are on in 1024 combinations of supplies, controls and faults |
-| `python3 -m unittest discover -s hardware -p test_check_safety.py` | Passes: 28 tests with about 170 faults. Each is made in a copy of the netlist, for example a row transistor on `TW_EN`, a header on `ARM`, a resistor from U41 to `UV_IN`, a light the wrong way round a buffer without ground, a part on the wrong supply, a light microcontroller without its brown-out reset, or a 1% resistor in the voltage window, and `check_safety.py` must reject it |
+| `python3 -m unittest discover -s hardware -p test_check_safety.py` | Passes all 41 fault tests, including a missing or miswired hold-up capacitor. Each is made in a copy of the netlist, for example a row transistor on `TW_EN`, a header on `ARM`, a resistor from U41 to `UV_IN`, a light the wrong way round a buffer without ground, a part on the wrong supply, a light microcontroller without its brown-out reset, or a 1% resistor in the voltage window, and `check_safety.py` must reject it |
 | Deliberate wiring faults | `check_safety.py` caught all eleven first tried, and six more aimed at the supply isolation and the analog current limit. Ten more were aimed at the result lines, the shared `UIO4`-`UIO7` controls and the receivers. Two got past, both on receiver enables, so a check for those was added and now catches them |
 | `hardware/sim/reference.py --check` | Within 50 mV of the lower supply from 1.61 to 5.42 V. With one signal switch, the target pin stays within 0.26 V of `VT` while `VT` falls from 5 V in 10 µs |
-| `hardware/sim/two_way_path.py --check`, 2027-01-01 | All 14,400 cases within limits at five U3 voltages, ideal and [loaded F2](parts.md#voltage-drop-across-f2) supplies and both pull-up tolerance limits. Both SWDIO edges checked at the receiver with controller dividers 10, 9 and 11 or an independent 3.3 V Icepi at 10 MHz |
+| `hardware/sim/two_way_path.py --check`, 2027-01-02 | All 7,200 SWD cases and 3,680 I2C transients within limits. SWD runs at five U3 voltages, ideal and [loaded F2](parts.md#voltage-drop-across-f2) supplies and both pull-up tolerance limits. Both SWDIO edges checked at the receiver with controller dividers 10, 9 and 11 or an independent 3.3 V Icepi at 10 MHz |
+| `hardware/sim/pullup_study.py --check`, 2027-01-02 | 1,840 I2C bounds, 3,680 transients and 21,600 SWD cases within the [design budgets](parts.md#two-way-path-simulation) |
 | `python3 -m unittest discover -s hardware -p test_two_way_path.py` | Checks the clock limits and the U3, F2 and pull-up choices against the BOM. Rejects insufficient setup under load, late replies, excessive supply mismatch and missing edges (requires ngspice) |
 | `hardware/generate_schematics.py --check` | Files are up to date |
-| `hardware/check_pinouts.py`, added 2026-12-28 | Passes: 14 ordering codes and 163 pins, 40 contacts on two symbols and two footprints, 357 checks. It reads the netlists, the symbol libraries and the footprint files, and compares them with the tables in the script, which were copied from the datasheets as recorded above. Thirteen deliberate faults were each caught: a pin moved to another package's numbering (twice), an open-drain output drawn as push-pull, a wrong footprint on two parts, a renamed contact in each symbol and in `contacts.csv`, a contact missing from a symbol, a daughterboard edge numbered from the bottom, a pad added at contact 40, and a slot contact moved one row or left out |
+| `hardware/check_pinouts.py`, added 2026-12-28 | Passes: 26 ordering codes and 306 pins, 40 contacts on two symbols and two footprints, 460 checks. It reads the netlists, the symbol libraries and the footprint files, and compares them with the tables in the script, which were copied from the datasheets as recorded above. Thirteen deliberate faults were each caught: a pin moved to another package's numbering (twice), an open-drain output drawn as push-pull, a wrong footprint on two parts, a renamed contact in each symbol and in `contacts.csv`, a contact missing from a symbol, a daughterboard edge numbered from the bottom, a pad added at contact 40, and a slot contact moved one row or left out |
 
 **Limits of these checks**
 

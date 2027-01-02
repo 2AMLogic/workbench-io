@@ -1,7 +1,11 @@
 # Checking the I2C lines before starting
 
-**First-board proposal, 2027-01-01. Calculations and simulation only.** Nothing here is routed, built or
-measured. [The present board](parts.md#two-way-path-simulation) still has fixed pulls. This study for
+**First-board design, 2027-01-01, fitted to the schematic 2027-01-02 in
+[#71](https://github.com/2AMLogic/workbench-io/issues/71). Calculations and simulation only.** Nothing here is routed, built or
+measured. The circuit below is now on the `pullups` sheet of [the main board](../hardware/main-board/pullups.kicad_sch),
+[checked](../hardware/check_safety.py) net by net, and the controller runs the sequence in
+[`core/sense.c`](../firmware/core/sense.c). [What #71 fitted](#what-71-fitted) lists where the schematic differs from this text and
+what remains to be routed. This study for
 [#70](https://github.com/2AMLogic/workbench-io/issues/70) gives [#71](https://github.com/2AMLogic/workbench-io/issues/71)
 a circuit, startup policy and load budgets to verify. It assumes the same emulator signals as
 [`8095fecf`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/tree/8095fecfdb23d6aa564e96ae9c09ef3f31c05885)
@@ -10,6 +14,56 @@ in `firmware/emulator.sha`.
 Use a **separate bidirectional I2C buffer**. A pass transistor lets the emulator pull-up feed a low on the
 target. A repeater senses the low and sinks current locally on the other side. Each target line can then
 use its own pull alone, or add 2.32 kΩ or 1.82 kΩ. Qualify both lines before committing either setting.
+
+## What #71 fitted
+
+Sheet `pullups` of [the schematic](../hardware/generate_schematics.py), [exact nets](../hardware/exact_nets.txt) and
+[`check_safety.py`](../hardware/check_safety.py), which works the interlocks out from the gates it finds (`i2c_branch`).
+
+* **Relays.** K1 to K3 are Omron G6K-2F DC5, drawn with KiCad's IEC pin numbers: A1/A2 the coil, **11 and 21 the commons**
+  (Omron terminals 3 and 6), 12 and 22 closed at rest (2 and 7), 14 and 24 closed with the coil on (4 and 5), from the top view in
+  K106-E1-11 p6. K1: the commons are the connector pins `T_SCL` and `T_SDA`, at rest on the old path `T_UIO2` and `T_UIO3`, energized
+  on the 120 Ω to the sense node. K2: the commons are the emulator lines, at rest on U29, energized on the repeater's B side. K3: 11 is
+  `VT` and 14 `VT_P`; its second contact returns 3.3 V to `K3_SENSE`. The coils take host 5 V through Q4-Q6 (DMG2302UK) from `Q_OUT`
+  with BAT54 flyback diodes (anode 1, cathode 3, DS11005 p1).
+* **The gates.** The conditions of "Hardware interlocks and startup" are fitted as U49-U57 and U66: four SN74LV21A
+  ([SCES340F](https://www.ti.com/lit/ds/symlink/sn74lv21a.pdf) p3; TI makes no LVC version), two 74LVC11, a 74LVC08, a 74LVC00, a
+  74LVC02 and a 74LVC04. `check_safety.py` compares their truth table, worked from the netlist, with the rules over every combination
+  of the requests, Q, OUT_EN and I2C mode. `EN_*_W/S = Q ∧ OUT_EN ∧ VALID ∧ request`,
+  `EN_SCL_H = Q ∧ HOLD ∧ ¬LINK ∧ ¬(SCL_DOWN ∨ SCL_UP)`, `EN_SCL_D/U = Q ∧ ¬OUT_EN ∧ request ∧ no other probe request`,
+  `EN_SDA_D/U = EN_SCL_H ∧ ¬OUT_EN ∧ request ∧ ¬the other SDA request`,
+  `REP_EN = Q ∧ OUT_EN ∧ LINK ∧ VALID ∧ ¬TESTS ∧ ¬HOLD`, `U9_D = ¬I2C_MODE ∨ (Q ∧ VALID ∧ ¬TESTS)`,
+  `TW_SEL = SEL_TW ∧ ¬I2C_MODE`, `~CLR_Q = OUT_OK ∧ I2C_MODE`. So one probe at most is on, and no request can put a load on SDA
+  unless the SCL hold is switched on.
+* **Q (U47, SN74LVC1G74)** is clocked by P01 and cleared unless OUT_OK and I2C mode are both high. HOST_OK comes from U59
+  (TPS3808G33 on 3.3 V) and U60 (TPS3808G50 on host 5 V) with a 10 kΩ pull-up, and U48 (a second SN74LVC07A) lets HOST_OK or
+  PRAC_OFF pull `OUT_OK` low. `OUT_EN_N` is U9's `~Q`.
+* **Sensing.** U61 ADS1115 (0x48) and U62 TCA9539 (0x74) on GPIO31 and GPIO35 (`I2C_SCL`, `I2C_SDA`), 4.7 kΩ to 3.3 V.
+  `SEL_UIO47` and `RXOE_UIO47` moved from U1 to P10 and P11. The T tap (49.9 kΩ over 49.9 kΩ) and the two A taps (49.9 kΩ
+  over 24.9 kΩ) go through U39 channels 2 to 4. U63 and U64 hold each line's four loads, U65 the 330 Ω hold. U62's pins follow the
+  PW drawing in SCPS202C pp3-4, which is **not** the TCA9535's.
+* **Controller.** [`core/sense.c`](../firmware/core/sense.c) talks to both chips and holds `sense_line()`, this document's
+  `resistance()`, `consistent()`, `bands()` and `classify()`, in C. [`core/session.c`](../firmware/core/session.c) runs the sequence:
+  - It first requires a **calibration record** (gain and offset of T, SCL and SDA with a CRC) from the last flash sector, and refuses
+    with `i2c_calibration` without one. **No tool writes the record yet**, so a real board refuses every I2C run until that is made.
+  - `VT_SENSE` must agree with T (within 4% plus the 75 mV F2 can drop) before any probe. U5 keeps the outputs off above 5.36 V, so the
+    5.42 V refusal cannot be reached: the top of the window is U5's.
+  - SCL is probed twice and decided first. The hold must then give a valid low **at J3**, worked out from the reading at A and the
+    lowest pull SCL may have. SCL stays held through both SDA passes and the commit.
+  - Each line must get the same setting from both passes with the T read before and after them. A reading may take 3 ms and the whole
+    sequence 100 ms from closing the relays to arming, both by elapsed time. A 200 ms watchdog resets the controller on a hang, which
+    drops ARM.
+  - `OUT_EN` and `OUT_OK` are read again immediately before the clock starts. During the run Q and T are checked every 10 ms: a
+    setting that is no longer safe at the present T stops the run (`i2c_supply`), as does a lost latch or sensing bus (`i2c_sense`).
+
+  The simulated board ([`test/board_model.c`](../firmware/test/board_model.c)) models both chips by register and by bus time, the
+  gates, the relays and the divider equation. The bit-banged bus in [`core/i2c_bus.c`](../firmware/core/i2c_bus.c) has
+  its own test, [`test/test_bus.c`](../firmware/test/test_bus.c), against slaves that follow each edge. It resets the controller at every
+  pin change of a transfer and requires the next one to free SDA and clear the expander. Simulation only.
+* **SWD values.** R123/R124 are 221 Ω, R89/R90 2.49 kΩ ±0.1% and R25 5.6 kΩ, as [proposed below](#swd). [`two_way_path.py`](../hardware/sim/two_way_path.py) uses
+  them with the relay contacts, and takes its I2C rows from `pullup_study.py`.
+* **Layout.** The [placement generator](layout.md#i2c-placement) includes the complete branch. The saved routing,
+  board, DRC results and fabrication outputs still describe the previous circuit. Do not use them for fabrication.
 
 ## Repeat the experiment
 
@@ -88,6 +142,7 @@ low-side switch with 10 kΩ gate pull-down (DS38439 Rev 2-2 pp1–2). Allow abou
 5 V, up to 78 mA at 5.5 V and −10% coil resistance. Check the USB budget and relay fit in #71.
 
 Feed H from host 5 V through 33 Ω and a BAT54 with a local reservoir of at least 5 µF **effective**.
+C77 and C93 share this load. See the [bias and inrush estimates](parts.md#host-supply-and-relay-release).
 The diode blocks discharge into the host. Budget 0.35 mA discharge including three switches at 70 µA
 each. Starting at 4.55 V less 0.4 V and the resistor drop, H stays above 2.75 V for over 19 ms.
 Require **all contacts open on the NO side within 10 ms** of losing power including supervisor, flyback

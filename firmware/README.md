@@ -30,6 +30,36 @@ need further work or external equipment. The inventory commit is independent of 
 5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock. With
    `trigger`, the trigger lines are among them.
 
+### I2C pull-up checks
+
+An I2C run does not turn on the two-way switch. Between steps 3 and 5 it runs the sequence of
+[docs/i2c-pullups.md](../docs/i2c-pullups.md#hardware-interlocks-and-startup) through the expander (TCA9539) and the ADC (ADS1115) on
+GPIO31 and GPIO35, in `core/sense.c`:
+
+1. Set `I2C_MODE`. Read the target supply T before F2. Its uncertainty interval must lie inside 1.71 to 5.42 V, and `VT_SENSE`
+   must agree with it (4%, plus the 75 mV F2 can drop). Otherwise `i2c_supply`, before any probe.
+2. Clock Q. After 10 ms the expander must read Q and the idle indication (K3's contact and both emulator lines released), with
+   `OUT_EN` low. Otherwise `i2c_sense`.
+3. Two passes of SCL idle, down and up, then T again. `sense_line()` decides SCL from the resistance interval, the one-path
+   consistency check and the setting bands of the study, over the full uncertainty intervals. An unsafe SCL ends here, before any load
+   reaches SDA. A held line is `i2c_scl`; a pull with no safe setting is `i2c_unsupported`.
+4. Hold SCL low by the 330 Ω switch. The low must be valid at J3 and not only at the sense node, else `i2c_scl`. Then the same two
+   passes and decision for SDA (`i2c_sda`), with SCL held throughout. Both passes must agree, with T as read before and after them.
+5. With SCL still held, write both selections and read the pins back, then pulse `ARM_CLK` (in I2C mode its D comes from Q and the
+   requests). Require `OUT_EN`. SDA must rise, then the hold goes and SCL must rise. Request the link, wait 1 ms, and check Q, the idle
+   indication, both lines and T. `OUT_EN` and `OUT_OK` are read once more immediately before the clock starts.
+
+A reading may take 3 ms and steps 2 to 5 up to arming 100 ms, by elapsed time. A 200 ms watchdog covers a hang. While the program runs,
+Q and T are checked every 10 ms: `i2c_supply` if a setting is no longer safe at the present voltage, `i2c_sense` if the latch or the bus
+is lost. Every stop, and every start of the controller, clears the expander's requests and reads them back, because the expander keeps
+them through a controller reset and `I2C_MODE` would keep every other bus from arming. A reset inside a read can also leave a chip
+holding SDA low: each transfer first clocks such a chip free (`core/i2c_bus.c`). If the clear is not confirmed, `status` reports
+`reason=i2c_sense` and so does a start whose latch does not set. Every later stop tries again. Without a valid calibration record the run is refused before step 1 with `i2c_calibration`. **Nothing writes that record yet.**
+
+On any refusal everything is dropped and the reason is one of `i2c_calibration`, `i2c_supply`, `i2c_scl`, `i2c_sda`, `i2c_unsupported`, `i2c_sense`.
+The replies and `status` of a running I2C program carry `pulls=scl:<off|weak|strong>,sda:<...>`. The practice target does not
+run the checks and reports no setting. SWD, SPI, JTAG and UART keep the old path; the relays only add their closed contacts.
+
 `session_poll()` stops everything if the hardware turned the outputs off, or if the voltage changes enough to need a slower
 clock. The hardware latch cuts outputs independently for faults outside its voltage window. During a USB reply the
 controller keeps polling, including when the computer stops accepting bytes.
@@ -278,7 +308,7 @@ The commands below run in `firmware/`.
 
 | Command | What it does |
 |---|---|
-| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. For Engines 1 to 3: sparse and full selections, a corrupted bit in each of the four banks, and invalid input. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. Then the Python tool against the firmware and the simulated board, through a virtual serial port. For the lights: the frame parser with garbage, result bytes, breaks and gaps, every light's place, short pulses, both senders of frames, and the practice target's registers. The simulated board runs the light microcontroller's `panel.c` and `practice.c` behind a serial receiver on `UO3`: a frame timed bit by bit from each sender, practice selected and parked, refused with `FAIL` when the brown-out reset is unset, and `U43` answering only while closed. Needs a C compiler and Python |
+| `make test` | Every bus, SWD's clock from 1.72 to 5.29 V with the measurement up to 4% wrong, targets plugged in or pulled out at 401 moments during a start, every single-bit loading error, and broken hardware. For Engines 1 to 3: sparse and full selections, a corrupted bit in each of the four banks, and invalid input. The analog outputs: every limit, both channels written before the switch closes, a reset while the DAC holds a value, and the target changing at 401 moments while analog turns on. The trigger lines for every bus, with and without results. For each rule of the simulated board, a deliberate violation that it catches. The sensing bus bit by bit, with a controller reset at every pin change of a read and of a write, and lines that stay low. Then the Python tool against the firmware and the simulated board, through a virtual serial port. For the lights: the frame parser with garbage, result bytes, breaks and gaps, every light's place, short pulses, both senders of frames, and the practice target's registers. The simulated board runs the light microcontroller's `panel.c` and `practice.c` behind a serial receiver on `UO3`: a frame timed bit by bit from each sender, practice selected and parked, refused with `FAIL` when the brown-out reset is unset, and `U43` answering only while closed. Needs a C compiler and Python |
 | `make lights` | Compiles the light microcontroller's image. Needs `arm-none-eabi-gcc` |
 | `make test-rtl EMULATOR=<path>` | The same simulated board with the emulator's real design inside. Loads the shipped `swd_probe` program and checks the SWD signals that come out, captures the bytes of a small program, then turns on an analog channel with no program. Loads a second engine, in each of banks 1 to 3, and checks that each program's signal is on its own pin and that an omitted engine gives none. Needs Verilator and a clone of the [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator), checked at the commit in [`emulator.sha`](emulator.sha) |
 | `make test-targets EMULATOR=<path>` | Whole transactions with simulated targets. I2C and SWD: the emulator's `host_txn.py` builds a program, the Python tool sends it, the emulator's real design runs it against a simulated target, and the answer is decoded. SPI, JTAG and UART: the shipped `spi_mode0` to `spi_mode3`, `jtag_probe`, `uart_tx` and `uart_rx` images run unchanged, and the tests look at what each target received and at the emulator's output pins. Each SPI mode's MOSI bursts, echoed MISO byte and 2-cycle SCLK half-periods; the tap's reset, IDCODE and BYPASS scans bit by bit on `UO`, with 1-cycle TCK pulses; the UART frames, their 50 cycles per bit, and a byte coming back through `UI1`. The practice target: `host_txn.py`'s I2C programs read and write the registers of `lights/practice.c` through a simulated `U43` with no target voltage, and get no answer with the brown-out reset unset or in a normal run. Each bus on the connector must also fail when the target is removed, the board's buffers are backwards or its data wires are swapped, and the UART tests must fail with a wrong emulator clock. Needs the emulator's `host_txn.py` and `firmware/build/*.hex`, checked at the commit in [`emulator.sha`](emulator.sha) |
@@ -286,6 +316,12 @@ The commands below run in `firmware/`.
 
 ## Known limits
 
+- **The I2C pull-up checks are tested against the model only.** `test/board_model.c` answers on the sensing bus with perfect
+  readings after the time a 100 kHz bus and the ADC take: the ADS1115 and TCA9539 at register level, the gates, the relays and the divider equation of the study. The
+  bit-banged bus in `core/i2c_bus.c` runs against simulated slaves that follow each edge, without rise times or clock stretching. That a
+  real TCA9539 and ADS1115 let go of SDA in the same way needs a bench test. The RP2350 code is compiled only. The controller's checks add no
+  accuracy of their own: the study's 1% + 3 mV error budget holds only after a bench calibration, whose record no tool writes yet. The
+  branch is not routed or built.
 - **The load check does not show which bank took the words.** A broken bank selector line (`UI2` or `UI3`) could put a whole
   program into another bank that is still empty, and its CRC would match. The intended engine would then not run.
 - **The lights and the practice target are tested in simulation only.** `panel.c` and `practice.c` are the real code, but

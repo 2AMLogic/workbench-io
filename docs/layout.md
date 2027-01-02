@@ -1,7 +1,10 @@
 # Layout
 
-**Design only, 2026-12-27. No board has been ordered, built or tested.** Both boards are placed and every net is routed.
-KiCad's design-rule checks report no errors and no open connections, and one accepted warning on the adapter. See [Checks](#checks-2027-01-01). The two questions
+**Design only, 2027-01-02. No board has been ordered, built or tested.** The main board has a
+[new placement for the I2C branch](#i2c-placement). **Routing is incomplete. Do not fabricate this revision.**
+The saved session, PCB, renders, copper lengths and [checks](#checks-2027-01-01) below describe the
+previous four-layer board. Its checksums cannot establish agreement with the current schematic or BOM.
+The Icepi adapter is unchanged. The two questions
 for the maker under [Design rules](#design-rules) come before any order. Schematics: [schematics.md](schematics.md).
 Parts: [parts.md](parts.md). Contacts: [daughterboard.md](daughterboard.md).
 
@@ -24,7 +27,7 @@ The views are computer renders of the board files, not photos. A part shows only
 | `hardware/export_fab.py` | Gerbers, drill files, placement files, bills of materials, renders and fabrication checksums |
 
 Edit the scripts to update the generated layout. After a change to the placement, the netlist or a design rule, run
-`route_boards.py` first (it needs Java and the Freerouting jar, and takes about 15 minutes). The result is committed, so
+`route_boards.py` first (it needs Java and the Freerouting jar, and can take well over 15 minutes). The result is committed, so
 `generate_boards.py` needs only KiCad and gives the same board each time. `python3 hardware/generate_boards.py --check` regenerates both boards in a
 temporary directory and compares their KiCad files, DRC results and these layout notes. Use `--only=icepi-adapter` or
 `--only=main-board` to check one board. The generator assigns stable KiCad item IDs. The committed files were written with
@@ -96,6 +99,31 @@ on the bottom layer.
 Protection and output-enable parts stay where the schematics put them: every `T_` line meets its ESD array after its series
 resistor and before its connector, each gate sits beside the buffer it enables, and `OUT_EN` reaches the gates from the
 lock-out above. No schematic change was needed for the layout.
+
+### I2C placement
+
+For [#71](https://github.com/2AMLogic/workbench-io/issues/71), `pullups()` in
+[`generate_boards.py`](../hardware/generate_boards.py) places the three G6K relays on top, between the buffer
+lanes and the connectors. K1 faces J3, K2 is near U29 and K3 switches the supply between them. The other
+103 new parts fit on the back. U46 is below K2, the switched loads below K1 and K3, the coil drivers and
+clamps beside the relays, and the interlocks and sensing bus under the lanes. This requires two-sided assembly.
+The outline, mounting holes, connectors and housing stay in place.
+
+The new design uses six layers. From the top they are signal, ground, two inner signal layers, power
+(3.3 V and the `VT` strip) and signal. Confirm the 1.6 mm stack, plane spacing, return paths across the
+split and cost before ordering. The 0.095 pF/mm estimate is conditional on geometry.
+
+To inspect this placement in a scratch checkout run
+`python3 hardware/generate_boards.py --only=main-board --no-route`.
+KiCad 10.0.9 found zero schematic parity differences and no courtyard overlaps among 472 footprints.
+The unrouted DRC report listed 499 open connections and an isolated `VT` strip. The [housing check](housing.md)
+included all 467 model entries. These are placement checks only.
+
+Before fabrication, run `route_boards.py --only=main-board` with Java 25 and Freerouting 2.6.0, then
+`generate_boards.py --only=main-board`. Require zero opens, errors and parity differences. Review the
+[SWD and I2C budgets](i2c-pullups.md#swd) against all copper on both sides of each relay including vias
+and stubs. Allow at most 4 pF per contact side, 115 pF at A including J3 and 70 pF at B. Repeat both sweeps
+and run `export_fab.py` and its `--check` before replacing the previous board outputs.
 
 ## Ground returns of the fast lines
 
@@ -220,7 +248,9 @@ Run `python3 hardware/export_fab.py` to generate fabrication output for local in
 The repository tracks the checksums, BOMs and PNG views. `python3 hardware/export_fab.py --check` regenerates the exports
 in a temporary directory and verifies the BOMs and fabrication checksums. The check verifies that KiCad can render both
 views of each board and that the committed PNGs exist. It renders those views at 200 × 140 and discards them, because it
-compares no pixels; a normal export writes the 2000 × 1400 views. The fabrication checksums ignore KiCad's exporter
+compares no pixels; a normal export writes the 2000 × 1400 views. It also runs DRC with schematic parity on both saved boards and
+fails on any difference other than contact 40, the key. **It fails now**, with 137 differences on the main board, 106 of them missing
+footprints: the saved PCB predates the I2C circuit. It will pass once the new board is routed and saved. The fabrication checksums ignore KiCad's exporter
 version and timestamps.
 
 | File | Command |

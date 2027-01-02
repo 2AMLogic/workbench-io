@@ -51,6 +51,28 @@ def symbols():
                    [("3", "1B", X), ("6", "2B", X), ("8", "3B", X), ("11", "4B", X), None, None, None, None, None, ("7", "GND", P)],
                    footprint="Package_SO:TSSOP-14_4.4x5mm_P0.65mm", datasheet=TI + "sn74cb3q3125.pdf", desc="Four switches, off when OE is high. I/O pins take 5.5 V at any supply"),
     ]
+    # The I2C pull-up interlocks (docs/i2c-pullups.md): every pin of each gate package on one body
+    s += [gate_symbol("SN74LV21A", [("1", "1A"), ("2", "1B"), ("4", "1C"), ("5", "1D"), ("9", "2A"), ("10", "2B"), ("12", "2C"), ("13", "2D")],
+                      [("6", "1Y"), ("8", "2Y")], (3, 11), "sn74lv21a.pdf", "Dual 4-input positive-AND gate"),
+          gate_symbol("SN74LVC11", [("1", "1A"), ("2", "1B"), ("13", "1C"), ("3", "2A"), ("4", "2B"), ("5", "2C"), ("9", "3A"), ("10", "3B"), ("11", "3C")],
+                      [("12", "1Y"), ("6", "2Y"), ("8", "3Y")], (), "sn74lvc11a.pdf", "Triple 3-input positive-AND gate"),
+          gate_symbol("SN74LVC08", [("1", "1A"), ("2", "1B"), ("4", "2A"), ("5", "2B"), ("9", "3A"), ("10", "3B"), ("12", "4A"), ("13", "4B")],
+                      [("3", "1Y"), ("6", "2Y"), ("8", "3Y"), ("11", "4Y")], (), "sn74lvc08a.pdf", "Quad 2-input positive-AND gate"),
+          gate_symbol("SN74LVC00", [("1", "1A"), ("2", "1B"), ("4", "2A"), ("5", "2B"), ("9", "3A"), ("10", "3B"), ("12", "4A"), ("13", "4B")],
+                      [("3", "1Y"), ("6", "2Y"), ("8", "3Y"), ("11", "4Y")], (), "sn74lvc00a.pdf", "Quad 2-input positive-NAND gate"),
+          gate_symbol("SN74LVC02", [("2", "1A"), ("3", "1B"), ("5", "2A"), ("6", "2B"), ("8", "3A"), ("9", "3B"), ("11", "4A"), ("12", "4B")],
+                      [("1", "1Y"), ("4", "2Y"), ("10", "3Y"), ("13", "4Y")], (), "sn74lvc02a.pdf", "Quad 2-input positive-NOR gate"),
+          gate_symbol("SN74LVC04", [("1", "1A"), ("3", "2A"), ("5", "3A"), ("9", "4A"), ("11", "5A"), ("13", "6A")],
+                      [("2", "1Y"), ("4", "2Y"), ("6", "3Y"), ("8", "4Y"), ("10", "5Y"), ("12", "6Y")], (), "sn74lvc04a.pdf", "Hex inverter"),
+          box_symbol("TCA9539", "U", [("4", "P00", B), ("5", "P01", B), ("6", "P02", B), ("7", "P03", B), ("8", "P04", B), ("9", "P05", B), ("10", "P06", B), ("11", "P07", B), None,
+                                      ("21", "A0", I), ("2", "A1", I), ("3", "~{RESET}", I), ("24", "VCC", P)],
+                     [("13", "P10", B), ("14", "P11", B), ("15", "P12", B), ("16", "P13", B), ("17", "P14", B), ("18", "P15", B), ("19", "P16", B), ("20", "P17", B), None,
+                      ("22", "SCL", I), ("23", "SDA", B), ("1", "~{INT}", OC), ("12", "GND", P)],
+                     footprint="Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm", datasheet=TI + "tca9539.pdf",
+                     desc="16-bit I2C I/O expander with interrupt and reset. Port bits are requests only"),
+          # SOT-23 has the anode on 1 and the cathode on 3. Device:D would put the cathode on 1 and leave pad 3 open
+          box_symbol("BAT54", "D", [("1", "A", X), ("2", "NC", "no_connect")], [("3", "K", X), None], footprint="Package_TO_SOT_SMD:SOT-23",
+                     datasheet="https://www.diodes.com/datasheet/download/BAT54.pdf", desc="Schottky diode, SOT-23")]
     half = [(c["contact"], c["signal"], "no_connect" if c["signal"] == "KEY" else "passive") for c in CONTACTS]
     s.append(box_symbol("Emulator_Daughterboard_Contacts", "J", half[:20], half[:19:-1],
                         footprint="emulator_daughterboard:Emulator_Daughterboard_Edge", desc="Daughterboard edge contacts, drawn as passive for an adapter"))
@@ -61,16 +83,19 @@ def symbols():
 # The higher-power PA2 and CRCW-HP parts cover line shorts. See docs/parts.md for the ratings and DC bias checks.
 RESISTORS = {
     "27": "ERJ2RKF27R0X", "33": "ERJ2RKF33R0X", "100": "ERJPA2F1000X", "120": "ERJ2RKF1200X",
-    "150": "ERJ2RKF1500X", "220": "ERJPA2F2200X", "270": "CRCW0402270RFKEDHP", "330": "ERJPA2F3300X",
+    "150": "ERJ2RKF1500X", "220": "ERJPA2F2200X", "221": "CRCW0402221RFKEDHP", "330": "ERJPA2F3300X",
     "470": "ERJ2RKF4700X", "560": "ERJ2RKF5600X", "1k": "ERJ2RKF1001X", "2.2k": "ERJ2RKF2201X",
-    "4.7k": "ERJ2RKF4701X", "5.1k": "ERJ2RKF5101X", "6.8k": "ERJ2RKF6801X",
+    "4.7k": "ERJ2RKF4701X", "5.1k": "ERJ2RKF5101X", "5.6k": "ERJ2RKF5601X",
     "8.2k": "ERJ2RKF8201X", "10k": "ERJ2RKF1002X", "22k": "ERJ2RKF2202X", "47k": "ERJ2RKF4702X",
-    "100k": "ERJ2RKF1003X", "200k": "ERJ2RKF2003X",
+    "100k": "ERJ2RKF1003X", "200k": "ERJ2RKF2003X", "82k": "ERJ2RKF8202X",
 }
 PRECISION_RESISTORS = {
-    "2.7k": "ERA2VEB2701X",
+    "2.49k": "RT0402BRD072K49L",
     "10k": "RT0402BRD0710KL", "22.1k": "RT0402BRD0722K1L", "31.6k": "RT0402BRD0731K6L",
     "102k": "RT0402BRD07102KL", "124k": "ARG02BTC1243",
+    # The I2C branch (docs/i2c-pullups.md): the two pulls, the two test loads, the sense dividers and the B-side bleed
+    "2.32k": "RT0402BRD072K32L", "1.82k": "RT0402BRD071K82L", "2.21k": "RT0402BRD072K21L", "8.2k": "RT0402BRD078K2L",
+    "49.9k": "RT0402BRD0749K9L", "24.9k": "RT0402BRD0724K9L", "82k": "RT0402BRD0782KL",
 }
 CAPACITORS = {
     "15pF": (C0402, "CL05C150JB5NNNC"), "100pF": (C0402, "CL05C101JB5NNNC"), "220pF": (C0402, "CL05C221JB5NNNC"),
@@ -84,8 +109,26 @@ ICS = {
     "PCA9306DCU": "PCA9306DCUR", "TLV9062IDR": "TLV9062IDR", "DAC80502DRX": "DAC80502DRXR", "TMUX1511PW": "TMUX1511PWR",
     "TPD4E05U06DQA": "TPD4E05U06DQAR", "TPS3808G33DBV": "TPS3808G33DBVR", "STM32C031C6T6": "STM32C031C6T6",
     "SN74AUP2G17DCK": "SN74AUP2G17DCKR", "SN74CB3Q3125PW": "SN74CB3Q3125PWR", "SN74LVC3G17DCU": "SN74LVC3G17DCUR",
+    # The I2C branch
+    "TPS3808G50DBV": "TPS3808G50DBVR", "TCA9517ADGKR": "TCA9517ADGKR", "ADS1115IDGSR": "ADS1115IDGSR", "TCA9539PWR": "TCA9539PWR",
+    "SN74LV21APWR": "SN74LV21APWR", "SN74LVC11APWR": "SN74LVC11APWR", "SN74LVC08APWR": "SN74LVC08APWR", "SN74LVC00APWR": "SN74LVC00APWR",
+    "SN74LVC02APWR": "SN74LVC02APWR", "SN74LVC04APWR": "SN74LVC04APWR",
 }
+RELAY = "G6K-2F DC5"                           # Omron, two change-over contacts, 5 V coil (K106-E1-11 pp2-3,6)
 HEADER2, HEADER3 = "TSW-102-07-G-S", "TSW-103-07-G-S"
+
+
+
+def gate_symbol(name, inputs, outputs, spare, datasheet, desc):
+    """A quad, triple or dual LVC gate package as one box: inputs down the left with VCC, outputs up the right with GND.
+
+    inputs and outputs are (number, name) in datasheet order. spare are the package's unconnected pins.
+    """
+    I, O, P, X = "input", "output", "power_in", "passive"
+    left = [(n, a, I) for n, a in inputs] + [None] * (len(outputs) + len(spare) + 1 - len(inputs)) + [("14", "VCC", P)]
+    right = [(n, y, O) for n, y in outputs] + [(str(n), "NC", X) for n in spare] + [None] * (len(left) - len(outputs) - len(spare) - 1) + [("7", "GND", P)]
+    assert len(left) == len(right), (name, left, right)
+    return box_symbol(name, "U", left, right, footprint="Package_SO:TSSOP-14_4.4x5mm_P0.65mm", datasheet=TI + datasheet, desc=desc)
 
 
 class Board:
@@ -105,7 +148,10 @@ class Board:
         return s
 
     def r(self, a, b, value, ref=None, **fields):
-        parts = PRECISION_RESISTORS if fields.get("Tolerance") == "0.1%" else RESISTORS
+        parts = RESISTORS
+        if fields.get("Tolerance") == "0.1%":
+            parts = PRECISION_RESISTORS          # 8.2k and 82k exist in both tables, so the tolerance names the part
+            fields.setdefault("Tolerance", "0.1%")
         self.s.two(ref or self.ref("R"), "Device:R", a, b, value, R0402, {**fields, "MPN": parts[value]})
 
     def c(self, a, value, b="GND", ref=None):
@@ -129,8 +175,9 @@ CTRL = {  # RP2350B GPIO -> net. MONITOR needs neighbouring pins below 40, C_CLK
     **{i: f"{s}_MON" for i, s in enumerate(MONITOR)}, **{9 + i: f"C_UI{i}" for i in range(8)},
     17: "RST_N", 18: "ENA", 19: "SEL_RST_N", 20: "SEL_INC", 21: "C_CLK", 22: "DAC_CS_N", 23: "DAC_SCK", 24: "DAC_SDI", 25: "SEL_AN", 26: "SWD_PU",
     **{27 + i: f"SEL_{s}" for i, s in enumerate(["UIO0", "UIO1", "UIO2", "UIO3", "UIO47", "UO0", "UO1", "UO2"])},
-    **{35 + i: f"RXOE_{s}" for i, s in enumerate(["UIO47", "UIO3", "UIO2", "UIO1", "UIO0", "UI"])},
-    41: "SEL_TW", 42: "OUT_EN", 43: "OUT_OK", 44: "VT_SENSE", 45: "LED_STATUS", 46: "ARM", 47: "ARM_CLK"}
+    # GPIO31 and GPIO35 are the private sensing bus (ADS1115 and TCA9539). SEL_UIO47 and RXOE_UIO47 moved to the expander
+    **{35 + i: f"RXOE_{s}" for i, s in enumerate([None, "UIO3", "UIO2", "UIO1", "UIO0", "UI"]) if s},
+    31: "I2C_SCL", 35: "I2C_SDA", 41: "SEL_TW", 42: "OUT_EN", 43: "OUT_OK", 44: "VT_SENSE", 45: "LED_STATUS", 46: "ARM", 47: "ARM_CLK"}
 GROUP = {f"UIO{n}": "UIO47" for n in range(4, 8)}   # these four lines are switched together
 # GPIO40-47 are the RP2350B's analogue pads, rated to IOVDD + 0.5 V only: nothing powered from outside this board may reach them
 SEND = [f"UIO{n}" for n in range(8)] + ["UO0", "UO1", "UO2"]
@@ -180,8 +227,8 @@ def main_board(lib):
     b.r("VT", "GND", "10k")          # keeps leakage from lifting VT when no target is attached
     b.r("VT", "VT_DIV", "100k"); b.r("VT_DIV", "GND", "100k"); b.c("VT_SENSE", "100nF")
     s.heading("Cuts the measurement off while 3.3 V is down")
-    b.u("workbench_io:TMUX1511", {"2": "VT_DIV", "3": "VT_SENSE", "1": "+3V3", "4": "GND", "10": "GND", "13": "GND", "5": None, "6": None, "9": None, "8": None,
-                                  "12": None, "11": None, "14": "+3V3", "7": "GND"}, "TMUX1511PW", ref="U39")
+    b.u("workbench_io:TMUX1511", {"2": "VT_DIV", "3": "VT_SENSE", "1": "+3V3", "4": "+3V3", "10": "+3V3", "13": "+3V3", "5": "T_DIV", "6": "ADC_T", "9": "SCL_DIV",
+                                   "8": "ADC_SCL", "12": "SDA_DIV", "11": "ADC_SDA", "14": "+3V3", "7": "GND"}, "TMUX1511PW", ref="U39")
     b.c("+3V3", "100nF")
     s.column()
     s.heading("Power markers for the rule check")
@@ -242,7 +289,7 @@ def main_board(lib):
     for i in range(8):
         b.r(f"C_UI{i}", f"UI{i}", "1k" if i in (1, 2, 4) else "100")
     b.r("UO0", "UO0_MON", "470")
-    b.r("SWD_PU", "UIO3", "6.8k"); b.r("PU_E2", "UIO2", "2.2k"); b.r("PU_E3", "UIO3", "2.2k")
+    b.r("SWD_PU", "UIO3", "5.6k"); b.r("PU_E2", "UIO2", "2.2k"); b.r("PU_E3", "UIO3", "2.2k")
     s.heading("Pull-up diodes: the Icepi Zero cannot power 3.3 V")
     s.part("D4", "Diode:BAT54A", {"1": "PU_E2", "2": "PU_E3", "3": "+3V3"}, "BAT54A", fields={"MPN": "BAT54A-7-F"})
     s.heading("Results from the emulator, with the strobe on UIO7")
@@ -266,7 +313,7 @@ def main_board(lib):
     s.heading("OUT_OK: any one of these pulls it low")
     b.r("+3V3", "OUT_OK", "4.7k")
     b.u("workbench_io:SN74LVC07A", {"1": "ARM", "2": "OUT_OK", "3": "RST_N", "4": "OUT_OK", "5": "RUN_OK", "6": "OUT_OK", "9": "STANDIN_RST_N", "8": "OUT_OK",
-                                    "11": "OUT_EN", "10": "TW_EN", "13": "SEL_TW", "12": "TW_EN", "14": "+3V3", "7": "GND"}, "SN74LVC07APW")
+                                    "11": "OUT_EN", "10": "TW_EN", "13": "TW_SEL", "12": "TW_EN", "14": "+3V3", "7": "GND"}, "SN74LVC07APW")
     b.c("+3V3", "100nF")
     b.u("workbench_io:SN74LVC1G38", {"1": "UI7", "2": "UI7", "4": "OUT_OK", "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
     b.c("+3V3", "100nF")
@@ -277,7 +324,8 @@ def main_board(lib):
     s.heading("OUT_EN: set by a new ARM_CLK edge, cleared by OUT_OK low")
     b.u("74xGxx:74LVC1G17", {"1": None, "2": "OUT_OK", "3": "GND", "4": "OUT_OK_B", "5": "+3V3"}, "SN74LVC1G17DBV", footprint="Package_TO_SOT_SMD:SOT-23-5")
     b.c("+3V3", "100nF")
-    b.u("workbench_io:SN74LVC1G74", {"1": "ARM_CLK", "2": "+3V3", "7": "+3V3", "6": "OUT_OK_B", "5": "OUT_EN", "3": None, "8": "+3V3", "4": "GND"}, "SN74LVC1G74DCU")
+    # In I2C mode U9's D comes from the qualification latch and the requests (sheet pullups); otherwise it stays high
+    b.u("workbench_io:SN74LVC1G74", {"1": "ARM_CLK", "2": "U9_D", "7": "+3V3", "6": "OUT_OK_B", "5": "OUT_EN", "3": "OUT_EN_N", "8": "+3V3", "4": "GND"}, "SN74LVC1G74DCU")
     b.c("+3V3", "100nF"); b.pull("OUT_EN", value="10k")
     s.column()
     s.heading("Stand-in only: run signal from the adapter")
@@ -314,10 +362,10 @@ def main_board(lib):
             b.r(y, f"T_{name}", "220")
         elif name:
             if name == "PU2":
-                b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": "SEL_TW", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
+                b.u("workbench_io:SN74LVC1G38", {"1": "OUT_EN", "2": "TW_SEL", "4": oe, "5": "+3V3", "3": "GND"}, "SN74LVC1G38DBV")
                 b.r("VT", oe, "22k")
             # F2's voltage drop and the pull-up tolerance both cost SWDIO rise time.
-            b.r(y, f"T_{name.replace('PU', 'UIO')}", "2.7k", Tolerance="0.1%")
+            b.r(y, f"T_{name.replace('PU', 'UIO')}", "2.49k", Tolerance="0.1%")
     s.column(); s.heading("Supplies")
     for ref, rail in ref4:
         b.u(BUF, {"14": rail, "7": "GND"}, "SN74LV4T125PW", ref=ref, unit=5, footprint=TSSOP14)
@@ -345,9 +393,9 @@ def main_board(lib):
         b.u(BUF, {"14": rail, "7": "GND"}, "SN74LV4T125PW", ref=ref, unit=5, footprint=TSSOP14)
         b.c(rail, "100nF")
     s.column(); s.heading("Two-way switch for I2C and SWDIO")
-    b.u("workbench_io:PCA9306", {"3": "UIO2", "4": "UIO3", "2": "TW_REF", "1": "GND", "6": "TW_UIO2", "5": "TW_UIO3", "8": "TW_EN", "7": "TW_EN"}, "PCA9306DCU")
+    b.u("workbench_io:PCA9306", {"3": "PCA_SCL", "4": "PCA_SDA", "2": "TW_REF", "1": "GND", "6": "TW_UIO2", "5": "TW_UIO3", "8": "TW_EN", "7": "TW_EN"}, "PCA9306DCU")
     b.r("+5V", "TW_EN", "200k"); b.c("TW_EN", "100pF"); b.c("TW_REF", "100pF")   # small, so the reference can follow a falling VT
-    b.r("TW_UIO2", "T_UIO2", "270"); b.r("TW_UIO3", "T_UIO3", "270")
+    b.r("TW_UIO2", "T_UIO2", "221"); b.r("TW_UIO3", "T_UIO3", "221")
     s.heading("Switch held off while 3.3 V is down")
     b.u("workbench_io:TPS3808", {"1": "TW_EN", "2": "GND", "3": None, "4": None, "5": "+3V3", "6": "+5V"}, "TPS3808G33DBV", ref="U40")
     b.c("+5V", "100nF")
@@ -380,11 +428,13 @@ def main_board(lib):
         s.two(b.ref("R"), "Device:R", a, y, "270", R1206, {"Rating": "0.25 W", "MPN": "RC1206FR-07270RL"})
     s.column(); s.heading("ESD, at the connectors")
     lines = [f"T_UIO{n}" for n in range(8)] + ["T_UO0", "T_UI1", "T_UO1", "T_AN1", "T_AN2", "T_UI2", "T_UI4", "T_UO2"] + ["T_VT"] * 4
+    lines[2], lines[3] = "T_SCL", "T_SDA"          # ESD at the connector, ahead of K1 (docs/i2c-pullups.md, rule 4)
     for i in range(0, len(lines), 4):
         l = lines[i:i + 4]
         b.u("Power_Protection:TPD4E05U06DQA", {"1": l[0], "2": l[1], "4": l[2], "5": l[3], "3": "GND", "8": "GND", "6": None, "7": None, "9": None, "10": None}, "TPD4E05U06DQA")
     s.column(); s.heading("Target connector")
     odd = ["T_VT"] + [f"T_UIO{n}" for n in range(8)] + ["T_UO0", "T_UI1", "T_UO1", "T_AN1"]
+    odd[3], odd[4] = "T_SCL", "T_SDA"             # through relay K1: the old path, or the I2C branch
     s.part("J3", "Connector_Generic:Conn_02x13_Odd_Even", {**{str(2 * i + 1): n for i, n in enumerate(odd)}, **{str(2 * i + 2): "GND" for i in range(13)}}, "Target",
            footprint="Connector_IDC:IDC-Header_2x13_P2.54mm_Vertical", fields={"MPN": "DC3-2.54-26PAS"})
     s.heading("Second connector: analog 2, spare input, trigger in, trigger out")
@@ -392,9 +442,129 @@ def main_board(lib):
     s.part("J4", "Connector_Generic:Conn_02x05_Odd_Even", {**{str(2 * i + 1): n for i, n in enumerate(odd)}, **{str(2 * i + 2): "GND" for i in range(5)}}, "Trigger and analog",
            footprint="Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical", fields={"MPN": "DC3-2.54-10PAS"})
 
+    pullups(b)
     lights(b)
     test_headers(b)
     return b
+
+
+def pullups(b):
+    """The I2C branch of docs/i2c-pullups.md: relays, repeater, pulls, probes, sensing and their interlocks.
+
+    Reference numbers are explicit and above the ones the other sheets and lights() use, so this sheet can change alone.
+    The port bits of U62 are requests only. Nothing closes without Q (U47), which needs OUT_OK and I2C mode.
+    """
+    s = b.sheet("pullups", "I2C pull-up selection and line sensing",
+                "Port bits are requests. Q, OUT_EN and the validity of the settings gate every enable. docs/i2c-pullups.md", (1400, 420))
+    rn, cn = (iter(range(start, start + 60)) for start in (200, 70))   # R200 and C70 upward; the other sheets stop at R193 and C63
+    res = lambda a, c, value, **fields: b.r(a, c, value, ref=f"R{next(rn)}", **fields)
+    cap = lambda a, value, bb="GND": b.c(a, value, bb, ref=f"C{next(cn)}")
+    u = lambda lib_id, nets, value, ref, **k: b.u(lib_id, nets, value, ref=ref, **k)
+    pull = lambda net, value="8.2k": res(net, "GND", value)
+    T = {"Tolerance": "0.1%"}
+    G17 = "workbench_io:SN74LVC3G17"
+
+    s.heading("Host supplies present: HOST_OK. Either supervisor, or the practice target, pulls OUT_OK low", 60)
+    b.u("workbench_io:TPS3808", {"1": "HOST_OK", "2": "GND", "3": None, "4": None, "5": "+3V3", "6": "+3V3"}, "TPS3808G33DBV", ref="U59")
+    b.u("workbench_io:TPS3808", {"1": "HOST_OK", "2": "GND", "3": None, "4": None, "5": "+5V", "6": "+5V"}, "TPS3808G50DBV", ref="U60")
+    cap("+3V3", "100nF"); cap("+5V", "100nF")
+    res("+3V3", "HOST_OK", "10k")
+    b.u("workbench_io:SN74LVC07A", {"1": "HOST_OK", "2": "OUT_OK", "3": "PRAC_OFF", "4": "OUT_OK", "5": "GND", "6": None, "9": "GND", "8": None,
+                                    "11": "GND", "10": None, "13": "GND", "12": None, "14": "+3V3", "7": "GND"}, "SN74LVC07APW", ref="U48")
+    cap("+3V3", "100nF")
+    s.column(); s.heading("Q: set by a qualification clock in I2C mode, cleared whenever OUT_OK is low or the mode is not I2C", 60)
+    u("workbench_io:SN74LVC08", {"1": "VALID_SCL", "2": "VALID_SDA", "3": "VALID", "4": "SEL_TW", "5": "I2C_MODE_N", "6": "TW_SEL", "7": "GND", "8": "CLR_Q_N",
+                                 "9": "OUT_OK_B", "10": "I2C_MODE", "11": "X", "12": "Y", "13": "OUT_EN", "14": "+3V3"}, "SN74LVC08APWR", "U54")
+    cap("+3V3", "100nF")
+    u("workbench_io:SN74LVC1G74", {"1": "QUAL_CLK", "2": "+3V3", "7": "+3V3", "6": "CLR_Q_N", "5": "Q_OUT", "3": None, "8": "+3V3", "4": "GND"}, "SN74LVC1G74DCU", "U47")
+    cap("+3V3", "100nF")
+    pull("Q_OUT", value="10k"); pull("TW_SEL"); pull("I2C_MODE"); pull("QUAL_CLK")
+    s.heading("Q drives the three relay coils. Flyback diodes to host 5 V", 60)
+    for k in (1, 2, 3):
+        s.part(f"Q{k + 3}", "Transistor_FET:Q_NMOS_GSD", {"1": "Q_OUT", "2": "GND", "3": f"K{k}_COIL"}, "DMG2302UK", footprint="Package_TO_SOT_SMD:SOT-23", fields={"MPN": "DMG2302UK-7"})
+        s.part(f"D{32 + k}", "workbench_io:BAT54", {"1": f"K{k}_COIL", "2": None, "3": "+5V"}, "BAT54", footprint="Package_TO_SOT_SMD:SOT-23", fields={"MPN": "BAT54-7-F"})
+    # Omron terminals 3 and 6 are the commons: KiCad 11 and 21. 12/22 rest closed (terminals 2, 7), 14/24 close with the coil on (4, 5)
+    s.column(); s.heading("Relays. K1 and K2 move both lines from the PCA9306 path to the repeater, K3 feeds the pulls from VT", 60)
+    s.part("K1", "Relay:Omron_G6K-2", {"A1": "+5V", "A2": "K1_COIL", "11": "T_SCL", "12": "T_UIO2", "14": "P_SCL", "21": "T_SDA", "22": "T_UIO3", "24": "P_SDA"},
+           RELAY, footprint="Relay_SMD:Relay_DPDT_Omron_G6K-2F", fields={"MPN": RELAY})
+    s.part("K2", "Relay:Omron_G6K-2", {"A1": "+5V", "A2": "K2_COIL", "11": "UIO2", "12": "PCA_SCL", "14": "B_SCL", "21": "UIO3", "22": "PCA_SDA", "24": "B_SDA"},
+           RELAY, footprint="Relay_SMD:Relay_DPDT_Omron_G6K-2F", fields={"MPN": RELAY})
+    s.part("K3", "Relay:Omron_G6K-2", {"A1": "+5V", "A2": "K3_COIL", "11": "VT", "12": None, "14": "VT_P", "21": "+3V3", "22": None, "24": "K3_SENSE"},
+           RELAY, footprint="Relay_SMD:Relay_DPDT_Omron_G6K-2F", fields={"MPN": RELAY})
+    s.flag("VT_P")
+    res("VT_P", "GND", "100k"); pull("K3_SENSE", value="10k")
+    s.heading("Repeater TCA9517A: A on VT_P through K3, B on 3.3 V. 82 kohm bleeds on B", 60)
+    u("Logic_LevelTranslator:TCA9517ADGK", {"1": "VT_P", "2": "A_SCL", "3": "A_SDA", "4": "GND", "5": "REP_EN", "6": "B_SDA", "7": "B_SCL", "8": "+3V3"}, "TCA9517ADGKR",
+      "U46", footprint="Package_SO:VSSOP-8_3x3mm_P0.65mm")
+    cap("VT_P", "100nF"); cap("+3V3", "100nF")
+    res("B_SCL", "GND", "82k", **T); res("B_SDA", "GND", "82k", **T); pull("REP_EN", value="4.7k")
+    s.column(); s.heading("Each line: 120 ohm from K1, then the divider, the pulls and the probes all meet at A", 60)
+    for line in ("SCL", "SDA"):
+        res(f"P_{line}", f"A_{line}", "120")
+        res(f"A_{line}", f"{line}_DIV", "49.9k", **T); res(f"{line}_DIV", "GND", "24.9k", **T)
+    res("T_VT", "T_DIV", "49.9k", **T); res("T_DIV", "GND", "49.9k", **T)
+    s.heading("Switch supply H: host 5 V through 33 ohm and a diode, so H cannot feed the host", 60)
+    res("+5V", "H_IN", "33")
+    s.part("D36", "workbench_io:BAT54", {"1": "H_IN", "2": None, "3": "H"}, "BAT54", footprint="Package_TO_SOT_SMD:SOT-23", fields={"MPN": "BAT54-7-F"})
+    cap("H", "10uF")
+    b.c("H", "10uF", ref="C93")   # parallel with C77 for the DC bias loss at 5 V
+    s.flag("H")
+    s.heading("Operating pulls need Q, OUT_EN and valid settings. Probes need Q and OUT_EN low", 60)
+    for line, sw in (("SCL", "U63"), ("SDA", "U64")):
+        b.u("workbench_io:TMUX1511", {"2": f"A_{line}", "3": f"PULL_{line}_W", "1": f"EN_{line}_W", "5": f"A_{line}", "6": f"PULL_{line}_S", "9": f"A_{line}", "8": f"TEST_{line}_D",
+                                      "12": f"A_{line}", "11": f"TEST_{line}_U", "4": f"EN_{line}_S", "10": f"EN_{line}_D", "13": f"EN_{line}_U", "14": "H", "7": "GND"}, "TMUX1511PW", ref=sw)
+        cap("H", "100nF")
+        res(f"PULL_{line}_W", "VT_P", "2.32k", **T); res(f"PULL_{line}_S", "VT_P", "1.82k", **T)
+        res(f"TEST_{line}_D", "GND", "2.21k", **T); res(f"TEST_{line}_U", "VT_P", "8.2k", **T)
+        for ch in "WSDU":
+            pull(f"EN_{line}_{ch}", value="4.7k")
+    b.u("workbench_io:TMUX1511", {"2": "A_SCL", "3": "HOLD_SCL", "1": "EN_SCL_H", "5": "GND", "6": "GND", "9": "GND", "8": "GND", "12": "GND", "11": "GND",
+                                  "4": "GND", "10": "GND", "13": "GND", "14": "H", "7": "GND"}, "TMUX1511PW", ref="U65")
+    cap("H", "100nF")
+    res("HOLD_SCL", "GND", "330"); pull("EN_SCL_H", value="4.7k")
+    s.column(); s.heading("Requests from U62 have pull-downs. Any 11 on a pair disables both pairs and the link", 60)
+    for n in ("LINK_REQ", "SCL_HOLD", "SCL_WEAK", "SCL_STRONG", "SDA_WEAK", "SDA_STRONG", "SCL_DOWN", "SCL_UP", "SDA_DOWN", "SDA_UP"):
+        pull(n)
+    u("workbench_io:SN74LVC00", {"1": "SCL_WEAK", "2": "SCL_STRONG", "3": "VALID_SCL", "4": "SDA_WEAK", "5": "SDA_STRONG", "6": "VALID_SDA", "7": "GND", "8": "U9_D",
+                                 "9": "I2C_MODE", "10": "Y_N", "11": None, "12": "GND", "13": "GND", "14": "+3V3"}, "SN74LVC00APWR", "U55")
+    cap("+3V3", "100nF")
+    u("workbench_io:SN74LVC02", {"1": "N_SCL_TEST", "2": "SCL_DOWN", "3": "SCL_UP", "4": "N_SDA_TEST", "5": "SDA_DOWN", "6": "SDA_UP", "7": "GND", "8": "SDA_DOWN",
+                                 "9": "GND", "10": "SDA_DOWN_N", "11": "SDA_UP", "12": "GND", "13": "SDA_UP_N", "14": "+3V3"}, "SN74LVC02APWR", "U56")
+    cap("+3V3", "100nF")
+    u("workbench_io:SN74LVC04", {"1": "I2C_MODE", "2": "I2C_MODE_N", "3": "SCL_HOLD", "4": "HOLD_N", "5": "LINK_REQ", "6": "LINK_N", "7": "GND", "8": "Y_N",
+                                 "9": "Y", "10": "SCL_DOWN_N", "11": "SCL_DOWN", "12": "SCL_UP_N", "13": "SCL_UP", "14": "+3V3"}, "SN74LVC04APWR", "U57")
+    cap("+3V3", "100nF")
+    for ref, kind, ch in (("U49", "WEAK", "W"), ("U50", "STRONG", "S")):
+        b.u("workbench_io:SN74LV21A", {"1": f"SCL_{kind}", "2": "OUT_EN", "3": None, "4": "VALID", "5": "Q_OUT", "6": f"EN_SCL_{ch}", "7": "GND", "8": f"EN_SDA_{ch}",
+                                       "9": f"SDA_{kind}", "10": "OUT_EN", "11": None, "12": "VALID", "13": "Q_OUT", "14": "+3V3"}, "SN74LV21APWR", ref=ref)
+        cap("+3V3", "100nF")
+    b.u("workbench_io:SN74LV21A", {"1": "Q_OUT", "2": "VALID", "3": None, "4": "N_SCL_TEST", "5": "N_SDA_TEST", "6": "Y", "7": "GND", "8": "EN_SCL_H",
+                                   "9": "Q_OUT", "10": "SCL_HOLD", "11": None, "12": "LINK_N", "13": "N_SCL_TEST", "14": "+3V3"}, "SN74LV21APWR", ref="U51")
+    cap("+3V3", "100nF")
+    s.column(); s.heading("Probes: Q, OUT_EN low and one request alone. An SDA probe also needs the SCL hold on, so SDA cannot move while SCL is high", 60)
+    b.u("workbench_io:SN74LVC11", {"1": "PROBE_SCL", "2": "SCL_DOWN", "3": "PROBE_SCL", "4": "SCL_UP", "5": "SCL_DOWN_N", "6": "EN_SCL_U", "7": "GND", "8": "EN_SDA_D",
+                                   "9": "PROBE_SDA", "10": "SDA_DOWN", "11": "SDA_UP_N", "12": "EN_SCL_D", "13": "SCL_UP_N", "14": "+3V3"}, "SN74LVC11APWR", ref="U52")
+    cap("+3V3", "100nF")
+    b.u("workbench_io:SN74LVC11", {"1": "PROBE_SDA", "2": "SDA_UP", "3": "X", "4": "LINK_REQ", "5": "HOLD_N", "6": "REP_EN", "7": "GND", "8": "IDLE_BUF",
+                                   "9": "K3_SENSE", "10": "UIO2_SENSE", "11": "UIO3_SENSE", "12": "EN_SDA_U", "13": "SDA_DOWN_N", "14": "+3V3"}, "SN74LVC11APWR", ref="U53")
+    cap("+3V3", "100nF")
+    s.heading("U62 reads Q and the idle indication through buffers and 2.2 kohm", 60)
+    b.u(G17, {"1": "Q_OUT", "7": "Q_BUF", "3": "GND", "5": None, "6": "GND", "2": None, "8": "+3V3", "4": "GND"}, "SN74LVC3G17DCU", ref="U58")
+    cap("+3V3", "100nF")
+    res("Q_BUF", "Q_SENSE", "2.2k"); res("IDLE_BUF", "IDLE_SENSE", "2.2k")
+    s.column(); s.heading("The sensing bus: ADS1115 and TCA9539 on GPIO31 and GPIO35, pull-ups to 3.3 V", 60)
+    res("+3V3", "I2C_SCL", "4.7k"); res("+3V3", "I2C_SDA", "4.7k")
+    b.u("Analog_ADC:ADS1115IDGS", {"1": "GND", "2": None, "3": "GND", "4": "ADC_T", "5": "ADC_SCL", "6": "ADC_SDA", "7": "GND", "8": "+3V3", "9": "I2C_SDA", "10": "I2C_SCL"},
+       "ADS1115IDGSR", ref="U61", footprint="Package_SO:TSSOP-10_3x3mm_P0.5mm")
+    cap("+3V3", "100nF")
+    b.u("workbench_io:TCA9539", {"1": None, "2": "GND", "3": "HOST_OK", "4": "I2C_MODE", "5": "QUAL_CLK", "6": "LINK_REQ", "7": "SCL_HOLD", "8": "SCL_WEAK", "9": "SCL_STRONG",
+                                 "10": "SDA_WEAK", "11": "SDA_STRONG", "12": "GND", "13": "SEL_UIO47", "14": "RXOE_UIO47", "15": "SCL_DOWN", "16": "SCL_UP", "17": "SDA_DOWN",
+                                 "18": "SDA_UP", "19": "Q_SENSE", "20": "IDLE_SENSE", "21": "GND", "22": "I2C_SCL", "23": "I2C_SDA", "24": "+3V3"}, "TCA9539PWR", ref="U62")
+    cap("+3V3", "100nF")
+    s.heading("What the probes of each line share. SCL: no SDA probe asked for. SDA: the hold's own enable", 60)
+    b.u("workbench_io:SN74LV21A", {"1": "Q_OUT", "2": "OUT_EN_N", "3": None, "4": "N_SDA_TEST", "5": "+3V3", "6": "PROBE_SCL", "7": "GND", "8": "PROBE_SDA",
+                                   "9": "Q_OUT", "10": "OUT_EN_N", "11": None, "12": "EN_SCL_H", "13": "N_SCL_TEST", "14": "+3V3"}, "SN74LV21APWR", ref="U66")
+    cap("+3V3", "100nF")
 
 
 def lights(b):

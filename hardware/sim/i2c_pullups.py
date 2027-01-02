@@ -1,6 +1,5 @@
-"""Proposed isolated I2C branch, in V, ohms, A, pF and ns. See docs/i2c-pullups.md.
+"""The isolated I2C branch of the schematic, in V, ohms, A, pF and ns. See docs/i2c-pullups.md.
 
-This is a design study. It deliberately does not describe the fitted netlist.
 Run pullup_study.py --check for the complete experiment, including SWD.
 """
 import math
@@ -21,7 +20,7 @@ DOWN, UP, HOLD = 2210, 8200, 330
 RON_NOM, RON = 2, 4.5               # nominal model and maximum, TMUX1511
 TOL = 0.001                         # divider, probes and operating pulls
 SERIES = 120
-CONTACT_R = .5                      # relay contact acceptance ceiling
+CONTACT_R = board.CONTACT_R          # relay contact acceptance ceiling
 RMIN, RMAX = SERIES * .99, SERIES * 1.01 + CONTACT_R
 LEAK = 25e-6                        # total on A, including the target, either sign
 CAP_A = 115                         # including 60 pF outside

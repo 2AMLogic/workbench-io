@@ -62,7 +62,8 @@ there and not in the PCB file.
 | `U31` DAC80502DRX | 2.60 × 2.60 × 0.80, maximum package dimensions | [TI DRX0010A drawing, 4223856/B, January 2020, p. 1](https://www.ti.com/lit/ml/mpss105a/mpss105a.pdf#page=1) |
 
 Results below use KiCad and its 3D model library version 10.0.9 with CadQuery 2.6.1. The STEP export includes all
-361 footprints that have model entries.
+361 footprints that have model entries on the saved board. A repeat with the [new I2C placement](layout.md#i2c-placement)
+included all 467 footprints with model entries. The closest gaps were 1.11 mm to the base and 0.53 mm to the lid.
 
 | Check | Result |
 |---|---|

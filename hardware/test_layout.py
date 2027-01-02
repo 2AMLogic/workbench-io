@@ -8,6 +8,7 @@ from pathlib import Path
 from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+import csv
 import json
 import re
 import sys
@@ -81,7 +82,7 @@ class ViaInPadTest(unittest.TestCase):
 class RouterInputTest(unittest.TestCase):
     DSN = ('(boundary\n (path pcb 0  1 -1\n 2 -2)\n )\n(layer In1.GND\n      (type signal)\n(plane GND (polygon F.Cu 0  1 -1\n 2 -2))\n(plane GND (polygon B.Cu 0  1 -1  2 -2))\n(plane GND (polygon In1.GND 0  1 -1  2 -2))\n(plane VT (polygon In2.PWR 0  1 -1  2 -2))\n(plane +3V3 (polygon In2.PWR 0  1 -1\n 2 -2))\n'
            '(via "V")\n(rule (clearance 37.5 (type smd_smd)))\n'
-           '    (class kicad_default A XIN XOUT\n XTAL2 RP_DP RP_DM USB_DP USB_DM UIO0 UIO1 UIO2 UIO3 Z\n      (circuit))\n'
+           '    (class kicad_default A XIN XOUT\n XTAL2 RP_DP RP_DM USB_DP USB_DM UIO0 UIO1 UIO2 UIO3 PCA_SCL PCA_SDA TW_UIO2 TW_UIO3 T_UIO2 T_UIO3 T_SCL T_SDA P_SCL P_SDA A_SCL A_SDA B_SCL B_SDA Z\n      (circuit))\n'
            '    (class Power +5V DVDD VBUS VT\n      (circuit\n        (use_via "V")\n      )\n      (rule\n        (width 300)\n      )\n    )\n')
 
     def test_router_gets_the_rules_kicad_leaves_out(self):
@@ -91,11 +92,21 @@ class RouterInputTest(unittest.TestCase):
         self.assertIn("(clearance 290 (type pin_via))", text)
         self.assertEqual(re.findall(r"plane GND \(polygon (\S+)", text), ["In1.GND"])
         self.assertRegex(text, r"\(class Critical XIN XOUT")
-        self.assertRegex(text, r"\(class Fast UIO0 UIO1 UIO2 UIO3\n")
+        self.assertRegex(text, r"\(class Fast UIO0 UIO1 UIO2 UIO3 PCA_SCL PCA_SDA .*T_SCL T_SDA .*B_SCL B_SDA\n")
         self.assertRegex(text, r"\(class kicad_default A\s+Z\n")
         for width, net in ((500, "VBUS"), (300, "+5V DVDD VT")):
             self.assertRegex(text, rf"\(class Power{width} {re.escape(net)}\n")
             self.assertIn(f"(width {width})", text)
+
+    def test_inner_signal_layers_are_routable_and_exported(self):
+        dsn = self.DSN.replace("In2.PWR", "In4.PWR") + "".join(
+            f"(layer In{i}.Cu (type signal))" for i in (2, 3)) + "(layer In4.PWR (type signal))"
+        text = rules_for_router(dsn, "main-board")
+        for layer in ("In2.Cu", "In3.Cu"):
+            self.assertIn(f"(layer {layer} (type signal))", text)
+        self.assertIn("(layer In4.PWR (type power))", text)
+        self.assertEqual(export_fab.COPPER["main-board"].split(","),
+                         ["F.Cu", "In1.GND", "In2.Cu", "In3.Cu", "In4.PWR", "B.Cu"])
 
     def test_missing_rule_is_an_error(self):
         with self.assertRaises(SystemExit):
@@ -119,6 +130,9 @@ class ExportCheckTest(unittest.TestCase):
     VIEWS = ["docs/images/icepi-adapter-bottom.png", "docs/images/icepi-adapter-top.png",
              "docs/images/main-board-bottom.png", "docs/images/main-board-top.png"]
 
+    KEY = {"type": "net_conflict", "description": "No pad found for pin 40 in schematic"}
+    parity = {"icepi-adapter": [KEY]}
+
     def export(self, root, *argv, render_fails=False):
         commands, report = [], StringIO()
 
@@ -130,6 +144,9 @@ class ExportCheckTest(unittest.TestCase):
                 Path(cmd[cmd.index("--output") + 1]).write_text(self.BOM, encoding="utf-8")
             if cmd[2] == "render":
                 Path(cmd[cmd.index("--output") + 1]).touch()
+            if cmd[2] == "drc":
+                self.assertIn("--schematic-parity", cmd)
+                Path(cmd[cmd.index("--output") + 1]).write_text(json.dumps({"schematic_parity": self.parity.get(cmd[-1].stem, [])}))
 
         with patch.object(export_fab, "ROOT", root), patch.object(export_fab, "run", kicad), \
                 patch.object(sys, "argv", ["export_fab.py", *argv]), redirect_stdout(report):
@@ -156,7 +173,7 @@ class ExportCheckTest(unittest.TestCase):
     def test_check_passes_on_a_current_tree_with_small_renders(self):
         root = self.current_tree()
         status, report, renders = self.export(root, "--check")
-        self.assertEqual((status, report), (0, "All fabrication checksums and BOMs are up to date."))
+        self.assertEqual((status, report), (0, "All fabrication checksums and BOMs are up to date, and both PCBs match their schematics."))
         self.assertEqual(self.sizes(renders), [("200", "140")] * 4)
 
     def test_check_rejects_blank_mpns_even_when_boms_match(self):
@@ -182,9 +199,36 @@ class ExportCheckTest(unittest.TestCase):
         self.assertEqual(report, "Out of date: hardware/main-board/bom.csv, docs/images/icepi-adapter-bottom.png, "
                                  "hardware/fab-checksums.json")
 
+    def test_check_rejects_a_pcb_that_predates_the_schematic(self):
+        # The old board's own checksums and a current BOM both pass, so only the comparison with the schematic shows this
+        missing = {"type": "missing_footprint", "description": "Missing footprint K1 (G6K-2F DC5)"}
+        for name, entries, want in (("main-board", [missing, self.KEY], "main-board: 2 differences, 1 of them missing footprints"),
+                                    ("icepi-adapter", [self.KEY, dict(self.KEY, description="Pad net differs")],
+                                     "icepi-adapter: 1 differences, 0 of them missing footprints")):
+            with self.subTest(name):
+                self.parity = {"icepi-adapter": [self.KEY], name: entries}
+                status, report, _ = self.export(self.current_tree(), "--check")
+                self.assertEqual((status, report), (1, "PCB does not match the schematic, do not fabricate: " + want))
+
     def test_check_fails_when_a_render_fails(self):
         with self.assertRaises(CalledProcessError):
             self.export(self.current_tree(), "--check", render_fails=True)
+
+
+class PartsTest(unittest.TestCase):
+    def test_order_codes_match_precision_values_and_have_ratings(self):
+        tables = (ROOT / "docs/parts.md").read_text(encoding="utf-8")
+        with (ROOT / "hardware/main-board/bom.csv").open(encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                mpn = row["MPN"]
+                with self.subTest(refs=row["Refs"]):
+                    self.assertIn(f"| `{mpn}` |", tables)
+                    if mpn.startswith("RT0402BRD07"):
+                        # Yageo RT v16 p2. K marks the decimal point, so 82K5 orders 82.5k.
+                        code = mpn.removeprefix("RT0402BRD07").removesuffix("L")
+                        self.assertEqual(float(code.replace("K", ".")), float(row["Value"].removesuffix("k")))
+                        self.assertTrue(row["Value"].endswith("k") and "K" in code)
+                        self.assertEqual(row["Tolerance"], "0.1%")
 
 
 class ModelOverrideTest(unittest.TestCase):

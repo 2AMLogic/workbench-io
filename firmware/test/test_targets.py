@@ -50,7 +50,7 @@ class TargetTest(SimulatedBoard):
         if practice:
             self.assertEqual(self.board.practice(bus, words, max_khz=max_khz)["target"], "practice")
         else:
-            self.board.run(bus, words, max_khz=max_khz)
+            self.started = self.board.run(bus, words, max_khz=max_khz)
         if max_khz is not None:
             # Read the divider driving the RTL model independently of the firmware's rounded status.
             self.assertLessEqual(150000, max_khz * int(self.control("divider?")))
@@ -99,6 +99,27 @@ class TargetTest(SimulatedBoard):
         self.assertEqual(self.i2c(0x50, [0x20, *data]), b"\x02\x00")
         self.assertEqual([self.peek(0x20 + i) for i in range(5)], data + [I2C(0x24)])
         self.assertEqual(self.i2c(0x50, [0x20], 4)[1:8:2], bytes(data))
+
+    def test_i2c_with_each_pull_setting(self):
+        """Reads and writes through the repeater with the pulls the controller chose, including off on both lines and unequal lines."""
+        self.attach("i2c")
+        for scl, sda, pulls in ((2200, 2200, "scl:off,sda:off"), (10000, 10000, "scl:weak,sda:weak"), (22000, 22000, "scl:strong,sda:strong"),
+                                (-1, -1, "scl:strong,sda:strong"), (2200, 22000, "scl:off,sda:strong"), (22000, 2200, "scl:strong,sda:off")):
+            with self.subTest(scl=scl, sda=sda):
+                self.assertEqual(self.control(f"pulls {scl} {sda}"), "set")
+                data = [(scl + 7 * k) & 0xFF for k in range(4)]
+                self.assertEqual(self.i2c(0x50, [0x20, *data]), b"\x02\x00")
+                self.assertEqual(self.started["pulls"], pulls)
+                self.assertEqual(self.i2c(0x50, [0x20], 4)[1:8:2], bytes(data))
+
+    def test_i2c_line_without_any_pull_up_does_not_work(self):
+        """With the setting off, only the target's own pull-up raises the line. Take it away during the run's start and nothing answers."""
+        self.attach("i2c")
+        self.control("pulls 2200 2200")
+        self.board.run("i2c", [0xF000])
+        self.assertEqual(self.control("line?"), "1 1")
+        self.control("pulls -1 2200")
+        self.assertEqual(self.control("line?"), "0 1")
 
     def test_i2c_nobody_there(self):
         self.attach("i2c")

@@ -15,6 +15,8 @@ extern "C" {
 
 // A fault in the board's wiring that the tests can inject
 enum { WIRING_OK, WIRING_REVERSED, WIRING_SWAPPED };
+// The ADC calibration record: a good one, none, or one whose checksum is wrong
+enum { CAL_GOOD, CAL_NONE, CAL_CORRUPT };
 
 typedef struct {
     double vt, vt_next;          // target voltage, and the voltage it steps to
@@ -29,6 +31,17 @@ typedef struct {
     int wiring;                  // WIRING_*, see emulator_rtl.cpp
     int slow_clock;              // 1 = none, else the emulator's clock is this many times slower than the firmware set it
     bool bor_unset;              // the light microcontroller's brown-out reset option was never set
+    // The I2C branch (docs/i2c-pullups.md): what the target puts on each line, and faults in the sensing path
+    double ext_scl, ext_sda;    // external pull to the target supply, ohms. Negative for none
+    bool stuck_scl, stuck_sda;  // the line is shorted at the connector
+    double leak_scl, leak_sda;  // current into the sense node, A
+    double adc_gain;            // error of the ADC and its dividers, 1 = none
+    bool sense_broken;          // nothing acknowledges on the sensing bus
+    bool q_broken;              // the qualification latch never sets: the relays stay at NC
+    bool adc_slow;              // the ADC keeps its reset rate of 128 samples/s whatever it is told
+    int cal, cal_ppm;           // CAL_*, and the gain correction in the record
+    double bus_extra_us;        // added to every transfer on the sensing bus
+    double bus_hang_at_us, bus_hang_us;   // the first transfer from then on takes this much longer
 } board_faults_t;
 
 // The connector's lines to the target, as the buffers see them: 0-7 = T_UIO0-7, 8-10 = T_UO0-2, 11 = T_UI1, 12 = T_UI2,
@@ -40,8 +53,10 @@ typedef struct {
 typedef struct {
     bool send[BOARD_LINES];
     bool receive[BOARD_LINES];   // a receiver exists for UIO0-7 and for UI1, UI2 and UI4 together; the rest is 0
-    bool two_way;                // the PCA9306 joins UIO2 and UIO3 to the target
-    bool pull_up;                // the 2.7 kohm pull-ups on the target side of UIO2 and UIO3
+    bool two_way;                // the PCA9306 or the repeater joins UIO2 and UIO3 to the target
+    bool repeater;               // it is the repeater: only a low passes, and neither side pulls the other up
+    bool branch;                 // the relays are on: the target's pull-ups are faults.ext_scl and ext_sda
+    bool pull_up[2];             // the board's own pull-up on SCL (or SWCLK) and on SDA (or SWDIO)
 } board_buffers_t;
 
 extern board_faults_t faults;
@@ -72,6 +87,13 @@ lights_t board_lights(void);     // the last valid frame it received
 int board_light_frames(void);    // frames it received since board_reset
 uint8_t board_light_row(void);   // the lights I2C to UART, BUSY, PASS and FAIL, bit 0 first
 bool board_practice(void);       // U43 is closed: the practice target is joined to UIO2 and UIO3
+// The I2C branch: Q, the relay state, and the expander's output register
+bool board_qualified(void);
+uint16_t board_requests(void);
+#define BUS_LOG 4096
+int board_bus_log(const uint8_t **bytes);   // the writes on the sensing bus since board_reset: address, count, then the bytes
+int board_sda_probes(void);      // times a test load was switched onto SDA
+int board_watchdog_fired(void);
 // The emulator's side of U43: SCL, and what the emulator puts on SDA (0, 1, or -1 when released, which its pull-up makes
 // high). Call at every change. True while the practice target holds SDA low. Never while U43 is open
 bool board_practice_wires(bool scl, int sda);
@@ -87,6 +109,7 @@ bool emulator_target(const char *name);     // attach a target from targets.h. T
 bool emulator_send(uint8_t byte);           // the target starts a transmission, where it can
 int emulator_contention(void);    // the lines the board and the target drove at once since the clock started, as a bitmask
 uint32_t emulator_peek(uint32_t address);   // look into the target
+int emulator_line(int line);      // the level of a connector line, or -1 when nothing drives it. The simple model has none
 bool emulator_trace(const char *path);      // write the target's two wires to a file while programs run
 int emulator_loaded(int bank, int address); // the word an engine's bank took since the last reset, or -1. The simple model only
 

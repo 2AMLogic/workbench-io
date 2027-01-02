@@ -9,6 +9,10 @@
 // protocol and result lights, "bor <0|1>" whether its brown-out reset option is set, and "buffers?" how many of the
 // connector's buffers, switches and pull-ups are on.
 // "trace <file>" records the I2C or SWD connector wires and result strobes for software/mockup/record.py.
+// The I2C branch (docs/i2c-pullups.md): "pulls <scl ohms> <sda ohms>" is what the target pulls each line to its supply with (-1 for none),
+// "stuck <scl 0|1> <sda 0|1>" shorts lines at the connector, "leak <scl A> <sda A>" adds current into the sense nodes, "sense 1" breaks
+// the sensing bus, "q 1" keeps the qualification latch from setting, "adcgain <x>" scales the ADC, and "pulls?" answers
+// "<scl setting> <sda setting> <qualified> <requests hex>" with the settings as 0 off, 1 weak, 2 strong.
 #define _XOPEN_SOURCE 600
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
@@ -91,7 +95,7 @@ int main(void) {
             else if (strcmp(buf, "buffers?\n") == 0) {
                 board_buffers_t b;
                 board_buffers(&b);
-                int on = b.two_way + b.pull_up;
+                int on = b.two_way + b.pull_up[0] + b.pull_up[1];
                 for (int i = 0; i < BOARD_LINES; i++) on += b.send[i] + b.receive[i];
                 printf("%d\n", on);
             }
@@ -115,6 +119,15 @@ int main(void) {
                 printf("sent\n");
             } else if (strcmp(buf, "an?\n") == 0) printf("%d %d\n", board_analog_mv(1), board_analog_mv(2));   // -1 is disconnected
             else if (strcmp(buf, "trig?\n") == 0) printf("%d %d\n", board_trigger_out(), board_trigger_in());
+            else if (sscanf(buf, "pulls %lf %lf", &faults.ext_scl, &faults.ext_sda) == 2) printf("set\n");
+            else if (sscanf(buf, "stuck %d %d", &n, &count) == 2) faults.stuck_scl = n != 0, faults.stuck_sda = count != 0, printf("set\n");
+            else if (sscanf(buf, "leak %lf %lf", &faults.leak_scl, &faults.leak_sda) == 2) printf("set\n");
+            else if (sscanf(buf, "sense %d", &n) == 1) faults.sense_broken = n != 0, printf("set\n");
+            else if (sscanf(buf, "q %d", &n) == 1) faults.q_broken = n != 0, printf("set\n");
+            else if (strcmp(buf, "line?\n") == 0) printf("%d %d\n", emulator_line(2), emulator_line(3));   // SCL and SDA at the connector
+            else if (sscanf(buf, "cal %d %d", &faults.cal, &faults.cal_ppm) == 2) printf("set\n");
+            else if (sscanf(buf, "adcgain %lf", &faults.adc_gain) == 1) printf("set\n");
+            else if (strcmp(buf, "pulls?\n") == 0) printf("%d %d %d %x\n", session_pull(false), session_pull(true), board_qualified(), board_requests());
             else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does
             else printf("%d\n", board_all_off());
             fflush(stdout);

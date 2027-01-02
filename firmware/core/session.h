@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "light_frame.h"
+#include "sense.h"
 
 #define PROGRAM_WORDS 256
 #define ENGINES 4                    // the emulator's engines, each with its own program memory
@@ -29,6 +30,10 @@ typedef enum {
     SESSION_TRIGGER_RESULT,// the program sent a result byte while trigger out was on
     SESSION_STOPPED,       // nothing is running
     SESSION_BAD_CLOCK,     // the requested cap is outside MIN_CLOCK_KHZ..CLOCK_SOURCE_KHZ
+    // I2C only, before any pull-up is committed (docs/i2c-pullups.md). The target supply is out of range or moved during the
+    // checks; SCL or SDA is held low, or its readings do not fit one passive pull (i2c_scl, i2c_sda); the external pull
+    // allows no safe setting; or the sensing bus, the expander, the qualification latch, the SCL hold or the readback failed
+    SESSION_I2C_SUPPLY, SESSION_I2C_SCL, SESSION_I2C_SDA, SESSION_I2C_UNSUPPORTED, SESSION_I2C_SENSE, SESSION_I2C_CALIBRATION,
 } session_result_t;
 
 // One engine's program. No words and a count of 0: nothing is loaded into that engine.
@@ -67,6 +72,7 @@ bool session_trigger_out(void);       // the trigger lines are on for the runnin
 uint32_t session_vt_mv(void);                    // the target's voltage, measured now
 int session_clock_divider(bus_t bus, uint32_t measured_mv);
 int session_running_divider(void);                // 0 when nothing is running
+pull_t session_pull(bool sda);                    // the I2C pull-up setting committed for SCL or SDA. Off for every other bus
 
 int session_result_count(void);                   // strobes seen, saturates at CAPTURE_MAX + 1
 

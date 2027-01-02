@@ -4,9 +4,11 @@
 #include "hardware/adc.h"
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
+#include "hardware/flash.h"
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
 #include "hardware/uart.h"
+#include "hardware/watchdog.h"
 #include "pico/stdlib.h"
 
 #include "../core/io.h"
@@ -105,6 +107,14 @@ bool io_get(int pin) { return gpio_get(pin); }
 uint16_t io_read_vt(void) { return adc_read(); }
 void io_wait_us(uint32_t us) { busy_wait_us(us); }
 uint32_t io_micros(void) { return time_us_32(); }
+
+// The last sector of the flash. Nothing writes it yet, so a board without the bench calibration refuses I2C. sense.c checks the record
+const sense_cal_t *io_sense_calibration(void) { return (const sense_cal_t *)(XIP_BASE + PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE); }
+
+void io_watchdog(uint32_t ms) {
+    if (ms) watchdog_enable(ms, true);
+    else watchdog_disable();
+}
 
 // C_CLK is GPIO21, which is clock output 0. Its enable bit starts and stops it without a short pulse, so the pin is
 // handed over while the output is stopped. DC50 gives a 50% duty cycle for the odd dividers.

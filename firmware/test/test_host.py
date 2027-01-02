@@ -6,6 +6,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
+PULL = {"off": 0, "weak": 1, "strong": 2}
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "../host/workbench_io.py")
 sys.path.insert(0, os.path.dirname(TOOL))
@@ -142,7 +143,7 @@ class HostTest(unittest.TestCase):
 
     def test_run_clock_limit(self):
         for bus, baseline in (("spi", 6), ("jtag", 3), ("swd", 9), ("i2c", 3), ("uart", 3)):
-            for volts in (1.72, 1.898, 1.902, 3.8, 3.802, 5.29):
+            for volts in ((1.75, 1.898, 1.902, 3.8, 3.802, 5.29) if bus == "i2c" else (1.72, 1.898, 1.902, 3.8, 3.802, 5.29)):
                 self.control(f"vt {volts}")
                 default = baseline
                 if bus == "swd":
@@ -190,6 +191,107 @@ class HostTest(unittest.TestCase):
         s = self.board.status()
         self.assertEqual((s["target"], s["bus"], s["clock_khz"]), ("practice", "i2c", "3"))
         self.assertEqual(self.control("buffers?"), "0")
+
+    def pulls(self, scl, sda, stuck=(0, 0)):
+        """What the target puts on the two I2C lines: its pull-ups in ohms (-1 for none) and whether either line is shorted."""
+        self.control(f"pulls {scl} {sda}")
+        self.control(f"stuck {stuck[0]} {stuck[1]}")
+
+    def test_i2c_pull_settings_are_reported(self):
+        """Each line's setting, including off, comes back with every running reply. The study's 3.3 V table (docs/i2c-pullups.md)."""
+        for scl, sda, want in ((-1, -1, ("strong", "strong")), (22000, 22000, ("strong", "strong")), (10000, 10000, ("weak", "weak")),
+                               (2200, 2200, ("off", "off")), (2200, 10000, ("off", "weak")), (10000, 2200, ("weak", "off")), (-1, 2200, ("strong", "off"))):
+            with self.subTest(scl=scl, sda=sda):
+                self.control("vt 3.3")
+                self.pulls(scl, sda)
+                s = self.board.run("i2c", [0xF000])
+                self.assertEqual((s["state"], s["pulls"]), ("running", f"scl:{want[0]},sda:{want[1]}"))
+                self.assertEqual(self.board.status()["pulls"], s["pulls"])
+                # I2C_MODE and the link, then each line's weak or strong bit
+                self.assertEqual(self.control("pulls?"), f"{PULL[want[0]]} {PULL[want[1]]} 1 {5 | {'off': 0, 'weak': 0x10, 'strong': 0x20}[want[0]] | {'off': 0, 'weak': 0x40, 'strong': 0x80}[want[1]]:x}")
+        self.control("vt 3.3"); self.pulls(2200, 10000)
+        self.board.run("i2c", [0xF000], engines={1: [0x1234]})
+        self.assertEqual(self.board.status()["pulls"], "scl:off,sda:weak")
+        # Other buses never report a setting, and a stopped board does not either
+        self.board.run("swd", [0xF000])
+        self.assertNotIn("pulls", self.board.status())
+        self.board.stop()
+        self.assertNotIn("pulls", self.board.status())
+        self.board.practice("i2c", [0xF000])
+        self.assertNotIn("pulls", self.board.status())
+        self.assertEqual(self.control("pulls?"), "0 0 0 0")
+
+    def test_i2c_refuses_with_the_line_or_the_cause(self):
+        """A stuck line is named. A pull that allows no safe setting, a supply outside the window and a sensing fault each have their reason."""
+        for scl, sda, stuck, why in ((-1, -1, (1, 0), "i2c_scl"), (-1, -1, (0, 1), "i2c_sda"), (1500, 10000, (0, 0), "i2c_unsupported"),
+                                     (10000, 1500, (0, 0), "i2c_unsupported"), (1000, 1000, (0, 0), "i2c_unsupported")):
+            with self.subTest(scl=scl, sda=sda, stuck=stuck):
+                self.control("vt 3.3")
+                self.pulls(scl, sda, stuck)
+                self.refused("run i2c f000", why)
+                self.assertEqual(self.board.status()["reason"], why)
+                self.assertEqual(self.control("pulls?"), "0 0 0 0")          # nothing committed, relays at rest
+                self.assertTrue(self.all_off())
+                self.board.run("spi", [0xF000])                              # another bus is not affected
+                self.assertEqual(self.control("pulls?"), "0 0 0 0")
+        self.pulls(10000, 10000, (0, 0))
+        # U5 already keeps the outputs off outside 1.66 to 5.36 V. The ADC's interval check is stricter at the bottom: 1.73 V
+        # indicated could be below 1.71 V (1.727 / 1.01), so it is refused before any probe; 1.74 V is accepted
+        for volts, why in ((0, "no_target"), (1.66, "no_target"), (1.72, "i2c_supply"), (1.73, "i2c_supply"), (5.37, "no_target"), (5.45, "no_target")):
+            with self.subTest(volts=volts):
+                self.control(f"vt {volts}")
+                self.refused("run i2c f000", why)
+                self.assertEqual(self.control("pulls?"), "0 0 0 0")
+        self.control("vt 1.74")
+        self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")   # 10 kohm at 1.74 V is in the weak band
+        # Near the top of the range 10 kohm leaves the weak setting the only safe one
+        self.control("vt 5.3")
+        self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")
+        # The sensing bus, the qualification latch and a target that moves during the checks
+        self.control("vt 3.3"); self.control("sense 1")
+        self.refused("run i2c f000", "i2c_sense")
+        self.control("sense 0"); self.control("q 1")
+        self.refused("run i2c f000", "i2c_sense")
+        self.control("q 0"); self.control("adcgain 1.08")
+        self.refused("run i2c f000", "i2c_supply")
+        self.control("adcgain 1")
+        self.assertTrue(self.all_off())
+        self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")
+
+    def test_i2c_stops_when_the_supply_leaves_the_safe_range(self):
+        """3.9 kohm is weak at 3.3 V. At 5.3 V the same setting would sink 3.293 mA a line, so the run stops and a new one is refused."""
+        self.control("vt 3.3"); self.pulls(3900, 3900)
+        self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")
+        time.sleep(0.3)
+        self.assertEqual(self.board.status()["state"], "running")
+        self.control("vt 5.3")
+        time.sleep(0.5)
+        s = self.board.status()
+        self.assertEqual((s["state"], s["reason"]), ("stopped", "i2c_supply"))
+        self.assertTrue(self.all_off())
+        self.refused("run i2c f000", "i2c_unsupported")
+
+    def test_i2c_needs_the_calibration_record(self):
+        self.control("vt 3.3"); self.pulls(10000, 10000)
+        for cal in (1, 2):                                                 # none, and one with a wrong checksum
+            self.control(f"cal {cal} 0")
+            self.refused("run i2c f000", "i2c_calibration")
+            self.assertTrue(self.all_off())
+        self.control("cal 0 0")
+        self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")
+
+    def test_i2c_refusal_keeps_what_runs(self):
+        self.control("vt 3.3"); self.pulls(10000, 10000)
+        self.board.run("i2c", [0xF000])
+        before = self.board.status()
+        self.pulls(-1, -1, (1, 1))
+        self.refused("run i2c f000", "i2c_scl")                            # a second run stops the first, then re-qualifies and refuses
+        self.assertEqual(self.board.status()["state"], "stopped")
+        self.assertEqual(self.control("pulls?"), "0 0 0 0")
+        self.assertTrue(self.all_off())
+        self.board.run("spi", [0xF000])                                    # the old path does not look at the lines
+        self.assertEqual(self.control("pulls?"), "0 0 0 0")
+        self.assertFalse(self.all_off())
 
     def test_power_up_result(self):
         self.assertEqual(self.board.ask("result"), {"count": "0", "full": "0", "overflow": "0", "bytes": ""})

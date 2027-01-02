@@ -3,7 +3,8 @@
 An open-hardware instrument design for I2C, SPI, SWD, JTAG and logic-level UART, plus slow analog output.
 The digital design targets 1.8 V to 5 V logic. The controller has been tested in simulation only.
 
-**Status: schematics and layouts done, nothing built.** Both designs pass KiCad's checks. **No board has been ordered, built
+**Design only.** The [new I2C circuit is placed](docs/layout.md#i2c-placement) and still needs routing.
+The saved main-board PCB and fabrication files predate that circuit. Do not manufacture from them. **No board has been ordered, built
 or tested.** Every result here is a calculation, a simulation or a design check.
 
 **Target power is planned for the next main board.** The first board requires a self-powered target. The proposed
