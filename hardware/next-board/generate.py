@@ -220,7 +220,7 @@ LOCAL = "next_board"
 
 def build(lib):
     b = Board(lib)
-    root = b.sheet(NAME, "workbench-io next board", "Sheets are joined by global labels", (420, 297))
+    root = b.sheet(NAME, "workbench-io next board", "Sheets are joined by global labels", (420, 330))
     root.text("Design only. Nothing has been built or tested. See docs/next-board.md.", 25.4, 40)
     L = LOCAL
 
@@ -254,7 +254,7 @@ def build(lib):
     for n in ("VBUS_C", "VBUS_H", "GND_H", "DVDD", "VREG_AVDD", "5V_IO"):
         s.flag(n)
 
-    s = b.sheet("controller", "Computer side: main controller")
+    s = b.sheet("controller", "Computer side: main controller", "", (594, 420))
     b.group("rp")
     s.heading("RP2350B")
     sym = lib.get("MCU_RaspberryPi:RP2350B")
@@ -297,7 +297,7 @@ def build(lib):
         b.pull(n)
     b.pull("OE_UI_N", "+3V3_H")
 
-    s = b.sheet("slot", "Computer side: emulator slot and pad logic", "", (594, 420))
+    s = b.sheet("slot", "Computer side: emulator slot and pad logic", "", (760, 420))
     b.group("slot")
     s.heading("Emulator daughterboard")
     nets = {c["contact"]: None if c["signal"] == "KEY" else {"3V3": "+3V3_H", "GND": "GND_H"}.get(c["signal"], c["signal"]) for c in CONTACTS}
@@ -507,7 +507,7 @@ def build(lib):
             b.pull("FF_FAST_N", "+3V3", "1k")
 
     # --- wide pins
-    s = b.sheet("wide", "Wide-voltage pins", "-12 to +24 V. Simulated only", (594, 420))
+    s = b.sheet("wide", "Wide-voltage pins", "-12 to +24 V. Simulated only", (841, 420))
     b.group("wide_shared")
     s.heading("One protector for the four contacts", 80)
     b.u(f"{L}:TMUX7462F", {**dict(zip((1, 4, 12, 9), [f"WS{n}" for n in range(4)])), **dict(zip((16, 5, 13, 8), [f"WN{n}" for n in range(4)])), 6: "+3V3", 7: None, 11: "VP", 14: "VP",
@@ -546,7 +546,7 @@ def build(lib):
         s.column()
 
     # --- supplies
-    s = b.sheet("supplies", "Target-side supplies", "", (594, 420))
+    s = b.sheet("supplies", "Target-side supplies", "", (760, 420))
     b.group("pd")
     s.heading("USB-C power input. 9 to 15 V at up to 3 A, or nothing", 90)
     nets = {"A5": "PD_CC1", "B5": "PD_CC2", "A6": None, "B6": None, "A7": None, "B7": None, "A8": None, "B8": None, "SH": "GND", **{p: "PD_VBUS" for p in ("A4", "A9", "B4", "B9")},

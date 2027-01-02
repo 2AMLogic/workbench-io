@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "generate_py") (uuid "b26339c1-3b6a-5c03-b10b-3aadc3322c63") (paper "User" 420 297)
+(kicad_sch (version 20250114) (generator "generate_py") (uuid "b26339c1-3b6a-5c03-b10b-3aadc3322c63") (paper "User" 420 330)
 (title_block (title "workbench-io next board") (date "2027-01-02") (rev "1") (company "workbench-io") (comment 1 "Design only. Nothing has been built or tested.") (comment 2 "Sheets are joined by global labels"))
 (lib_symbols
 )
