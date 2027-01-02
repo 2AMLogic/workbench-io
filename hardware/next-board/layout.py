@@ -384,6 +384,8 @@ def board(nl):
         b.zone(g, 2, side)
         b.zone(v, 3 if LAYERS == 4 else 5, side)
     keep_out(b, [(BAR - GAP, -1), (BAR + GAP, -1), (BAR + GAP, H + LIP + 1), (BAR - GAP, H + LIP + 1)])
+    for x, y, r in [(x, y, 1.3) for x, y in FIDUCIALS] + [(*spots[m][:2], 0.8) for m in LOCAL_FIDUCIALS if m in spots]:    # bare board around each mark
+        keep_out(b, [(x + r * math.cos(k * math.pi / 8), y + r * math.sin(k * math.pi / 8)) for k in range(16)], top_only=True)
     for x, y in HOLES:
         keep_out(b, [(x + 3.3 * math.cos(k * math.pi / 8), y + 3.3 * math.sin(k * math.pi / 8)) for k in range(16)])
     for r, fp in b.parts.items():                               # heat and ground vias under the exposed pads
@@ -395,14 +397,17 @@ def board(nl):
         if side >= 0.95 and (big.GetPosition() - fp.GetPosition()).EuclideanNorm() < pcbnew.FromMM(0.3):
             b.via_grid(r, big.GetNumber(), *((0.8, 4) if side > 3 else (0.75, 3) if side > 2 else (0.7, 2) if side > 1.2 else (0.5, 1)))
     b.via_grid(next(r for r, c in nl.comps.items() if c["value"] == "MJD45H11"), "2", 1.1, 4)      # the clamp transistor's tab heats the ground plane
+    widen(b, nl, before=True)
     return b
 
 
-def keep_out(b, pts):
-    """No copper in this polygon on any layer."""
+def keep_out(b, pts, top_only=False):
+    """No copper in this polygon, on any layer or on the top only."""
     z = pcbnew.ZONE(b.pcb)
     z.SetIsRuleArea(True)
-    z.SetLayerSet(pcbnew.LSET.AllCuMask(LAYERS))
+    layers = pcbnew.LSET() if top_only else pcbnew.LSET.AllCuMask(LAYERS)
+    layers.AddLayer(pcbnew.F_Cu)
+    z.SetLayerSet(layers)
     z.SetDoNotAllowTracks(True); z.SetDoNotAllowVias(True); z.SetDoNotAllowZoneFills(True); z.SetDoNotAllowPads(False); z.SetDoNotAllowFootprints(False)
     z.Outline().NewOutline()
     for x, y in pts:
@@ -634,8 +639,9 @@ WIDEN = {**{n: w for n, w in POWER.items() if n not in PLANES}, "VCC_IO": 1.2, "
 
 
 # Corrections to the routed session: (net, layer, x, y, dx, dy) moves the track ends at that point
-NUDGES = []
-BYPASS = {"VPD": (1.0,), "5V_SW": (0.5, 0.4, 0.3), "VL": (0.5, 0.4, 0.3), "VCC_IO": (0.5, 0.4, 0.3)}              # supplies that get a second, wider path: widths to try
+NUDGES = [("VL", "In2.Cu", 131.0876, 48.73, -0.3059, 0.3059)]    # a stub that lies inside the wider track beside it
+FIRST = {"VCC_IO": 0.6, "VL": 0.6, "5V_SW": 0.6, "5V_IO": 0.8}       # supplies drawn before the routing, while there is room: width
+BYPASS = {"VPD": (1.0,), "5V_PD": (1.0, 0.8, 0.6)}              # supplies that get a second, wider path: widths to try
 
 
 def nudge(b):
@@ -661,8 +667,10 @@ def nudge(b):
             b.pcb.Remove(v)
 
 
-def widen(b, nl):
-    """Cut the supply tracks into short pieces and make each one as wide as its neighbours allow. Add wider paths and vias."""
+def widen(b, nl, before=False):
+    """Cut the supply tracks into short pieces and make each one as wide as its neighbours allow. Add wider paths and vias.
+
+    Before the routing it only draws the supplies in FIRST."""
     import heapq
     mm, cell = pcbnew.FromMM, pcbnew.FromMM(3)
     cu = [n for n in range(64) if pcbnew.IsCopperLayer(n) and b.pcb.IsLayerEnabled(n)]
@@ -711,12 +719,12 @@ def widen(b, nl):
                 and all((spot - h).EuclideanNorm() >= (dia + mm(DRILL)) / 2 + mm(0.25) for h, dia in drills[spot.x // cell, spot.y // cell]))
 
     def bypass(net, one, other, width, step=0.25):
-        """Shortest free path for a wide track between two pads, off the plane layers. Narrower within 2 mm of its ends."""
+        """Shortest free path for a wide track between two pads, off the plane layers. Narrower within 2.5 mm of its ends."""
         ends = [next(p for p in b.parts[q].Pads() if p.GetNumber() == n) for q, n in (one, other)]
         mid = [(pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)) for p in ends]
         layers = [n for n in cu if b.pcb.GetLayerName(n) not in ("In1.GND", "In4.PWR")]
         spot = lambda q: pcbnew.VECTOR2I_MM(mid[0][0] + q[1] * step, mid[0][1] + q[2] * step)
-        wide = lambda q: 0.35 if min(math.hypot(mid[0][0] + q[1] * step - x, mid[0][1] + q[2] * step - y) for x, y in mid) < 2 else width
+        wide = lambda q: 0.25 if min(math.hypot(mid[0][0] + q[1] * step - x, mid[0][1] + q[2] * step - y) for x, y in mid) < 2.5 else width
         seen, through = {}, {}
 
         def free(q):
@@ -737,6 +745,8 @@ def widen(b, nl):
             if through[q[1:]]:
                 nexts += [((n, q[1], q[2]), 25.0) for n in layers if n != q[0]]
             for o, d in nexts:
+                if before and o[0] == pcbnew.F_Cu and far(o) * step > 3 and math.hypot(o[1], o[2]) * step > 3:
+                    d *= 6                                      # leave the top to the parts
                 if free(o) and cost[q] + d < cost.get(o, 1e9):
                     cost[o], came[o] = cost[q] + d, q
                     heapq.heappush(queue, (cost[o] + far(o), o))
@@ -754,17 +764,26 @@ def widen(b, nl):
                 continue
             after = trail[k + 1] if k + 1 < len(trail) else None
             way = lambda u, v: (v[0] - u[0], v[1] - u[1], v[2] - u[2])
-            if after is None or way(q, after) != way(trail[k - 1], q) or wide(after) != wide(q):
-                new.append(b.track(net, *at(last), *at(q), names[q[0]], min(wide(last), wide(q)))); last = q
-        new.append(b.track(net, *at(trail[-1]), *mid[1], names[trail[-1][0]], 0.35))
+            size = lambda u, v: min(wide(u), wide(v))
+            if after is None or way(q, after) != way(trail[k - 1], q) or size(q, after) != size(trail[k - 1], q):
+                new.append(b.track(net, *at(last), *at(q), names[q[0]], size(trail[k - 1], q))); last = q
+        new.append(b.track(net, *at(trail[-1]), *mid[1], names[trail[-1][0]], 0.25))
         for t in new:
             add(net, t)
+            t.SetLocked(before)                                 # the router leaves a locked track alone
         print(f"  {width} mm path added on {net}, {cost[q] * step:.0f} mm")
         return True
+    if before:
+        spread_of = lambda one, other: (b.parts[one[0]].GetPosition() - b.parts[other[0]].GetPosition()).EuclideanNorm()
+        long = {one[0] + other[0] for _, one, other, _ in paths(nl) if spread_of(one, other) > mm(20)}
+        for net, one, other, _ in paths(nl):
+            if net in FIRST and (net != "5V_IO" or one[0] + other[0] in long) and not bypass(net, one, other, FIRST[net]):
+                raise SystemExit(f"no room for {net}")
+        return
     for net, one, other, _ in paths(nl):
         if net in BYPASS:
             if not any(bypass(net, one, other, w) for w in BYPASS[net]):
-                raise SystemExit(f"no room for a second path on {net}")
+                print(f"  no room for a second path on {net}: one path must carry it, see the supply table")
     gained = 0
     for t in [t for t in b.pcb.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname() in WIDEN]:
         net, layer, a, z, was = t.GetNetname(), t.GetLayer(), t.GetStart(), t.GetEnd(), pcbnew.ToMM(t.GetWidth())
@@ -798,7 +817,9 @@ def widen(b, nl):
         for via in [t for t in mine if t.Type() == pcbnew.PCB_VIA_T]:
             at, extra = via.GetPosition(), 0
             on = {t.GetLayer() for t in mine if t.Type() != pcbnew.PCB_VIA_T and t.HitTest(at)}          # track ends can be some nanometres off
-            if not on:
+            if any(p.GetNetname() == net and p.HitTest(at) for fp in b.pcb.GetFootprints() for p in fp.Pads()):
+                on.add(pcbnew.F_Cu)                             # every part is on top
+            if len(on) < 2:                                     # a second via would join nothing
                 continue
             for k in range(112):
                 if extra == 2:

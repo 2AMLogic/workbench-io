@@ -80,4 +80,5 @@ try {
   }
   await run('magick', [join(tmp, 'both.png'), '-fuzz', '2%', '-trim', '+repage', '-bordercolor', '#f4f5f7', '-border', '50', '-resize', '2000x', '-quality', '86', join(images, 'next-board-plugged-in.jpg')]);
   await run('magick', ['montage', ...NAMES.map(n => join(tmp, `${n}.png`)), '-tile', '2x', '-geometry', '1000x+6+6', '-quality', '84', join(images, 'next-board-adapters-plugged-in.jpg')]);
-} finally { chrome.kill(); server.close(); ws.close(); }
+} finally { ws.close(); chrome.kill(); server.closeAllConnections(); server.close(); }
+process.exit();
