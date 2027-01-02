@@ -191,6 +191,31 @@ turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 | Outside equipment | Terminals to a modem or coupler | fast | 2 4 6 | VCC_IO, 5V_SW | `hart`, `x10`, `profibus` |
 <!-- end -->
 
+### Assembly of the adapters
+
+A machine places parts on the top only. `J1`, the through-hole connector underneath, is soldered by hand from the top after that, and so are the other
+through-hole parts. The breakout and the RS-232 adapter have only through-hole parts. They carry the same marks, so a machine can still align them.
+
+Each adapter has three [fiducials](layout.md#fiducials) on the board itself, not on panel rails: 1 mm of copper in a 2 mm solder mask opening.
+
+| Adapter | Marks, x and y in mm from the top left |
+|---|---|
+| Labelled breakout | (4, 4), (71.5, 4), (4, 40) |
+| RS-232 | (4, 4), (38, 4), (3.5, 34) |
+| RS-485 and RS-422 | (4, 4), (71.5, 4), (4, 34) |
+| CAN | (4, 4), (71.5, 4), (4, 38) |
+| 1-Wire | (4, 4), (71.5, 4), (4, 32) |
+| Pmod | (4, 4), (71.5, 4), (4, 28) |
+| Qwiic | (4, 4), (71.5, 4), (4, 22) |
+| Arm debug | (4, 4), (71.5, 4), (4, 24) |
+
+The picture of the eight adapters above was made before the marks were added.
+
+    python3 hardware/next-board/adapter_boards.py   # draw the adapters and check them
+    python3 hardware/export_fab.py                  # write Gerbers, drills and placement to adapters/<name>/fab/
+
+Away from a Mac, set `KICAD_SYMBOL_DIR` to KiCad's symbols folder for the first command.
+
 ### Which programs have a route
 
 <!-- routes -->

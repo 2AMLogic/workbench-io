@@ -17,7 +17,8 @@ import pcbnew
 
 import export_fab
 from export_fab import fabrication_content
-from generate_boards import MODELS, ROOT, Board, Rules, board_matches, place_board, version_mismatches
+from generate_boards import FINE_PITCH, MODELS, ROOT, Board, Rules, board_matches, place_board, version_mismatches
+from kicpcb import mark_faults
 from route_boards import rules_for_router
 
 
@@ -76,6 +77,147 @@ class ViaInPadTest(unittest.TestCase):
         board.via("GND", 5.5, 6)                              # its ring overlaps the pad
         self.assertEqual(board.vias_in_pads(), ["GND via in C1.1"])
         self.assertEqual(board.vias_in_pads(allowed=[("C1", "1")]), [])
+
+
+# Every board that has to carry fiducials, and its folder
+MARKED = {**{name: Path("hardware") / name for name in export_fab.COPPER},
+          **{name: Path("hardware/next-board/adapters") / name for name in export_fab.ADAPTERS}}
+
+
+class FiducialTest(unittest.TestCase):
+    """The committed boards carry their marks, and losing or covering one is noticed."""
+
+    def load(self, name):
+        return pcbnew.LoadBoard(str(ROOT / MARKED[name] / f"{name}.kicad_pcb"))
+
+    def faults(self, name, change=lambda board: None):
+        board = self.load(name)
+        change(board)
+        return mark_faults(board, FINE_PITCH.get(name))
+
+    def marks(self, board):
+        return sorted(fp.GetReference() for fp in board.GetFootprints() if fp.GetReference().startswith("FID"))
+
+    def test_every_board_has_its_marks(self):
+        self.assertEqual(len(MARKED), 10)
+        for name in MARKED:
+            with self.subTest(name):
+                self.assertEqual(self.marks(self.load(name)), [f"FID{n}" for n in range(1, 6 if name == "main-board" else 4)])
+                self.assertEqual(self.faults(name), [])
+
+    def test_a_removed_mark_is_reported(self):
+        for name in MARKED:
+            for ref in self.marks(self.load(name)):
+                with self.subTest(name, mark=ref):
+                    found = self.faults(name, lambda board: board.Delete(board.FindFootprintByReference(ref)))
+                    self.assertEqual(found, ["top: U1 lacks two usable local marks at opposite corners" if ref in ("FID4", "FID5")
+                                             else "top: 2 usable global marks, not 3"])
+
+    def test_a_covered_mark_is_reported(self):
+        def pad(fp):
+            return next(iter(fp.Pads()))
+
+        def track(board, fp, offset=0.0):
+            t = pcbnew.PCB_TRACK(board)
+            at = fp.GetPosition() + pcbnew.VECTOR2I_MM(0, offset)
+            t.SetStart(at - pcbnew.VECTOR2I_MM(2, 0))
+            t.SetEnd(at + pcbnew.VECTOR2I_MM(2, 0))
+            t.SetWidth(pcbnew.FromMM(0.15))
+            t.SetLayer(pcbnew.F_Cu)
+            t.SetNet(board.FindNet("GND"))
+            board.Add(t)
+
+        def silkscreen(board, fp):
+            t = pcbnew.PCB_TEXT(board)
+            t.SetText("X")
+            t.SetPosition(fp.GetPosition())
+            t.SetLayer(pcbnew.F_SilkS)
+            board.Add(t)
+
+        def part(board, fp):
+            other = next(f for f in board.GetFootprints() if f.GetReference() == "J1")
+            other.SetPosition(other.GetPosition() + fp.GetPosition() - pad(other).GetPosition())
+
+        def fill(board, fp):
+            pad(fp).SetLocalClearance(pcbnew.FromMM(0.2))
+            pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+
+        def no_opening(board, fp):
+            layers = pcbnew.LSET()
+            layers.AddLayer(pcbnew.F_Cu)
+            pad(fp).SetLayerSet(layers)
+
+        cases = {
+            "GND track": track,
+            "a GND track beside the mark": lambda board, fp: track(board, fp, 1.1 if fp.GetReference() == "FID1" else 0.6),
+            "silkscreen": silkscreen,
+            "J1": part,
+            "fill within": fill,
+            "opening is 0 mm": no_opening,
+            "opening is": lambda board, fp: pad(fp).SetLocalSolderMaskMargin(0),
+            "solder paste": lambda board, fp: pad(fp).SetLayerSet(pcbnew.PAD.SMDMask()),
+            "listed as a part": lambda board, fp: fp.SetExcludedFromPosFiles(False),
+        }
+        for name, ref in (("main-board", "FID1"), ("main-board", "FID4"), ("icepi-adapter", "FID1"), ("arm", "FID1")):
+            for what, cover in cases.items():
+                if cover is fill and ref == "FID4":               # the ground fill does not reach between the parts there
+                    continue
+                with self.subTest(name, mark=ref, by=what):
+                    found = self.faults(name, lambda board: cover(board, board.FindFootprintByReference(ref)))
+                    self.assertTrue(any(f.startswith(f"{ref} (top)") and what.removeprefix("a ").split(" beside")[0] in f for f in found), found)
+                    self.assertTrue(any("usable" in f for f in found), found)
+
+    def test_marks_in_a_line_or_an_even_triangle_are_refused(self):
+        def faults(*corners):
+            board = Board("test-board", None, Rules())
+            board.outline(42, 42)
+            board.fiducials(corners)
+            return mark_faults(board.pcb)
+
+        self.assertEqual(faults((4, 4), (38, 4), (4, 32)), [])
+        self.assertEqual(faults((4, 4), (14, 4), (38, 4)), ["top: the global marks are not near three corners"])
+        self.assertEqual(faults((4, 4), (38, 4), (4, 38)), ["top: the triangle of global marks is not uneven enough"])
+
+    def test_a_surface_mount_part_underneath_needs_marks_underneath(self):
+        def flip(board):
+            part = board.FindFootprintByReference("J2")
+            part.Flip(part.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+
+        self.assertEqual(self.faults("arm", flip), ["bottom: 0 usable global marks, not 3"])
+
+    def test_exported_layers_show_the_marks(self):
+        def discs(path):
+            """Centre and diameter of every round flash in a Gerber file, in mm."""
+            sizes, current, found = {}, None, set()
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if m := re.fullmatch(r"%ADD(\d+)C,([\d.]+)\*%", line):
+                    sizes[m[1]] = float(m[2])
+                elif m := re.fullmatch(r"D(\d+)\*", line):
+                    current = m[1]
+                elif (m := re.fullmatch(r"X(-?\d+)Y(-?\d+)D03\*", line)) and current in sizes:
+                    found.add((int(m[1]) / 1e6, -int(m[2]) / 1e6, sizes[current]))
+            return found
+
+        for name, folder in MARKED.items():
+            board = self.load(name)
+            at = {ref: board.FindFootprintByReference(ref).GetPosition() for ref in self.marks(board)}
+            at = {ref: (pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)) for ref, p in at.items()}
+            with self.subTest(name), TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                copper = export_fab.COPPER.get(name, "F.Cu,B.Cu")
+                files = [out / f for f in export_fab.write_fab(ROOT, out, folder, name, copper)]
+                layer = {f.stem.removeprefix(f"{name}-"): f for f in files}
+                front, opening, back, back_opening = (discs(layer[k]) for k in ("F_Cu", "F_Mask", "B_Cu", "B_Mask"))
+                for ref, (x, y) in at.items():
+                    size = 0.5 if ref in ("FID4", "FID5") else 1.0
+                    self.assertIn((x, y, size), front, ref)
+                    self.assertIn((x, y, 2 * size), opening, ref)
+                    for other in (back, back_opening, discs(layer["F_Paste"]), discs(layer["B_Paste"])):
+                        self.assertNotIn((x, y), {disc[:2] for disc in other}, ref)
+                self.assertNotIn("FID", layer["positions"].read_text(encoding="utf-8"))
+                bom = ROOT / folder / "bom.csv"
+                if name in export_fab.COPPER:
+                    self.assertNotIn("FID", bom.read_text(encoding="utf-8"))
 
 
 class RouterInputTest(unittest.TestCase):

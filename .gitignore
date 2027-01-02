@@ -97,6 +97,7 @@ __pycache__/
 .agents/skills/repo/.install-local.json
 hardware/*/*.net
 hardware/*/fab/
+hardware/next-board/adapters/*/fab/
 
 # Local Cloudflare tooling and generated assets
 .wrangler/

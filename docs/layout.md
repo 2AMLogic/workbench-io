@@ -22,7 +22,7 @@ The views are computer renders of the board files, not photos. A part shows only
 |---|---|
 | `hardware/route_boards.py` | Exports the placed boards, routes them with [Freerouting](https://github.com/freerouting/freerouting) 2.6.0 and saves `hardware/<board>/<board>.ses` |
 | `hardware/generate_boards.py` | Places all footprints, adds the saved routing and extra ground vias, refills the zones and runs KiCad DRC with schematic parity |
-| `hardware/lib/kicpcb.py` | Board writer: footprints, zones, session import, ground vias and a check for vias in solder pads |
+| `hardware/lib/kicpcb.py` | Board writer: footprints, fiducials, zones, session import, ground vias, and checks for vias in solder pads and for the fiducials |
 | `hardware/export_fab.py` | Gerbers, drill files, placement files, bills of materials, renders and fabrication checksums |
 
 Edit the scripts to update the generated layout. After a change to the placement, the netlist or a design rule, run
@@ -37,7 +37,7 @@ placement, tracks and DRC counts are fixed by the script and the saved routing. 
 KiCad may select different tracks or vias to illustrate the same open connection. The committed reports keep the original
 item details.
 
-The layout regression tests need only KiCad's Python module: `python3 -m unittest discover -s hardware -p test_layout.py`.
+The layout regression tests need only KiCad, with its Python module and footprints: `python3 -m unittest discover -s hardware -p test_layout.py`.
 
 KiCad does not report vias in surface-mount pads, where solder would drain into the hole. `generate_boards.py` stops if it
 finds one. The exception is the controller's thermal pad, which needs its nine vias.
@@ -73,6 +73,29 @@ Notes:
 **Stackup of the main board:** layer 1 signal, layer 2 ground plane, layer 3 3.3 V plane with a strip of `VT` under
 the sending buffers, layer 4 signal. 1.6 mm, 1 oz outer and 0.5 oz inner copper, JLCPCB's standard 4-layer build. The current
 layout has no specified impedance.
+
+## Fiducials
+
+An assembly machine's camera aligns a board to round copper marks. **No machine has used these.** The marks sit on the boards
+themselves, not on the rails of a panel. They are KiCad's own footprints, with no solder paste and no place in the parts or placement lists.
+
+| Mark | Bare copper | Solder mask opening | Other copper, silkscreen, parts and paste stay |
+|---|---:|---:|---|
+| Global, `FID1` to `FID3` | 1 mm | 2 mm | 1.1 mm from the centre: 0.6 mm from the mark's copper, 0.1 mm outside the opening |
+| Local, `FID4` and `FID5` | 0.5 mm | 1 mm | 0.6 mm from the centre: 0.35 mm from the mark's copper, 0.1 mm outside the opening |
+
+The three global marks are near three corners. The triangle's sides differ by at least 2 mm, so the marks do not match a board that is turned.
+
+| Board | Side a machine places | Global marks, x and y in mm from the top left | Local marks |
+|---|---|---|---|
+| Main board | Top. It has no parts underneath | (4, 9.5), (110, 4), (4, 77) | (50.7, 17.1) and (37.5, 31.8), at opposite corners of `U1`, which has 0.4 mm pitch |
+| Icepi adapter | Top. It has no parts underneath | (4, 4), (22, 4.75), (22, 50) | None |
+| Next board's eight adapters | Top. `J1` underneath is soldered by hand | [next-board.md](next-board.md#assembly-of-the-adapters) | None |
+
+`generate_boards.py`, `next-board/adapter_boards.py` and the layout tests use the same check, `mark_faults` in `hardware/lib/kicpcb.py`. It fails when a mark is
+missing or covered, and when a board gets a surface-mount part underneath without marks there. The router does not know the
+marks' clearance, so a new routing can pass too close. The generator then stops and names the track. Our sizes and distances are
+a choice, not the maker's figures. Ask the maker about its own, and about the distance to the board edge, before any order.
 
 ## Floorplan of the main board
 
@@ -218,7 +241,9 @@ ground vias join the two pours.
 
 ## Fabrication files
 
-Run `python3 hardware/export_fab.py` to generate fabrication output for local inspection in `hardware/<board>/fab/`.
+Run `python3 hardware/export_fab.py` to generate fabrication output for local inspection in `hardware/<board>/fab/`, and for the
+next board's eight adapters in `hardware/next-board/adapters/<name>/fab/`. The adapters get Gerbers, drill files and placement
+files, but no BOM or views. The views need KiCad's 3D model library. Without it KiCad leaves out the parts and reports no error.
 The repository tracks the checksums, BOMs and PNG views. `python3 hardware/export_fab.py --check` regenerates the exports
 in a temporary directory and verifies the BOMs and fabrication checksums. The check verifies that KiCad can render both
 views of each board and that the committed PNGs exist. It renders those views at 200 × 140 and discards them, because it
