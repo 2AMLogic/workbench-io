@@ -14,9 +14,9 @@ else:
     import i2c_pullups as bus
 
 board = bus.board
-CONTACT_PF = 4                   # new pads, contacts and stubs per side
+CONTACT_PF = board.CONTACT_PF    # new pads, contacts and stubs per side
 CONTACT_R = bus.CONTACT_R
-LINE, SWD_PULL, EXTRA = 221, 2490, 5600
+LINE, SWD_PULL, EXTRA = board.R_LINE, board.PULL, board.EXTRA   # the fitted values. test_two_way_path.py compares them with the BOM
 
 
 def spice(deck, keys):
@@ -40,7 +40,8 @@ def components(deck, **changes):
 def baseline(external=math.inf, target_pull=True):
     deck, _, _ = board.deck(5.42, .4, .10, "od_reply", 60, 5.42, .999, 3.375)
     path, _ = deck.split("Vc c 0 PWL")
-    path = components(path, Rline="m t 267.3", Rpe="pu e 2178")
+    # The board before #71: 270 ohm and 2.7 kohm, no relay contacts
+    path = components(path, Rline="m t 267.3", Rpe="pu e 2178", Rpt=f"vt t {2700 * .999 + board.R_BUF[5.42]}")
     if not target_pull:
         path = components(path, Rpt=None)
     if math.isfinite(external):

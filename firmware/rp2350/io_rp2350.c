@@ -4,9 +4,11 @@
 #include "hardware/adc.h"
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
+#include "hardware/flash.h"
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
 #include "hardware/uart.h"
+#include "hardware/watchdog.h"
 #include "pico/stdlib.h"
 
 #include "../core/io.h"
@@ -110,6 +112,9 @@ uint32_t io_micros(void) { return time_us_32(); }
 // only. 100 kHz. A pin is low when it drives 0 and released when it is an input. A line that does not rise fails the transaction
 #define I2C_HALF_US 5
 #define I2C_RISE_US 50
+#define I2C_TRANSFER_US 1500    // five bytes take 550 us. Stretching every bit by less than I2C_RISE_US must not add up past this
+
+static uint32_t i2c_begun;
 
 static void i2c_release(int pin) { gpio_set_dir(pin, false); }
 static void i2c_low(int pin) { gpio_put(pin, false); gpio_set_dir(pin, true); }
@@ -117,7 +122,7 @@ static void i2c_low(int pin) { gpio_put(pin, false); gpio_set_dir(pin, true); }
 static bool i2c_clock_up(void) {   // SCL released: wait for a slave that holds it low (clock stretching)
     i2c_release(PIN_I2C_SCL);
     for (int us = 0; !gpio_get(PIN_I2C_SCL); us++)
-        if (us >= I2C_RISE_US) return false;
+        if (us >= I2C_RISE_US || time_us_32() - i2c_begun >= I2C_TRANSFER_US) return false;
         else busy_wait_us(1);
     return true;
 }
@@ -185,6 +190,7 @@ static bool i2c_take(uint8_t *value, bool ack) {
 
 bool io_i2c_write(uint8_t address, const uint8_t *data, int count) {
     bool ack;
+    i2c_begun = time_us_32();
     if (!i2c_start()) return i2c_stop(), false;
     if (!i2c_send(address << 1, &ack) || !ack) return i2c_stop(), false;
     for (int i = 0; i < count; i++)
@@ -195,6 +201,7 @@ bool io_i2c_write(uint8_t address, const uint8_t *data, int count) {
 
 bool io_i2c_read(uint8_t address, uint8_t reg, uint8_t *data, int count) {
     bool ack;
+    i2c_begun = time_us_32();
     if (!i2c_start()) return i2c_stop(), false;
     if (!i2c_send(address << 1, &ack) || !ack || !i2c_send(reg, &ack) || !ack) return i2c_stop(), false;
     i2c_release(PIN_I2C_SCL);   // a repeated start
@@ -204,6 +211,14 @@ bool io_i2c_read(uint8_t address, uint8_t reg, uint8_t *data, int count) {
         if (!i2c_take(&data[i], i < count - 1)) return i2c_stop(), false;
     i2c_stop();
     return true;
+}
+
+// The last sector of the flash. Nothing writes it yet, so a board without the bench calibration refuses I2C. sense.c checks the record
+const sense_cal_t *io_sense_calibration(void) { return (const sense_cal_t *)(XIP_BASE + PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE); }
+
+void io_watchdog(uint32_t ms) {
+    if (ms) watchdog_enable(ms, true);
+    else watchdog_disable();
 }
 
 // C_CLK is GPIO21, which is clock output 0. Its enable bit starts and stops it without a short pulse, so the pin is

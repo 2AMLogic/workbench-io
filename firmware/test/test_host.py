@@ -258,6 +258,28 @@ class HostTest(unittest.TestCase):
         self.assertTrue(self.all_off())
         self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")
 
+    def test_i2c_stops_when_the_supply_leaves_the_safe_range(self):
+        """3.9 kohm is weak at 3.3 V. At 5.3 V the same setting would sink 3.293 mA a line, so the run stops and a new one is refused."""
+        self.control("vt 3.3"); self.pulls(3900, 3900)
+        self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")
+        time.sleep(0.3)
+        self.assertEqual(self.board.status()["state"], "running")
+        self.control("vt 5.3")
+        time.sleep(0.5)
+        s = self.board.status()
+        self.assertEqual((s["state"], s["reason"]), ("stopped", "i2c_supply"))
+        self.assertTrue(self.all_off())
+        self.refused("run i2c f000", "i2c_unsupported")
+
+    def test_i2c_needs_the_calibration_record(self):
+        self.control("vt 3.3"); self.pulls(10000, 10000)
+        for cal in (1, 2):                                                 # none, and one with a wrong checksum
+            self.control(f"cal {cal} 0")
+            self.refused("run i2c f000", "i2c_calibration")
+            self.assertTrue(self.all_off())
+        self.control("cal 0 0")
+        self.assertEqual(self.board.run("i2c", [0xF000])["pulls"], "scl:weak,sda:weak")
+
     def test_i2c_refusal_keeps_what_runs(self):
         self.control("vt 3.3"); self.pulls(10000, 10000)
         self.board.run("i2c", [0xF000])

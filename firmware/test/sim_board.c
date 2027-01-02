@@ -95,7 +95,7 @@ int main(void) {
             else if (strcmp(buf, "buffers?\n") == 0) {
                 board_buffers_t b;
                 board_buffers(&b);
-                int on = b.two_way + b.pull_up;
+                int on = b.two_way + b.pull_up[0] + b.pull_up[1];
                 for (int i = 0; i < BOARD_LINES; i++) on += b.send[i] + b.receive[i];
                 printf("%d\n", on);
             }
@@ -124,6 +124,8 @@ int main(void) {
             else if (sscanf(buf, "leak %lf %lf", &faults.leak_scl, &faults.leak_sda) == 2) printf("set\n");
             else if (sscanf(buf, "sense %d", &n) == 1) faults.sense_broken = n != 0, printf("set\n");
             else if (sscanf(buf, "q %d", &n) == 1) faults.q_broken = n != 0, printf("set\n");
+            else if (strcmp(buf, "line?\n") == 0) printf("%d %d\n", emulator_line(2), emulator_line(3));   // SCL and SDA at the connector
+            else if (sscanf(buf, "cal %d %d", &faults.cal, &faults.cal_ppm) == 2) printf("set\n");
             else if (sscanf(buf, "adcgain %lf", &faults.adc_gain) == 1) printf("set\n");
             else if (strcmp(buf, "pulls?\n") == 0) printf("%d %d %d %x\n", session_pull(false), session_pull(true), board_qualified(), board_requests());
             else if (strcmp(buf, "unplug\n") == 0) link_reset(), printf("reset\n");   // what rp2350/main.c does

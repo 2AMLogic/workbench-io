@@ -98,19 +98,19 @@ CONTROL_PREFIX = ("T_", "SEL_", "OE_", "RXOE_", "ARM", "TW_")
 CONTROL_NETS = {"OUT_OK", "OUT_EN", "OUT_OK_B", "UV_IN", "OV_IN", "RST_N", "UI7", "RUN_OK", "STANDIN_RST_N"}
 # The I2C branch (docs/i2c-pullups.md): relays K1-K3, repeater U46, qualification latch U47, OUT_OK veto U48, gates U49-U57, Q buffer U58,
 # supervisors U59/U60, ADC U61, expander U62, switches U63-U65. I2C_PINS is the wiring each of them must have
-I2C_LOGIC = {"U46", "U47", "U48", *(f"U{k}" for k in range(49, 63))}
-I2C_PINS = {"K1": {"A1": "+5V", "12": "T_SCL", "11": "T_UIO2", "14": "P_SCL", "22": "T_SDA", "21": "T_UIO3", "24": "P_SDA"},
-            "K2": {"A1": "+5V", "12": "UIO2", "11": "PCA_SCL", "14": "B_SCL", "22": "UIO3", "21": "PCA_SDA", "24": "B_SDA"},
-            "K3": {"A1": "+5V", "12": "VT", "14": "VT_P", "22": "+3V3", "24": "K3_SENSE"},
+I2C_LOGIC = {"U46", "U47", "U48", *(f"U{k}" for k in range(49, 63)), "U66"}
+I2C_PINS = {"K1": {"A1": "+5V", "11": "T_SCL", "12": "T_UIO2", "14": "P_SCL", "21": "T_SDA", "22": "T_UIO3", "24": "P_SDA"},
+            "K2": {"A1": "+5V", "11": "UIO2", "12": "PCA_SCL", "14": "B_SCL", "21": "UIO3", "22": "PCA_SDA", "24": "B_SDA"},
+            "K3": {"A1": "+5V", "11": "VT", "14": "VT_P", "21": "+3V3", "24": "K3_SENSE"},
             "U46": {"1": "VT_P", "2": "A_SCL", "3": "A_SDA", "4": "GND", "5": "REP_EN", "6": "B_SDA", "7": "B_SCL", "8": "+3V3"},
             "U47": {"1": "QUAL_CLK", "2": "+3V3", "5": "Q_OUT", "6": "CLR_Q_N", "7": "+3V3", "8": "+3V3", "4": "GND"},
             "U48": {"1": "HOST_OK", "2": "OUT_OK", "3": "PRAC_OFF", "4": "OUT_OK", "14": "+3V3", "7": "GND"},
             "U59": {"1": "HOST_OK", "2": "GND", "5": "+3V3", "6": "+3V3"}, "U60": {"1": "HOST_OK", "2": "GND", "5": "+5V", "6": "+5V"},
             "U58": {"1": "Q_OUT", "7": "Q_BUF", "8": "+3V3", "4": "GND"},
             "U61": {"1": "GND", "3": "GND", "4": "ADC_T", "5": "ADC_SCL", "6": "ADC_SDA", "7": "GND", "8": "+3V3", "9": "I2C_SDA", "10": "I2C_SCL"},
-            "U62": {"1": "I2C_MODE", "2": "SEL_UIO47", "3": "QUAL_CLK", "4": "RXOE_UIO47", "5": "LINK_REQ", "6": "SCL_DOWN", "7": "SCL_HOLD", "8": "SCL_UP",
-                    "9": "SCL_WEAK", "10": "SDA_DOWN", "11": "SCL_STRONG", "12": "SDA_UP", "13": "SDA_WEAK", "14": "Q_SENSE", "15": "SDA_STRONG", "16": "IDLE_SENSE",
-                    "17": "GND", "18": "GND", "19": "+3V3", "20": "I2C_SDA", "21": "I2C_SCL", "23": "HOST_OK", "24": "GND"},
+            "U62": {"2": "GND", "3": "HOST_OK", "4": "I2C_MODE", "5": "QUAL_CLK", "6": "LINK_REQ", "7": "SCL_HOLD", "8": "SCL_WEAK", "9": "SCL_STRONG", "10": "SDA_WEAK", "11": "SDA_STRONG",
+                    "12": "GND", "13": "SEL_UIO47", "14": "RXOE_UIO47", "15": "SCL_DOWN", "16": "SCL_UP", "17": "SDA_DOWN", "18": "SDA_UP", "19": "Q_SENSE", "20": "IDLE_SENSE",
+                    "21": "GND", "22": "I2C_SCL", "23": "I2C_SDA", "24": "+3V3"},
             # Each line's four loads: weak and strong to VT_P, down to GND, up to VT_P, each behind its own switch. The hold is on the third switch
             "U63": {"2": "A_SCL", "3": "PULL_SCL_W", "5": "A_SCL", "6": "PULL_SCL_S", "9": "A_SCL", "8": "TEST_SCL_D", "12": "A_SCL", "11": "TEST_SCL_U",
                     "1": "EN_SCL_W", "4": "EN_SCL_S", "10": "EN_SCL_D", "13": "EN_SCL_U", "14": "H", "7": "GND"},
@@ -122,17 +122,21 @@ I2C_PINS = {"K1": {"A1": "+5V", "12": "T_SCL", "11": "T_UIO2", "14": "P_SCL", "2
                     "12": "Y", "13": "OUT_EN", "11": "X", "14": "+3V3", "7": "GND"},
             "U55": {"1": "SCL_WEAK", "2": "SCL_STRONG", "3": "VALID_SCL", "4": "SDA_WEAK", "5": "SDA_STRONG", "6": "VALID_SDA", "9": "I2C_MODE", "10": "Y_N", "8": "U9_D",
                     "14": "+3V3", "7": "GND"},
-            "U56": {"2": "SCL_DOWN", "3": "SCL_UP", "1": "N_SCL_TEST", "5": "SDA_DOWN", "6": "SDA_UP", "4": "N_SDA_TEST", "14": "+3V3", "7": "GND"},
-            "U57": {"1": "I2C_MODE", "2": "I2C_MODE_N", "3": "SCL_HOLD", "4": "HOLD_N", "5": "LINK_REQ", "6": "LINK_N", "9": "Y", "8": "Y_N", "14": "+3V3", "7": "GND"},
+            "U56": {"2": "SCL_DOWN", "3": "SCL_UP", "1": "N_SCL_TEST", "5": "SDA_DOWN", "6": "SDA_UP", "4": "N_SDA_TEST", "8": "SDA_DOWN", "9": "GND", "10": "SDA_DOWN_N",
+                    "11": "SDA_UP", "12": "GND", "13": "SDA_UP_N", "14": "+3V3", "7": "GND"},
+            "U57": {"1": "I2C_MODE", "2": "I2C_MODE_N", "3": "SCL_HOLD", "4": "HOLD_N", "5": "LINK_REQ", "6": "LINK_N", "9": "Y", "8": "Y_N", "11": "SCL_DOWN", "10": "SCL_DOWN_N",
+                    "13": "SCL_UP", "12": "SCL_UP_N", "14": "+3V3", "7": "GND"},
             "U49": {"1": "SCL_WEAK", "2": "OUT_EN", "4": "VALID", "5": "Q_OUT", "6": "EN_SCL_W", "9": "SDA_WEAK", "10": "OUT_EN", "12": "VALID", "13": "Q_OUT", "8": "EN_SDA_W",
                     "14": "+3V3", "7": "GND"},
             "U50": {"1": "SCL_STRONG", "2": "OUT_EN", "4": "VALID", "5": "Q_OUT", "6": "EN_SCL_S", "9": "SDA_STRONG", "10": "OUT_EN", "12": "VALID", "13": "Q_OUT", "8": "EN_SDA_S",
                     "14": "+3V3", "7": "GND"},
             "U51": {"1": "Q_OUT", "2": "VALID", "4": "N_SCL_TEST", "5": "N_SDA_TEST", "6": "Y", "9": "Q_OUT", "10": "SCL_HOLD", "12": "LINK_N", "13": "N_SCL_TEST", "8": "EN_SCL_H",
                     "14": "+3V3", "7": "GND"},
-            "U52": {"1": "Q_OUT", "2": "OUT_EN_N", "13": "SCL_DOWN", "12": "EN_SCL_D", "3": "Q_OUT", "4": "OUT_EN_N", "5": "SCL_UP", "6": "EN_SCL_U", "9": "Q_OUT", "10": "OUT_EN_N",
-                    "11": "SDA_DOWN", "8": "EN_SDA_D", "14": "+3V3", "7": "GND"},
-            "U53": {"1": "Q_OUT", "2": "OUT_EN_N", "13": "SDA_UP", "12": "EN_SDA_U", "3": "X", "4": "LINK_REQ", "5": "HOLD_N", "6": "REP_EN", "9": "K3_SENSE", "10": "UIO2_SENSE",
+            "U52": {"1": "PROBE_SCL", "2": "SCL_DOWN", "13": "SCL_UP_N", "12": "EN_SCL_D", "3": "PROBE_SCL", "4": "SCL_UP", "5": "SCL_DOWN_N", "6": "EN_SCL_U", "9": "PROBE_SDA", "10": "SDA_DOWN",
+                    "11": "SDA_UP_N", "8": "EN_SDA_D", "14": "+3V3", "7": "GND"},
+            "U66": {"1": "Q_OUT", "2": "OUT_EN_N", "4": "N_SDA_TEST", "5": "+3V3", "6": "PROBE_SCL", "9": "Q_OUT", "10": "OUT_EN_N", "12": "EN_SCL_H", "13": "N_SCL_TEST", "8": "PROBE_SDA",
+                    "14": "+3V3", "7": "GND"},
+            "U53": {"1": "PROBE_SDA", "2": "SDA_UP", "13": "SDA_DOWN_N", "12": "EN_SDA_U", "3": "X", "4": "LINK_REQ", "5": "HOLD_N", "6": "REP_EN", "9": "K3_SENSE", "10": "UIO2_SENSE",
                     "11": "UIO3_SENSE", "8": "IDLE_BUF", "14": "+3V3", "7": "GND"}}
 # The nets of the branch that exact_nets.txt lists beyond the regular control nets
 I2C_CONTROL = {"T_SCL", "T_SDA", "P_SCL", "P_SDA", "A_SCL", "A_SDA", "PCA_SCL", "PCA_SDA", "B_SCL", "B_SDA", "VT_P", "H", "H_IN", "T_DIV", "ADC_T", "SCL_DIV", "ADC_SCL",
@@ -140,7 +144,7 @@ I2C_CONTROL = {"T_SCL", "T_SDA", "P_SCL", "P_SDA", "A_SCL", "A_SDA", "PCA_SCL", 
                "EN_SCL_W", "EN_SCL_S", "EN_SCL_D", "EN_SCL_U", "EN_SCL_H", "EN_SDA_W", "EN_SDA_S", "EN_SDA_D", "EN_SDA_U",
                "I2C_MODE", "I2C_MODE_N", "QUAL_CLK", "Q_OUT", "Q_BUF", "Q_SENSE", "CLR_Q_N", "OUT_EN_N", "TW_SEL", "U9_D", "LINK_REQ", "LINK_N", "SCL_HOLD", "HOLD_N",
                "SCL_WEAK", "SCL_STRONG", "SDA_WEAK", "SDA_STRONG", "VALID_SCL", "VALID_SDA", "VALID", "SCL_DOWN", "SCL_UP", "SDA_DOWN", "SDA_UP", "N_SCL_TEST",
-               "N_SDA_TEST", "Y", "Y_N", "X", "REP_EN", "K3_SENSE", "IDLE_BUF", "IDLE_SENSE", "HOST_OK", "K1_COIL", "K2_COIL", "K3_COIL", "I2C_SCL", "I2C_SDA"}
+               "N_SDA_TEST", "SCL_DOWN_N", "SCL_UP_N", "SDA_DOWN_N", "SDA_UP_N", "PROBE_SCL", "PROBE_SDA", "Y", "Y_N", "X", "REP_EN", "K3_SENSE", "IDLE_BUF", "IDLE_SENSE", "HOST_OK", "K1_COIL", "K2_COIL", "K3_COIL", "I2C_SCL", "I2C_SDA"}
 I2C_REQUESTS = {"I2C_MODE": "8.2k", "QUAL_CLK": "8.2k", "LINK_REQ": "8.2k", "SCL_HOLD": "8.2k", "SCL_WEAK": "8.2k", "SCL_STRONG": "8.2k", "SDA_WEAK": "8.2k",
                 "SDA_STRONG": "8.2k", "SCL_DOWN": "8.2k", "SCL_UP": "8.2k", "SDA_DOWN": "8.2k", "SDA_UP": "8.2k", "SEL_UIO47": "8.2k", "TW_SEL": "8.2k"}
 SAFETY_LIGHTS = {"D29": "+5V", "D30": "+3V3", "D2": "OUT_EN_LIGHT", "D32": "RST_N_LIGHT"}
@@ -153,7 +157,7 @@ HEADERS_ON_PINS = {"J11": {"U1"}, "J15": {"U41"}, "J16": {"U41"}, "J17": {"U41"}
 # The rail each part must run from. A part that is not listed fails, and so does a supply pin on another rail
 SUPPLY = {"VT": {"U10", "U15", "U20", "U25", "U32", "U33"}, "+5V": {"U3", "U30", "U31", "U40", "U60"},
            "+3V3": {"J2", "U1", "U4", *(f"U{n}" for n in (5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24, 26, 27, 28, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49,
-                                                          50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62))},
+                                                          50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62, 66))},
            # VT_P is VT through relay K3; H is host 5 V through 33 ohm and a diode (docs/i2c-pullups.md)
            "VT_P": {"U46"}, "H": {"U63", "U64", "U65"}}
 CORE = {"DVDD": "DVDD", "VREG_AVDD": "VREG_AVDD"}      # the controller's core supply, and its filtered regulator supply
@@ -325,23 +329,43 @@ I2C_GATES = {"SN74LVC08APWR": {3: ("and", (1, 2)), 6: ("and", (4, 5)), 8: ("and"
              "SN74LVC00APWR": {3: ("nand", (1, 2)), 6: ("nand", (4, 5)), 8: ("nand", (9, 10)), 11: ("nand", (12, 13))},
              "SN74LVC02APWR": {1: ("nor", (2, 3)), 4: ("nor", (5, 6)), 10: ("nor", (8, 9)), 13: ("nor", (11, 12))},
              "SN74LVC04APWR": {2: ("not", (1,)), 4: ("not", (3,)), 6: ("not", (5,)), 8: ("not", (9,)), 10: ("not", (11,)), 12: ("not", (13,))},
-             "SN74LVC21APWR": {6: ("and", (1, 2, 4, 5)), 8: ("and", (9, 10, 12, 13))},
+             "SN74LV21APWR": {6: ("and", (1, 2, 4, 5)), 8: ("and", (9, 10, 12, 13))},
              "SN74LVC11APWR": {12: ("and", (1, 2, 13)), 6: ("and", (3, 4, 5)), 8: ("and", (9, 10, 11))},
-             "SN74LVC3G17DCU": {7: ("not", (1,))},                       # a buffer: the same truth table, one gate used
+             "SN74LVC3G17DCU": {7: ("buf", (1,)), 5: ("buf", (3,)), 2: ("buf", (6,))},   # noninverting, SN74LVC3G17 datasheet function table
              }
 # Every expander request and what it pulls to when the expander is in reset or its port is an input
 I2C_ENABLES = ("EN_SCL_W", "EN_SCL_S", "EN_SCL_D", "EN_SCL_U", "EN_SCL_H", "EN_SDA_W", "EN_SDA_S", "EN_SDA_D", "EN_SDA_U", "REP_EN")
 
 
-def i2c_gates(n, level):
-    """Every output of every gate package, from the wiring in the netlist and the given levels. Gates feed gates, so repeat until settled."""
-    gates = [(n.pin(ref, y), fn, [n.pin(ref, p) for p in ins]) for ref in sorted(I2C_LOGIC)
-             for y, (fn, ins) in I2C_GATES.get(n.val.get(ref, ""), {}).items()]
-    out = dict(level)
-    for _ in range(6):
-        for net, fn, ins in gates:
-            xs = [bool(out.get(x)) for x in ins]
-            out[net] = {"and": all(xs), "nand": not all(xs), "nor": not any(xs), "not": not xs[0]}[fn]
+# Omron G6K-2F, top view (K106-E1-11 p6): terminals 1 and 8 are the coil, 3 and 6 the commons, 2 and 7 closed at rest, 4 and 5 closed with the coil on.
+# KiCad's pad for each, by its place in the footprint, which check_pinouts.py compares with the drawing
+OMRON = {1: "A1", 2: "12", 3: "11", 4: "14", 5: "24", 6: "21", 7: "22", 8: "A2"}
+BAT54 = {"anode": "1", "cathode": "3"}      # SOT-23, Diodes DS11005 p1. Pad 2 is not connected
+
+
+def relay_paths(n, ref, energized):
+    """The pairs of nets a relay's contacts join in one state."""
+    pairs = [(n.pin(ref, OMRON[common]), n.pin(ref, OMRON[on if energized else rest])) for common, rest, on in ((3, 2, 4), (6, 7, 5))]
+    return {frozenset(p) for p in pairs if all(net and not net.startswith("unconnected") for net in p)}
+
+
+GATE = {"and": all, "nand": lambda xs: not all(xs), "nor": lambda xs: not any(xs), "not": lambda xs: not any(xs), "buf": any}
+
+
+def i2c_wired(n):
+    """(output net, function, input nets) of every gate in the packages that are fitted, from the netlist."""
+    return [(n.pin(ref, y), fn, [n.pin(ref, p) for p in ins]) for ref in sorted(I2C_LOGIC) for y, (fn, ins) in I2C_GATES.get(n.val.get(ref, ""), {}).items()]
+
+
+def i2c_gates(wired, level):
+    """The level of every gate output for the given levels. Gates feed gates, so repeat until settled."""
+    out = {"+3V3": True, "GND": False, **level}
+    for _ in range(8):
+        before = dict(out)
+        for net, fn, ins in wired:
+            out[net] = GATE[fn](out.get(x, False) for x in ins)
+        if out == before:
+            break
     return {k: v for k, v in out.items() if k not in level}
 
 
@@ -352,8 +376,8 @@ def i2c_branch(n):
         for pin, net in pins.items():
             need(n.pin(ref, pin) == net, "i2c wiring", f"{ref}.{pin} is on {n.pin(ref, pin)}, not {net}")
     # Nothing but the listed parts on the sense and enable nets: a bypass needs a part, and a part shows up here
-    for net, want in (("Q_OUT", {"U47", "U49", "U50", "U51", "U52", "U53", "U58", "Q4", "Q5", "Q6"}), ("CLR_Q_N", {"U47", "U54"}),
-                      ("U9_D", {"U9", "U55"}), ("OUT_EN_N", {"U9", "U52", "U53"}), ("TW_SEL", {"U6", "U24", "U54"}),
+    for net, want in (("Q_OUT", {"U47", "U49", "U50", "U51", "U58", "U66", "Q4", "Q5", "Q6"}), ("CLR_Q_N", {"U47", "U54"}),
+                      ("U9_D", {"U9", "U55"}), ("OUT_EN_N", {"U9", "U66"}), ("PROBE_SCL", {"U52", "U66"}), ("PROBE_SDA", {"U52", "U53", "U66"}), ("EN_SCL_H", {"U51", "U65", "U66"}), ("TW_SEL", {"U6", "U24", "U54"}),
                       ("A_SCL", {"U46", "U63", "U65"}), ("A_SDA", {"U46", "U64"}), ("P_SCL", {"K1"}), ("P_SDA", {"K1"}),
                       ("B_SCL", {"K2", "U46"}), ("B_SDA", {"K2", "U46"}), ("VT_P", {"K3", "U46"}), ("H", {"U63", "U64", "U65", "D36"}),
                       ("T_SCL", {"J3", "K1", "U34"}), ("T_SDA", {"J3", "K1", "U34"}), ("PCA_SCL", {"K2", "U29"}), ("PCA_SDA", {"K2", "U29"}),
@@ -375,26 +399,38 @@ def i2c_branch(n):
     # Rule 5: VT_P comes from VT through K3 alone, H from host 5 V through a resistor and a diode. Neither feeds anything else
     need(all(t.startswith(("PULL_", "TEST_")) or (t, v) == ("GND", "100k") for t, v in n.resistors("VT_P")) and ("GND", "100k") in n.resistors("VT_P"),
          "rule 5", f"VT_P has resistors {sorted(n.resistors('VT_P'))}")
-    need({r for r, p in n.nets["VT_P"] if r[0] not in "RC"} == {"K3", "U46"} and n.pin("K3", "12") == "VT" and n.pin("K3", "14") == "VT_P", "rule 5", "VT_P is not VT through K3")
-    need(n.resistors("H_IN") == [("+5V", "33")] and n.pin("D36", "1") == "H" and n.pin("D36", "2") == "H_IN" and n.val["D36"] == "BAT54" and n.resistors("H") == [],
+    need({r for r, p in n.nets["VT_P"] if r[0] not in "RC"} == {"K3", "U46"} and relay_paths(n, "K3", True) >= {frozenset(("VT", "VT_P"))}, "rule 5", "VT_P is not VT through K3")
+    need(n.resistors("H_IN") == [("+5V", "33")] and n.pin("D36", BAT54["cathode"]) == "H" and n.pin("D36", BAT54["anode"]) == "H_IN" and n.val["D36"] == "BAT54" and n.resistors("H") == [],
          "rule 3", "H is not host 5 V through 33 ohm and a diode")
     need({r for r, p in n.nets["H"] if r[0] not in "RC"} == {"U63", "U64", "U65", "D36"}, "rule 3", "something else is on H")
+    # What each relay joins, from Omron's terminals and not from the net each pin is meant to have
+    for ref, rest, on in (("K1", {("T_SCL", "T_UIO2"), ("T_SDA", "T_UIO3")}, {("T_SCL", "P_SCL"), ("T_SDA", "P_SDA")}),
+                          ("K2", {("UIO2", "PCA_SCL"), ("UIO3", "PCA_SDA")}, {("UIO2", "B_SCL"), ("UIO3", "B_SDA")}),
+                          ("K3", set(), {("VT", "VT_P"), ("+3V3", "K3_SENSE")})):
+        for energized, want in ((False, rest), (True, on)):
+            got = relay_paths(n, ref, energized)
+            need(got == {frozenset(pair) for pair in want}, "relay contacts", f"{ref} {'energized' if energized else 'at rest'} joins {sorted(map(sorted, got))}, not {sorted(want)}")
     # The relays rest at NC: K1 keeps the old path, K2 the PCA9306, K3 opens VT_P. Their coils take host 5 V through Q4-Q6 from Q
     for k in (1, 2, 3):
         coil = f"K{k}_COIL"
         need({r for r, p in n.nets[coil] if r[0] not in "RD"} == {f"K{k}", f"Q{k + 3}"} and n.pin(f"K{k}", "A1") == "+5V" and n.pin(f"K{k}", "A2") == coil, "rule 1", f"{coil} is wired wrongly")
         need((n.pin(f"Q{k + 3}", 1), n.pin(f"Q{k + 3}", 2), n.pin(f"Q{k + 3}", 3)) == ("Q_OUT", "GND", coil) and n.val[f"Q{k + 3}"] == "DMG2302UK", "rule 1", f"Q{k + 3} does not switch {coil}")
-        need(n.pin(f"D{32 + k}", "1") == "+5V" and n.pin(f"D{32 + k}", "2") == coil, "rule 1", f"D{32 + k} is not the flyback diode of {coil}")
-    need(("GND", "10k") in n.resistors("Q_OUT") and parts("Q_OUT") == {"U47", "U49", "U50", "U51", "U52", "U53", "U58", "Q4", "Q5", "Q6"}, "rule 1", "Q_OUT has another driver, or no pull-down")
-    need(n.pin("K3", "22") == "+3V3" and n.pin("K3", "24") == "K3_SENSE" and ("GND", "10k") in n.resistors("K3_SENSE"), "i2c wiring", "the K3 indication is wired wrongly")
+        need(n.pin(f"D{32 + k}", BAT54["cathode"]) == "+5V" and n.pin(f"D{32 + k}", BAT54["anode"]) == coil and n.val[f"D{32 + k}"] == "BAT54", "rule 1", f"D{32 + k} is not the flyback diode of {coil}")
+    need(("GND", "10k") in n.resistors("Q_OUT") and parts("Q_OUT") == {"U47", "U49", "U50", "U51", "U58", "U66", "Q4", "Q5", "Q6"}, "rule 1", "Q_OUT has another driver, or no pull-down")
+    need(("GND", "10k") in n.resistors("K3_SENSE"), "i2c wiring", "the K3 indication is wired wrongly")
     need(n.resistors("B_SCL") == [("GND", "82k")] and n.resistors("B_SDA") == [("GND", "82k")], "i2c wiring", "the B-side bleeds are not 82k")
     need(n.resistors("Q_SENSE") == [("Q_BUF", "2.2k")] and n.resistors("IDLE_SENSE") == [("IDLE_BUF", "2.2k")], "i2c wiring", "U62's inputs are not behind 2.2k")
     need(n.resistors("I2C_SCL") == [("+3V3", "4.7k")] and n.resistors("I2C_SDA") == [("+3V3", "4.7k")] and parts("I2C_SCL") == {"U1", "U61", "U62"} and parts("I2C_SDA") == {"U1", "U61", "U62"},
          "backfeed", "the sensing bus is not U1, U61 and U62 with 4.7k to 3.3 V")
+    wired = i2c_wired(n)
     # Rule 1, the interlocks. Q is cleared unless OUT_OK and I2C mode; nothing closes without it. Worked out from the gates that are fitted
     # SEL_TW and OUT_OK_B feed one gate each: eight vectors. The rest is exhaustive
+    for q in (False, True):
+        need(i2c_gates(wired, {"Q_OUT": q}).get("Q_BUF") == q, "rule 1", f"interlocks ['Q_BUF'] disagree with the gates: U62 does not read Q {q}")
+    for k3, scl, sda in itertools.product((False, True), repeat=3):
+        need(i2c_gates(wired, {"K3_SENSE": k3, "UIO2_SENSE": scl, "UIO3_SENSE": sda}).get("IDLE_BUF") == (k3 and scl and sda), "rule 1", "interlocks ['IDLE_BUF'] disagree with the gates")
     for sel, mode, ok in itertools.product((False, True), repeat=3):
-        g = i2c_gates(n, {"SEL_TW": sel, "I2C_MODE": mode, "OUT_OK_B": ok})
+        g = i2c_gates(wired, {"SEL_TW": sel, "I2C_MODE": mode, "OUT_OK_B": ok})
         bad = sorted(k for k, x in (("TW_SEL", sel and not mode), ("CLR_Q_N", ok and mode)) if g.get(k) != x)
         need(not bad, "rule 1", f"interlocks {bad} disagree with the gates for SEL_TW {sel}, I2C_MODE {mode}, OUT_OK {ok}")
     inputs = ["I2C_MODE", "Q_OUT", "OUT_EN", "LINK_REQ", "SCL_HOLD", "SCL_WEAK", "SCL_STRONG", "SDA_WEAK", "SDA_STRONG", "SCL_DOWN", "SCL_UP", "SDA_DOWN", "SDA_UP"]
@@ -403,16 +439,21 @@ def i2c_branch(n):
     for bits in itertools.product((False, True), repeat=len(inputs)):
         v = dict(zip(inputs, bits))
         v["OUT_EN_N"] = not v["OUT_EN"]
-        g = i2c_gates(n, v)
+        g = i2c_gates(wired, v)
         q, oe = v["Q_OUT"], v["OUT_EN"]
+        hold = q and v["SCL_HOLD"] and not v["LINK_REQ"] and not v["SCL_DOWN"] and not v["SCL_UP"]
+        scl_probe, sda_probe = q and not oe and not v["SDA_DOWN"] and not v["SDA_UP"], hold and not oe
         want = {"U9_D": not v["I2C_MODE"] or (q and valid(v) and not tests(v)),
                 "EN_SCL_W": q and oe and valid(v) and v["SCL_WEAK"], "EN_SCL_S": q and oe and valid(v) and v["SCL_STRONG"],
                 "EN_SDA_W": q and oe and valid(v) and v["SDA_WEAK"], "EN_SDA_S": q and oe and valid(v) and v["SDA_STRONG"],
-                "EN_SCL_D": q and not oe and v["SCL_DOWN"], "EN_SCL_U": q and not oe and v["SCL_UP"], "EN_SDA_D": q and not oe and v["SDA_DOWN"], "EN_SDA_U": q and not oe and v["SDA_UP"],
-                "EN_SCL_H": q and v["SCL_HOLD"] and not v["LINK_REQ"] and not v["SCL_DOWN"] and not v["SCL_UP"],
+                "EN_SCL_D": scl_probe and v["SCL_DOWN"] and not v["SCL_UP"], "EN_SCL_U": scl_probe and v["SCL_UP"] and not v["SCL_DOWN"],
+                "EN_SDA_D": sda_probe and v["SDA_DOWN"] and not v["SDA_UP"], "EN_SDA_U": sda_probe and v["SDA_UP"] and not v["SDA_DOWN"], "EN_SCL_H": hold,
                 "REP_EN": q and oe and v["LINK_REQ"] and valid(v) and not tests(v) and not v["SCL_HOLD"]}
         bad = sorted(k for k, x in want.items() if g.get(k) != x)
         need(not bad, "rule 1", f"interlocks {bad} disagree with the gates at {sorted(k for k, x in v.items() if x)}")
+        probes = [k for k in ("EN_SCL_D", "EN_SCL_U", "EN_SDA_D", "EN_SDA_U") if g.get(k)]
+        need(len(probes) <= 1, "rule 1", f"interlocks allow {probes} together")
+        need(g.get("EN_SCL_H") or not {"EN_SDA_D", "EN_SDA_U"} & set(probes), "rule 1", "interlocks let an SDA probe on without the SCL hold")
     # OUT_EN_N is U9's inverted output, so the probes see the latch, not the pin U1 reads
     need("U9" in parts("OUT_EN") and n.pin("U9", 3) == "OUT_EN_N", "rule 1", "the probes do not follow the output latch")
 
@@ -628,7 +669,7 @@ def outputs_on(n, v5, v33, target, in_range, high, clock, level=None):
     level.setdefault("PRAC_OFF", True)             # the light microcontroller has not joined the practice target
     level["OUT_OK"] = wired("OUT_OK")
     if "TW_SEL" in n.nets:                          # the I2C gates: Q is at rest here, so the branch stays open
-        level.update(i2c_gates(n, {x: read(x) for x in ("I2C_MODE", "SEL_TW", "OUT_OK_B", "Q_OUT", "OUT_EN", "LINK_REQ", "SCL_HOLD", "SCL_WEAK", "SCL_STRONG",
+        level.update(i2c_gates(i2c_wired(n), {x: read(x) for x in ("I2C_MODE", "SEL_TW", "OUT_OK_B", "Q_OUT", "OUT_EN", "LINK_REQ", "SCL_HOLD", "SCL_WEAK", "SCL_STRONG",
                                                               "SDA_WEAK", "SDA_STRONG", "SCL_DOWN", "SCL_UP", "SDA_DOWN", "SDA_UP", "OUT_EN_N")}))
     ff, st = next(r for r in n.refs("SN74LVC1G74") if n.pin(r, 5) == "OUT_EN"), n.refs("SN74LVC1G17")[0]
     level[n.pin(st, 4)] = powered(st, 5) and read(n.pin(st, 2))

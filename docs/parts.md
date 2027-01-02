@@ -28,7 +28,7 @@ emulator pin ─┬─► sending buffer (powered by VT) ── 220 Ω ─┬─
               │                                            │
               ├─◄ receiving buffer (powered by 3.3 V) ◄────┤
               │                                            │
-              └─◄► PCA9306 ── 270 Ω ───────────────────────┘   UIO2 and UIO3 only
+              └─◄► PCA9306 ── 221 Ω ───────────────────────┘   UIO2 and UIO3 only
 ```
 
 - **Sending and receiving are separate buffers, both off by default.** The controller turns on one of them per line
@@ -40,8 +40,8 @@ emulator pin ─┬─► sending buffer (powered by VT) ── 220 Ω ─┬─
   its reference to `VT` or 3.3 V, whichever is lower, so the higher side is not passed to the lower one (simulated for `VT`
   falls no faster than 10 µs). The enable pin
   is biased from 5 V through 200 kΩ, which keeps the 0.6 V margin the part needs (p5). Pull-ups are 2.2 kΩ on the
-  emulator side, through a diode, and 2.7 kΩ on the target side. On the target side they are fed by two spare sending buffers, so they are locked out with everything else. For
-  SWD the controller switches in another 6.8 kΩ on the emulator side of `UIO3`.
+  emulator side, through a diode, and 2.49 kΩ on the target side. On the target side they are fed by two spare sending buffers, so they are locked out with everything else. For
+  SWD the controller switches in another 5.6 kΩ on the emulator side of `UIO3`.
 - **One path at a time on `UIO3`, and never a receiver together with the two-way path.** Only the controller's software
   prevents that. In SWD, `UIO2` (SWCLK) uses its sending buffer while `UIO3` uses the two-way path. That is safe, because
   both paths then carry the same signal.
@@ -106,7 +106,7 @@ light. The parts list gives them rows of their own with `0.1%` under Tolerance. 
 | 1. Outputs off at power-up, in reset and while loading | `OUT_OK`, above. It also covers trigger out and the analog outputs |
 | 2. Outputs wait for the target's voltage | TLV6700, above |
 | 3. An unpowered target is not powered through its pins | The sending buffers and the analog buffer run from `VT`, so they have no supply. SN74LV4T125 leaks at most 5 µA per pin with no supply (p6). The PCA9306 is off because its reference follows `VT` to zero. The DAC starts at zero and reaches the analog buffer through 100 kΩ, which limits that path to about 50 µA per channel |
-| 4. Current limit and ESD protection on every line | 220 Ω in each buffered line, 270 Ω in the two-way path and in each analog output, plus the ESD arrays |
+| 4. Current limit and ESD protection on every line | 220 Ω in each buffered line, 221 Ω in the two-way path, 270 Ω in each analog output, plus the ESD arrays |
 | 5. The target supplies its own power | `VT` is an input only. The buffers take a few mA from it, through a resettable fuse |
 
 | Which side has power | Result |
@@ -231,7 +231,7 @@ Datasheet maximums are used where one is given. **Typical and assumed values mak
 | Tracks to the two buffers | 3.8 pF | 2.9 pF | 40 and 31 mm. They sit behind 220 Ω but are counted in full |
 | **Total** | **18.6 pF** | **19.4 pF** | The simulation uses 19.4 pF for both |
 
-The other half of the PCA9306 and 15 mm of track, 8 pF together, sit between the switch and its 270 Ω resistor. Earlier versions left this
+The other half of the PCA9306 and 15 mm of track, 8 pF together, sit between the switch and its 221 Ω resistor. Earlier versions left this
 board's own load out and allowed 50 pF for SWD and 80 pF for I2C, so those figures were too high.
 
 A target has to sink about 2.9 mA at 5.42 V (calculated). Check the target's own rating and any extra
@@ -284,8 +284,8 @@ about 20 mA to 3.3 V.
 
 **Timing.** With the fitted loads the study's simulated worst 30–70% rise is 269.5 ns (off), 256.9 ns (weak) and 246.9 ns (strong)
 at 60 pF external against 285 ns with the 5% reserve, and the SWDIO reply at 1.82 V passes with 4 pF added per side and fails at
-6 pF. `two_way_path.py` has not been moved to the fitted parts yet: its I2C rows still describe the old path, and the fitted
-transients are in `pullup_study.py`. Propagation delay through the repeater is not in the behavioural model, so no 400 kHz claim
+6 pF. `two_way_path.py` runs SWD with the fitted 221 Ω, 2.49 kΩ and 5.6 kΩ and the relay
+contacts, and I2C through the repeater with the transients of `pullup_study.py`. Propagation delay through the repeater is not in the behavioural model, so no 400 kHz claim
 is made; start at 100 kHz or slower.
 
 ### Voltage drop across F2
@@ -506,7 +506,7 @@ The circuits are in [schematics.md](schematics.md).
    datasheet.
 5. The I2C branch of [#71](https://github.com/2AMLogic/workbench-io/issues/71) is in the schematic but **not placed or routed**.
    Before the first order: place about 100 parts, route with Freerouting, run DRC and regenerate the fabrication files
-   ([layout.md](layout.md#after-71-the-i2c-branch-is-not-placed)); verify the TCA9539 pin table with SCPS202C; measure relay
+   ([layout.md](layout.md#after-71-the-i2c-branch-is-not-placed)); write a calibration record for each board; measure relay
    release with the flyback diodes; check the TMUX1511 logic high level against H at the lowest host 5 V; and run the probe
    sequence on a bench with 2.2 kΩ, 10 kΩ and 22 kΩ pulls at 1.8 V, 3.3 V and 5 V.
 
@@ -615,7 +615,7 @@ For the undated C&K drawing the date identifies the PDF edition. RP guide means
 | `ERJ2RKF5600X` | R14 | 560 Ω ±1%, 54.6 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C278600 | 8,194 |
 | `ERJPA2F1000X` | R16, R19, R21-R23, R147, R148, R178, R179 | 100 Ω ±1%, 134 mW | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 9 | C427235 | 66,462 |
 | `ERJ2RKF4700X` | R24, R134-R141 | 470 Ω ±1%, 65.1 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 9 | C413076 | 14,103 |
-| `ERJ2RKF6801X` | R25 | 6.8 kΩ ±1%, 4.5 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C409924 | 11,973 |
+| `ERJ2RKF5601X` | R25 | 5.6 kΩ ±1%, 5.5 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | not checked | not checked |
 | `ERJ2RKF2201X` | R26, R27, R194, R195 | 2.2 kΩ ±1%, 13.9 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 4 | C413087 | 168,289 |
 | `ERJ2RKF8201X` | R28-R32, R47-R49, R56, R59, R62, R65, R68, R80, R83, R86, R131, R149 | 8.2 kΩ ±1%, 3.8 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 18 | C413094 | 85,695 |
 | `ERJ2RKF4701X` | R38, R46 | 4.7 kΩ ±1%, 6.6 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C400631 | 916,203 |
@@ -625,9 +625,9 @@ For the undated C&K drawing the date identifies the PDF edition. RP guide means
 | `ERJ2RKF4702X` | R51, R52 | 47 kΩ ±1%, 0.7 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 2 | C413103 | 333,790 |
 | `ERJ2RKF2202X` | R55, R58, R61, R64, R67, R70, R73, R76, R79, R82, R85, R88 | 22 kΩ ±1%, 1.4 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 12 | C413100 | 18,930 |
 | `ERJPA2F2200X` | R57, R60, R63, R66, R69, R72, R75, R78, R81, R84, R87, R91, R94, R97, R100, R103, R106, R109, R112, R115, R118, R120, R150-R153 | 220 Ω ±1%, 135 mW short | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 26 | C427236 | 17,653 |
-| `ERA2VEB2701X` | R89, R90 | 2.7 kΩ ±0.1%, 11.3 mW | 0402 ±0.1%, 100 mW | [Panasonic ERA2V 2026-01-30 pp1–2](https://industrial.panasonic.com/cdbs/www-data/pdf/RDM0000/RDM0000C331.pdf) | 2 | C543677 | 7,516 |
+| `RT0402BRD072K49L` | R89, R90 | 2.49 kΩ ±0.1%, 12.2 mW | 0402 ±0.1%, 62.5 mW | [Yageo RT v16 pp2,5–6](https://datasheet.lcsc.com/datasheet/pdf/46d7760c582640714d605308a25a220a.pdf?productCode=C852505) | 2 | not checked | not checked |
 | `ERJ2RKF2003X` | R122 | 200 kΩ ±1%, 0.2 mW | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C413111 | 94,525 |
-| `CRCW0402270RFKEDHP` | R123, R124 | 270 Ω ±1%, 110 mW short | 0402 ±1%, 200 mW | [Vishay 20043 Mar 2026 pp1–3](https://www.vishay.com/docs/20043/crcwhpe3.pdf) | 2 | C313380 | 178 |
+| `CRCW0402221RFKEDHP` | R123, R124 | 221 Ω ±1%, 135 mW short | 0402 ±1%, 200 mW | [Vishay 20043 Mar 2026 pp1–3](https://www.vishay.com/docs/20043/crcwhpe3.pdf) | 2 | not checked | not checked |
 | `ERJPA2F3300X` | R127 | 330 Ω ±1%, 92.6 mW | 0402 ±1%, 200 mW | [Panasonic PA2 Sep 2023 pp1–3](https://datasheet.lcsc.com/datasheet/pdf/3694598bef8f46f8e50ce38954aee850.pdf?productCode=C427236) | 1 | C427237 | 8,125 |
 | `RC1206FR-07270RL` | R132, R133 | 270 Ω ±1%, 110 mW short | 1206 ±1%, 250 mW | [Yageo RC_L v12 pp2,6–7](https://datasheet.lcsc.com/datasheet/pdf/b426be3ce22c6de3e0c3a2248e49159e.pdf?productCode=C137341) | 2 | C137341 | 40,841 |
 | `ERJ2RKF1200X` | R165 | 120 Ω ±1%, 23 mW with 150 Ω in series | 0402 ±1%, 100 mW | [Panasonic ERJ2RK May 2025 pp2–3](https://industrial.panasonic.com/cdbs/www-data/pdf/RDA0000/AOA0000C304.pdf) | 1 | C413065 | 135,455 |

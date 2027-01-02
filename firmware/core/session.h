@@ -33,7 +33,7 @@ typedef enum {
     // I2C only, before any pull-up is committed (docs/i2c-pullups.md). The target supply is out of range or moved during the
     // checks; SCL or SDA is held low, or its readings do not fit one passive pull (i2c_scl, i2c_sda); the external pull
     // allows no safe setting; or the sensing bus, the expander, the qualification latch, the SCL hold or the readback failed
-    SESSION_I2C_SUPPLY, SESSION_I2C_SCL, SESSION_I2C_SDA, SESSION_I2C_UNSUPPORTED, SESSION_I2C_SENSE,
+    SESSION_I2C_SUPPLY, SESSION_I2C_SCL, SESSION_I2C_SDA, SESSION_I2C_UNSUPPORTED, SESSION_I2C_SENSE, SESSION_I2C_CALIBRATION,
 } session_result_t;
 
 // One engine's program. No words and a count of 0: nothing is loaded into that engine.

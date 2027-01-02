@@ -114,8 +114,8 @@ def check(text, commit, programs, port_names):
     nets = (DOCS.parent / "hardware/exact_nets.txt").read_text(encoding="utf-8")
     lines = dict(re.findall(r"^(T_\w+): ([^|\n]*)", nets, re.MULTILINE))
     routed = {net[2:] for net, pins in lines.items() if re.match(r"T_U\w+", net) and re.search(r"\bJ[34]\.", pins)}
-    # Since #71, UIO2 and UIO3 reach J3 through relay K1: their nets are on the NC contacts and the connector pins on the commons
-    for nc, common in (("11", "12"), ("21", "22")):
+    # Since #71, UIO2 and UIO3 reach J3 through relay K1: their nets are on the NC contacts (12, 22) and the connector pins on the commons (11, 21)
+    for nc, common in (("12", "11"), ("22", "21")):
         via = [net for net, pins in lines.items() if f"K1.{nc}" in pins.split()]
         target = [net for net, pins in lines.items() if f"K1.{common}" in pins.split() and re.search(r"\bJ3\.", pins)]
         if len(via) == 1 and len(target) == 1:

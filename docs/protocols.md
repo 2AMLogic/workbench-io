@@ -319,8 +319,8 @@ and [off-state constraints](parts.md#how-a-line-works). No external termination 
 least 1.2 V and VREF2 at least 0.6 V above VREF1. See
 [TI PCA9306 Rev O, §§6.3 and 6.5, pp5–6](https://www.ti.com/lit/ds/symlink/pca9306.pdf#page=5).
 Tracking the lower rail is a design assumption. The [circuit](../hardware/generate_schematics.py)
-has 270 Ω series, 2.2 kΩ emulator pulls via diodes and 2.7 kΩ target pulls enabled together by
-SEL_TW and OUT_EN. SWD adds 6.8 kΩ on the emulator side of UIO3. Neither the target pulls nor
+has 221 Ω series, 2.2 kΩ emulator pulls via diodes and 2.49 kΩ target pulls enabled together by
+SEL_TW and OUT_EN. SWD adds 5.6 kΩ on the emulator side of UIO3. Neither the target pulls nor
 the two switch channels can be selected individually. See [net values](../hardware/exact_nets.txt)
 and the [switch simulation](parts.md#two-way-path-simulation).
 
@@ -337,7 +337,7 @@ and the pull on each line with the probes, then commits **off**, **weak** (2.32 
 independently, or refuses. `status` reports the setting for each line as `pulls=scl:<setting>,sda:<setting>`. The
 [voltage and resistance ranges per setting and the current bounds](parts.md#selectable-i2c-pull-ups) are in parts.md. A line held
 low is refused as `i2c_scl` or `i2c_sda`; a pull that allows no safe setting as `i2c_unsupported`; a supply below 1.71 V or
-disagreeing with `VT_SENSE` as `i2c_supply`; and a sensing bus, expander or latch fault as `i2c_sense`. Nothing is committed on a
+disagreeing with `VT_SENSE` as `i2c_supply`, as is a supply that leaves the safe range during a run; a board without calibration as `i2c_calibration`; and a sensing bus, expander or latch fault as `i2c_sense`. Nothing is committed on a
 refusal, and the other buses are not affected. Calculation and simulation only: the branch is not routed or built.
 
 ### Specific targets and candidate transceivers

@@ -19,7 +19,8 @@ static const char *const RESULT_NAME[] = {
     [SESSION_VT_CHANGED] = "voltage_changed", [SESSION_ANALOG_RANGE] = "analog_range", [SESSION_ANALOG_VT] = "analog_vt",
     [SESSION_TRIGGER_RESULT] = "trigger_result", [SESSION_STOPPED] = "stopped", [SESSION_BAD_CLOCK] = "bad_clock",
     [SESSION_I2C_SUPPLY] = "i2c_supply", [SESSION_I2C_SCL] = "i2c_scl", [SESSION_I2C_SDA] = "i2c_sda",
-    [SESSION_I2C_UNSUPPORTED] = "i2c_unsupported", [SESSION_I2C_SENSE] = "i2c_sense"};
+    [SESSION_I2C_UNSUPPORTED] = "i2c_unsupported", [SESSION_I2C_SENSE] = "i2c_sense",
+    [SESSION_I2C_CALIBRATION] = "i2c_calibration"};
 
 // Light names, as the lights command takes and gives them
 static const struct { const char *name; uint8_t protocol, state; } LIGHT[] = {

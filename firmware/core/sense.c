@@ -1,6 +1,7 @@
 #include "sense.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #include "io.h"
 
@@ -21,45 +22,75 @@
 #define MID 3.6
 
 #define ADC_ADDRESS 0x48        // ADDR grounded (SBAS444E p22)
-#define EXPANDER_ADDRESS 0x74   // A0 and A1 grounded (SCPS202C)
-#define ADC_CONFIG 0x01         // the config register
-#define ADC_SETTLE_US 200
-#define ADC_TIMEOUT_US 3000
-#define RELAY_SETTLE_US 10000
-#define EXPANDER_INPUT 0x06     // TCA9539 registers (SCPS202C)
-#define EXPANDER_OUTPUT 0x07
-#define EXPANDER_CONFIG 0x09
+#define EXPANDER_ADDRESS 0x74   // A0 and A1 grounded (SCPS202C p21)
+#define ADC_CONVERSION 0x00     // ADS1115 registers (SBAS444E p25)
+#define ADC_CONFIG 0x01
+#define ADC_CONVERSION_US 1320  // 860 samples/s less 10%, plus 25 us to wake (SBAS444E pp5,18)
+#define ADC_READING_US 3000     // one reading with its bus traffic, by the clock (docs/i2c-pullups.md)
+// TCA9539 command bytes, each the first of a pair: port 0 follows, then port 1 (SCPS202C pp21-25)
+#define EXPANDER_INPUT 0x00
+#define EXPANDER_OUTPUT 0x02
+#define EXPANDER_POLARITY 0x04
+#define EXPANDER_CONFIG 0x06
+#define EXPANDER_DIRECTION ((uint16_t)~SENSE_OUTPUTS)   // 1 is an input
+
+#define CAL_GAIN_PPM 50000      // a correction beyond 5% or 50 mV is a fault, not a calibration
+#define CAL_OFFSET_UV 50000
 
 static bool started;
+static const sense_cal_t *cal;
 
-static uint16_t adc_config(uint8_t channel) {
-    return (uint16_t)(0x8000 | (uint16_t)(4 + channel) << 12 | 0x0200 | 0x0180);   // 0xC380, 0xD380, 0xE380
+uint32_t sense_cal_crc(const sense_cal_t *c) {   // CRC-32 of everything before the crc field
+    const uint8_t *p = (const uint8_t *)c;
+    uint32_t crc = 0xFFFFFFFF;
+    for (size_t i = 0; i < offsetof(sense_cal_t, crc); i++) {
+        crc ^= p[i];
+        for (int k = 0; k < 8; k++) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+    }
+    return ~crc;
 }
 
-static bool expander_write(uint8_t reg, uint16_t value) {
-    uint8_t data[3] = {reg, (uint8_t)(value >> 8), (uint8_t)value};
+bool sense_calibrated(void) {
+    const sense_cal_t *c = io_sense_calibration();
+    cal = NULL;
+    if (!c || c->magic != SENSE_CAL_MAGIC || c->crc != sense_cal_crc(c)) return false;
+    for (int k = 0; k < 3; k++)
+        if (c->gain_ppm[k] > CAL_GAIN_PPM || c->gain_ppm[k] < -CAL_GAIN_PPM || c->offset_uv[k] > CAL_OFFSET_UV || c->offset_uv[k] < -CAL_OFFSET_UV) return false;
+    cal = c;
+    return true;
+}
+
+// Single shot, AIN(channel) to ground, +-4.096 V, 860 samples/s, comparator off: 0xC3E3, 0xD3E3, 0xE3E3 (SBAS444E pp25-26)
+static uint16_t adc_config(uint8_t channel) { return (uint16_t)(0x8000 | (4 + channel) << 12 | 1 << 9 | 1 << 8 | 7 << 5 | 3); }
+
+static bool expander_write(uint8_t command, uint16_t value) {
+    uint8_t data[3] = {command, (uint8_t)value, (uint8_t)(value >> 8)};
     return io_i2c_write(EXPANDER_ADDRESS, data, 3);
 }
 
-static bool expander_read(uint8_t reg, uint16_t *value) {
+static bool expander_read(uint8_t command, uint16_t *value) {
     uint8_t data[2];
-    if (!io_i2c_read(EXPANDER_ADDRESS, reg, data, 2)) return false;
-    *value = (uint16_t)(data[0] << 8 | data[1]);
+    if (!io_i2c_read(EXPANDER_ADDRESS, command, data, 2)) return false;
+    *value = (uint16_t)(data[0] | data[1] << 8);
     return true;
 }
 
 bool sense_start(void) {
+    uint16_t out, direction;
     started = false;
-    // Ports start as inputs. Write inactive values before changing direction (docs/i2c-pullups.md)
-    if (!expander_write(EXPANDER_OUTPUT, SENSE_INACTIVE) || !expander_write(EXPANDER_CONFIG, (uint16_t)~SENSE_OUTPUTS)) return false;
+    // After a reset every port is an input and every output latch is high, so the latches go inactive before any port drives
+    if (!expander_write(EXPANDER_OUTPUT, SENSE_INACTIVE) || !expander_read(EXPANDER_OUTPUT, &out) || out != SENSE_INACTIVE) return false;
+    if (!expander_write(EXPANDER_POLARITY, 0) || !expander_write(EXPANDER_CONFIG, EXPANDER_DIRECTION)) return false;
     started = true;
+    if (!expander_read(EXPANDER_CONFIG, &direction) || direction != EXPANDER_DIRECTION) return false;
     return sense_request(SENSE_INACTIVE);
 }
 
+// Reads the pins and not the latches: a port that does not drive, or a net held by something else, shows
 bool sense_request(uint16_t outputs) {
-    uint16_t back = 0xFFFF;
-    if (!expander_write(EXPANDER_OUTPUT, outputs) || !expander_read(EXPANDER_OUTPUT, &back)) return false;
-    return back == outputs;
+    uint16_t pins;
+    if (!expander_write(EXPANDER_OUTPUT, outputs) || !expander_read(EXPANDER_INPUT, &pins)) return false;
+    return (pins & SENSE_OUTPUTS) == (outputs & SENSE_OUTPUTS);
 }
 
 bool sense_inputs(bool *qualified, bool *idle) {
@@ -78,20 +109,21 @@ bool sense_adc(uint8_t channel, uint32_t *mv) {
     static const double scale[] = {2.0, 74.8 / 24.9, 74.8 / 24.9};   // the divider, before the tap
     uint8_t data[2];
     uint16_t config = adc_config(channel);
-    uint8_t start[3] = {ADC_CONFIG, (uint8_t)(config >> 8), (uint8_t)config};
-    uint32_t waited = 0;
-    if (!io_i2c_write(ADC_ADDRESS, start, 3)) return false;
-    io_wait_us(ADC_SETTLE_US);
-    for (;;) {   // poll for a fresh conversion: the OS bit reads 1 when it is done
+    uint8_t start[3] = {ADC_CONFIG, (uint8_t)(config >> 8), (uint8_t)config};   // the ADC sends and takes the high byte first
+    uint32_t begun = io_micros();
+    if (!cal || !io_i2c_write(ADC_ADDRESS, start, 3)) return false;
+    io_wait_us(ADC_CONVERSION_US);
+    for (;;) {   // poll for a fresh conversion: the OS bit reads 1 when it is done. The rest must be the channel, range and rate asked for
         if (!io_i2c_read(ADC_ADDRESS, ADC_CONFIG, data, 2)) return false;
+        if (((data[0] << 8 | data[1]) ^ config) & 0x7FFF) return false;
         if (data[0] & 0x80) break;
-        if (waited >= ADC_TIMEOUT_US) return false;
-        io_wait_us(200);
-        waited += 200;
+        if (io_micros() - begun > ADC_READING_US) return false;
+        io_wait_us(100);
     }
-    if (!io_i2c_read(ADC_ADDRESS, 0x00, data, 2)) return false;    // the conversion register
+    if (!io_i2c_read(ADC_ADDRESS, ADC_CONVERSION, data, 2)) return false;
+    if (io_micros() - begun > ADC_READING_US) return false;   // elapsed time, so a slow or stretched bus counts
     int16_t code = (int16_t)(data[0] << 8 | data[1]);
-    double volts = code * 4.096 / 32768.0 * scale[channel];
+    double volts = code * 4.096 / 32768.0 * scale[channel] * (1 + cal->gain_ppm[channel] / 1e6) + cal->offset_uv[channel] / 1e6;
     if (volts < 0) volts = 0;
     *mv = (uint32_t)(volts * 1000.0 + 0.5);
     return true;
@@ -165,7 +197,7 @@ line_t sense_line(uint32_t t_mv, const readings_t *r, pull_t *pull) {
     bounds(v[0], &il, &ih);
     bounds(v[1], &dl, &dh);
     bounds(v[2], &ul, &uh);
-    if (ul <= 0.3 * tl) return LINE_HELD_LOW;          // even the highest possible up result is low
+    if (uh <= 0.3 * tl) return LINE_HELD_LOW;          // even the highest possible up result is low
     if (ul < 0.7 * th || dl > ih || fmax(il, ul) > th + 0.1) return LINE_INCONSISTENT;
     double lo, hi;
     resistance(t, v[1], &lo, &hi);
@@ -179,6 +211,35 @@ line_t sense_line(uint32_t t_mv, const readings_t *r, pull_t *pull) {
     if (count != 1) return LINE_UNSUPPORTED;
     *pull = (pull_t)choice;
     return LINE_OK;
+}
+
+void sense_external(uint32_t t_mv, const readings_t *r, double *lo, double *hi) { resistance(t_mv / 1000.0, r->down / 1000.0, lo, hi); }
+
+bool sense_supply(uint32_t t_mv) {
+    double tl, th;
+    bounds(t_mv / 1000.0, &tl, &th);
+    return tl >= LOW && th <= HIGH;
+}
+
+bool sense_safe(uint32_t t_mv, pull_t pull, double lo, double hi) {
+    double tl, th;
+    bounds(t_mv / 1000.0, &tl, &th);
+    return sense_supply(t_mv) && fits(tl, pull, lo, hi) && fits(th, pull, lo, hi);
+}
+
+bool sense_high(uint32_t t_mv, uint32_t a_mv) {
+    double tl, th, al, ah;
+    bounds(t_mv / 1000.0, &tl, &th);
+    bounds(a_mv / 1000.0, &al, &ah);
+    return al >= 0.7 * th;
+}
+
+// The ADC sees A. J3 is higher by the target's pull-up current through the 120 ohm, so a low at A alone does not prove one at J3
+bool sense_held(uint32_t t_mv, uint32_t a_mv, double external_lo) {
+    double tl, th, al, ah;
+    bounds(t_mv / 1000.0, &tl, &th);
+    bounds(a_mv / 1000.0, &al, &ah);
+    return ah + fmax(0, th - ah) * RMAX / (external_lo + RMAX) + LEAK * RMAX <= 0.3 * tl;
 }
 
 const char *pull_name(pull_t pull) { return (const char *[]){"off", "weak", "strong"}[pull]; }

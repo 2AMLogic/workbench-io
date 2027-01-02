@@ -75,15 +75,17 @@ static void settle_wires() {
         bool pull[BOARD_LINES] = {};
         for (int n = 0; n < BOARD_LINES; n++) board[n] = target[n] = -1;
         for (int n = 0; n < 8; n++) {
-            if (bufs.send[n] || (bufs.two_way && pulled_up(n) && own[n])) board[n] = pin[n];
-            if (pulled_up(n)) pull[n] = bufs.pull_up || (bufs.two_way && !own[n]);
+            if (bufs.repeater && pulled_up(n)) {       // the TCA9517A passes a low and nothing else
+                if (own[n] && !pin[n]) board[n] = 0;
+            } else if (bufs.send[n] || (bufs.two_way && pulled_up(n) && own[n])) board[n] = pin[n];
+            if (pulled_up(n)) pull[n] = bufs.pull_up[n - 2] || (bufs.two_way && !bufs.repeater && !own[n]) || (bufs.branch && (n == 2 ? faults.ext_scl : faults.ext_sda) >= 0);
         }
         for (int k = 0; k < 3; k++) if (bufs.send[8 + k]) board[8 + k] = emu->uo_out >> k & 1;
         const int ui_pin[3] = {1, 2, 4};
         for (int j = 0; j < 3; j++) if (bufs.send[11 + j]) board[11 + j] = ui_now >> ui_pin[j] & 1;
         for (int n = 0; n < BOARD_LINES; n++) {
             if (drives[n] >= 0) target[wire(n)] = drives[n];
-            if (target_pull_up(n)) pull[wire(n)] = true;
+            if (target_pull_up(n) && !(bufs.branch && pulled_up(n))) pull[wire(n)] = true;   // on the branch the ADC measured the real one
         }
         if (faults.trigger_in >= 0) target[13] = (int8_t)faults.trigger_in;
         for (int n = 0; n < BOARD_LINES; n++) {
@@ -163,4 +165,5 @@ extern "C" bool emulator_send(uint8_t byte) {
     return ok;
 }
 extern "C" uint32_t emulator_peek(uint32_t address) { return target_peek(address); }
+extern "C" int emulator_line(int n) { return settle_wires(), line[n]; }
 extern "C" int emulator_loaded(int, int) { return -1; }

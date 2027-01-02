@@ -14,7 +14,8 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 - **PR for #71**: Fit the selectable I2C pull-ups to the schematic (relays, repeater, probes, ADC and expander with their
   interlocks), check them in `check_safety.py` with new fault tests, and run the study's startup sequence in the controller with
-  the setting of each line reported by `status`. Placement, routing and DRC of the new parts remain open.
+  the setting of each line reported by `status`. After review: the expander, relay, diode and gate pinouts follow their datasheets, an
+  SDA probe needs the SCL hold in hardware, and the supply is watched during a run. Placement, routing and DRC of the new parts remain open.
 
 ### 2026-12-31
 

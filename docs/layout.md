@@ -100,7 +100,7 @@ lock-out above. No schematic change was needed for the layout.
 ### After #71: the I2C branch is not placed
 
 The schematic has the [I2C branch](i2c-pullups.md#what-71-fitted) of [#71](https://github.com/2AMLogic/workbench-io/issues/71)
-since 2027-01-02: 20 ICs, three G6K-2F relays, three FETs, four diodes and about 75 resistors and capacitors. **None of them is
+since 2027-01-02: 21 ICs, three G6K-2F relays, three FETs, four diodes and about 75 resistors and capacitors. **None of them is
 placed or routed.** `generate_boards.py` stops with `not placed: [...]` for the main board, `ModelOverrideTest` in
 `test_layout.py` fails for that reason, and the committed PCB, DRC report, position files and renders show the board without the
 branch. The BOM and the fabrication checksums are current for the committed PCB, which has not changed.

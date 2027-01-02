@@ -47,13 +47,19 @@ static bool out_ok(void);
 static void update(void);
 
 // The I2C branch (docs/i2c-pullups.md): the expander and the ADC behind the sensing bus, the qualification latch and the relays
-static struct { uint16_t out, cfg; uint8_t pointer; } expander;   // out and cfg as the TCA9539 holds them
+// The TCA9539's eight registers by command byte (SCPS202C Table 3, p21): input 0-1, output 2-3, polarity 4-5, direction 6-7
+static struct { uint8_t reg[8], pointer; } expander;
+#define PAIR(command) ((uint16_t)(expander.reg[command] | expander.reg[(command) + 1] << 8))
 static struct { uint16_t config; uint8_t pointer; int16_t conversion; double ready_at; bool converting; } adc;
+static double dog_at;             // when the watchdog fires, or negative
+static int dog_fired, sda_probes;
+static uint8_t bus_log[BUS_LOG];   // every write on the sensing bus: address, count, bytes
+static int bus_logged;
 static bool q, was_qual_clk, was_rxoe47;   // q: U47 is set, so K1 to K3 are closed
 
 // What the port pins drive: a bit configured as an input follows its pull resistor instead
-static uint16_t port(void) { return expander.out & ~expander.cfg & SENSE_OUTPUTS; }
-static bool rxoe47_on(void) { return !(expander.cfg & SENSE_RXOE_UIO47) && !(expander.out & SENSE_RXOE_UIO47); }
+static uint16_t port(void) { return PAIR(2) & ~PAIR(6) & SENSE_OUTPUTS; }
+static bool rxoe47_on(void) { return !(PAIR(6) & SENSE_RXOE_UIO47) && !(PAIR(2) & SENSE_RXOE_UIO47); }
 
 // The enables the gates give for the requests on the port (sheet pullups). OUT_EN is U9's. Per line a nibble at bit 0 (SCL) or 8
 // (SDA): weak, strong, down, up. Bit 4 is the SCL hold, bit 12 the repeater
@@ -62,11 +68,14 @@ static uint16_t enables(void) {
     bool valid = !(o & SENSE_SCL_WEAK && o & SENSE_SCL_STRONG) && !(o & SENSE_SDA_WEAK && o & SENSE_SDA_STRONG);
     bool tests = o & (SENSE_SCL_DOWN | SENSE_SCL_UP | SENSE_SDA_DOWN | SENSE_SDA_UP);
     for (int sda = 0; sda < 2; sda++) {
-        uint16_t pull = (o >> (4 + 2 * sda)) & 3, probe = (o >> (10 + 2 * sda)) & 3;
+        uint16_t pull = (o >> (4 + 2 * sda)) & 3;
         if (q && out_en && valid) en |= pull << (8 * sda);
-        if (q && !out_en) en |= probe << (2 + 8 * sda);
     }
-    if (q && (o & SENSE_SCL_HOLD) && !(o & SENSE_LINK) && !(o & (SENSE_SCL_DOWN | SENSE_SCL_UP))) en |= 0x10;
+    bool hold = q && (o & SENSE_SCL_HOLD) && !(o & SENSE_LINK) && !(o & (SENSE_SCL_DOWN | SENSE_SCL_UP));
+    uint16_t scl = (o >> 10) & 3, sda = (o >> 12) & 3;
+    if (hold) en |= 0x10;
+    if (q && !out_en && scl != 3 && !sda) en |= (uint16_t)(scl << 2);      // PROBE_SCL: no other probe asked for
+    if (hold && !out_en && sda != 3) en |= (uint16_t)(sda << 10);          // PROBE_SDA: only while SCL is held
     if (q && out_en && (o & SENSE_LINK) && valid && !tests && !(o & SENSE_SCL_HOLD)) en |= 0x1000;
     return en;
 }
@@ -95,6 +104,12 @@ static double sense_node(bool sda) {
     return fmax(0, source / load);
 }
 
+// SCL at the connector, in volts: the target's pull-up current makes it higher than A
+static double scl_at_j3(void) {
+    double a = sense_node(false);
+    return faults.stuck_scl ? 0 : faults.ext_scl >= 0 ? a + (board_vt() - a) * 120 / (120 + faults.ext_scl) : a;
+}
+
 static int16_t adc_code(uint8_t channel) {
     double v = channel == 0 ? board_vt() / 2 : sense_node(channel == 2) * 24.9 / 74.8;
     double code = v * 32768 / 4.096 * faults.adc_gain;
@@ -107,35 +122,47 @@ static void i2c_update(void) {
     if (clk && !was_qual_clk && clear && !faults.q_broken) q = true;
     if (!clear) q = false;
     was_qual_clk = clk;
+    static uint16_t was_sda;
+    uint16_t sda = enables() & 0x0C00;
+    if (sda && !was_sda) {
+        sda_probes++;
+        need(scl_at_j3() <= 0.3 * board_vt(), "SDA moved while SCL at the connector was not a valid low");
+    }
+    was_sda = sda;
     uint16_t o = port();
     if (o & (SENSE_SDA_DOWN | SENSE_SDA_UP)) need(o & SENSE_SCL_HOLD && enables() & 0x10, "SDA probed without SCL held low");
     if (o & (SENSE_SCL_DOWN | SENSE_SCL_UP | SENSE_SDA_DOWN | SENSE_SDA_UP)) need(q && !out_en, "a probe requested before qualification, or with the outputs on");
 }
 
+// Each data byte goes to the register the pointer names, and the pointer moves to the other one of the pair (SCPS202C pp23-25)
 static void expander_take(const uint8_t *data, int count) {
     if (count < 1) return;
-    expander.pointer = data[0];
-    if (count == 3) {
-        uint16_t value = (uint16_t)(data[1] << 8 | data[2]);
-        if (expander.pointer == 0x07) expander.out = value & 0x3FFF;   // P14 and P15 are inputs
-        else if (expander.pointer == 0x09) expander.cfg = value;
+    expander.pointer = data[0] & 7;
+    for (int i = 1; i < count; i++) {
+        if (expander.pointer >= 2) expander.reg[expander.pointer] = data[i];   // the input registers ignore a write
+        expander.pointer ^= 1;
+        update();
     }
 }
 
-static uint16_t expander_give(void) {
-    if (expander.pointer == 0x07) return expander.out;
-    if (expander.pointer == 0x09) return expander.cfg;
-    if (expander.pointer == 0x06)   // P16 follows Q; P17 is K3's contact and both emulator lines released
-        return (uint16_t)(port() | (expander.out & SENSE_RXOE_UIO47) | (q ? SENSE_QUALIFIED : 0) | (q && !(emulator_uio() & 0x0C) ? SENSE_IDLE : 0));
-    return 0;
+static void expander_give(uint8_t *data, int count) {
+    // The pins: a port that drives shows its latch, and an input its resistor. P16 follows Q; P17 is K3's contact and both emulator lines released
+    uint16_t pins = port();
+    if (PAIR(6) & SENSE_RXOE_UIO47 || PAIR(2) & SENSE_RXOE_UIO47) pins |= SENSE_RXOE_UIO47;
+    if (q) pins |= SENSE_QUALIFIED | (!(emulator_uio() & 0x0C) ? SENSE_IDLE : 0);
+    pins ^= PAIR(4);
+    expander.reg[0] = (uint8_t)pins, expander.reg[1] = (uint8_t)(pins >> 8);
+    for (int i = 0; i < count; i++) data[i] = expander.reg[expander.pointer], expander.pointer ^= 1;
 }
 
 static void adc_take(const uint8_t *data, int count) {
     if (count < 1) return;
     adc.pointer = data[0];
-    if (count == 3 && adc.pointer == 1 && (data[1] & 0x80)) {   // a write with OS high starts a conversion: 1.30 ms at most (SBAS444E p18)
+    if (count == 3 && adc.pointer == 1 && (data[1] & 0x80)) {   // a write with OS high starts a conversion. Its rate is 10% low at most, and it takes 25 us to wake (SBAS444E pp5,18,26)
         adc.config = (uint16_t)(data[1] << 8 | data[2]);
-        adc.ready_at = now + 1300;
+        static const int rate[8] = {8, 16, 32, 64, 128, 250, 475, 860};
+        if (faults.adc_slow) adc.config = (uint16_t)((adc.config & ~0xE0) | 4 << 5);   // the rate bits stay at their reset value
+        adc.ready_at = now + 1e6 / (0.9 * rate[adc.config >> 5 & 7]) + 25;
         adc.converting = true;
     }
 }
@@ -145,15 +172,26 @@ static bool adc_give(uint8_t reg, uint8_t *data, int count) {
     uint16_t value;
     if (reg == 1) value = (uint16_t)((adc.config & ~0x8000) | ((adc.converting && now >= adc.ready_at) || !adc.converting ? 0x8000 : 0));
     else if (reg == 0) {
-        if (adc.converting && now >= adc.ready_at) adc.conversion = adc_code((uint8_t)(((adc.config >> 12) & 7) - 4)), adc.converting = false;
         value = (uint16_t)adc.conversion;
     } else return false;
     data[0] = (uint8_t)(value >> 8), data[1] = (uint8_t)value;
     return true;
 }
 
+// 100 kHz: about 95 us a byte with its acknowledge, and the start and stop
+static void bus_time(int bytes) {
+    double us = 20 + 95 * bytes + faults.bus_extra_us;
+    if (faults.bus_hang_us && now >= faults.bus_hang_at_us) us += faults.bus_hang_us, faults.bus_hang_us = 0;   // once
+    io_wait_us((uint32_t)us);
+}
+
 bool io_i2c_write(uint8_t address, const uint8_t *data, int count) {
     if (faults.sense_broken) return false;
+    bus_time(1 + count);
+    if (bus_logged + 2 + count <= BUS_LOG) {
+        bus_log[bus_logged++] = address, bus_log[bus_logged++] = (uint8_t)count;
+        for (int i = 0; i < count; i++) bus_log[bus_logged++] = data[i];
+    }
     if (address == 0x48) adc_take(data, count);
     else if (address == 0x74) expander_take(data, count);
     else return false;
@@ -163,21 +201,27 @@ bool io_i2c_write(uint8_t address, const uint8_t *data, int count) {
 
 bool io_i2c_read(uint8_t address, uint8_t reg, uint8_t *data, int count) {
     if (faults.sense_broken) return false;
-    if (address == 0x48) {
-        if (!adc_give(reg, data, count)) return false;
-        update();
-        return true;
-    }
-    if (address == 0x74 && count == 2) {
-        expander.pointer = reg;
-        uint16_t value = expander_give();
-        data[0] = (uint8_t)(value >> 8), data[1] = (uint8_t)value;
-        update();
-        return true;
-    }
-    return false;
+    bool ok = true;
+    if (address == 0x48) ok = adc_give(reg, data, count);           // the device answers with what it holds now
+    else if (address == 0x74) expander.pointer = reg & 7, expander_give(data, count);
+    else ok = false;
+    bus_time(3 + count);                                            // and the controller has it only after the transfer
+    return ok;
 }
 
+const sense_cal_t *io_sense_calibration(void) {
+    static sense_cal_t record;
+    if (faults.cal == CAL_NONE) return NULL;
+    record = (sense_cal_t){.magic = SENSE_CAL_MAGIC};
+    for (int k = 0; k < 3; k++) record.gain_ppm[k] = faults.cal_ppm;
+    record.crc = sense_cal_crc(&record) ^ (faults.cal == CAL_CORRUPT);
+    return &record;
+}
+
+void io_watchdog(uint32_t ms) { dog_at = ms ? now + ms * 1000.0 : -1; }
+int board_watchdog_fired(void) { return dog_fired; }
+int board_sda_probes(void) { return sda_probes; }
+int board_bus_log(const uint8_t **bytes) { return *bytes = bus_log, bus_logged; }
 bool board_qualified(void) { return q; }
 uint16_t board_requests(void) { return port() & ~(uint16_t)SENSE_RXOE_UIO47; }
 
@@ -206,7 +250,9 @@ double board_vt(void) { return faults.vt_next_at_us >= 0 && now >= faults.vt_nex
 bool board_out_en(void) { return out_en; }
 
 void board_buffers(board_buffers_t *b) {
-    bool two_way = out_en && net(PIN_SEL_TW);
+    // TW_SEL is SEL_TW outside I2C mode, and K2 takes the PCA9306 off the lines. The repeater joins them only with REP_EN
+    uint16_t en = enables();
+    bool two_way = out_en && net(PIN_SEL_TW) && !(port() & SENSE_I2C_MODE) && !q;
     *b = (board_buffers_t){0};
     for (int n = 0; n < 4; n++) b->send[n] = out_en && net(PIN_SEL_UIO0 + n);
     for (int n = 4; n < 8; n++) b->send[n] = out_en && (port() & SENSE_SEL_UIO47);
@@ -214,7 +260,11 @@ void board_buffers(board_buffers_t *b) {
     for (int n = 0; n < 4; n++) b->receive[n] = !net(PIN_RXOE_UIO0 - n);
     for (int n = 4; n < 8; n++) b->receive[n] = rxoe47_on();
     for (int n = 11; n < BOARD_LINES; n++) b->receive[n] = !net(PIN_RXOE_UI);
-    b->two_way = b->pull_up = two_way;
+    b->repeater = en & 0x1000;
+    b->two_way = two_way || b->repeater;
+    b->branch = q;
+    b->pull_up[0] = two_way || en & 0x003;
+    b->pull_up[1] = two_way || en & 0x300;
 }
 
 static bool out_ok(void);
@@ -453,7 +503,10 @@ void board_reset(void) {
     emu_time = ticked = 0;
     i2c_phase = I2C_IDLE;
     i2c_low = i2c_fought = false;
-    expander.out = 0xFFFF; expander.cfg = 0xFFFF; expander.pointer = 0;   // power-on defaults: every port an input, so the pull-downs and the pull-up decide
+    memset(&expander, 0, sizeof expander);
+    expander.reg[2] = expander.reg[3] = expander.reg[6] = expander.reg[7] = 0xFF;
+    dog_at = -1;
+    dog_fired = sda_probes = bus_logged = 0;   // power-on defaults: every port an input, so the pull-downs and the pull-up decide
     memset(&adc, 0, sizeof adc), adc.ready_at = -1;
     q = was_qual_clk = was_rxoe47 = false;
     uo_seen = uo_changed = 0;
@@ -499,6 +552,10 @@ static void pass(double us) {
         double step = ticked + 1000 - now < us ? ticked + 1000 - now : us;
         light_line(now + step + emu_time);
         now += step, us -= step;
+        if (dog_at >= 0 && now >= dog_at) {   // the reset lets go of every pin, so the pull-down on ARM acts
+            dog_at = -1, dog_fired++;
+            memset(output, 0, sizeof output);
+        }
         if (now >= ticked + 1000) panel_tick(&panel, 0, 0), ticked += 1000;   // the line lights are not modelled here
     }
     update();
@@ -507,9 +564,15 @@ static void pass(double us) {
 uint32_t io_micros(void) { return (uint32_t)(uint64_t)now; }
 
 void io_wait_us(uint32_t us) {
-    double end = now + us, step = faults.vt_next_at_us;
-    if (step > now && step < end) pass(step - now);
-    pass(end - now);
+    double end = now + us;
+    while (now < end) {   // stop where the target's voltage steps, where a conversion ends and where the watchdog fires
+        double to = end, at[3] = {faults.vt_next_at_us, adc.converting ? adc.ready_at : -1, dog_at};
+        for (int k = 0; k < 3; k++) if (at[k] > now && at[k] < to) to = at[k];
+        pass(to - now);
+        if (to < end) now = to;      // exactly, whatever rounding the steps left
+        if (adc.converting && now >= adc.ready_at) adc.conversion = adc_code((uint8_t)(((adc.config >> 12) & 7) - 4)), adc.converting = false;
+    }
+    update();
 }
 
 void io_clock_start(int divider) {

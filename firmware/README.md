@@ -40,16 +40,20 @@ GPIO31 and GPIO35, in `core/sense.c`:
    must agree with it (4%, plus the 75 mV F2 can drop). Otherwise `i2c_supply`, before any probe.
 2. Clock Q. After 10 ms the expander must read Q and the idle indication (K3's contact and both emulator lines released), with
    `OUT_EN` low. Otherwise `i2c_sense`.
-3. Two passes of: both idles, SCL down, SCL up, then with SCL held low by the 330 Ω switch (which must read low, else
-   `i2c_scl`), SDA down, SDA up. Each probe is opened again right after its reading. T is read again and must not have moved.
-4. `sense_line()` decides each line from its three readings: the resistance interval, the one-path consistency check and the
-   setting bands of the study, over the full uncertainty intervals. Both passes must agree. A held line is `i2c_scl` or
-   `i2c_sda`; a pull with no safe setting is `i2c_unsupported`. Neither setting is committed.
-5. With SCL still held, write both selections and read them back, then pulse `ARM_CLK` (in I2C mode its D comes from Q and the
-   requests). Require `OUT_EN`. SDA must rise, then the hold goes and SCL must rise. Request the link, wait 1 ms, and read back Q,
-   the idle indication, `OUT_EN` and both lines high before the clock starts.
+3. Two passes of SCL idle, down and up, then T again. `sense_line()` decides SCL from the resistance interval, the one-path
+   consistency check and the setting bands of the study, over the full uncertainty intervals. An unsafe SCL ends here, before any load
+   reaches SDA. A held line is `i2c_scl`; a pull with no safe setting is `i2c_unsupported`.
+4. Hold SCL low by the 330 Ω switch. The low must be valid at J3 and not only at the sense node, else `i2c_scl`. Then the same two
+   passes and decision for SDA (`i2c_sda`), with SCL held throughout. Both passes must agree, with T as read before and after them.
+5. With SCL still held, write both selections and read the pins back, then pulse `ARM_CLK` (in I2C mode its D comes from Q and the
+   requests). Require `OUT_EN`. SDA must rise, then the hold goes and SCL must rise. Request the link, wait 1 ms, and check Q, the idle
+   indication, both lines and T. `OUT_EN` and `OUT_OK` are read once more immediately before the clock starts.
 
-On any refusal everything is dropped and the reason is one of `i2c_supply`, `i2c_scl`, `i2c_sda`, `i2c_unsupported`, `i2c_sense`.
+A reading may take 3 ms and steps 2 to 5 up to arming 100 ms, by elapsed time. A 200 ms watchdog covers a hang. While the program runs,
+Q and T are checked every 10 ms: `i2c_supply` if a setting is no longer safe at the present voltage, `i2c_sense` if the latch or the bus
+is lost. Without a valid calibration record the run is refused before step 1 with `i2c_calibration`. **Nothing writes that record yet.**
+
+On any refusal everything is dropped and the reason is one of `i2c_calibration`, `i2c_supply`, `i2c_scl`, `i2c_sda`, `i2c_unsupported`, `i2c_sense`.
 The replies and `status` of a running I2C program carry `pulls=scl:<off|weak|strong>,sda:<...>`. The practice target does not
 run the checks and reports no setting. SWD, SPI, JTAG and UART keep the old path; the relays only add their closed contacts.
 
@@ -309,10 +313,11 @@ The commands below run in `firmware/`.
 
 ## Known limits
 
-- **The I2C pull-up checks are tested against the model only.** `test/board_model.c` answers on the sensing bus at once with
-  perfect readings: the ADS1115 and TCA9539 at register level, the gates, the relays and the divider equation of the study. The
+- **The I2C pull-up checks are tested against the model only.** `test/board_model.c` answers on the sensing bus with perfect
+  readings after the time a 100 kHz bus and the ADC take: the ADS1115 and TCA9539 at register level, the gates, the relays and the divider equation of the study. The
   bit-banged bus in `rp2350/io_rp2350.c` is compiled only, as is the rest of the RP2350 code. The controller's checks add no
-  calibration of their own: the study's 1% + 3 mV error budget is assumed, and the branch is not routed or built.
+  accuracy of their own: the study's 1% + 3 mV error budget holds only after a bench calibration, whose record no tool writes yet. The
+  branch is not routed or built.
 - **The load check does not show which bank took the words.** A broken bank selector line (`UI2` or `UI3`) could put a whole
   program into another bank that is still empty, and its CRC would match. The intended engine would then not run.
 - **The lights and the practice target are tested in simulation only.** `panel.c` and `practice.c` are the real code, but

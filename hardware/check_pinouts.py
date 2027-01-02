@@ -67,11 +67,10 @@ PARTS.update({      # copied on 2026-12-28, by the person who drew the symbols
     "ADS1115IDGSR": ("Analog_ADC:ADS1115IDGS", "Package_SO:TSSOP-10_3x3mm_P0.5mm",                   # SBAS444E p4, DGS (the VSSOP land pattern is the TSSOP-10 one)
                      {"1": ("ADDR", I), "2": ("ALERT/RDY", O), "3": ("GND", P), "4": ("AIN0", I), "5": ("AIN1", I), "6": ("AIN2", I), "7": ("AIN3", I),
                       "8": ("VDD", P), "9": ("SDA", B), "10": ("SCL", I)}),
-    "TCA9539PWR": ("workbench_io:TCA9539", "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm",                   # SCPS202C p3, PW. Same assignment as the TCA9535
-                   {"1": ("P00", B), "2": ("P10", B), "3": ("P01", B), "4": ("P11", B), "5": ("P02", B), "6": ("P12", B), "7": ("P03", B), "8": ("P13", B),
-                    "9": ("P04", B), "10": ("P14", B), "11": ("P05", B), "12": ("P15", B), "13": ("P06", B), "14": ("P16", B), "15": ("P07", B), "16": ("P17", B),
-                    "17": ("A0", I), "18": ("A1", I), "19": ("VCC", P), "20": ("SDA", B), "21": ("SCL", I), "22": ("INT", O), "23": ("~{RESET}", I), "24": ("GND", P)}),
-    "SN74LVC21APWR": ("workbench_io:SN74LVC21", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",               # SCES538  pin table
+    "TCA9539PWR": ("workbench_io:TCA9539", "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm",                   # SCPS202C pp3-4, PW. Not the TCA9535's assignment
+                   {"1": ("~{INT}", OC), "2": ("A1", I), "3": ("~{RESET}", I), **{str(4 + k): (f"P0{k}", B) for k in range(8)}, "12": ("GND", P),
+                    **{str(13 + k): (f"P1{k}", B) for k in range(8)}, "21": ("A0", I), "22": ("SCL", I), "23": ("SDA", B), "24": ("VCC", P)}),
+    "SN74LV21APWR": ("workbench_io:SN74LV21A", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",                # SCES340F p3. TI has no LVC version
                       {"1": ("1A", I), "2": ("1B", I), "3": ("NC", X), "4": ("1C", I), "5": ("1D", I), "6": ("1Y", O), "7": ("GND", P), "8": ("2Y", O),
                        "9": ("2A", I), "10": ("2B", I), "11": ("NC", X), "12": ("2C", I), "13": ("2D", I), "14": ("VCC", P)}),
     "SN74LVC11APWR": ("workbench_io:SN74LVC11", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
@@ -89,10 +88,10 @@ PARTS.update({      # copied on 2026-12-28, by the person who drew the symbols
     "SN74LVC04APWR": ("workbench_io:SN74LVC04", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
                       {"1": ("1A", I), "2": ("1Y", O), "3": ("2A", I), "4": ("2Y", O), "5": ("3A", I), "6": ("3Y", O), "7": ("GND", P), "8": ("4Y", O),
                        "9": ("4A", I), "10": ("5Y", O), "11": ("5A", I), "12": ("6Y", O), "13": ("6A", I), "14": ("VCC", P)}),
-    "G6K-2F DC5": ("Relay:Omron_G6K-2", "Relay_SMD:Relay_DPDT_Omron_G6K-2F",                      # Omron K106-E1-11 pp2-3, in IEC numbers as KiCad draws them
-                   # KiCad names the pins by number. A1/A2 coil; 11-12 NC and 12-14 NO, 21-22 NC and 22-24 NO
+    "G6K-2F DC5": ("Relay:Omron_G6K-2", "Relay_SMD:Relay_DPDT_Omron_G6K-2F",                      # Omron K106-E1-11 pp2-3,6, in IEC numbers as KiCad draws them
+                   # KiCad names the pins by number. A1/A2 coil; 11 and 21 common, 12 and 22 closed at rest, 14 and 24 closed with the coil on
                    {"A1": ("A1", X), "A2": ("A2", X), "11": ("11", X), "12": ("12", X), "14": ("14", X), "21": ("21", X), "22": ("22", X), "24": ("24", X)}),
-    "BAT54": ("Device:D", "Package_TO_SOT_SMD:SOT-23", {"1": ("K", X), "2": ("A", X)}),                     # Diodes DS11005 Rev 35-2 p1, SOT-23
+    "BAT54": ("workbench_io:BAT54", "Package_TO_SOT_SMD:SOT-23", {"1": ("A", X), "2": ("NC", "no_connect"), "3": ("K", X)}),   # Diodes DS11005 p1, SOT-23
     "TPS3808G50DBV": ("workbench_io:TPS3808", "Package_TO_SOT_SMD:SOT-23-6",                      # SBVS050N pp3-7, 4.65 V
                       {"1": ("~{RESET}", OC), "2": ("GND", P), "3": ("~{MR}", I), "4": ("CT", X), "5": ("SENSE", I), "6": ("VDD", P)}),
 })
@@ -107,7 +106,8 @@ PACKAGES = {
     "Package_SO:VSSOP-8_3x3mm_P0.65mm": ([1, 2, 3, 4], [5, 6, 7, 8], 0.65),      # DGK0008A
     "Package_SO:TSSOP-10_3x3mm_P0.5mm": (list(range(1, 6)), list(range(6, 11)), 0.5),   # DGS00010A, same land pattern as TSSOP-10
     "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm": (list(range(1, 13)), list(range(13, 25)), 0.65),   # PW0024A
-    # Omron G6K-2F, top view (K106-E1-11 p3): two rows 7 mm apart, four pads each on a 2.54 mm grid, numbered counter-clockwise from the coil
+    # Omron G6K-2F, top view (K106-E1-11 p3): two rows 7 mm apart, four pads each on a 2.54 mm grid, numbered counter-clockwise from the coil.
+    # Omron's terminals 1 to 8 (p6) are the pads A1, 12, 11, 14, 24, 21, 22, A2
     "Relay_SMD:Relay_DPDT_Omron_G6K-2F": (["A1", "12", "11", "14"], ["24", "21", "22", "A2"], 2.54),
 }
 # GCT USB4105 recommended PCB layout, seen from the component side: the pads along the row, those sharing a place together

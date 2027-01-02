@@ -19,6 +19,18 @@ void io_clock_stop(void);             // C_CLK back to an ordinary output, low
 bool io_i2c_write(uint8_t address, const uint8_t *data, int count);
 bool io_i2c_read(uint8_t address, uint8_t reg, uint8_t *data, int count);
 
+// The correction of T, SCL and SDA, measured once for each board: actual = reading * (1 + gain) + offset. NULL when there is none
+#define SENSE_CAL_MAGIC 0x31434157u   // "WAC1"
+typedef struct {
+    uint32_t magic;
+    int32_t gain_ppm[3], offset_uv[3];
+    uint32_t crc;                     // sense_cal_crc()
+} sense_cal_t;
+const sense_cal_t *io_sense_calibration(void);
+
+// Resets the controller unless it is called again in time. Every pin then floats and the pull-down on ARM turns the outputs off. 0 ends it
+void io_watchdog(uint32_t ms);
+
 // Stores UO0-UO7 at each rising edge of the strobe on UIO7. What was stored stays readable after stopping.
 #define CAPTURE_MAX 4096
 #define CAPTURE_TRANSFERS (CAPTURE_MAX + 1)   // one extra strobe proves the result was truncated
