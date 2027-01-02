@@ -454,6 +454,11 @@ def _near(pcb, mark, pos, layer, mm):
     def touches(item, on):
         return item.IsOnLayer(on) and item.GetEffectiveShape(on).Collide(pos, reach)
 
+    def paste_touches(pad):
+        """KiCad's shape of a pad on the paste layer leaves out the paste margin, which the exported opening has."""
+        grow = pad.GetSolderPasteMargin(paste)
+        return pad.IsOnLayer(paste) and pad.GetEffectiveShape(paste).Collide(pos, max(0, reach + max(grow.x, grow.y)))
+
     found = [f"{t.GetNetname()} {'via' if t.Type() == pcbnew.PCB_VIA_T else 'track'}" for t in pcb.GetTracks() if touches(t, layer)]
     names = {layer: "copper", silk: "silkscreen", paste: "paste", pcbnew.Edge_Cuts: "board edge"}
     zones = [*pcb.Zones(), *(z for fp in pcb.GetFootprints() for z in fp.Zones())]
@@ -467,8 +472,10 @@ def _near(pcb, mark, pos, layer, mm):
             continue
         for pad in fp.Pads():
             hole = pad.GetDrillSize().x and pad.GetEffectiveHoleShape().Collide(pos, reach)
-            if hole or touches(pad, layer) or touches(pad, paste):
+            if hole or touches(pad, layer):
                 found.append(f"{ref}.{pad.GetNumber()} pad")
+            elif paste_touches(pad):
+                found.append(f"{ref}.{pad.GetNumber()} paste opening")
         if fp.GetCourtyard(yard).OutlineCount() and fp.GetCourtyard(yard).Collide(pos, reach):
             found.append(f"{ref} body")
     for owner, d in drawn:

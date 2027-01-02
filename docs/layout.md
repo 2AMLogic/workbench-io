@@ -85,6 +85,8 @@ own footprint. The local ones are ours, in `hardware/lib/workbench_io.pretty`, b
 | Global, `FID1` to `FID3` | 1 mm | 2 mm | 1.1 mm from the centre: 0.6 mm from the mark's copper, 0.1 mm outside the opening |
 | Local, `FID4` and `FID5` | 0.5 mm | 1 mm | 0.6 mm from the centre: 0.35 mm from the mark's copper, 0.1 mm outside the opening |
 
+A pad's paste counts at its exported size, including any solder paste margin.
+
 The three global marks are near three corners. The triangle's sides differ by at least 2 mm, so the marks do not match a board that is turned. Each mark is at least 5 mm from the line through the other two.
 
 | Board | Side a machine places | Global marks, x and y in mm from the top left | Local marks |
