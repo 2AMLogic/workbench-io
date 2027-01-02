@@ -687,6 +687,14 @@ when low, exceeding the 45 µA allowance. The reply delay alone cannot qualify e
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
 | 5 V | 208 ns | 21 | 1.786 / 158 | 0.714 / 632, 352 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
+| 1.2 V board | 279 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 109, 841 | 159 ns | 0.5 / 41 (RX only) |
+| 1.8 V board | 221 ns | 21 | 1.786 / 149 | 0.714 / 619, 339 | 3.571 / 149, 899 | 119 ns | 0.5 / 81 |
+| 2.5 V board | 214 ns | 21 | 1.786 / 153 | 0.714 / 626, 346 | 3.571 / 153, 906 | 115 ns | 0.5 / 85 |
+| 3.3 V board | 212 ns | 14 | 2.679 / 61 | 1.071 / 348, 161 | 5.357 / 61, 534 | 114 ns | 0.5 / 86 |
+| 5 V board | 210 ns | 21 | 1.786 / 156 | 0.714 / 630, 350 | 3.571 / 156, 910 | 113 ns | 0.5 / 87 |
+
+Plain rows follow the target's reference. "Board" rows use the independent rail at its
+[lowest against the highest target](front-end.md#speed-of-each-protocol).
 
 | Port and use | Timing estimate | Result | External load per line |
 |---|---|---|---:|

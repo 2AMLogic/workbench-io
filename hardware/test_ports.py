@@ -159,6 +159,34 @@ quit
         self.assertIn("| 1.8 V | Host | 767 / 361 | 1.230 | 0.077 | 0.307 | 46 / 3706 / 1400 |",
                       list(ports.timing_rows()))
 
+    def test_board_rail_is_budgeted_apart_from_the_reference(self):
+        # At the nominal 3.3 V target alone, the board rail's lower bound already misses the followed dividers.
+        pull = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=3.3, supply=0.99 * 0.99)
+        self.assertAlmostEqual(pull, 516.554, delta=0.001)
+        setup = pull + 246.76
+        self.assertGreater(setup, 0.95 * 119 * 1000 / 150)
+        self.assertGreater(setup, 2 * 0.95 * 60 * 1000 / 150)
+        self.assertEqual([ports.clock(setup, n) for n in (1, 2)], [150 / 121, 150 / 61])
+        for rail in ports.SHIFTER:
+            reference, supply = ports.signal_supply(rail, board=True)
+            self.assertAlmostEqual(reference * 0.995 - 0.026, rail)
+            self.assertAlmostEqual(reference * supply, rail * 0.99 * 0.99)
+            self.assertEqual(ports.signal_supply(rail), (rail, 0.99))
+        core = {}
+        for board in (False, True):
+            for row in list(ports.timing_rows(board))[5:]:
+                label, image, _, mhz = [x.strip() for x in row.split("|")[1:5]]
+                core[float(label.split()[0]), image, board] = float(mhz)
+        self.assertEqual(len(core), 20)
+        for (rail, image, board), mhz in core.items():
+            if board:
+                self.assertLess(mhz, core[rail, image, False])
+        # The published 3.3 V board dividers hold against the highest accepted target.
+        reference, supply = ports.signal_supply(3.3, board=True)
+        setup = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=reference, supply=supply) + 246.76
+        self.assertEqual([ports.clock(setup, n) for n in (1, 2)], [150 / 123, 150 / 62])
+        self.assertFalse(ports.spi_select_ok(1.2, board=True))
+
     def test_spi_select_must_pass_before_advertising_a_rate(self):
         self.assertFalse(ports.spi_select_ok(1.2))
         self.assertTrue(all(ports.spi_select_ok(v) for v in (1.8, 2.5, 3.3, 5)))
@@ -254,7 +282,7 @@ quit
                 for template in templates:
                     self.assertIn(template.format(*found.groups()), text)
         rows = [r for r in got.stdout.splitlines() if r.startswith("|")]
-        self.assertEqual(len(rows), 15)
+        self.assertEqual(len(rows), 30)
         front = (HERE.parent / "docs/front-end.md").read_text(encoding="utf-8")
         pad = next(line for line in got.stdout.splitlines() if line.startswith("SWD pad rise"))
         self.assertIn(pad, " ".join(front.split()))

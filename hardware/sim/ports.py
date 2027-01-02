@@ -87,13 +87,26 @@ def load(cell, external=EXTERNAL):
     return CELL + STAGES * CLOSED + CLAMP + idle * OPEN + external
 
 
-def edge(cell):
-    return -math.log(1 - 0.7 / 0.99) * (230 + STAGES * R_ON) * load(cell) * 1e-3
+def signal_supply(rail, board=False):
+    """(target reference, lowest selector input as a fraction of it).
+
+    A followed reference loses only the feed drop. A board rail is a separate
+    supply, so take it at its lowest while the target is at the highest voltage
+    that still reads as nominal (sense error 0.5% + 26 mV, target-power.md).
+    """
+    if not board:
+        return rail, 1 - FEED_DROP
+    top = (rail + 0.026) / 0.995
+    return top, rail * (1 - BOARD_ERROR) * (1 - FEED_DROP) / top
 
 
-def pull_time(capacitance, start=0.3, resistance=2222, leak=LEAK, rail=3.0):
-    """Time to 70% including 1% feed drop and leakage (front-end.md)."""
-    x = 0.99 - leak * resistance / rail
+def edge(cell, supply=1 - FEED_DROP):
+    return -math.log(1 - 0.7 / supply) * (230 + STAGES * R_ON) * load(cell) * 1e-3
+
+
+def pull_time(capacitance, start=0.3, resistance=2222, leak=LEAK, rail=3.0, supply=1 - FEED_DROP):
+    """Time to 70% of the reference including the supply's drop and leakage (front-end.md)."""
+    x = supply - leak * resistance / rail
     return resistance * capacitance * 1e-3 * math.log((x - start) / (x - 0.7))
 
 
@@ -146,12 +159,12 @@ PAD = 3  # additional RC to receiver
 SENSE = 80  # divider, comparator and local gating
 
 
-def send(cell, rail):
-    return CROSS + SHIFTER[rail][0] + edge(cell)
+def send(cell, rail, supply=1 - FEED_DROP):
+    return CROSS + SHIFTER[rail][0] + edge(cell, supply)
 
 
-def reply(cell, rail=3.3):
-    return send(cell, rail) + TARGET + PAD + SHIFTER[rail][1] + EMU + CROSS + CAPTURE + FLIGHT + APART
+def reply(cell, rail=3.3, supply=1 - FEED_DROP):
+    return send(cell, rail, supply) + TARGET + PAD + SHIFTER[rail][1] + EMU + CROSS + CAPTURE + FLIGHT + APART
 
 
 @dataclass(frozen=True)
@@ -207,11 +220,13 @@ def output_load_ok(bottom, top, pull, load):
     return current <= min(shifter_limit(lowest), FEED_LIMIT)
 
 
-def spi_select_ok(rail):
+def spi_select_ok(rail, board=False):
     """CS and Header TX must idle high and tolerate the same pull when low."""
     pull = 4700
-    high = rail * (1 - FEED_DROP) - (LEAK + BLEED) * (1.01 * pull + STAGES * R_ON)
-    return high >= 0.7 * rail and output_load_ok(rail * (1 - FEED_DROP), rail, pull, 0)
+    reference, supply = signal_supply(rail, board)
+    bottom, top = reference * supply, rail * (1 + BOARD_ERROR * board)
+    high = bottom - (LEAK + BLEED) * (1.01 * pull + STAGES * R_ON)
+    return high >= 0.7 * reference and output_load_ok(bottom, top, pull, 0)
 
 
 def can_loop(cable_contacts):
@@ -220,12 +235,14 @@ def can_loop(cable_contacts):
     return 2 * CROSS + APART + 2 * 10 + 50 + 85 + 175 + cable_contacts + 300 + 55 + 50
 
 
-def timing_rows():
+def timing_rows(board=False):
     """Select an integer divider satisfying *every* deadline with 5% reserve."""
+    kind = " board" if board else ""
     for rail, (out, receive) in SHIFTER.items():
+        _, supply = signal_supply(rail, board)
         dwell = (160 if rail == 3.3 else 250) + ISO_PWD + LOGIC
-        setup = out + edge("UIO3") + LOGIC + APART + TARGET + FLIGHT
-        spi = reply("UIO3", rail)
+        setup = out + edge("UIO3", supply) + LOGIC + APART + TARGET + FLIGHT
+        spi = reply("UIO3", rail, supply)
         # One divider for the complete image, limited by either burst.
         first, second = spi_bursts(0)
         _, second_odd = spi_bursts(1)
@@ -234,10 +251,10 @@ def timing_rows():
         half = first.cycles * 500 / core
         send_spare = half - setup
         even, odd = (b.reply_spare(core, spi) for b in (second, second_odd))
-        jtag = max(reply(cell, rail) for cell in TCK.values())
+        jtag = max(reply(cell, rail, supply) for cell in TCK.values())
         # One-cycle TCK high and one-cycle setup, *four* cycles for TDO.
         jclock = clock(max(jtag / 4, dwell, setup), 1)
-        uart = max(send("UO0", rail) + FLIGHT, receive + PAD + CROSS + EMU + FLIGHT) + APART
+        uart = max(send("UO0", rail, supply) + FLIGHT, receive + PAD + CROSS + EMU + FLIGHT) + APART
         baud = 1 if uart <= 100 else 0.5
         jsetup, jreply = 1000/jclock - setup, 4000/jclock - jtag
         spare = 100/baud - uart
@@ -246,41 +263,42 @@ def timing_rows():
         rates = (f"{150/core:.0f} | {core/first.cycles:.3f} / {send_spare:.0f} | "
                  f"{core/second.cycles:.3f} / {even:.0f}, {odd:.0f}")
         uart_rate = f"{baud:g} / {spare:.0f}"
-        if not spi_select_ok(rail):
+        if not spi_select_ok(rail, board):
             rates = "— | Refuse (CS) | Refuse (CS)"
             uart_rate += " (RX only)"
-        yield (f"| {rail:g} V | {spi:.0f} ns | {rates} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
+        yield (f"| {rail:g} V{kind} | {spi:.0f} ns | {rates} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
                f"{uart:.0f} ns | {uart_rate} |")
 
     for rail in SHIFTER:
-        pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=rail)
+        reference, supply = signal_supply(rail, board)
+        pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=reference, supply=supply)
         # The local detector must let go first. Allow pad release, detector,
         # route and flight even if the clock arrived instantly.
         release = RETURN + SENSE + CROSS + FLIGHT + APART
         hold = release + max(pull, 175) + TARGET
-        read = send("UIO2", rail) + TARGET + SENSE + CROSS + RETURN + CAPTURE + FLIGHT + APART
+        read = send("UIO2", rail, supply) + TARGET + SENSE + CROSS + RETURN + CAPTURE + FLIGHT + APART
         for image, setup, sample, bit, turn in (("Probe", 2, 2, 9, 1), ("Host", 1, 5, 16, 2)):
             minimum = max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC)
             core = clock(minimum, 1)
             cycle = 1000 / core
             margins = (setup*cycle - hold, sample*cycle - read, turn*cycle - release, 3*cycle - read)
             need(0.95 * cycle >= minimum, f"SWD {image} {rail:g} V reserve")
-            yield (f"| {rail:g} V | {image} | {hold:.0f} / {read:.0f} | {core:.3f} | {core/bit:.3f} | {core/4:.3f} | "
+            yield (f"| {rail:g} V{kind} | {image} | {hold:.0f} / {read:.0f} | {core:.3f} | {core/bit:.3f} | {core/4:.3f} | "
                    f"{margins[0]:.0f} / {margins[1]:.0f} / {min(margins[2:]):.0f} |")
 
 
 def timing():
     rise, fall, detect = map(max, zip(*PAD_DELAYS))
     print(f"SWD pad rise {rise:.3f} ns, fall {fall:.3f} ns, detector {detect:.3f} ns, allow {RETURN:.2f} ns")
-    rows = list(timing_rows())
-    need(len(rows) == 15, "missing rate")
+    rows = [*timing_rows(), *timing_rows(board=True)]
+    need(len(rows) == 30, "missing rate")
     print(*rows, sep="\n")
     # Even an ideal target pull (no tolerance, switch or feed loss) must hold
     # CS above 70% against leakage, then allow selection at or below 30%.
     max_pull = 0.3 * 1.2 / (LEAK + BLEED)
     min_load = 0.7 * 1.2 / max_pull
     print(f"1.2 V SPI: target CS pull at most {max_pull/1000:g} kΩ, low load at least {min_load*1e6:g} µA, refuse")
-    need(min_load > LOAD_1V2 and all(spi_select_ok(v) == (v != 1.2) for v in SHIFTER),
+    need(min_load > LOAD_1V2 and all(spi_select_ok(v, board) == (v != 1.2) for v in SHIFTER for board in (False, True)),
          "SPI select idle or DC load")
     # The old two-cycle estimate at divider 17 fails the first CPHA=1 IN.
     first, second = spi_bursts(1)
