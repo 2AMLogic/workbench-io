@@ -7,12 +7,17 @@
 // pin has a fault. The last step of every change is the seal, a checksum of the whole table. GO drops
 // at every write and comes back only if the table still matches the seal.
 //
+// The table also has to be the route of one grant entry, byte for byte: address 23 names the entry and routes.vh, written by
+// grants.py, holds the route. When LOCK rises, GO sends 16 bits, MSB first: {POLICY, entry}. Each bit is a low pulse, 1 us for
+// a 0 and 3 us for a 1, with 1 us high after it. The guard turns no output on unless that is the entry it granted.
+//
 //   address 0-7    UIO pin    {mode[1:0], invert, source[4:0]}      mode 0 off, 1 push-pull, 2 open drain
 //           8-15   UO pin     the same
 //          16-19   W pin      {mode[1:0], invert, source[4:0]}      mode 0 off, 1 high/low, 2 pull low only
 //          20      10BASE-T   {2'b enable, 1'b0, source[4:0]}
 //          21      reference  {7'b0, allow an RS-232 level on W1 to stand in for the reference voltage}
 //          22      10BASE-T   {1, 2'b0, source[4:0]} gives the second half its own source
+//          23      entry      number of the grant entry that this table is for
 //          24-31   to UI n    {2'b0, invert, source[4:0]}
 //          32-39   to UIO n   the same
 //          40-47   UIO pin n  {on, invert, 1'b0, source[4:0]}        a second emulator signal that must be 1 for the pin to drive
@@ -38,6 +43,7 @@ module router (
     parameter SHORT_CLOCKS = 320;       // 20 us at 16 MHz: longer than any wide-pin edge, short enough for the 330 ohm resistor
     parameter MARK_CLOCKS = 4096;       // 256 us of RS-232 idle level before it counts as a reference
     parameter SPACE_CLOCKS = 640_000;   // 40 ms: longer than any character at 300 baud and up. A longer gap means unplugged
+    `include "routes.vh"
     integer i, j;
     reg [7:0] set [0:63];
     initial for (j = 0; j < 64; j = j + 1) set[j] = (j >= 24 && j < 40) ? 8'h1f : 8'h00;
@@ -59,17 +65,32 @@ module router (
     end
 
     // --- the seal: add up the table again and again. A write starts the sum over
-    reg [5:0] at = 0; reg [7:0] s1 = 0, s2 = 0; reg sealed = 0; reg [2:0] quiet = 0;
+    reg [5:0] at = 0; reg [7:0] s1 = 0, s2 = 0; reg sealed = 0, fits = 1; reg [2:0] quiet = 0;
     wire [7:0] n1 = s1 + set[at];
     wire write = !ss[1] && rise && count == 4'd15 && cmd[7];
     always @(posedge fpga_clk) begin
         quiet <= (!ss[1] || !ss[0]) ? 3'd0 : quiet == 3'd7 ? 3'd7 : quiet + 3'd1;
-        if (write && !held[1]) begin at <= 0; s1 <= 0; s2 <= 0; sealed <= 0; end
-        else if (at == 6'd62) begin at <= 0; s1 <= 0; s2 <= 0; sealed <= s1 == set[62] && s2 == set[63] && (s1 | s2) != 0; end
-        else begin at <= at + 6'd1; s1 <= n1; s2 <= s2 + n1; end
+        if (write && !held[1]) begin at <= 0; s1 <= 0; s2 <= 0; sealed <= 0; fits <= 1; end
+        else if (at == 6'd62) begin at <= 0; s1 <= 0; s2 <= 0; fits <= 1; sealed <= s1 == set[62] && s2 == set[63] && (s1 | s2) != 0 && fits; end
+        else begin at <= at + 6'd1; s1 <= n1; s2 <= s2 + n1; fits <= fits && route_ok(set[23], at, set[at]); end
     end
     reg trip = 1;
-    assign go = sealed && !trip && (quiet == 3'd7 || held[1]);      // reading is allowed while the outputs are on
+    reg low = 0;                                                    // a low pulse of the entry number
+    assign go = sealed && !trip && !low && (quiet == 3'd7 || held[1]);      // reading is allowed while the outputs are on
+
+    // --- which entry this is, sent once after LOCK rises. The table cannot change from then on
+    reg held1 = 0; reg [15:0] name = 0; reg [4:0] left = 0; reg [6:0] tick = 0;
+    wire [6:0] long_ = name[15] ? 7'd48 : 7'd16;
+    always @(posedge fpga_clk) begin
+        held1 <= held[1]; low <= 0;
+        if (!held[1]) left <= 0;
+        else if (!held1) begin name <= {POLICY, set[23]}; left <= 5'd16; tick <= 0; end
+        else if (left != 0) begin
+            low <= tick < long_;
+            if (tick == long_ + 7'd15) begin tick <= 0; name <= {name[14:0], 1'b0}; left <= left - 5'd1; end
+            else tick <= tick + 7'd1;
+        end
+    end
 
     // --- towards the pins
     wire [31:0] from_emu = {16'h0000, x_us, x_uo};

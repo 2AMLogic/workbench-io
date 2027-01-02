@@ -1,4 +1,5 @@
-// Self-checking simulation of router.v. Prints PASS or the first failures.
+// Self-checking simulation of router.v. Prints PASS or the first failures. test_next_board.py runs it with a routes.vh that allows
+// any table, so that it can reach every mode. test_guard.v and test_grants.py use the real one.
 `timescale 1ns/1ps
 `default_nettype none
 module test;
@@ -32,7 +33,7 @@ module test;
         f1 = 0; f2 = 0; for (k = 0; k < 62; k = k + 1) begin f1 = f1 + copy[k]; f2 = f2 + f1; end
         put(62, f1); put(63, f2); #10000;
     end endtask
-    task on;  begin seal; check(go, "ready after the seal"); lock = 1; #4000 out_en = 1; #1000; end endtask
+    task on;  begin seal; check(go, "ready after the seal"); lock = 1; #70000 out_en = 1; #1000; end endtask    // after GO has named the entry
     task off; begin out_en = 0; #1000 lock = 0; #1000; end endtask
     initial begin
         for (i = 0; i < 64; i = i + 1) copy[i] = (i >= 24 && i < 40) ? 8'h1f : 8'h00;
@@ -74,7 +75,7 @@ module test;
         // Turning the outputs off and on again at once does not refill it either
         uo[2] = 1; off; check(!go, "no quick retry"); #61000 check(go, "ready again once the budget is full");
         // A working pin that lags 1.5 us behind each edge of a 100 kbit/s signal never trips
-        lock = 1; #4000 out_en = 1; uo[2] = 0; wrd[0] = 0; #1000;
+        lock = 1; #70000 out_en = 1; uo[2] = 0; wrd[0] = 0; #1000;
         for (n = 0; n < 200; n = n + 1) begin uo[2] = !uo[2]; #1500 wrd[0] = uo[2]; #8500; end
         check(go, "no trip at 100 kbit/s"); off;
         // RS-232 reference: a steady low on W1, and only when allowed

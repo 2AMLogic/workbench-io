@@ -1,0 +1,163 @@
+entry,loose_entry,program,adapter,variant,words,status,reason,fast_id,wide_id,modes,level_V,supplies,adapter_VCC_IO_mA,adapter_5V_SW_mA,target_VCC_IO_mA,target_5V_SW_mA,target_VCC_IO_usb_mA,target_5V_SW_usb_mA,route
+01,81,uart_tx,Labelled breakout,,34,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+,,uart_tx,RS-232,,34,unavailable,"1 Mbaud, and the heat budget limits a wide pin to about 160 kbit/s (calculation, docs/next-board.md)",,,,,,,,,,,,"inverted UO0→W0, high→W2"
+02,82,uart_tx_115200,Labelled breakout,,177,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+50,,uart_tx_115200,RS-232,,177,available,,00,02,mark,,,0,0,0,0,0,0,"inverted UO0→W0, high→W2"
+03,83,uart_tx_9600,Labelled breakout,,177,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+51,,uart_tx_9600,RS-232,,177,available,,00,02,mark,,,0,0,0,0,0,0,"inverted UO0→W0, high→W2"
+04,84,uart_rx,Labelled breakout,,132,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UI1←UI1
+,,uart_rx,RS-232,,132,unavailable,"1 Mbaud: an assumed 300 ohm driver into the wide pin's 3.3 nF has a time constant of about 1 us, a whole bit (calculation)",,,,,,,,,,,,"inverted UI1←W1, high→W2"
+05,85,uart_rx_115200,Labelled breakout,,168,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UI1←UI1
+52,,uart_rx_115200,RS-232,,168,available,,00,02,mark,,,0,0,0,0,0,0,"inverted UI1←W1, high→W2"
+06,86,uart_rx_9600,Labelled breakout,,168,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UI1←UI1
+53,,uart_rx_9600,RS-232,,168,available,,00,02,mark,,,0,0,0,0,0,0,"inverted UI1←W1, high→W2"
+38,b8,spi_mode0,Pmod,,142,available,,64,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+39,b9,spi_mode1,Pmod,,141,available,,64,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+3a,ba,spi_mode2,Pmod,,142,available,,64,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+3b,bb,spi_mode3,Pmod,,141,available,,64,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+3c,bc,spi_mode0_burst3,Pmod,,113,available,,64,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+40,c0,i2c_std,Qwiic,,245,available,,38,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO2↔UIO2, UIO3↔UIO3"
+41,c1,i2c_fast,Qwiic,,245,available,,38,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO2↔UIO2, UIO3↔UIO3"
+42,c2,i2c_std_sr,Qwiic,,152,available,,38,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO2↔UIO2, UIO3↔UIO3"
+43,c3,i2c_std_sr_poll,Qwiic,,192,available,,38,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO2↔UIO2, UIO3↔UIO3"
+44,c4,i2c_fast_sr,Qwiic,,152,available,,38,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO2↔UIO2, UIO3↔UIO3"
+45,c5,i2c_fast_sr_poll,Qwiic,,192,available,,38,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UIO2↔UIO2, UIO3↔UIO3"
+07,87,ws2812,Labelled breakout,,60,available,,01,00,board external,board 5.0-5.0 external 5.0-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO7→UO7
+,,ps2_device,PC keyboard and mouse,PS/2 device,213,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+48,c8,swd_probe,Arm debug,,256,available,,58,00,external,external 1.2-5.0,,0,0,0,0,0,0,"UIO2→UIO5, UIO3↔UIO4"
+,,usb_ls_tx,USB low speed,,247,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+28,,can_2a,CAN,,253,available,,08,00,board,board 2.5-5.0,VCC_IO 5V_SW,1,130,0,0,0,0,"UO0→UO0, UI0←UI0"
+30,b0,onewire_master,1-Wire,,252,available,,10,00,board,board 3.0-5.0,VCC_IO,2,0,378,0,133,0,UIO3↔UIO0
+20,,modbus_rtu,RS-485 and RS-422,,236,available,,04,00,board,board 3.0-5.0,VCC_IO,126,0,0,0,0,0,"UO0→UO0, UO1→UO1, UI1←UI0"
+,,dmx512_tx,DMX lighting,,90,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,dmx512_rx,DMX lighting,,158,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,dali_master,Building buses,,230,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,midi_tx,MIDI,,108,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,nec_ir,Infrared,,164,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,nec_ir_rx,Infrared,,139,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+3d,bd,i2s_tx,Pmod,,256,available,,64,00,board,board 3.3-3.3,VCC_IO,0,0,380,0,135,0,"UO5→UIO0, UO7→UIO1, UO6→UIO3"
+49,c9,jtag_probe,Arm debug,,128,available,,58,00,external,external 1.2-5.0,,0,0,0,0,0,0,"UIO0→UIO4, UIO1→UO0, UIO2←UI0, UIO3→UIO5"
+58,,eth_10bt_p,RJ45,,216,available,,00,00,external,external 3.3-3.3,,0,0,0,0,0,0,"UO0→TXP, UIO0→TXN"
+59,,eth_10bt_n,RJ45,,209,available,,00,00,external,external 3.3-3.3,,0,0,0,0,0,0,"UO0→TXP, UIO0→TXN"
+,,lin,Vehicle buses,,333,unavailable,"333 words, and the emulator holds 256",,,,,,,,,,,,
+08,88,sent,Labelled breakout,,133,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+09,89,dshot600,Labelled breakout,,96,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+,,spdif,Digital audio,,693,unavailable,"693 words, and the emulator holds 256",,,,,,,,,,,,
+,,wiegand26,Labelled breakout,,453,unavailable,"453 words, and the emulator holds 256",,,,,,,,,,,,
+,,wiegand34,Labelled breakout,,598,unavailable,"598 words, and the emulator holds 256",,,,,,,,,,,,
+,,iso7816,Smart card,,58,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,rc5,Infrared,,227,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ft12,RS-232,,616,unavailable,"616 words, and the emulator holds 256",,,,,,,,,,,,
+,,lin_sync,Vehicle buses,,177,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+0a,8a,quadrature,Labelled breakout,,77,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,"UI0←UI0, UI1←UI1"
+0b,8b,mdio,Labelled breakout,,238,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,"UIO1→UIO1, UIO0↔UIO0"
+21,,ssi,RS-485 and RS-422,,183,available,,04,00,board,board 3.0-5.0,VCC_IO,126,0,0,0,0,0,"UIO1→UO0, high→UO1, UIO0←UI1"
+,,biss_c,RS-485 and RS-422,,399,unavailable,"399 words, and the emulator holds 256",,,,,,,,,,,,
+,,hub75,LED panel,,185,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,sd_1bit,SD card,,704,unavailable,"704 words, and the emulator holds 256",,,,,,,,,,,,
+,,adb,Vintage keyboards,ADB,216,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+0c,8c,dht22,Labelled breakout,,130,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UIO0↔UIO0
+,,gpib,GPIB,,117,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,hpil,HP-IL,,231,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,digimatic,Measuring tools,,71,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,spacewire,SpaceWire,,25,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,caliper,Measuring tools,,66,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,camac,CAMAC,,52,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,nim,Timing and pulses,,14,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+0d,8d,sdi12,Labelled breakout,,185,available,,01,00,board external,board 5.0-5.0 external 5.0-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,"UO0→UIO0 while UO1, UI0←UIO0"
+,,hart,Outside equipment,,282,unavailable,"282 words, and the emulator holds 256",,,,,,,,,,,,
+,,nmea0183,RS-485 and RS-422,,991,unavailable,"991 words, and the emulator holds 256",,,,,,,,,,,,
+,,camera,Isolated switch,,43,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,irig_b,Timing and pulses,,43,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,irig_a,Timing and pulses,,40,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ltc,Audio,,967,unavailable,"967 words, and the emulator holds 256",,,,,,,,,,,,
+22,,endat,RS-485 and RS-422,,63,available,,04,00,board,board 3.0-5.0,VCC_IO,126,0,0,0,0,0,"UO0→UO0, high→UO1, UO1→UO2, UO2→UO3"
+31,b1,teds,1-Wire,,243,available,,10,00,board,board 3.0-5.0,VCC_IO,2,0,378,0,133,0,UIO0↔UIO0
+,,photon,Timing and pulses,,12,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,coincidence,Timing and pulses,,12,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,reciprocal,Timing and pulses,,34,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,pulse_width,Timing and pulses,,31,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,interval,Timing and pulses,,32,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,delay,Timing and pulses,,11,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,pulse_train,Timing and pulses,,8,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+0e,8e,quad_decode,Labelled breakout,,73,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,"UIO0←UIO0, UIO1←UIO1"
+,,geiger,Timing and pulses,,13,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,laser_sync,Timing and pulses,,11,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,lock_in,Timing and pulses,,13,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+0f,8f,spi_monitor,Labelled breakout,,139,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,"UIO0←UIO0, UIO1←UIO1, UIO2←UIO2"
+,,manchester,Timing and pulses,,64,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,divider,Timing and pulses,,14,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,atari_joystick,9-pin controllers and mice,Atari switches,6,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,atari_paddles,9-pin controllers and mice,Atari paddles,30,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,nes,Nintendo,NES pad,39,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,snes,Nintendo,SNES pad,63,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,n64_joybus,Nintendo,N64 Joybus,115,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,gamecube,Nintendo,GameCube wired,251,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,genesis3,9-pin controllers and mice,Genesis 3-button,35,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,genesis6,9-pin controllers and mice,Genesis 6-button,119,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,saturn,Other consoles,Saturn digital,63,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,dreamcast_maple,Other consoles,Maple request,302,unavailable,"302 words, and the emulator holds 256",,,,,,,,,,,,
+,,playstation,Other consoles,PlayStation digital,603,unavailable,"603 words, and the emulator holds 256",,,,,,,,,,,,
+,,gameboy,Link cables,Game Boy DMG,192,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,gameboy_color,Link cables,Game Boy Color,96,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,pc_engine,Other consoles,PC Engine,41,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,pc_engine,Other consoles,TurboGrafx-16,41,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,neo_geo,Other consoles,Neo Geo AES,18,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,wii_nunchuk,Nintendo,Wii extension,254,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,amiga_mouse,9-pin controllers and mice,Amiga mouse,75,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,atari_st_mouse,9-pin controllers and mice,Atari ST mouse,75,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,pc_gameport,PC game port,PC analogue,30,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,three_do,Other consoles,3DO chain,99,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,commodore_iec,Commodore,IEC listener,157,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ibm_xt,PC keyboard and mouse,XT Type 2,152,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ibm_at,PC keyboard and mouse,AT keyboard,425,unavailable,"425 words, and the emulator holds 256",,,,,,,,,,,,
+,,sun_type4,Vintage keyboards,Sun Type 4,160,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,lk201,Vintage keyboards,LK201 lamps,208,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,amiga_keyboard,Vintage keyboards,Amiga A2000/A3000,147,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,amiga_keyboard,Vintage keyboards,Amiga A4000,147,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,mac_m0110,Vintage keyboards,Macintosh M0110,214,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,centronics,Parallel printer,,78,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,epp,Parallel printer,,51,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ti_link,Link cables,TI DBus,98,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ibm3270,IBM terminals,,111,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ibm5250,IBM terminals,,120,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,disk_ii,Floppy drives,,363,unavailable,"363 words, and the emulator holds 256",,,,,,,,,,,,
+,,c1541,Floppy drives,,945,unavailable,"945 words, and the emulator holds 256",,,,,,,,,,,,
+,,mfm,Floppy drives,,184,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,fm,Floppy drives,,423,unavailable,"423 words, and the emulator holds 256",,,,,,,,,,,,
+,,hp_ir,Infrared,,886,unavailable,"886 words, and the emulator holds 256",,,,,,,,,,,,
+,,ibutton,1-Wire,,178,unavailable,"contacts are partial: the probe's plug: no probe part is chosen, and no maker's drawing shows which plug contacts carry data and ground. Socket J2 has data on 3 and ground on 2 and 4",,,,,,,,,,,,UIO0↔UIO0
+,,morse,Isolated switch,,216,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,american_morse,Isolated switch,,41,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,ita2,Isolated switch,,77,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,rtty,Audio,,78,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,bell103,Audio,,273,unavailable,"273 words, and the emulator holds 256",,,,,,,,,,,,
+,,bell202,Audio,,95,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,caller_id,Audio,,299,unavailable,"299 words, and the emulator holds 256",,,,,,,,,,,,
+,,kansas,Audio,,302,unavailable,"302 words, and the emulator holds 256",,,,,,,,,,,,
+,,bbc_tape,Audio,,111,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,spectrum,Audio,,197,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,datasette,Commodore,C64 cassette write,374,unavailable,"374 words, and the emulator holds 256",,,,,,,,,,,,
+10,90,wwvb,Labelled breakout,,30,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+11,91,dcf77,Labelled breakout,,30,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+12,92,msf,Labelled breakout,,29,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+13,93,pocsag,Labelled breakout,,211,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+,,ax25,Labelled breakout,,919,unavailable,"919 words, and the emulator holds 256",,,,,,,,,,,,
+,,rotary,Isolated switch,,63,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,card,Punched card and tape,,18,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,paper,Punched card and tape,,14,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,track2,Labelled breakout,,522,unavailable,"522 words, and the emulator holds 256",,,,,,,,,,,,
+14,94,aiken,Labelled breakout,,111,available,,01,00,board external,board 2.5-5.0 external 1.2-5.0,VCC_IO 5V_SW,0,0,380,475,135,155,UO0→UO0
+,,x10,Outside equipment,,494,unavailable,"494 words, and the emulator holds 256",,,,,,,,,,,,
+,,knx,Building buses,,70,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,bacnet,RS-485 and RS-422,,299,unavailable,"299 words, and the emulator holds 256",,,,,,,,,,,,
+,,profibus,Outside equipment,,143,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,io_link,IO-Link,,38,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,mbus,Building buses,,223,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,opentherm,Building buses,,567,unavailable,"567 words, and the emulator holds 256",,,,,,,,,,,,
+,,ebus,Building buses,,74,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+32,b2,microlan,1-Wire,,119,available,,10,00,board,board 3.0-5.0,VCC_IO,2,0,378,0,133,0,UIO0↔UIO0
+,,psi5,Vehicle buses,,60,unavailable,its adapter is not drawn yet,,,,,,,,,,,,
+,,vpw,Vehicle buses,,455,unavailable,"455 words, and the emulator holds 256",,,,,,,,,,,,
+,,pwm,Vehicle buses,,499,unavailable,"499 words, and the emulator holds 256",,,,,,,,,,,,
+,,kline,Vehicle buses,,275,unavailable,"275 words, and the emulator holds 256",,,,,,,,,,,,

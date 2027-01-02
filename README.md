@@ -24,6 +24,7 @@ The [next board](docs/next-board.md#adapters) lists the adapter or port for each
 
 - [docs/concept.md](docs/concept.md): what it does, how it is built, open questions and build order
 - [docs/next-board.md](docs/next-board.md): the next board: pins, headers, adapters, power, safety and what is not settled
+- [Adapter IDs and grants](docs/grants.md) say what a user may switch on with each adapter and program
 - [Contact maps](docs/contact-maps.md) trace the drawn adapters and list proposed peripheral contacts and missing prerequisites
 - [Field bus proposals](docs/planned-field.md) cover 20 vehicle, lighting, building bus and external equipment programs
 - [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
