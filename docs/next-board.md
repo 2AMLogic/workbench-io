@@ -142,6 +142,12 @@ The first eight ship with the board and are drawn and routed. The rest are plann
 
 ![The eight adapters that ship with the board](images/next-board-adapters.png)
 
+Plugged in, they lie flat over the front edge, and one of each kind fits at the same time. These pictures come from the KiCad files of the board and the adapters:
+
+![The breakout and the RS-232 adapter on the board](images/next-board-plugged-in.jpg)
+
+![Each of the eight adapters on the board](images/next-board-adapters-plugged-in.jpg)
+
 The routing logic can send any emulator signal to any pin, so each adapter keeps one fixed set of pins whichever program runs. RS-485 and 1-Wire need the pin
 supply set to 3.3 or 5 V. CAN needs the switched 5 V too. RS-485 has two pairs, and its drivers stay off until a program
 turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
@@ -250,7 +256,7 @@ missing prerequisites for 31 [planned peripheral programs](contact-maps.md#plann
 | VCC_HV 24 V at 100 mA | off or reduced | 600 mA |
 | **Total** | **310 mA** | **1978 mA** |
 
-USB alone: 686 mA from the computer with RS-232 running, 544 mA without. The isolated supply has 50 mA left for a target with RS-232 running and 155 mA without.
+USB alone: 773 mA from the computer with RS-232 running, 631 mA without. The isolated supply has 50 mA left for a target with RS-232 running and 155 mA without.
 Power input: 11.2 W of the 18 W that a 9 V, 2 A charger gives.
 <!-- end -->
 
@@ -268,6 +274,36 @@ Pmod, Qwiic and Arm debug are adapters, not sockets on the board. Sockets that s
 | Port | Pins | Notes |
 |---|---|---|
 | RJ45 | Own driver | 10BASE-T **transmit only**. No link pulses and no receiver. For PoE, add an injector |
+
+## Lights and test headers
+
+For the first power-up, and for a person or a program that debugs the board with a logic analyser.
+
+- **32 lights in a grid**, beside the emulator slot: UIO, UO and UI, eight each, and a column for the protocol in use, BUSY, PASS and FAIL.
+- **Four test headers beside the grid**: UIO, UO, UI and LINK. Row *n* of each header lines up with row *n* of the lights. LINK has the clock, reset,
+  "computer side healthy", the arm request, and the settings bus to the isolators.
+- **Two test headers on the target side.** STATE shows what the guard sees and allows. RAILS has the eight supplies, for a meter.
+- **Five lights that need no light firmware**: 5V, 3V3, RUN, ARMED and HOLD. ARMED shows the computer's request. The guard has the last word, and OUTPUTS ON shows that.
+
+Each header is two rows at 0.1 inch (2.54 mm), eight signals with **a ground pin beside every one**, so each probe gets a short return.
+
+| Header | Signals, 1 to 8 | Side |
+|---|---|---|
+| UIO, UO, UI | 0 to 7 | Computer |
+| LINK | CLK, RST, OK, EN, CS, SCK, SDO, SDI | Computer |
+| STATE | OUT, GO, LOCK, PWR, RAIL, WIN, PD, HOST | Target |
+| RAILS | 5V, 3V3, 1V2, VL, VCL, VP, VN, PD | Target |
+
+**Connect a probe ground on one side only.** An analyser with its ground on both sides joins the two grounds, and the isolation is gone.
+
+- The headers are for listening. Each signal passes a resistor of its own, and the two-way lines, the clock, the link and the guard's signals also pass a one-way buffer.
+  `check.py` proves from the netlist that a slipped probe cannot arm the board, switch on a supply or fake a good one.
+- The RAILS resistors are 10 k to 470 k. Use a meter with a 10 MΩ input, which reads at most 5 % low on VL and 1 % or less on the others. The header cannot supply a circuit.
+- The light controller is an STM32C031C6T6. It listens to the computer side only. It reads the UI column by polling, so it can miss short input pulses. UIO and UO use edge interrupts.
+- **Its firmware is not written for this board yet.** Until then the grid stays dark. The headers and the plain lights work without it.
+
+**Fiducials.** Three 1 mm marks near the corners align the assembly machine. They are not symmetric, so a board turned round is noticed. Two 0.5 mm marks sit at
+opposite corners of the main controller, whose pads are 0.4 mm apart.
 
 ## Checks
 
@@ -294,16 +330,16 @@ CadQuery 2.6.1 and KiCad's 3D models.
 ![The next board at an angle](images/next-board-angle.png)
 
 A program placed the parts. [Freerouting](https://github.com/freerouting/freerouting) 2.6.0 drew the tracks from that placement,
-and `layout.py` then widened the supplies and added vias. Four layers could not hold the routing: 139 connections were
+and `layout.py` then widened the supplies and added vias. It draws the long supply tracks (VL, VCC_IO, 5V_SW and 5V_IO) before the routing, because wide ones found no room afterwards. Four layers could not hold the routing: 139 connections were
 still open after four passes. Six layers closed all of them.
 
-The pictures use stand-in shapes for the Ethernet socket and the main controller, and library parts of the same body size for
+The pictures use stand-in shapes for the Ethernet socket, the 1-Wire socket and the main controller, and library parts of the same body size for
 some other chips.
 
 <!-- layout -->
 Checked with KiCad 10.0.9 by `hardware/next-board/layout.py`, with zones refilled and the board compared to the schematic:
 0 unconnected items, 0 rule findings and 0 differences from the schematic.
-The 200 x 104 mm board has 6 copper layers, 866 parts, all on the top side, 10167 tracks and 1962 vias. Full report: [next-board-drc.json](../hardware/next-board/next-board-drc.json).
+The 200 x 124 mm board has 6 copper layers, 1011 parts, all on the top side, 12357 tracks and 2207 vias. Full report: [next-board-drc.json](../hardware/next-board/next-board-drc.json).
 
 Computer-side and target-side copper must stay 3.5 mm apart. This is a design choice to break ground loops, not a safety rating.
 
@@ -312,31 +348,31 @@ Computer-side and target-side copper must stay 3.5 mm apart. This is a design ch
 | F.Cu | 3.50 mm | 55, 1 |
 | B.Cu | 3.50 mm | 55, 1 |
 | In1.GND | 3.50 mm | 55, 1 |
-| In2.Cu | 3.92 mm | 55, 60 |
-| In3.Cu | 4.31 mm | 55, 69 |
+| In2.Cu | 4.10 mm | 55, 61 |
+| In3.Cu | 4.98 mm | 55, 114 |
 | In4.PWR | 3.50 mm | 55, 1 |
 
 Supply paths, calculated from the routed copper. "Good for" is the continuous current that warms the weakest section by 20 °C (IPC-2221, 35 µm copper on every layer, 25 µm via plating). The drop is along the single best route. Current returns through the inner ground plane and the ground pours.
 
 | Supply | From, to | Current | Drop | Weakest section | Good for |
 |---|---|---|---|---|---|
-| PD_VBUS | J6.A4, Q9.1 | 1.4 A | 3 mV | 0.70 mm outer | 2.5 A |
-| VPD | Q9.5, U96.2 | 1.4 A | 7 mV | 1.00 mm outer | 3.2 A |
-| BUCK_SW | U96.8, L2.1 | 2 A | 3 mV | 1.00 mm outer | 3.2 A |
+| PD_VBUS | J6.A4, Q9.1 | 1.4 A | 29 mV | 1.00 mm inner | 1.6 A |
+| VPD | Q9.5, U96.2 | 1.4 A | 5 mV | 1.10 mm outer | 3.5 A |
+| BUCK_SW | U96.8, L2.1 | 2 A | 5 mV | 1.00 mm outer | 3.2 A |
 | 5V_PD | L2.2, D106.2 | 2 A | 12 mV | 1.00 mm outer | 3.2 A |
-| 5V_IO | D106.1, U103.4 | 0.7 A | 12 mV | 1 via | 0.9 A |
-| 5V_IO | D106.1, U105.1 | 0.5 A | 34 mV | 1 via | 0.9 A |
+| 5V_IO | D106.1, U103.4 | 0.7 A | 9 mV | 1 via | 0.9 A |
+| 5V_IO | D106.1, U105.1 | 0.5 A | 18 mV | 1 via | 0.9 A |
 | 5V_IO | D106.1, L6.1 | 0.7 A | 1 mV | 1.00 mm outer | 3.2 A |
-| 5V_IO | D106.1, U97.1 | 0.15 A | 3 mV | 0.50 mm inner | 1.0 A |
+| 5V_IO | D106.1, U97.1 | 0.15 A | 1 mV | 0.75 mm outer | 2.6 A |
 | 5V_IO | D1.1, U97.1 | 0.3 A | 0 mV | 1.00 mm outer | 3.2 A |
-| VL | U103.1, U104.2 | 0.6 A | 32 mV | 0.40 mm outer | 1.7 A |
-| VCC_IO | U104.5, J7.1 | 0.5 A | 21 mV | 0.40 mm outer | 1.7 A |
-| 5V_SW | U105.6, J7.2 | 0.5 A | 25 mV | 0.50 mm outer | 2.0 A |
+| VL | U103.1, U104.2 | 0.6 A | 22 mV | 1 via | 0.9 A |
+| VCC_IO | U104.5, J7.1 | 0.5 A | 24 mV | 1 via | 0.9 A |
+| 5V_SW | U105.6, J7.2 | 0.5 A | 22 mV | 1 via | 0.9 A |
 | VCC_HV | U107.15, J8.1 | 0.15 A | 6 mV | 0.40 mm inner | 0.8 A |
-| VBUS_ISO | U3.5, U4.3 | 0.5 A | 4 mV | 0.50 mm outer | 2.0 A |
-| VCLAMP | D35.1, Q10.3 | 0.25 A | 2 mV | 0.30 mm outer | 1.4 A |
+| VBUS_ISO | U3.5, U4.3 | 0.5 A | 4 mV | 0.80 mm inner | 1.4 A |
+| VCLAMP | D35.1, Q10.3 | 0.25 A | 1 mV | 0.60 mm outer | 2.2 A |
 | VCLAMP | D63.1, Q10.3 | 0.25 A | 2 mV | 0.30 mm outer | 1.4 A |
-| VCLAMP | D7.1, Q10.3 | 0.25 A | 2 mV | 0.30 mm outer | 1.4 A |
+| VCLAMP | D7.1, Q10.3 | 0.25 A | 1 mV | 0.35 mm outer | 1.5 A |
 <!-- end -->
 
 ## Case
@@ -345,8 +381,8 @@ Supply paths, calculated from the routed copper. "Good for" is the continuous cu
 |---|---|
 | ![Closed case](images/next-housing.png) | ![Case taken apart](images/next-housing-exploded.png) |
 
-**Nothing has been printed or fitted.** The case is 205.8 × 109.8 × 27.1 mm: a base, a lid and a cover over the emulator. The front is
-open so that adapters and ribbon plugs can go in with the lid on. Files are in [`hardware/housing/next`](../hardware/housing/next).
+**Nothing has been printed or fitted.** The case is 205.8 × 129.8 × 27.1 mm: a base, a lid and a cover over the emulator. The front is
+open so that adapters and ribbon plugs can go in with the lid on. The lid is also open over the lights and every test header. Files are in [`hardware/housing/next`](../hardware/housing/next).
 
 Against the 3D model of the board, the nearest part is 0.45 mm from the case. The limit we set is 0.4 mm. The breakout and the RS-232 adapter fit at the same time,
 and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelled.
@@ -362,6 +398,6 @@ and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelle
 - The pin simulation uses simple models, not the makers' models.
 - Both Lattice chips get 3.3 V before 1.2 V. The maker recommends the other order. Each is held in reset until the supplies settle, which should be enough, but it must be tested.
 - The guard must be programmed through its own pin header before the board can switch anything on.
-- Firmware for both controllers and the computer's software is not written for this board.
+- Firmware for the three controllers and the computer's software is not written for this board.
 - Eight adapters are drawn. The others are a list of connectors and circuits to design.
 - The eight adapters have rule checks only. Their circuits have not been simulated.

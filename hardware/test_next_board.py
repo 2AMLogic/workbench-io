@@ -1,5 +1,5 @@
 """Tests of the next board's design files: the checks pass, and each one fails when its fault is put in."""
-import copy, json, shutil, subprocess, sys, tempfile, unittest
+import copy, json, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -123,8 +123,15 @@ class Netlist(unittest.TestCase):
         def no_limit(p): next(x for v, x in p.values() if v == "110" and set(x.values()) == {"N_UIO0", "B_UIO0"}).update({"1": "B_UIO0", "2": "B_UIO0"})
         def no_strong_clamp(p): next(x for v, x in p.values() if v == "NSR0530P2" and x["2"] == "N_UIO0")["2"] = "GND"
         def weak_part(p): self.find(p, "TMUX1108PW", _8="VREF_SEL")["4"] = "B_UIO0"
+        def test_pin_on_permission(p): next(x for v, x in p.values() if v == "1k" and set(x.values()) == {"OUT_EN_B", "TP_STATE0"}).update({"1": "OUT_EN", "2": "TP_STATE0"})
+        def test_pin_bare(p): self.find(p, "UIO test")["1"] = "UIO0"
+        def test_pin_no_ground(p): self.find(p, "RAILS test")["2"] = "TP_RAILS1"
+        def light_drives(p): self.find(p, "STM32C031C6T6")["29"] = "HOST_OK"
+        def light_on_line(p): self.find(p, "STM32C031C6T6")["24"] = "UIO0"
+        def fakes_supply(p): next(x for v, x in p.values() if v == "470k" and "TP_RAILS3" in x.values()).update({"1": "VLS_T", "2": "TP_RAILS3"})
+        def tap_without_resistor(p): self.find(p, "74LVC244PW", _2="OUT_EN_P")["2"] = "OUT_EN"
         def clamp_unwatched(p): self.find(p, "TLV6700DDC", _4="VCL_HI")["4"] = "VFP_T"
-        for fault in (no_strong_clamp, weak_part, clamp_unwatched, supply_on, supply_5v_on, hv_on, second_source, bypass, latch_free, guard_open, controller_enables, no_rest, watches_wrong, no_flag, shared_contact, no_limit, bridge, no_protector, ungated, always_on, no_arm, wrong_contact, wide_limits, loading):
+        for fault in (test_pin_on_permission, test_pin_bare, test_pin_no_ground, light_drives, light_on_line, fakes_supply, tap_without_resistor, no_strong_clamp, weak_part, clamp_unwatched, supply_on, supply_5v_on, hv_on, second_source, bypass, latch_free, guard_open, controller_enables, no_rest, watches_wrong, no_flag, shared_contact, no_limit, bridge, no_protector, ungated, always_on, no_arm, wrong_contact, wide_limits, loading):
             with self.subTest(fault.__name__):
                 self.assertTrue(self.faulty(fault))
 
@@ -135,6 +142,25 @@ class Layout(unittest.TestCase):
         for name in ("next-board", *(f"adapters/{n}/{n}" for n in ("breakout", "rs232", "rs485", "can", "onewire", "pmod", "qwiic", "arm"))):
             r = json.loads((NB / f"{name}-drc.json").read_text())
             self.assertEqual([r["unconnected_items"], r["violations"], r["schematic_parity"]], [[], [], []], name)
+
+    def test_marks_and_rows(self):
+        """Fiducials for the assembly machine, and each row of lights level with its test pins."""
+        at, text = {}, (NB / "next-board.kicad_pcb").read_text(encoding="utf-8")
+        for block in text.split("\n\t(footprint ")[1:]:
+            x, y = map(float, re.search(r"\n\t\t\(at ([-\d.]+) ([-\d.]+)", block).groups())
+            ref, value = (re.search(rf'"{k}" "([^"]*)"', block)[1] for k in ("Reference", "Value"))
+            at[ref if ref.startswith("FID") else value] = (x, y)
+        big, small = [at[f"FID{k}"] for k in (1, 2, 3)], [at[f"FID{k}"] for k in (4, 5)]
+        w, h = 200, max(float(y) for y in re.findall(r"\(end [\d.]+ ([\d.]+)\)", text))
+        for x, y in big:                                        # turned half round, no mark falls on another
+            self.assertGreater(min(abs(w - x - p) + abs(h - y - q) for p, q in big), 1)
+        chip = at["RP2350B"]
+        for axis in (0, 1):
+            self.assertTrue(min(p[axis] for p in small) < chip[axis] < max(p[axis] for p in small))
+        for title, column in zip(("UIO", "UO", "UI", "LINK"), d.LIGHT_GRID):
+            x, y = at[f"{title} test"]
+            for n, name in enumerate(column):
+                self.assertAlmostEqual(at[f"{name} light"][1], y + 2.54 * n, places=2)
 
     def test_isolation_gap(self):
         try:

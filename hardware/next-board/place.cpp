@@ -40,7 +40,7 @@ static double clash(int i) {                       // overlap of part i with all
 }
 int main(int argc, char **argv) {
     long moves = argc > 1 ? atol(argv[1]) : 20000000; unsigned seed = argc > 2 ? atoi(argv[2]) : 1;
-    double warm = argc > 3 && string(argv[3]) == "warm" ? 0.55 : 0;         // a warm start keeps the given places and only refines them
+    double warm = argc > 3 ? atof(argv[3]) : 0;      // how far into the cooling to start. Above 0 it keeps the given places and refines them
     string k;
     while (cin >> k) {
         if (k == "P") { Part p; cin >> p.ref >> p.w >> p.h >> p.ox >> p.oy >> p.fixed >> p.x >> p.y >> p.r >> p.X0 >> p.Y0 >> p.X1 >> p.Y1 >> p.m; P.push_back(p); }

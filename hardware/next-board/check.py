@@ -83,6 +83,60 @@ def driver_problems(n):
     return bad
 
 
+OHMS = lambda t: float(t.split()[0].rstrip("kM")) * (1e6 if t.split()[0].endswith("M") else 1e3 if t.split()[0].endswith("k") else 1)
+FEED = 5.5                                                  # V, the most a 5 V probe or a slipped clip might put on a test pin
+# Supplies that the guard judges: (lowest voltage that could count as good, V). See the comparator limits in problems()
+JUDGED = {"VL": 1.8, "VPD": 7.6, "VP": 15.0, "VCLAMP": 4.3}
+
+
+def bring_up_problems(n):
+    """Lights and test headers only listen: every test pin has one resistor, its own ground, and no way to drive what it shows."""
+    parts, bad = n.parts, []
+    need = lambda ok, text: None if ok else bad.append(text)
+    buffers = {}                                            # output -> input of each octal buffer that is always on
+    for v, pins in parts.values():
+        if v == "74LVC244PW" and pins["1"] == pins["19"] in ("GND", "GND_H"):
+            need(pins["10"] == pins["1"], "a listening buffer is enabled from the other side")
+            for i, o in ((2, 18), (4, 16), (6, 14), (8, 12), (17, 3), (15, 5), (13, 7), (11, 9)):
+                buffers[pins[str(o)]] = pins[str(i)]
+    permissions = {"RST_N", "HOST_OK", "OUT_EN_H"} | {x for _, x in d.GUARD_TAPS}
+    for title, rows in d.TEST_HEADERS.items():
+        found = [p for v, p in parts.values() if v == f"{title} test"]
+        need(len(found) == 1, f"{title}: no such test header")
+        ground = "GND" if title in ("STATE", "RAILS") else "GND_H"
+        for k, (label, source, value) in enumerate(rows):
+            tap, low = found[0][str(2 * k + 1)], found[0][str(2 * k + 2)]
+            need(low == ground, f"{title} {label}: no ground beside it")
+            users = [(r, v) for r, v, _ in n.on.get(tap, []) if r[0] != "J"]
+            need(len(users) == 1 and users[0][0][0] == "R" and users[0][1] == value and set(parts[users[0][0]][1].values()) == {tap, source}, f"{title} {label}: not behind its own {value} resistor to {source}")
+            need(source not in permissions, f"{title} {label}: a test pin reaches the permission {source} without a buffer")
+    for name in [x for _, x in d.LINK + d.GUARD_TAPS] + d.UIO:
+        want = f"{name}_P" if name in permissions else name
+        need(buffers.get(f"{name}_B") == want, f"{name}_B is not buffered from {want}")
+        if name in permissions:                             # the buffer's pin is 1 kilohm away, so a solder bridge there cannot move the permission
+            need(any(v == "1k" and set(parts[r][1].values()) == {name, want} for r, v, _ in n.on.get(want, [])) and len(n.on.get(want, [])) == 2, f"{name}: no resistor between it and its buffer")
+        need({r for r, _, _ in n.on[f"{name}_B"]} & {r for r, v, p in n.on[f"{name}_B"] if v == "74LVC244PW" and p not in ("18", "16", "14", "12", "3", "5", "7", "9")} == set(), f"{name}_B feeds another buffer")
+    # The light controller touches the lines it watches, its lights and its own programming pins, nothing else
+    chips = [p for v, p in parts.values() if v == "STM32C031C6T6"]
+    need(len(chips) == 1, "expected one light controller")
+    for pin, net in chips[0].items():
+        need(net == d.LIGHT_MCU.get(int(pin), net) and (int(pin) in d.LIGHT_MCU or net.startswith("unconnected")), f"light controller pin {pin}: {net}")
+    for name in d.UI:
+        need(any(v == "1k" and set(parts[r][1].values()) == {name, f"{name}_T"} for r, v, _ in n.on[f"{name}_T"]), f"{name}: the light controller is not behind 1 kilohm")
+    for x in d.LIGHT_MCU.values():
+        need(x not in permissions | set(d.UIO + d.UO + d.UI), f"the light controller touches {x} directly")
+    for k, column in enumerate(d.LIGHT_GRID):
+        for name in column:
+            need(any(v == f"{name} light" and parts[r][1]["1"] == f"LRK{k}" for r, v, _ in n.on[f"LRK{k}"]), f"no light for {name}")
+    # A voltage on a test pin of a dead supply: it meets the dividers of the guard's comparators and nothing stiffer, the worst case
+    for label, net, value in d.TEST_HEADERS["RAILS"]:
+        if net in JUDGED:
+            siemens = sum(1 / (OHMS(top) + OHMS(low)) for rail, _, top, low in d.TAPS if rail == net)
+            volts = FEED / (1 + OHMS(value) * siemens)
+            need(volts < 0.8 * JUDGED[net], f"{FEED} V on the {label} test pin lifts {net} to {volts:.2f} V, too close to {JUDGED[net]} V")
+    return bad
+
+
 def problems(parts):
     n, bad = Net(parts), list(d.check())
     need = lambda ok, text: None if ok else bad.append(text)
@@ -141,7 +195,7 @@ def problems(parts):
         need(len(plugs) == 1, f"{net} is on {len(plugs)} connectors: {sorted(plugs)}")
 
     # 3. Requests reach a driver only through a gate that OUT_EN opens, and each has a pull-down
-    bad += driver_problems(n)
+    bad += driver_problems(n) + bring_up_problems(n)
 
     # 4. Setting latches: only the guard copies and enables them, and nothing they drive floats on
     safe_inside = ("TMUX1511PW",)                                   # 6 Mohm pull-downs inside, SCDS390
@@ -161,7 +215,7 @@ def problems(parts):
     for pin, net in {**d.GUARD, **d.GUARD_FIXED}.items():
         need(parts[guard][1][str(pin)] == net, f"guard pin {pin}: {parts[guard][1][str(pin)]}, expected {net}")
     OUTPUT = {"SN74LVC07APW": "2 4 6 8 10 12", "SN74LVC1G38DBV": "4", "TLV6700DDC": "1 6", "TPS3823-33DBV": "1", "74HC595PW": "15 1 2 3 4 5 6 7 9", "STM32G0B1RET6": None,
-              "ICE40HX4K-TQ144": None, "74LVC244PW": "18 16 14 12 3 5 7 9", "ISO7762FDBQ": "15 14 13 12 6 7", "TPS22950CDDC": "6", "TPS2553-1DBV": "4", "TPS26600PWP": "14", "TMUX7462FRRP": "10"}
+              "ICE40HX4K-TQ144": None, "74LVC244PW": "18 16 14 12 3 5 7 9", "ISO7762FDBQ": "15 14 13 12 6 7", "TPS22950CDDC": "6", "TPS2553-1DBV": "4", "TPS26600PWP": "14", "TMUX7462FRRP": "10", "STM32C031C6T6": None}
 
     def drivers_of(net):
         """Chips that could drive the net, apart from the guard. A controller or the routing logic counts wherever it touches it."""
@@ -240,7 +294,8 @@ def problems(parts):
 
 
 # --- power budget, mA. (largest datasheet value or an estimate marked ~)
-HOST_3V3 = {"controller ~": 60, "emulator board, allowance ~": 120, "detectors, 4 x TLV3502": 40, "isolators, computer side": 7 * 6, "buffers and supervisor ~": 5}
+HOST_3V3 = {"controller ~": 60, "emulator board, allowance ~": 120, "detectors, 4 x TLV3502": 40, "isolators, computer side": 7 * 6, "buffers and supervisor ~": 5,
+            "lights, one column of eight at a time, and their controller": 58 + 5, "lights without firmware": 24}
 IO_3V3 = {"routing logic ~": 40, "guard and its memory ~": 15, "I/O controller ~": 25, "isolators, target side": 7 * 6, "buffers, latches, comparators ~": 12, "lights": 6}
 VP_LOAD = {"six fast protectors": 6 * 0.5, "wide protector": 0.5, "nine two-way switches ~": 9 * 0.1, "fault limit and clamp supply": 4.2}
 VN_LOAD = {"wide protector": 0.4, "nine two-way switches ~": 9 * 0.1}

@@ -128,6 +128,7 @@ figcaption {margin-top:12px; color:var(--soft); font-size:14px; line-height:1.45
 .hardware h3 {margin-top:25px; font-size:19px}
 .hardware a {display:inline-block; font-size:15px; margin-top:18px}
 .hardware .drawing {border-radius:10px}
+.hardware figcaption + .drawing {margin-top:28px}
 .hardware img {margin-bottom:0}
 .experiment {grid-column:1/-1; background:var(--panel); border:1px solid var(--rule); border-radius:8px; padding:14px 20px; margin-top:32px}
 .experiment b {display:inline-block; color:var(--cyan); font:600 13px var(--mono); margin-right:16px}

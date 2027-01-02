@@ -35,6 +35,23 @@ CONTROLLER = {**{n: f"UO{n}_MON" for n in N8}, **{8 + n: f"C_UI{n}" for n in N8}
               **{24 + n: f"HOLD{n}" for n in N8}, 32: "HOST_WDI", 33: "ISO_PWR_EN", 34: "OUT_EN_H", 35: "PPEN1_N",
               36: "H_MISO", 37: "H_CS_N", 38: "H_SCK", 39: "H_MOSI", 40: "CC1_SENSE", 41: "CC2_SENSE", **{40 + n: f"PPEN{n}_N" for n in range(2, 8)}}
 
+# --- bring-up, computer side. Lights and test headers share one order: light n sits beside header pair n
+STATE = ["I2C", "SPI", "SWD", "JTAG", "UART", "BUSY", "PASS", "FAIL"]
+LIGHT_GRID = [UIO, UO, UI, STATE]                                       # one column of eight each, scanned by the light controller
+LIGHT_TAP = {**{f"UIO{n}": f"UIO{n}_B" for n in N8}, **{f"UO{n}": f"UO{n}_MON" for n in N8}, **{f"UI{n}": f"UI{n}_T" for n in N8}}
+# STM32C031C6T6 (LQFP48) pin -> net. UIO and UO keep one edge interrupt number each. UI shares numbers, so its lines are polled
+LIGHT_MCU = {5: "+3V3_H", 6: "+3V3_H", 7: "GND_H", 10: "LIGHT_NRST", 35: "LIGHT_SWDIO", 36: "LIGHT_SWCLK", 14: "UO3_RX",
+             38: "UO0_MON", 39: "UO1_MON", 40: "UO2_MON", 43: "UO4_MON", 44: "UO5_MON", 17: "UO6_MON", 18: "UO7_MON",
+             24: "UIO0_B", 25: "UIO1_B", 26: "UIO2_B", 27: "UIO3_B", 33: "UIO4_B", 48: "UIO5_B", 22: "UIO6_B", 47: "UIO7_B",
+             1: "UI0_T", 2: "UI1_T", 3: "UI2_T", 11: "UI3_T", 12: "UI4_T", 34: "UI5_T", 41: "UI6_T", 42: "UI7_T",
+             13: "LC0", 15: "LC1", 16: "LC2", 45: "LC3", 46: "LC4", 19: "LC5", 20: "LC6", 21: "LC7", 23: "LR0", 28: "LR1", 31: "LR2", 30: "LR3"}
+# Test headers: title -> [(label, source net, series resistor)]. Every signal has a ground contact beside it
+LINK = [("CLK", "CLK"), ("RST", "RST_N"), ("OK", "HOST_OK"), ("EN", "OUT_EN_H"), ("CS", "H_CS_N"), ("SCK", "H_SCK"), ("SDO", "H_MOSI"), ("SDI", "H_MISO")]
+GUARD_TAPS = [("OUT", "OUT_EN"), ("GO", "GO"), ("LOCK", "LOCK"), ("PWR", "PWR_OK"), ("RAIL", "RAILS_OK"), ("WIN", "WINDOW_OK"), ("PD", "PD_OK"), ("HOST", "X_HOST_OK")]
+TEST_HEADERS = {"UIO": [(str(n), f"UIO{n}_B", "1k") for n in N8], "UO": [(str(n), f"UO{n}_MON", "2.2k") for n in N8], "UI": [(str(n), f"UI{n}_T", "1k") for n in N8],
+                "LINK": [(a, f"{b}_B", "1k") for a, b in LINK], "STATE": [(a, f"{b}_B", "1k") for a, b in GUARD_TAPS],
+                "RAILS": [("5V", "5V_IO", "10k"), ("3V3", "+3V3", "10k"), ("1V2", "+1V2", "10k"), ("VL", "VL", "470k"), ("VCL", "VCLAMP", "100k"), ("VP", "VP", "100k"), ("VN", "VN", "100k"), ("PD", "VPD", "100k")]}
+
 # --- isolators: (part, [computer -> target], [target -> computer]). Names without suffix H are on the computer side
 TO_IO = [f"UO{n}" for n in N8] + [f"US{n}" for n in N8] + ["H_SCK", "H_CS_N"]
 TO_HOST = [f"X_UR{n}" for n in N8] + [f"X_UI{n}" for n in N8] + ["X_MISO", None]

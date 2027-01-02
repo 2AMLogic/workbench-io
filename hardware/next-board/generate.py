@@ -46,7 +46,7 @@ IC_MPN = {
     "ESD2CAN24DBZ": "ESD2CAN24DBZRQ1", "BAT54S": "BAT54S-7-F", "NXE2S0505MC": "NXE2S0505MC-R7", "TPS22950CDDC": "TPS22950CDDCR",
     "TPS2553-1DBV": "TPS2553DBVR-1", "CYPD3177": "CYPD3177-24LQXQ", "AO4407A": "AO4407A", "LMR33630ADDA": "LMR33630ADDAR", "AP2112K-3.3": "AP2112K-3.3TRG1",
     "AP2112K-1.2": "AP2112K-1.2TRG1", "TPS61170DRV": "TPS61170DRVR", "TPS63700DRC": "TPS63700DRCR", "TPS7A4901DGN": "TPS7A4901DGNR",
-    "TPS26600PWP": "TPS26600PWPR", "TPS631000DRL": "TPS631000DRLR", "TLV431BDBZ": "TLV431BIDBZR", "SN74LV4T125PW": "SN74LV4T125PWR"}
+    "TPS26600PWP": "TPS26600PWPR", "TPS631000DRL": "TPS631000DRLR", "STM32C031C6T6": "STM32C031C6T6", "TLV431BDBZ": "TLV431BIDBZR", "SN74LV4T125PW": "SN74LV4T125PWR"}
 
 
 def eseries(value):
@@ -703,7 +703,87 @@ def build(lib):
     b.conn("Connector:RJ45_Hanrun_HR911105A_Horizontal", {1: "TXP_J", 2: "TXN_J", 3: None, 6: None, 4: "TX_CT", 5: None, 7: None, 8: "GND", 9: None, 10: None, 11: None, 12: None, "SH": "GND"},
            "10BASE-T TX", "Connector_RJ:RJ45_Hanrun_HR911105A_Horizontal", "HR911105A")
     b.c("TX_CT", "100nF")
+    bring_up(b)
     return b
+
+
+def test_header(b, title):
+    """Eight pairs at 0.1 inch: the signal behind its own resistor, and ground beside it."""
+    nets = {}
+    for k, (_, source, value) in enumerate(d.TEST_HEADERS[title]):
+        tap = f"TP_{title}{k}"
+        b.r(source, tap, value)
+        nets[2 * k + 1], nets[2 * k + 2] = tap, b.gnd
+    b.conn("Connector_Generic:Conn_02x08_Odd_Even", nets, f"{title} test", "Connector_PinHeader_2.54mm:PinHeader_2x08_P2.54mm_Vertical", "TSW-108-07-G-D")
+
+
+def bring_up(b):
+    """Lights and test headers. They only listen: a buffer or a resistor stands between them and every line."""
+    b.side(True)
+    s = b.sheet("lights", "Computer side: lights and test headers", "The light controller cannot reach a target line, a permission or a supply switch", (820, 420))
+    b.group("light_mcu")
+    s.heading("Light controller, the same part as on the first board", 120)
+    pins = b.lib.get("MCU_ST_STM32C0:STM32C031C6Tx")["pins"]
+    b.u("MCU_ST_STM32C0:STM32C031C6Tx", {p: d.LIGHT_MCU.get(int(p)) for p in pins}, "STM32C031C6T6", margin=30.48)
+    b.c("+3V3_H", "100nF"); b.c("+3V3_H", "4.7uF"); b.c("LIGHT_NRST", "100nF")
+    b.r("UO3_MON", "UO3_RX", "1k")                          # both controllers may drive this line
+    b.conn("Connector_Generic:Conn_01x04", {1: "LIGHT_CK_J", 2: "GND_H", 3: "LIGHT_IO_J", 4: "LIGHT_RST_J"}, "Lights debug", "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical", "TSW-104-07-G-S")
+    b.r("LIGHT_CK_J", "LIGHT_SWCLK", "100"); b.r("LIGHT_IO_J", "LIGHT_SWDIO", "100"); b.r("LIGHT_RST_J", "LIGHT_NRST", "1k")
+    s.column()
+    b.group("light_uio")
+    s.heading("UIO through a one-way buffer, so nothing here loads or drives it")
+    octal(b, [(f"UIO{n}", f"UIO{n}_B") for n in range(8)], "GND_H", "GND_H")
+    b.group("light_ui")
+    for n in range(8):
+        b.r(f"UI{n}", f"UI{n}_T", "1k")
+    b.group("light_link")
+    s.heading("Clock, reset, permissions and the link to the I/O controller")
+    for _, n in d.LINK:
+        b.r(n, f"{n}_P", "1k") if n in ("RST_N", "HOST_OK", "OUT_EN_H") else None      # beside a permission: a solder bridge at the buffer cannot move it
+    octal(b, [(f"{n}_P" if n in ("RST_N", "HOST_OK", "OUT_EN_H") else n, f"{n}_B") for _, n in d.LINK], "GND_H", "GND_H")
+    s.column()
+    b.group("light_rows")
+    s.heading("Columns of lights: off until the light controller runs", 100)
+    for k in range(4):
+        b.conn("Transistor_FET:Q_NMOS_GSD", {1: f"LR{k}", 2: "GND_H", 3: f"LRK{k}"}, "DMG2302UK", SOT23, "DMG2302UK-7", prefix="Q")
+        b.pull(f"LR{k}")
+    for n in range(8):
+        b.r(f"LC{n}", f"LC{n}_A", "150")
+    b.group("light_grid")
+    for k, column in enumerate(d.LIGHT_GRID):
+        s.column()
+        s.heading(("UIO", "UO", "UI", "Protocol and result")[k])
+        for n, name in enumerate(column):
+            anode = f"LC{n}_A"
+            if name == "FAIL":                              # red needs less voltage, so it gets more resistance
+                b.r(anode, "FAIL_A", "120"); anode = "FAIL_A"
+            b.led(f"LRK{k}", anode, f"{name} light", {"PASS": "APT1608LZGCK", "FAIL": "APT1608LSECK/J3-PRV"}.get(name, "APT1608LVBC/D"))
+    s.column()
+    b.group("light_plain")
+    s.heading("Lights that need no firmware")
+    for net, name, r in (("VBUS_H", "5V", "1k"), ("+3V3_H", "3V3", "150"), ("RST_N_B", "RUN", "150"), ("OUT_EN_H_B", "ARMED", "150")):
+        b.r(net, f"L_{name}", r); b.led("GND_H", f"L_{name}", f"{name} light", "APT1608LZGCK")
+    s.column()
+    for title in ("UIO", "UO", "UI", "LINK"):
+        b.group(f"test_{title.lower()}")
+        s.heading(f"{title} test header", 120)
+        test_header(b, title)
+        if title == "UO":
+            s.column()
+
+    b.side(False)
+    s = b.sheet("test_points", "Target side: test headers", "For a meter or a logic analyser. Do not feed a voltage in", (594, 420))
+    b.group("test_state")
+    s.heading("What the guard sees and allows, through a one-way buffer", 120)
+    for _, n in d.GUARD_TAPS:
+        b.r(n, f"{n}_P", "1k")
+    octal(b, [(f"{n}_P", f"{n}_B") for _, n in d.GUARD_TAPS], "GND", "GND")
+    s.column()
+    test_header(b, "STATE")
+    s.column()
+    b.group("test_rails")
+    s.heading("Supplies, each behind a resistor", 120)
+    test_header(b, "RAILS")
 
 
 CONTACTS = list(csv.DictReader(open(HERE.parent / "daughterboard/contacts.csv")))
