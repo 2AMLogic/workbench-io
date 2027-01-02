@@ -8,7 +8,7 @@ Run from this directory with Python 3, Node with built-in SQLite and Wrangler 4.
 
 ```sh
 python3 -B build.py
-node --test worker.test.mjs
+node --test worker.test.mjs signup.test.mjs
 wrangler d1 migrations apply DB --local
 wrangler dev --local --ip 127.0.0.1 --port 8794
 ```

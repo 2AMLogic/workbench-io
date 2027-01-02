@@ -44,6 +44,26 @@ jobs:
           cmake --build firmware/build/rp2350 -j 2
           for f in elf bin hex; do test -s "firmware/build/rp2350/workbench_io.$f"; done
 
+  site:
+    name: launch page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      # The Worker tests use node:sqlite, which the runner's default Node may not have
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build the page
+        run: python3 -B site/build.py
+      - name: Worker tests
+        run: node --test site/worker.test.mjs
+      - name: Sign-up form tests
+        run: node --test site/signup.test.mjs
+
   rtl:
     name: firmware against the emulator RTL
     runs-on: ubuntu-24.04
