@@ -11,9 +11,7 @@ circuit was designed from, and the PDF page with its absolute maximum ratings.
 | SN74LVC125APW | SCAS290T, September 2024 | 4 |
 | SN74LVC244APW | SCAS414AG, June 2026 | 5 |
 | SN74LVC07APW | SCAS595W, October 2016 | 5 |
-| SN74LVC1G17DBV | SCES351Y, October 2025 | 4 |
 | SN74LVC1G38DBV | SCES538H, August 2026 | 4 |
-| SN74LVC1G74DCU | SCES794G, September 2021 | 5 |
 | SN74LV4T125PW | SCLS749C, June 2022 | 4 |
 | SN74LXC1T45DCK | SCES934A, December 2021 | 4 |
 | SN74LXC8T245PW | SCES916A, March 2023 | 4 |
@@ -45,6 +43,7 @@ circuit was designed from, and the PDF page with its absolute maximum ratings.
 | NXE2S0505MC | KDC_NXE2.E01 | 2 |
 | CYPD3177 | 002-25383 Rev. *B | 11 |
 | ICE40HX4K-TQ144 | FPGA-DS-02029-4.3, February 2025 | 21 |
+| ICE40UP5K-SG48 | FPGA-DS-02008-2.0, August 2021 | 29 |
 | STM32G0B1RET6 | DS13560 Rev. 6, February 2026 | 91 |
 | RP2350B | as downloaded 2027-01-02 | 1336 |
 

@@ -197,6 +197,7 @@ def problems(parts):
     need(len(ids) == 2 and all(p["1"] == "ID_LOAD_N" and p["2"] == "ID_CK" for p in ids), "the adapter contacts are not read by the guard")
     flash = [r for r, v, _ in n.on["GF_SCK"] if v == "W25Q32JVSS"]
     need(len(flash) == 1 and not {v for net in ("GF_SCK", "GF_DI", "GF_DO", "GF_CS_N", "GUARD_CRESET") for _, v, _ in n.on[net]} & {"STM32G0B1RET6", "RP2350B"}, "a controller can rewrite the guard")
+    need(n.pull("GUARD_CRESET", "+3V3") and any(v.startswith("1uF") and set(p.values()) == {"GUARD_CRESET", "GND"} for v, p in parts.values()), "the guard is not held in reset at power-up")
     oe = [p for v, p in parts.values() if v == "74LVC244PW" and p["1"] == "OE_UI_N"]
     need(len(oe) == 1, "target inputs are not gated during loading")
 

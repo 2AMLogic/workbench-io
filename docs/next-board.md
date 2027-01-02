@@ -20,8 +20,8 @@ board provides them in three parts:
 
 - **24 fast pins, 1.2 to 5 V.** Eight two-way, eight outputs and eight inputs, all on one 50-way header.
 - **Four wide pins, −12 to +24 V**, on their own 20-way header. They give real RS-232 levels, and the 12 and 24 V buses.
-- **Adapters** that plug into a header and carry the expected connector and a printed label. Sixteen programs need no
-  adapter: they use the Pmod, Qwiic, Arm debug and Ethernet sockets on the board.
+- **Adapters** that plug into a header and carry the expected connector and a printed label. Eight ship with the board.
+  The two Ethernet programs need none: they use the RJ45 socket on the board.
 
 It connects to a computer with one USB-C cable. A second USB-C socket takes a charger when a target needs more power.
 
@@ -29,11 +29,11 @@ It connects to a computer with one USB-C cable. A second USB-C socket takes a ch
 
 ```text
 Computer side                                ║  Target side
-USB-C ─ main controller ─ emulator slot ─────║── routing logic ─┬─ 24 fast pins ─ header, Pmod, Qwiic, Arm debug
+USB-C ─ main controller ─ emulator slot ─────║── routing logic ─┬─ 24 fast pins ─ header
              │                               ║        │         ├─ 4 wide pins ── header
              │                               ║        │         └─ 10BASE-T transmitter
-             ├─ settings, arm ───────────────║── I/O controller ─ setting latches, supplies, adapter identity
-             └─ "computer side healthy" ─────║── lock-out ─ holds every output and supply off
+             ├─ settings, arm ───────────────║── I/O controller ─ measures, asks for supplies, writes settings
+             └─ "computer side healthy" ─────║── guard ─ reads the adapter, allows each supply and output
        isolated 5 V converter ───────────────║── supplies ◄─ USB-C power input, 9 to 15 V (optional)
 ```
 
@@ -42,7 +42,9 @@ USB-C ─ main controller ─ emulator slot ─────║── routing log
   A grounded charger, scope or second USB cable on the target side can join the grounds again.
 - **Routing logic** (Lattice iCE40HX4K). Connects any emulator signal to any pin, with inversion and push-pull or open-drain drive. It
   adds no clock delay. [Gateware](../hardware/next-board/gateware/router.v) and its simulation are in the repository.
-- **I/O controller** (STM32G0B1). Measures the target, reads adapters, sets each pin from a short list of settings, and reports to the computer.
+- **Guard** (Lattice iCE40UP5K, with its own flash). The only chip that can switch on a target supply or an output. It reads the adapter itself and
+  works without the I/O controller's firmware, which cannot change it. [Gateware](../hardware/next-board/gateware/guard.v).
+- **I/O controller** (STM32G0B1). Measures the target, sets each pin from a short list of settings, asks the guard for supplies, and reports to the computer.
 - **Two-way pins.** The emulator gives no direction signal. A comparator tells a low from the emulator (under 0.34 V) from
   a low sent back by the board (about 0.5 V), so an open-drain bus works without one.
 
@@ -53,33 +55,52 @@ USB-C ─ main controller ─ emulator slot ─────║── routing log
 | Levels | 1.2 to 5 V, one setting for all 24 | High 3.3 to 24 V, low 0 or −14 V |
 | Drive | Push-pull or open drain | Push-pull, or pull low up to about 50 mA |
 | Pull-ups | 4.7 k and 2.2 k on two-way pins, 10 k on inputs | 1 k pull-up or 5.1 k load |
-| Short to ground | 37 mA at 5 V | 67 mA at 24 V until the trip |
+| Short to ground | 28 mA at 5 V | 67 mA at 24 V until the trip |
 | Meant to survive | ±24 V, powered or not | −12 to +24 V |
 | Reads | 1.2 to 5 V logic | Adjustable threshold |
 
 Each contact has an ESD part, a series resistor and a protector (TI TMUX7462F) that opens when the voltage leaves the
-allowed range, also with the board unpowered. In the [simulation](../hardware/sim/next_pins.py), a fast contact that touches 24 V reaches 6.35 V
-at the level shifter for under 0.4 µs. The part's absolute limit is 6.5 V, so the margin is small.
+allowed range, also with the board unpowered. Two resistors, 47 Ω at the contact and 120 Ω behind the protector, limit the current while it is still closed.
+In the [simulation](../hardware/sim/next_pins.py):
+
+- A fast contact that touches ±24 V reaches 6.12 V at the level shifter for a moment. The part's absolute limit is 6.5 V, so the margin is small.
+- If an outside voltage stays on a driving pin, at most 47.5 mA flows. The part's absolute limit is 50 mA, so this margin is small too. It is no reason to leave two drivers connected.
+- **The resistors cost drive strength.** A device that pulls a pin up with 3 mA sees a low of about 0.6 V.
+- At a low level setting, an outside voltage under about 6 V can push the pin supply up through the shifter.
+
 **The supply contacts on the headers are not protected against 24 V.**
 
-**SPI reads are slow.** A reply crosses the isolators twice, 166 to 184 ns in the worst case. Reads work up to about **2.7 MHz**.
+**SPI reads are slow.** A reply crosses the isolators twice, 174 to 192 ns in the worst case. Reads work up to about **2.6 MHz**.
 Writes keep the emulator's full speed.
+
+**Wide pins are slow.** A pin that disagrees with its command uses up a heat budget, and agreement refills it at a third of that rate. A short therefore
+trips within 20 µs, and one that comes and goes still trips once it lasts for more than a quarter of the time. Edges count too, which limits a wide pin to about
+160 kbit/s. The fastest IO-Link speed, 230.4 kbit/s, will not work.
 
 ## Before an output turns on
 
-Hardware gates enforce this order. Firmware can stop it but cannot skip it:
+The guard enforces this order. Firmware and the computer can stop it but cannot skip it:
 
 1. At power-up, reset and while a program loads, every driver, pull-up and supply is off. Inputs are disconnected from the emulator.
-2. The I/O controller reads every pin while it floats, and reads the adapter. The computer shows the levels and suggests settings. The user chooses.
-3. The user may switch on a target supply. The I/O controller first checks that the contact is unpowered. **That check is firmware, not a gate.**
-4. The reference voltage must lie between about 1.1 and 5.5 V. For RS-232, a steady negative level from the other device can stand in for it.
-5. The user arms the outputs. Any fault, a stopped controller, an unplugged computer or a wide pin that does not follow
-   its command turns them off, and only a new arm turns them on again.
+2. The I/O controller reads every pin while it floats. The computer shows the levels and suggests settings. The user chooses.
+3. The user may ask for target supplies. The request names the adapter. The guard allows it only if that adapter is fitted and may have those supplies,
+   each supply contact is unpowered, and the chargers and protector supplies are in range. With no adapter it allows no supply.
+4. The reference voltage must lie between about 1.1 and 5.5 V. For RS-232, a steady negative level from the other device can stand in for it. It must last 256 µs,
+   and is lost after 40 ms without it. Data at 300 baud or more does not disturb it.
+5. The routing logic must report a complete settings table, by checksum. The user then arms the outputs. From that moment the routing and the pin settings cannot change.
+
+**A fault turns the outputs off first and the supplies 2 µs later.** Both stay off until a new request. Faults are: another adapter or none, a supply
+missing or overloaded, a protector that opens, a lost charger, a stopped controller or an unplugged computer. Losing the reference, or a wide pin that does not follow
+its command, turns only the outputs off. They need a new arm.
+
+**What the guard does not check:** the level voltage, the wide pins' high level and the reading threshold. The I/O controller's firmware sets those, also while outputs are on.
+The guard only refuses more than 3.6 V for an adapter marked 3.3 V. Its comparators have tolerances, which `check.py` works out.
 
 ## Headers
 
-Seen from above with the board's front edge towards you. Odd contacts are the row nearest the edge. Each header is keyed twice: by its shroud, and by one missing pin whose hole is blocked in the plug.
-A 20-way plug cannot enter the shroud of the 50-way header in line with the key, and a 50-way plug is too long for the other.
+Seen from above with the board's front edge towards you. Odd contacts are the row nearest the edge. The fast header has pins in a shroud. The wide one is a
+socket, so neither kind of adapter fits the other. One contact on each is blocked. `design.py` tries each plug both ways round and up to four columns off, and the
+blocked contact stops every one. The two headers share no supply.
 
 <!-- headers -->
 **Fast header, 50 contacts.**
@@ -108,9 +129,9 @@ An adapter tells the board what it is by grounding some of seven contacts. The b
 single bad contact can turn one adapter into another, and no grounds at all means that no adapter is fitted. An adapter's code only
 limits what the user may switch on. It never turns anything on.
 
-The first five ship with the board and are drawn and routed. The rest are planned as separate products.
+The first eight ship with the board and are drawn and routed. The rest are planned as separate products.
 
-![The five adapters that ship with the board](images/next-board-adapters.png)
+![The eight adapters that ship with the board](images/next-board-adapters.png)
 
 The routing logic can send any emulator signal to any pin, so each adapter keeps one fixed set of pins whichever program runs. RS-485 and 1-Wire need the pin
 supply set to 3.3 or 5 V. CAN needs the switched 5 V too. RS-485 has two pairs, and its drivers stay off until a program
@@ -124,7 +145,7 @@ turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 | **RS-485 and RS-422** | Screw terminals, two pairs | fast | 2 | VCC_IO, 5V_SW | `modbus_rtu`, `ssi`, `biss_c`, `nmea0183`, `endat`, `bacnet` |
 | **CAN** | 9-pin D and terminals | fast | 3 | VCC_IO, 5V_SW | `can_2a` |
 | **1-Wire** | Terminals and iButton probe | fast | 4 | VCC_IO | `onewire_master`, `teds`, `ibutton`, `microlan` |
-| **Pmod** | 12-pin Pmod socket | fast | 2 5 6 | VCC_IO | `spi_mode0`, `spi_mode1`, `spi_mode2`, `spi_mode3`, `spi_mode0_burst3`, `i2s_tx` |
+| **Pmod** | 12-pin Pmod socket | fast | 2 5 6 | VCC_IO, 3.3 V only | `spi_mode0`, `spi_mode1`, `spi_mode2`, `spi_mode3`, `spi_mode0_burst3`, `i2s_tx` |
 | **Qwiic** | 4-pin Qwiic | fast | 3 4 5 | VCC_IO, 3.3 V only | `i2c_std`, `i2c_fast`, `i2c_std_sr`, `i2c_std_sr_poll`, `i2c_fast_sr`, `i2c_fast_sr_poll` |
 | **Arm debug** | 10-pin Cortex debug | fast | 3 4 6 | none | `swd_probe`, `jtag_probe` |
 | Vehicle buses | Screw terminals | wide | 5 | VCC_HV | `lin`, `lin_sync`, `psi5`, `vpw`, `pwm`, `kline` |
@@ -161,6 +182,20 @@ turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 | Outside equipment | Terminals to a modem or coupler | fast | 2 4 6 | VCC_IO, 5V_SW | `hart`, `x10`, `profibus` |
 <!-- end -->
 
+### Which programs have a route
+
+<!-- routes -->
+| Status | Programs | Meaning |
+|---|---:|---|
+| Routed | 44 | The adapter is drawn, and every signal passes the right way in the gateware simulation. Timing and levels are not part of this check |
+| Waiting | 81 | The adapter is planned but not drawn |
+| Refused | 29 | The program is longer than the 256 words that the emulator holds |
+
+Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, `hart`, `nmea0183`, `ltc`, `dreamcast_maple`, `playstation`, `ibm_at`, `disk_ii`, `c1541`, `fm`, `hp_ir`, `bell103`, `caller_id`, `kansas`, `datasette`, `ax25`, `track2`, `x10`, `bacnet`, `opentherm`, `vpw`, `pwm`, `kline`.
+<!-- end -->
+
+[routes.csv](../hardware/next-board/routes.csv) lists every program, its adapter and its signals. [routes.py](../hardware/next-board/routes.py) writes it.
+
 "Outside equipment" means that the board supplies logic levels to a modem, coupler or transceiver that the user provides.
 
 ## Power
@@ -182,19 +217,17 @@ Power input: 11.1 W of the 18 W that a 9 V, 2 A charger gives.
 
 - **Without the power input** everything up to 5 V works, and so does RS-232. Target supply is limited to what is left over.
   The computer's socket must offer more than the basic 500 mA. The controller reads the USB-C current advertisement before it switches the target side on.
-- **With a 9 to 15 V USB-C charger** the board can supply a target with up to 500 mA at 1.2 to 5 V, 500 mA at 5 V, and 12 or 24 V at about 100 mA.
+- **With a 9 to 15 V USB-C charger** the board can supply a target with up to 500 mA at 2.5 to 5 V, 500 mA at 5 V, and 12 or 24 V at about 100 mA.
 - If the charger cannot give 9 V, or is unplugged, the 12 and 24 V supply stays off and the board falls back to USB.
+- **The pin supply is never given to a target below 2.5 V.** The supply switch is not rated for less. A 1.2 or 1.8 V target must power itself.
 - Every target supply limits its current, blocks current flowing back, and needs the user's request.
 
 ## Ports on the board
 
-The ports share the fast pins, so use **one connector at a time**.
+Pmod, Qwiic and Arm debug are adapters, not sockets on the board. Sockets that share pins and a supply would let two powered targets meet.
 
 | Port | Pins | Notes |
 |---|---|---|
-| Pmod | UIO0 to UIO7 | SPI and I2S |
-| Qwiic | UIO3 data, UIO2 clock | I2C. Qwiic is 3.3 V only |
-| Arm debug, 10-pin | UIO4, UIO5, UI0, UO0, UO1 | SWD and JTAG |
 | RJ45 | Own driver | 10BASE-T **transmit only**. No link pulses and no receiver. For PoE, add an injector |
 
 ## Checks
@@ -202,6 +235,7 @@ The ports share the fast pins, so use **one connector at a time**.
 ```sh
 python3 hardware/next-board/generate.py --check   # files match the generator
 python3 hardware/next-board/check.py              # safety rules on the netlist, power budget
+python3 hardware/next-board/routes.py --check     # every program's route, through the gateware simulation
 python3 hardware/sim/next_pins.py --check         # pin simulation against datasheet limits
 python3 hardware/test_next_board.py               # the above, with faults put in on purpose, and the gateware
 ```
@@ -281,6 +315,8 @@ and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelle
 
 - Nothing has been measured. The first things to test are the 24 V fault on a fast pin, the 0.34 V detector, and heat in the supplies.
 - The pin simulation uses simple models, not the makers' models.
+- Both Lattice chips get 3.3 V before 1.2 V. The maker recommends the other order. Each is held in reset until the supplies settle, which should be enough, but it must be tested.
+- The guard must be programmed through its own pin header before the board can switch anything on.
 - Firmware for both controllers and the computer's software is not written for this board.
-- Five adapters are drawn. The others are a list of connectors and circuits to design.
-- The five adapters have rule checks only. Their circuits have not been simulated.
+- Eight adapters are drawn. The others are a list of connectors and circuits to design.
+- The eight adapters have rule checks only. Their circuits have not been simulated.

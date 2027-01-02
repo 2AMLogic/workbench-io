@@ -6,7 +6,7 @@ function [3:0] allowed_fast(input [6:0] c);
         7'h04: allowed_fast = 4'b0011;        // RS-485 and RS-422
         7'h08: allowed_fast = 4'b0011;        // CAN
         7'h10: allowed_fast = 4'b0001;        // 1-Wire
-        7'h64: allowed_fast = 4'b0001;        // Pmod
+        7'h64: allowed_fast = 4'b1001;        // Pmod
         7'h38: allowed_fast = 4'b1001;        // Qwiic
         7'h58: allowed_fast = 4'b0000;        // Arm debug
         7'h40: allowed_fast = 4'b0011;        // PC keyboard and mouse

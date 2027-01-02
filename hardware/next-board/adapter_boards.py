@@ -92,7 +92,9 @@ def onewire(b):
 def pmod(b):
     header(b, d.FAST_HEADER, {2, 5, 6})
     row = {1: "UIO0", 2: "UIO1", 3: "UIO2", 4: "UIO3", 5: "GND", 6: "VCC_IO", 7: "UIO4", 8: "UIO5", 9: "UIO6", 10: "UIO7", 11: "GND", 12: "VCC_IO"}
-    b.conn(f"{G}Conn_02x06_Odd_Even", {**{2 * k - 1: row[k] for k in range(1, 7)}, **{2 * k: row[k + 6] for k in range(1, 7)}}, "PMOD",
+    # Seen from the front, Pmod contact 1 is at the upper right and 7 below it. The footprint counts from the left, and its odd
+    # pads, the row away from the opening, are the upper contacts
+    b.conn(f"{G}Conn_02x06_Odd_Even", {**{13 - 2 * k: row[k] for k in range(1, 7)}, **{14 - 2 * k: row[k + 6] for k in range(1, 7)}}, "PMOD",
            "Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal", "SSW-106-02-G-D-RA")
     b.c("VCC_IO", "4.7uF")
 
@@ -114,9 +116,13 @@ def arm(b):
 def lay_pmod(b):
     w, h = 75.5, 32.0
     b.outline(w, h, 2.0)
-    b.place("J2", 20.0, h - 13.4, 90, hide_ref=True)
+    j = b.place("J2", 20.0, h - 13.4, 90, hide_ref=True)
+    at = {p.GetNumber(): p.GetPosition() for p in j.Pads()}
+    nets = {p.GetNetname(): p.GetPosition() for p in j.Pads()}
+    assert nets["UIO0"] == max((v for k, v in at.items()), key=lambda v: (v.x, -v.y)), "Pmod contact 1 is not at the upper right"
+    b.text("1", 34.6, h - 13.4, size=1.0); b.text("6", 18.0, h - 13.4, size=1.0)
     b.place("C1", 41.0, 19.0, 90, hide_ref=True)
-    marks(b, w, h, "2 5 6", "Pmod", "SPI: UIO0 CS, UIO1 MOSI,", "UIO2 MISO, UIO3 SCLK", "set VCC_IO to 2.5 to 5 V")
+    marks(b, w, h, "2 5 6", "Pmod", "SPI: UIO0 CS, UIO1 MOSI,", "UIO2 MISO, UIO3 SCLK", "3.3 V only", at=46.0)
     return 7.5, 8.0
 
 
@@ -169,11 +175,11 @@ def lay_rs232(b):
     return 9.5, 8.0
 
 
-def marks(b, w, h, number, name, *lines):
+def marks(b, w, h, number, name, *lines, at=16.0):
     b.text(name, w - 3.0 - 0.53 * 1.9 * len(name), 13.5, size=1.9, thickness=0.28)
     for k, t in enumerate(lines):
         b.text(t, w - 2.5 - 0.46 * 0.85 * len(t), 16.2 + 1.5 * k, size=0.85, thickness=0.12)
-    b.text(f"workbench-io, adapter {number}", 16.0, h - 2.8, size=0.8, thickness=0.12); b.text("Design only, not tested", 16.0, h - 1.5, size=0.8, thickness=0.12)
+    b.text(f"workbench-io, adapter {number}", at, h - 2.8, size=0.8, thickness=0.12); b.text("Design only, not tested", at, h - 1.5, size=0.8, thickness=0.12)
 
 
 def lay_rs485(b):

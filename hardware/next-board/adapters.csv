@@ -4,7 +4,7 @@ grounded,adapter,connector,header,supplies,volts,set,programs
 2,RS-485 and RS-422,"Screw terminals, two pairs",fast,VCC_IO 5V_SW,,in the box,modbus_rtu ssi biss_c nmea0183 endat bacnet
 3,CAN,9-pin D and terminals,fast,VCC_IO 5V_SW,,in the box,can_2a
 4,1-Wire,Terminals and iButton probe,fast,VCC_IO,,in the box,onewire_master teds ibutton microlan
-2 5 6,Pmod,12-pin Pmod socket,fast,VCC_IO,,in the box,spi_mode0 spi_mode1 spi_mode2 spi_mode3 spi_mode0_burst3 i2s_tx
+2 5 6,Pmod,12-pin Pmod socket,fast,VCC_IO,3.3,in the box,spi_mode0 spi_mode1 spi_mode2 spi_mode3 spi_mode0_burst3 i2s_tx
 3 4 5,Qwiic,4-pin Qwiic,fast,VCC_IO,3.3,in the box,i2c_std i2c_fast i2c_std_sr i2c_std_sr_poll i2c_fast_sr i2c_fast_sr_poll
 3 4 6,Arm debug,10-pin Cortex debug,fast,,,in the box,swd_probe jtag_probe
 5,Vehicle buses,Screw terminals,wide,VCC_HV,,,lin lin_sync psi5 vpw pwm kline

@@ -36,7 +36,8 @@ HOLES = [(4, 4), (W - 4, 4), (4, H - 4), (W - 4, H - 4), (65.5, H - 4)]
 # KiCad's library has no 3D model for these. Library models of the same body size stand in, or a box made for this board
 SHAPES = "${KICAD10_3DMODEL_DIR}/"
 MODELS = {"RJ45_Hanrun_HR911105A": "${KIPRJMOD}/models/RJ45_envelope.step", "QFN-80-1EP_10x10mm": "${KIPRJMOD}/../main-board/models/RP2350B-clearance.step",
-          "Texas_RTY_WQFN-16": SHAPES + "Package_DFN_QFN.3dshapes/QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm.step", "QFN-24-1EP_4x4mm": SHAPES + "Package_DFN_QFN.3dshapes/QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm.step",
+          "Texas_RTY_WQFN-16": SHAPES + "Package_DFN_QFN.3dshapes/QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm.step", "QFN-48-1EP_7x7mm": SHAPES + "Package_DFN_QFN.3dshapes/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm.step",
+          "QFN-24-1EP_4x4mm": SHAPES + "Package_DFN_QFN.3dshapes/QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm.step",
           "Texas_HSOP-8-1EP_3.9x4.9mm": SHAPES + "Package_SO.3dshapes/HSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.1mm.step", "Texas_DGN0008D_VSSOP-8": SHAPES + "Package_SO.3dshapes/VSSOP-8_3x3mm_P0.65mm.step"}
 
 

@@ -454,7 +454,7 @@ def build(lib):
     b.group("guard_flash")
     s.heading("Its own program memory. Only this socket can write it")
     b.u("Memory_Flash:W25Q32JVSS", {1: "GF_CS_N", 2: "GF_DO", 3: "+3V3", 4: "GND", 5: "GF_DI", 6: "GF_SCK", 7: "+3V3", 8: "+3V3"}, "W25Q32JVSS", decouple=("+3V3",))
-    b.pull("GF_CS_N", "+3V3"); b.pull("GF_SCK", "+3V3"); b.pull("GUARD_CDONE", "+3V3", "4.7k"); b.pull("GUARD_CRESET", "+3V3")
+    b.pull("GF_CS_N", "+3V3"); b.pull("GF_SCK", "+3V3"); b.pull("GUARD_CDONE", "+3V3", "4.7k"); b.pull("GUARD_CRESET", "+3V3"); b.c("GUARD_CRESET", "1uF")      # about 10 ms in reset while the supplies settle, datasheet section 4.6
     b.conn("Connector_Generic:Conn_01x06", {1: "GUARD_CRESET", 2: "GF_CS_N", 3: "GF_SCK", 4: "GF_DI", 5: "GF_DO", 6: "GND"}, "Guard program", "Connector_PinHeader_1.27mm:PinHeader_1x06_P1.27mm_Vertical", "GRPB061VWVN-RC")
     b.group("guard")
     s.heading("Every permission rests off")
@@ -727,6 +727,7 @@ DOC = HERE.parent.parent / "docs/next-board.md"
 def tables():
     """The generated parts of docs/next-board.md: {marker: text}."""
     from check import budget
+    from routes import summary
     head = []
     for name, h in (("Fast header, 50 contacts", d.FAST_HEADER), ("Wide header, 20 contacts", d.WIDE_HEADER)):
         n = len(h) // 2
@@ -742,7 +743,7 @@ def tables():
     ad = ["| Adapter | Connector | Header | Grounded ID contacts | Supplies it may use | Programs |", "|---|---|---|---|---|---|"]
     for a in d.adapters():
         ad.append(f"| {'**' + a['adapter'] + '**' if a['set'] else a['adapter']} | {a['connector']} | {a['header']} | {a['grounded']} | {(a['supplies'].replace(' ', ', ') or 'none') + (', 3.3 V only' if a['volts'] else '')} | {', '.join(f'`{p}`' for p in a['programs'].split())} |")
-    return {"headers": "\n".join(head[:-1]), "adapters": "\n".join(ad), "power": "\n".join(budget()[0])}
+    return {"headers": "\n".join(head[:-1]), "adapters": "\n".join(ad), "power": "\n".join(budget()[0]), "routes": "\n".join(summary())}
 
 
 def document(text):

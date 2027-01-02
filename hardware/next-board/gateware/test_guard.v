@@ -47,7 +47,7 @@ module test;
         fss = 1; #10000 check(go, "an unfinished write changes nothing");
         xarm = 0; #20000;
         // each fault: outputs off first, supplies after, and both stay off
-        full; outside = 0; flt = 0; #10000 check(off_sup - off_out > 1500, "outputs before supplies"); expect_(9, "supply fault"); flt = 1;
+        full; outside = 0; flt = 0; #10000 check(off_sup - off_out > 3000, "outputs before supplies"); expect_(9, "supply fault"); flt = 1;
         #200000 watching = 1; arm; #50000 check(!blip, "stays off until a new request"); watching = 0;
         full; fcode = 7'h03; #150000 expect_(3, "adapter changed"); full; fcode = 0; #150000 expect_(3, "adapter removed");
         full; pd = 0; #10000 expect_(7, "charger lost"); ask(7'h01, 0, 3'b001); #300000 check(e1 && !e5, "a fresh request without the charger"); ask(7'h01, 0, 0); pd = 1;

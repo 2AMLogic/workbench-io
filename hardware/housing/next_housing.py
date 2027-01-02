@@ -31,17 +31,14 @@ def read():
 
 def openings(v):
     """Everything cut through the walls and the lid, as one list of (name, shape)."""
-    top = lambda name, w, d: box(v[name][1] - w / 2, v[name][2] - d / 2, v[name][1] + w / 2, v[name][2] + d / 2, CEILING - 1, CEILING + TOP + 1)
     _, x, y = v["Computer"]
     cuts = [("computer USB-C", box(-9, y - 6.7, 0.2, y + 6.7, 1.63 - 3.7, 1.63 + 3.7)), ("power USB-C", h.usb(v["Power"][1:])),
-            ("Pmod", box(v["PMOD"][1] - 17, -9, v["PMOD"][1] + 4.3, 0.2, -2.5, 8.5)), ("Qwiic", box(v["QWIIC"][1] - 5, -9, v["QWIIC"][1] + 5, 0.2, -1.0, 5.5)),
             ("RJ45", box(v["10BASE-T TX"][1] - 4.44 - 8.6, -9, v["10BASE-T TX"][1] - 4.44 + 8.6, 0.2, -0.2, 14.2)),
             ("front", box(FRONT[0], FRONT[1], FRONT[2], H + 9, 0.6, CEILING + TOP + 1))]
     x, y = v["Controller debug"][1:]
     cuts.append(("controller debug", box(x - 2.2, y - 2.2, x + 7.3, y + 2.2, CEILING - 1, CEILING + TOP + 1)))
     x, y = v["I/O controller debug"][1:]
     cuts.append(("I/O debug", box(x - 2.2, y - 2.2, x + 9.9, y + 2.2, CEILING - 1, CEILING + TOP + 1)))
-    cuts.append(("Arm debug", top("ARM DEBUG", 10.0, 8.5)))
     cuts += [(n, rod(v[n][1:], 2.6, CEILING - 1, CEILING + TOP + 1)) for n in ("BOOT", "RESET")]
     cuts += [(n, rod(v[n][1:], 2.8, CEILING - 1, CEILING + TOP + 1)) for n in ("HOLD", "HIGH POWER", "OUTPUTS ON", "FAULT")]
     return cuts
@@ -61,7 +58,7 @@ def base(v, at):
     for x0 in (40, 140):
         for k in range(8):
             part = part.cut(box(x0 + 5 * k, 24, x0 + 2 + 5 * k, 60, BOTTOM - FLOOR - 1, BOTTOM + 1))
-    for name, cut in openings(v)[:5]:
+    for name, cut in openings(v)[:3]:
         part = part.cut(cut)
     return part
 
@@ -81,8 +78,8 @@ def lid(v, at, labels=True):
         for k in range(n):
             part = part.cut(box(x0 + 4 * k, 30, x0 + 1.6 + 4 * k, 52, CEILING - 1, CEILING + TOP + 1))
     words = (("workbench-io", 105, 66, 7.0, 0), ("FAST PINS 1.2 to 5 V", 106, 81, 3.4, 0), ("WIDE PINS -12 to +24 V", 168, 81, 3.0, 0), ("COMPUTER", 16, 92, 3.0, 0),
-             ("POWER", v["Power"][1], 10, 3.0, 0), ("10BASE-T TX", v["10BASE-T TX"][1] - 4.4, 10, 2.8, 0), ("PMOD", v["PMOD"][1] - 6.4, 10, 2.8, 0), ("QWIIC", v["QWIIC"][1], 10, 2.4, 0),
-             ("ARM", v["ARM DEBUG"][1], 13.5, 2.4, 0), ("PD  ON  FAULT", v["OUTPUTS ON"][1] + 1, 6.5, 2.2, 0), ("BOOT RESET", 11, 79.8, 2.0, 0))
+             ("POWER", v["Power"][1], 10, 3.0, 0), ("10BASE-T TX", v["10BASE-T TX"][1] - 4.4, 10, 2.8, 0), 
+             ("PD  ON  FAULT", v["OUTPUTS ON"][1] + 1, 6.5, 2.2, 0), ("BOOT RESET", 11, 79.8, 2.0, 0))
     for text, x, y, size, turn in words if labels else ():
         part = part.cut(h.label(text, x, y, size, turn))
     for _, cut in openings(v):
@@ -108,7 +105,10 @@ def adapters(v):
     out = {}
     for name, header, w, dep, x, y in (("breakout", "FAST PINS 1.2-5 V", 75.5, 44, 7.5, 8), ("RS-232 adapter", "WIDE PINS -12 to +24 V", 42, 42, 9.5, 8)):
         _, px, py = v[header]
-        out[name] = box(px - x, py - y, px - x + w, py - y + dep, 11, 12.6).union(box(px - 2, py - 4, px + 2.54 * (24 if w > 50 else 9) + 2, py + 1.5, 2, 11))
+        wide = w < 50
+        px -= 22.86 if wide else 0                              # the socket's contact 1 is at its right end
+        plug = box(px - 5.1, py - 5.8, px + 22.86 + 5.1, py + 3.2, 2, 11) if wide else box(px - 2, py - 4, px + 2.54 * 24 + 2, py + 1.5, 2, 11)
+        out[name] = box(px - x, py - y, px - x + w, py - y + dep, 11, 12.6).union(plug)
     return out
 
 
@@ -127,6 +127,11 @@ def check(v, at, parts, board):
     for name, thing in things.items():
         near = min(h.distance(p, thing) for p in parts.values())
         need(near >= h.CLEAR, f"{name}: {near:.2f} mm to the case")
+    _, px, py = v["WIDE PINS -12 to +24 V"]                     # the adapter's shroud goes around the socket, down to 2 mm above the board
+    own = lambda s: (c := s.val().BoundingBox() if hasattr(s, "val") else s.BoundingBox()).xmin > px - 25.5 and c.xmax < px + 2.6 and -c.ymax > py - 5.2 and -c.ymin < py + 2.6
+    others = [s for s in fitted if not own(s)]
+    shroud = things["RS-232 adapter"]
+    need(h.nearest(shroud.solids().vals()[0], others) >= 0.2, f"the wide adapter's shroud clears the parts beside the socket by {h.nearest(shroud.solids().vals()[0], others):.2f} mm")
     need(h.distance(things["breakout"], things["RS-232 adapter"]) >= 0.4, "both adapters fit at the same time")
     bad = [f"H{n}" for n in range(1, 6) if h.distance(cq.Workplane(pcb), rod(at[f"H{n}"], 3.0, -h.PCB, 0)) <= 0.02]
     need(not bad, "3 mm screws pass the board's five holes")
