@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>workbench-io · Programmable USB-C instrument | 2AM Logic</title>
+  <meta name="description" content="Explore an open hardware instrument for board bring-up, from the Icepi Zero prototype plan to custom silicon. See the firmware for 16 protocol families.">
+  <link rel="canonical" href="https://workbench-io.2amlogic.com/">
+  <meta property="og:title" content="workbench-io · One board. Many protocols.">
+  <meta property="og:description" content="A programmable USB-C instrument in development. Explore 16 protocol families in firmware, the first five planned interfaces and the path from FPGA to custom silicon.">
+  <meta property="og:url" content="https://workbench-io.2amlogic.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://workbench-io.2amlogic.com/housing.png">
+  <meta property="og:image:alt" content="CAD rendering of the proposed workbench-io enclosure">
+  <meta name="theme-color" content="#0b0e13">
+  <link rel="icon" href="/owl.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Primary">
+    <a class="brand" href="https://2amlogic.com/"><img src="/owl.png" width="48" height="38" alt="">2AM LOGIC</a>
+    <a class="model" href="/">workbench-io</a>
+    <a class="mobile-cta" href="#launch">Notify me ↓</a>
+    <a class="jump" href="#interfaces">Protocols</a>
+    <a class="jump" href="#hardware">Hardware</a>
+    <a class="jump" href="#progress">Build status</a>
+    <a class="repo" href="https://github.com/2AMLogic/workbench-io">GitHub ↗</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <div class="intro">
+      <div class="tag"><span></span>Open hardware &nbsp; / &nbsp; In development</div>
+      <h1>One board.<br>Many protocols<span>.</span></h1>
+      <p class="lead">We’re building <b>workbench-io</b>, a USB-C instrument for bringing up circuit boards. Its engine has programs for <a href="#library">16 protocol families</a>. We’re designing the first version for I²C, SPI, UART, SWD and JTAG.</p>
+    </div>
+    <figure class="gallery" id="exploded" aria-label="Product design views">
+      <div class="drawing">
+        <div class="legend"><span id="figure">FIG. 01</span><span id="medium">CAD RENDER</span></div>
+        <div class="viewport">
+          <img id="product" src="/housing.png" width="1400" height="950" alt="The proposed grey workbench-io enclosure with a removable orange emulator cover and two ribbon connectors.">
+          <canvas id="assembly" hidden tabindex="0" aria-label="Three-dimensional workbench-io assembly. Drag or use the arrow keys to rotate. Press Home to reset the angle." aria-describedby="view-caption"></canvas>
+        </div>
+        <div class="view-info" id="static-label"><span id="view-title">Enclosure</span><span id="measure">125.8 × 95.8 × 27.1 mm</span></div>
+        <div id="model-tools" hidden>
+          <label for="spread">Explode</label>
+          <input type="range" id="spread" min="0" max="100" value="100">
+          <output for="spread" id="percent">100%</output>
+          <button type="button" id="restore" aria-label="Reset viewing angle">Reset view</button>
+        </div>
+      </div>
+      <div class="views" role="group" aria-label="Choose a product render">
+        <button type="button" aria-pressed="true">Case</button>
+        <button type="button" id="explode" aria-pressed="false">Exploded<sup>3D</sup></button>
+        <button type="button" aria-pressed="false">Board</button>
+        <button type="button" aria-pressed="false">Adapter</button>
+      </div>
+      <figcaption id="view-caption" aria-live="polite">The orange cover lifts off to reach the replaceable protocol module.</figcaption>
+    </figure>
+    <div class="signup" id="launch">
+      <h2>Get the launch email</h2>
+      <p>We’re aiming to ship the custom chip version in <strong>late 2027</strong>, subject to fabrication and testing. An <a href="#hardware">FPGA prototype</a> could come sooner.</p>
+      <form method="post" action="/api/signup" id="signup">
+        <label class="sr" for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="privacy" maxlength="254" required>
+        <button class="cta" type="submit" disabled>Notify me <span aria-hidden="true">→</span></button>
+      </form>
+      <div id="notice" role="status" aria-live="polite" tabindex="-1"></div>
+      <noscript><p>Please enable JavaScript to join the list.</p></noscript>
+      <p class="small" id="privacy">One email when pricing and availability are ready. No order or payment. <a href="#data">How we use your email</a></p>
+    </div>
+  </section>
+
+  <section class="section" id="interfaces">
+    <div class="tag">01 &nbsp; / &nbsp; First five planned interfaces</div>
+    <h2>What’s on your bench?</h2>
+    <div class="interfaces">
+      <div>
+        <p class="lead">Load a different program and the same pins change jobs. Choose an interface to see which signals go where.</p>
+        <div class="bus-tabs" role="group" aria-label="Choose a planned interface">
+          <button type="button" aria-pressed="true">I²C</button>
+          <button type="button" aria-pressed="false">SPI</button>
+          <button type="button" aria-pressed="false">UART</button>
+          <button type="button" aria-pressed="false">SWD</button>
+          <button type="button" aria-pressed="false">JTAG</button>
+        </div>
+        <div class="job" aria-live="polite">
+          <h3 id="job">Read a sensor register</h3>
+          <p id="example">Send a register address, then let the sensor take over the data line to return the reading.</p>
+        </div>
+      </div>
+      <figure class="diagram" aria-label="Conceptual signal connections">
+        <div class="endpoints"><b>workbench-io</b><b id="target">Sensor</b></div>
+        <div id="wires"></div>
+        <figcaption>Signal directions for one example job. Power and ground omitted.</figcaption>
+      </figure>
+    </div>
+    <div id="library">
+      <h3>16 protocol families in firmware</h3>
+      <p>Each link opens a sample program for the emulator. The five with an <span class="key">orange mark</span> are our first workbench-io targets. Other protocols may need extra circuitry, such as a CAN transceiver, and their own hardware tests.</p>
+      <ul class="programs" aria-label="Example firmware source files">
+        <li class="planned"><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/i2c_fast.asm">I²C<span aria-hidden="true">↗</span></a></li>
+        <li class="planned"><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/spi_mode0_burst3.asm">SPI<span aria-hidden="true">↗</span></a></li>
+        <li class="planned"><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/uart_tx.asm">UART<span aria-hidden="true">↗</span></a></li>
+        <li class="planned"><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/swd_probe.asm">SWD<span aria-hidden="true">↗</span></a></li>
+        <li class="planned"><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/jtag_probe.asm">JTAG<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/ws2812.asm">WS2812B<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/ps2_device.asm">PS/2<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/usb_ls_tx.asm">USB LS TX<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/can_2a.asm">CAN 2.0A<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/onewire_master.asm">1-Wire<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/modbus_rtu.asm">Modbus RTU<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/dmx512_tx.asm">DMX512<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/dali_master.asm">DALI<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/midi_tx.asm">MIDI<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/nec_ir.asm">NEC infrared<span aria-hidden="true">↗</span></a></li>
+        <li><a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/asm/i2s_tx.asm">I²S<span aria-hidden="true">↗</span></a></li>
+      </ul>
+      <p class="note">USB here means sending low-speed packets. The separate <a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/spec/decision-records/0029-10base-t-transmit-in-firmware.md">10BASE-T transmit experiment ↗</a> falls outside the 16.</p>
+    </div>
+  </section>
+  <section class="section hardware" id="hardware">
+    <div>
+      <div class="tag">02 &nbsp; / &nbsp; Hardware</div>
+      <h2>One slot, two ways to build.</h2>
+      <p class="lead">The protocol engine sits on a small module under the orange cover. That lets us develop the main board while we wait for silicon.</p>
+      <h3>Prototype with an Icepi Zero</h3>
+      <p>Our adapter would let the Icepi Zero sit above the lid with the orange cover removed. This FPGA board has its own clock and loads programs over a second USB cable. The controller still needs firmware to coordinate the two boards.</p>
+      <h3>Fit a custom chip later</h3>
+      <p>If the chip gets made, we plan to mount it on a daughterboard for the same slot. The main board would supply the clock and load programs over one USB-C connection.</p>
+      <a href="https://github.com/2AMLogic/workbench-io/blob/main/docs/daughterboard.md#icepi-zero-stand-in">See the adapter pinout ↗</a>
+    </div>
+    <figure>
+      <div class="drawing">
+        <div class="legend"><span>MODULE ACCESS</span><span>CAD RENDER</span></div>
+        <img src="/housing-exploded.png" width="1400" height="950" loading="lazy" alt="The orange cover lifts out of the lid directly above the module slot on the main board.">
+        <a href="#exploded" id="explore">Explore in 3D ↑</a>
+      </div>
+      <figcaption>The adapter would extend through the opening in the lid. Neither version has been assembled yet.</figcaption>
+    </figure>
+    <details class="experiment">
+      <summary><span><b>FPGA simulation</b> Waiting 52&nbsp;ms to start I²C</span></summary>
+      <div>
+        <p>The Icepi can start before the main board finishes checking the target voltage. In simulation the original program tried to talk too soon. We added three instructions that wait for a start signal on an existing pin.</p>
+        <p>With the change, both bus lines stayed idle for 2.6 million clocks at 50 MHz. A testbench then gave the start signal and the emulator read the expected byte, <code>0xB4</code>, from a simulated device. The physical test is still ahead.</p>
+      </div>
+      <a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/firmware/templates/i2c_txn.asm">See the original I²C program ↗</a>
+    </details>
+  </section>
+  <section class="section hardware" id="next-board">
+    <div>
+      <div class="tag">Next revision</div>
+      <h2>A wider board, with plug-in adapters.</h2>
+      <p class="lead">The next board is designed to reach the targets the first one can’t. <b>Planned design, not built or tested.</b></p>
+      <h3>28 pins that adapt</h3>
+      <p>Twenty-four fast pins work from 1.2 to 5 V. Four wide pins cover −12 to +24 V, for real RS-232 levels and for 12 and 24 V buses.</p>
+      <h3>Adapters that say what they are</h3>
+      <p>A labelled adapter brings the connector you expect, such as a DB9 for RS-232. Eight are drawn so far. The board reads which one is plugged in, then you choose what to switch on.</p>
+      <h3>Isolated from your computer</h3>
+      <p>The target has its own ground. A second USB-C socket takes a charger when the board should power the target too.</p>
+      <a href="https://github.com/2AMLogic/workbench-io/blob/main/docs/next-board.md">Read the design and its limits ↗</a>
+    </div>
+    <figure>
+      <div class="drawing">
+        <div class="legend"><span>NEXT BOARD</span><span>CAD RENDER</span></div>
+        <img src="/next-board-top.jpg" width="1600" height="850" loading="lazy" alt="Long green circuit board: a slot for the protocol module at the left, rows of small chips in the middle and right, two headers along the front edge, and USB-C and Ethernet sockets.">
+      </div>
+      <figcaption>The next board, 200 × 104 mm. Planned design, not built or tested. The views at the top of this page show the first board.</figcaption>
+    </figure>
+  </section>
+  <section class="section" id="progress">
+    <div class="tag">03 &nbsp; / &nbsp; Build status</div>
+    <h2>What exists today</h2>
+    <div class="progress">
+      <article>
+        <h3>Open design files</h3>
+        <p>The main board, adapter and enclosure are drawn. The PCBs have passed KiCad’s design checks. We haven’t built a workbench-io unit yet.</p>
+        <a href="https://github.com/2AMLogic/workbench-io/blob/main/docs/layout.md">Explore the boards ↗</a>
+      </article>
+      <article>
+        <h3>The engine on FPGA</h3>
+        <p>On a separate pair of FPGA boards, the engine identified the protocol 1,995 times in 1,995 tries. That test covered UART, SPI, I²C, CAN and WS2812. The logs also show failures on a second pair.</p>
+        <a href="https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/main/verification/records/fpga-follow-demo/records/20261227-211016-b43805c.md">Inspect the FPGA logs ↗</a>
+      </article>
+      <article>
+        <h3>Before we ship</h3>
+        <p>The controller can read a simulated I²C target. A strict SWD target still rejects the startup sequence in simulation. We need to test all five planned interfaces on real boards.</p>
+        <a href="https://github.com/2AMLogic/workbench-io/blob/main/firmware/README.md#known-limits">Read the firmware limits ↗</a>
+      </article>
+    </div>
+  </section>
+  <section id="questions" class="section questions">
+    <div><div class="tag">04 &nbsp; / &nbsp; Details</div><h2>Before you sign up</h2></div>
+    <div>
+      <details>
+        <summary>Can I buy one today?</summary>
+        <p>We haven’t set a price or opened orders. Late 2027 is our target for the chip version, and fabrication or testing could change that. The Icepi Zero setup is a development plan with no release date. Joining the list is free and reserves no inventory.</p>
+      </details>
+      <details>
+        <summary>Which boards is it designed for?</summary>
+        <p>We’re targeting self-powered boards with logic levels from 1.8 V to 5 V. That range is a design goal awaiting hardware tests. The target needs its own power supply.</p>
+      </details>
+      <details>
+        <summary>Can I use it without an Agent Workbench?</summary>
+        <p>Yes, the plan is a standalone USB-C instrument. The <a href="https://workbench.2amlogic.com/">Agent Workbench</a> is a separate project. A logic analyzer can sit alongside workbench-io to record what happens on the wires.</p>
+      </details>
+      <details id="data">
+        <summary>How do you use my email?</summary>
+        <p>By selecting “Notify me” you ask 2AM Logic for one workbench-io launch email. We store your address, signup time and the version of this notice in Cloudflare D1. We use the list only for this launch and delete it once we send the launch email or end the project.</p>
+        <p>To leave sooner, email <a href="mailto:robb@2amlogic.com?subject=Remove%20me%20from%20workbench-io">robb@2amlogic.com</a> from the address you used. Cloudflare handles hosting and limits repeated requests. See our <a href="https://2amlogic.com/privacy/">privacy policy</a>.</p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <a href="https://2amlogic.com/">2AM Logic</a>
+  <a href="https://github.com/2AMLogic/workbench-io/blob/main/docs/housing.md">Enclosure files ↗</a>
+  <a href="https://2amlogic.com/privacy/">Privacy</a>
+  <a class="back" href="#launch">Get notified ↑</a>
+</footer>
+</body>
+</html>

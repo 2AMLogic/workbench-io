@@ -97,3 +97,9 @@ __pycache__/
 .agents/skills/repo/.install-local.json
 hardware/*/*.net
 hardware/*/fab/
+
+# Local Cloudflare tooling and generated assets
+.wrangler/
+/site/dist/
+/site/wrangler.live.toml
+/site/.dev.vars*
