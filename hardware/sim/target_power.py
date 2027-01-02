@@ -27,6 +27,7 @@ HIGH_USB = 4.5 * 1.0
 MAX_USB = 5.25 * 1.0
 DC = 22.8 * 1.10
 PINS = 0.15
+CARD_MIN = {"ps2": 1.072, "usb-a": 1.055}  # docs/cards/power.md, including switch bias
 
 
 def base_power(full=False):
@@ -60,12 +61,14 @@ def offer(port, rail, grade, *, usb_w, dc_w=0, card_w=0):
     if (rail not in rails or grade not in RESERVE
             or not all(math.isfinite(w) and w >= 0 for w in (usb_w, dc_w, card_w))):
         return 0
-    if port in ("ps2", "usb-a") and (card_w < 0.345 or not dc_w):
+    if port in CARD_MIN and (card_w < CARD_MIN[port] or not dc_w):
         return 0
     if card_w > 9.445 or (not dc_w and card_w):
         return 0
+    pins = 0 if port in CARD_MIN else PINS  # card runs disable every cell feed
     for option in reversed(RESERVE):
-        if option <= min(grade, maximum) and min(headroom(rail, option, usb_w=usb_w, dc_w=dc_w, card_w=card_w)) >= 0:
+        if option <= min(grade, maximum) and min(headroom(
+                rail, option, usb_w=usb_w, dc_w=dc_w, card_w=card_w, pins_w=pins)) >= 0:
             return option
     return 0
 

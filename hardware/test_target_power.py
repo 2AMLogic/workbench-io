@@ -246,7 +246,10 @@ class BudgetTest(unittest.TestCase):
                                      ("pmod", 5, 0), ("ps2", 5, 100), ("usb-a", 5, 100),
                                      ("arm", 3.3, 0), ("terminals", 24, 0), ("unknown", 5, 0)):
             with self.subTest(port=port, rail=rail):
-                self.assertEqual(sim.offer(port, rail, 500, usb_w=sim.DEFAULT_USB, dc_w=25.08, card_w=0.345), expected)
+                card = sim.CARD_MIN.get(port, 0)
+                self.assertEqual(sim.offer(port, rail, 500, usb_w=sim.DEFAULT_USB, dc_w=25.08, card_w=card), expected)
+                if card:
+                    self.assertEqual(sim.offer(port, rail, 500, usb_w=sim.DEFAULT_USB, dc_w=25.08, card_w=card-0.001), 0)
 
     def test_usb_derating_and_refusal(self):
         for rail, watts, expected in ((3.3, 5.625, 50), (5, 5.625, 0), (3.3, 5, 0),

@@ -73,8 +73,8 @@ devices before enabling any grade. All ports start off. The budget below can red
 | Qwiic VCC | 3.3 V | 50, 100 | No 5 V select in this decoder |
 | Pmod supply | 3.3 V | 50, 100, 250 | Both supply pins in one branch. Reject split rails |
 | Keyed low-voltage screw terminal + | 3.3 or 5 V | 50, 100, 250, 500 | Separate plug from high-voltage buses |
-| M1 PS/2 card | 5 V | 50, 100 | One socket per card |
-| M1 USB card, USB-A VBUS | 5 V | 50, 100 | Bench load only. No enumeration or USB host claim |
+| M1 PS/2 card | 5 V | 50, 100 | Reserve 8 mA inside the grade. At most 42 or 92 mA external |
+| M1 USB card, USB-A VBUS | 5 V | 50, 100 | Reserve 20 mA inside the grade. At most 30 or 80 mA external. Bench only, no enumeration or host claim |
 | Arm debug VTref, general header, other cards | None | 0 | Sense only |
 | RJ45 | None here | 0 | Separate optional PoE path below |
 
@@ -254,7 +254,9 @@ are separate limits. The 1.25 A upper trip cannot guarantee 1.25 A delivery.
   secondary base, counting isolators on both sides, logic, cells, switches and control.
   Pin rails here reserve 0.15 W including local losses. Stress sums 3.50 W hypothetical
   high rails and 5.6 V × 0.20 A low. M1 reserves up to 0.345 + 2.8 + 6.30 = 9.445 W,
-  separate from any load at the target. Only one port can run. No grant follows from a
+  separate from any load at the target. On M1 disable the cell feeds and reserve the
+  [card load](cards/power.md#module-reservations), at least 1.072 W for PS/2 or 1.055 W for
+  USB-A including switch bias. Only one port can run. No grant follows from a
   stress or PoE row.
 - Target cost T includes CC and linear losses. Multiply maximum preregulator voltage
   (5.5 or 7.2 V) by worst clamp reservation (80, 140, 325 or 630 mA). The 28 mA startup

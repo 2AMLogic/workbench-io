@@ -116,6 +116,12 @@ def reply(cell, rail=3.3):
     return send(cell, rail) + TARGET + PAD + SHIFTER[rail][1] + EMU + CROSS + CAPTURE + FLIGHT + APART
 
 
+def can_loop(cable_contacts):
+    # docs/cards/can.md: FET gate, TXD rise, transceiver, RXD divider,
+    # comparator and capture. Replace the sheet's 67 ns crossing estimate.
+    return 2 * CROSS + APART + 2 * 10 + 50 + 85 + 175 + cable_contacts + 300 + 55 + 50
+
+
 def timing_rows():
     """Select an integer divider satisfying *every* deadline with 5% reserve."""
     for rail, (out, receive) in SHIFTER.items():
@@ -178,9 +184,9 @@ def timing():
     need(txn.low >= 4700 and txn.high >= 4000 and txn.ack_spare > 0 and i2c_txn(50).low < 1300,
          "I2C phase budget")
     need(txn.hold < 0 and txn.restart < 4700 and not txn.standard_ok(), "I2C refusal controls")
-    can = 2*CROSS + APART + 2*10 + 175 + 150 + 100 + 2*50 + CAPTURE
+    can = can_loop(50)
     print(f"CAN loop {can:.1f} ns, spare {1000-can:.1f} ns")
-    need(can < 1000, "CAN loop")
+    need(can < 1000 < can_loop(200), "CAN loop and long path control")
 
 
 # Both series switches open concurrently. Signal-off acknowledgement must also wait

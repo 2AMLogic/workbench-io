@@ -626,11 +626,16 @@ That leaves 62 ns setup and 57 ns hold, 54 and 49 ns above the assumed 8 ns requ
 **Refuse 3.125 MHz BCLK.** Distortion can shorten a pulse to 144.1 ns, below 160 ns.
 Dividing the core by 4 instead of 3 gives 197.4 ns after distortion, but 2.344 MHz BCLK
 and 36.62 kHz frames would need separate PLL and sample-rate qualification.
-For [CAN](#the-first-module-classic-can) at 125 kbit/s allow 2C + A, two 10 ns M1 paths,
-175 ns TXD→RXD ([SLLSES7D §7.8 p12](https://www.ti.com/lit/ds/symlink/tcan1042h.pdf#page=12),
-60 Ω, 100 pF bus and 15 pF RXD), 150 ns for TXD gating and divided RXD,
-100 ns for both settled socket banks and local wiring, 2 × 50 ns cable and 10 ns capture.
-Total 642.2 ns, 357.8 ns inside the 1 µs loop budget. Relay operation is outside the frame.
+
+For [CAN](#the-first-module-classic-can) at 125 kbit/s replace the [card sheet's](cards/can.md)
+67 ns crossing estimate with 2C + A and two 10 ns M1 paths, 107.2 ns in all. Allow 50 ns
+for the gate, 85 ns for TXD rise, 175 ns TXD→RXD
+([SLLSES7D §7.8 p12](https://www.ti.com/lit/ds/symlink/tcan1042h.pdf#page=12),
+60 Ω, 100 pF bus and 15 pF RXD), 50 ns for the short cable and settled contacts,
+300 ns for RXD/2 settling, 55 ns comparator and 50 ns return and capture.
+Total 872.2 ns, 127.8 ns inside the 1 µs loop budget. With 100 ns for both banks
+and wiring plus 2 × 50 ns cable the loop takes 1022.2 ns. Refuse that path.
+Relay operation is outside the frame.
 [10BASE-T TX](ports.md#drive-and-clock) has only 27.5 ns of each 50 ns half bit left after
 estimated skew. Neither this nor the amplitude estimate qualifies a receiver.
 
@@ -708,8 +713,8 @@ wait for stretching. No Qwiic rate is granted here.
 ## Module connector
 
 M1 carries **all 24 emulator signals**, so a wide interface such as GPIB is not ruled out. Its signals are 3.3 V logic
-only. A module's bus voltages stay on the module and its own target contacts. **The pinout is not fixed.** The [adapter
-cards](https://github.com/2AMLogic/workbench-io/issues/69) still have to confirm it. The [48-position
+only. A module's bus voltages stay on the module and its own target contacts. The [adapter cards](cards/README.md#mating-faces) now number these
+positions and add the M2 companion for interlocks and target power. The [48-position
 estimate](protocols.md#module-connector) in the program table was a first sizing. This version has 60, mainly for the
 5 V and 24 V supplies, more ground returns and a separate setup link.
 
@@ -744,8 +749,8 @@ its cell off, or the reverse. The lock-out opens all of them.
   must follow the [target power rules](#power-for-the-target).
 - **No live insertion.** Loss of `PRESENT` is a fault.
 - **Signals used inside a transfer stay direct,** including a data bus's direction. Slow ones, such as interface clear,
-  may be module settings, changed only while disarmed. A GPIB module needs 16 bus lines plus its direction controls,
-  which fits in 24 signals. Its drivers need `5V_M`, so it needs the DC input.
+  may be module settings, changed only while disarmed. The [GPIB card](cards/gpib.md) uses 12 of 24
+  signals for the addressed talker. It needs DC for relay coils on `5V_M` and local 5 V from `24V_M` for drivers.
 
 Keep both reserved M1 positions open. Add [keyed M2](ports.md#socket-interlock) with 24 positions.
 1–12 carry independent bank permits and feedback, the second presence loop, physical type and returns.
@@ -754,8 +759,8 @@ feedback, Kelvin sense and continuity. **Never** use M1 rails as target power. R
 loops, physical type, ID, revision, rail request, current budget and locked user permission. Initially
 allow only limited ID power from 3V3_I. Missing or mismatched sensing keeps power and drivers off.
 Gate all M1 paths with the locked port, both banks and VALID. Require confirmed socket gates as
-well as DRIVE to transmit. [#69](https://github.com/2AMLogic/workbench-io/issues/69) owns numbered
-mating views and qualifying individual card designs, including actual coil and bias loads.
+well as DRIVE to transmit. Check the [numbered contacts](cards/README.md#mating-faces)
+and [per-card reservations](cards/power.md) including actual coil and bias loads.
 
 ### Who owns each signal
 
@@ -779,6 +784,9 @@ The lock-out therefore takes "loading" from the main controller's side of the in
 carry results while a module uses them, so the grant turns result capture off for such a run.
 
 ## The first module: Classic CAN
+
+Use the [CAN sheet](cards/can.md) with two independent signal banks, a termination
+relay, switched 5 V coils and the [routed loop budget](#speed-of-each-protocol).
 
 The shipped
 [`can_2a.asm`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/asm/can_2a.asm)
@@ -933,17 +941,19 @@ module SPI, two for ID, five mux addresses, four ADC inputs and 16 digital monit
 **Permission lasts one run.** Default deny. While stopped the user specifies the start setting, any modes the program
 may ask for, target profiles, allowed pull-ups and the highest supply for each pin. After loading, with ARM low, the
 main RP computes the safe pull-ups and power above, intersects them with the grant and installs the result. The I/O RP
-reads the settings back from the cells, and the main RP compares all 82 bytes with its own copy. A change or revocation
+reads the settings back, and the main RP compares all 82 board bytes and any 16-byte card
+profile with its own copy. A change or revocation
 first disarms. The emulator cannot write this link or issue individual switch commands. The mode describes a timing
 budget. The program and clock still determine the waveform, so use only programs trusted to meet that budget.
 
-A requesting run asks for a named mode. The grant holds the complete pin and module settings for each one:
+A requesting run asks for a named mode. The grant holds the complete pin settings for each one.
+Cards use fixed runs only.
 
 | Mode byte (hex) | Requested operation |
 |---|---|
 | 10 | I2C at the approved run clock, automatic within the approved choices per wire |
 | 11, 12, 13 | Same clock, both pulls off, both 4.7 kΩ, or both 2.2 kΩ respectively, subject to both wire masks |
-| 20, 21 | Classic CAN 125 kbit/s, tap or terminated end respectively |
+| 20, 21 | Refuse in requesting runs. Select the CAN tap or terminated end at fixed-run setup only |
 
 - **Program to I/O RP, requesting runs only.** `UIO4` is request (high), `UIO5` clock and `UIO6` data, with external
   pull-downs. Start all low. Raise request, clock exactly four bytes MSB first, sample rising edges, change data on
@@ -961,9 +971,11 @@ A requesting run asks for a named mode. The grant holds the complete pin and mod
   the clock on any fault.
 - **Main to I/O RP and back.** Use SPI mode 0 at 1 MHz. Each packet is `type run sequence length`, up to 128 data bytes,
   then CRC-16. INSTALL sends one mode: its number, 48 bytes of pin settings, the 4 run bytes,
-  24 routes, four version and two port bytes, and up to 12 bytes of module settings, 95 bytes in all. All modes of a run must carry the same run bytes. POLL returns state (idle,
+  24 routes, four version and two port bytes, and one optional 16-byte
+  [card profile](cards/README.md#identity-and-grant), 99 bytes in all. The I/O RP generates
+  and verifies the inverse locally on the module link. All modes of a run must carry the same run bytes. POLL returns state (idle,
   checking, staged, connected, ready or error), mode, settings read back or fault code, tagged with the run, sequence
-  and echoed poll counter on the next exchange. The largest reply is 98 bytes: state, mode, fault code, counter and 94
+  and echoed poll counter on the next exchange. The largest reply is 102 bytes including state, mode, fault code, counter and 98
   bytes of settings. Main checks the proposal against its own grant before raising ARM. Poll every 5 ms with a fresh
   counter. Reject corrupt, stale or mismatched replies immediately. Trip independent hardware watchdogs after 20 ms
   without valid exchanges. Drop ARM on USB stop, close, suspend or lost host keepalive (250 ms budget). CRC detects

@@ -114,7 +114,7 @@ joined, fault = connect(3.3, 3.3, later=24)
 need(joined is not None and fault is not None and 20 <= fault < 20.01, "24 V arriving after connecting")
 print(f"  idle buses at every supply connect after {joined:.2f} ms without a fault. 24 V before that never connects, "
       f"and after it trips")
-settings = 48 + 4 + 24 + 4 + 2 + 12  # pins, run, routes, version, port, module
+settings = 48 + 4 + 24 + 4 + 2 + 16  # pins, run, routes, version, port, card profile
 frame, reply = 1 + settings, 4 + settings
 print(f"  largest install {frame} bytes, its readback {reply} bytes, of 128")
 need(max(frame, reply) <= 128, "setup frame")

@@ -106,6 +106,37 @@ def ports(text):
     return [name.strip("`") for name in names]
 
 
+def check_cards(text, port_names, assignments):
+    """Cross-check the design index, including the UART alternative to Header."""
+    errors = []
+    cards = {name for name in port_names if name.endswith(" card")}
+    sheets = {}
+    for card, filename in re.findall(r"^\| \[([^]]+)\]\(cards/([a-z0-9-]+\.md)\) \|", text, re.MULTILINE):
+        if card not in cards:
+            errors.append(f"undefined card: {card}")
+        if card in sheets:
+            errors.append(f"duplicate card design: {card}")
+        sheet = (DOCS / "cards" / filename).read_text(encoding="utf-8")
+        if not sheet.startswith(f"# {card} · "):
+            errors.append(f"{card}: wrong design sheet {filename}")
+        sheets[card] = set(re.findall(r"`([\w.]+)`", sheet))
+    errors.extend(f"missing card design: {card}" for card in sorted(cards - sheets.keys()))
+    expected = {}
+    for name, port in assignments.items():
+        if name.startswith("uart_"):
+            if port != "Header":
+                errors.append(f"{name}: keep Header as primary UART port")
+            port = "RS-232 card"
+        expected[name] = port
+        if port.endswith(" card") and name not in sheets.get(port, set()):
+            errors.append(f"{name}: missing from {port} design")
+    for card, names in sheets.items():
+        for name in sorted(names & expected.keys()):
+            if expected[name] != card:
+                errors.append(f"{name}: listed on {card} design but assigned to {expected[name]}")
+    return errors
+
+
 def check(text, commit, programs, port_names):
     errors = []
     links = re.findall(r"sg13cmos5l-protocol-emulator/(?:tree|blob)/([\w.-]+)", text)
@@ -114,6 +145,7 @@ def check(text, commit, programs, port_names):
     nets = (DOCS.parent / "hardware/exact_nets.txt").read_text(encoding="utf-8")
     routed = set(re.findall(r"^T_(U\w+): J[34]\.", nets, re.MULTILINE))
     seen = set()
+    assignments = {}
     for line in text.splitlines():
         if not line.startswith("| `"):
             continue
@@ -131,6 +163,7 @@ def check(text, commit, programs, port_names):
         elif cells[COLUMNS - 1] not in port_names + sorted(NO_PORT):
             errors.append(f"{name}: undefined port {cells[COLUMNS - 1]}")
         else:
+            assignments[name] = cells[-1]
             words = programs[name]
             expected = str(words) if words <= LIMIT else f"**{words} ×**"
             if cells[1] != expected:
@@ -141,6 +174,7 @@ def check(text, commit, programs, port_names):
             elif cells[6].startswith("First") and (pins - routed or words > LIMIT):
                 errors.append(f"{name}: first-board claim conflicts with header routes or loader limit")
     errors.extend(f"missing coverage: {name}" for name in sorted(programs.keys() - seen))
+    errors.extend(check_cards(text, port_names, assignments))
     return errors
 
 

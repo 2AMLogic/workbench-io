@@ -68,6 +68,16 @@ def check_offline(tmp):
         run("--coverage", copy, error=f"uart_tx.asm: undefined port {name}")
     copy.write_text(text.replace("| First · UART send | Header |", "| First · UART send |"), encoding="utf-8")
     run("--coverage", copy, error="incomplete coverage: uart_tx.asm")
+    copy.write_text(text.replace("[RS-232 card]", "[RS-233 card]"), encoding="utf-8")
+    run("--coverage", copy, error="undefined card: RS-233 card")
+    copy.write_text(text.replace("cards/rs232.md", "cards/can.md"), encoding="utf-8")
+    run("--coverage", copy, error="RS-232 card: wrong design sheet")
+    copy.write_text(text.replace("| CAN card |", "| MIDI card |"), encoding="utf-8")
+    run("--coverage", copy, error="can_2a.asm: missing from MIDI card design")
+    copy.write_text(text.replace("| CAN card |", "| Header |"), encoding="utf-8")
+    run("--coverage", copy, error="can_2a.asm: listed on CAN card design but assigned to Header")
+    copy.write_text(text.replace("| First · UART send | Header |", "| First · UART send | RS-232 card |"), encoding="utf-8")
+    run("--coverage", copy, error="uart_tx.asm: keep Header as primary UART port")
     ports = (DOCS / "ports.md").read_text(encoding="utf-8")
     begin, end = "<!-- ports:begin -->", "<!-- ports:end -->"
     # Without an end marker, a name that is only in a later table must not count as a port.
@@ -79,6 +89,8 @@ def check_offline(tmp):
         run("--ports", broken, error="ports.md: needs one ports:begin marker")
     broken.write_text(renamed, encoding="utf-8")
     run("--ports", broken, error="gpib: undefined port GPIB card")
+    broken.write_text(ports.replace("| `RS-232 card` |", "| `Other card` |", 1), encoding="utf-8")
+    run("--ports", broken, error="undefined card: RS-232 card")
     broken.write_text("<!-- ports:begin -->\n| Port | Board |\n|---|---|\n<!-- ports:end -->\n", encoding="utf-8")
     run("--ports", broken, error="ports.md: no ports between the markers")
 
