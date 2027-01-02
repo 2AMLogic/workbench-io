@@ -130,11 +130,13 @@ revealPrivacy();
 
 const form = byId("signup");
 const submit = form.querySelector("button");
+const email = byId("email");
 const notice = byId("notice");
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if (submit.disabled) return;
-  submit.disabled = true;
+  // The request carries the address as it is now, so hold it still until the response is handled.
+  submit.disabled = email.readOnly = true;
   form.setAttribute("aria-busy", "true");
   notice.textContent = "Saving your email…";
   const timeout = new AbortController();
@@ -143,7 +145,7 @@ form.addEventListener("submit", async event => {
     const response = await fetch("/api/signup", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({email: byId("email").value}),
+      body: JSON.stringify({email: email.value}),
       signal: timeout.signal,
     });
     const result = await response.json();
@@ -161,7 +163,7 @@ form.addEventListener("submit", async event => {
   } finally {
     clearTimeout(timer);
     form.removeAttribute("aria-busy");
-    submit.disabled = form.hidden;
+    submit.disabled = email.readOnly = form.hidden;
   }
 });
 submit.disabled = false;
