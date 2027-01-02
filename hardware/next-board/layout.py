@@ -23,6 +23,7 @@ from project import CLEARANCE, DRILL, POWER, TRACK, VIA         # noqa: E402
 
 W, H = 200.0, 100.0
 LAYERS = int(os.environ.get("NB_LAYERS", "6"))
+LIP = 4.0                                                       # extra board in front of the headers, for the contact names
 BAR = 55.0                                                      # centre of the isolation gap
 GAP = 1.75                                                      # half of it: no copper here
 PLANES = {"GND", "GND_H", "+3V3", "+3V3_H"}
@@ -30,6 +31,13 @@ HOST = {"usb", "rp", "flash", "host_ok", "slot", "ui_gate", "uio_hold", "uio_det
 HOT = {"BUCK_SW": 5, "VL_L1": 5, "VL_L2": 5, "VN_SW": 5, "VP_SW": 5, "HV_SW": 5, "VREG_LX": 5, "XIN": 4, "XOUT": 3, "XTAL2": 4, "USB_DP": 2, "USB_DM": 2, "USB_DP_C": 3, "USB_DM_C": 3,
        "PD_VBUS": 1.5, "VPD": 1.2, "5V_PD": 1.5, "HV_RAW": 1, "RP_DP": 2, "RP_DM": 2, "BUCK_FB": 3, "VL_FB": 3, "VN_FB": 3, "HV_FB": 3, "VP_FB": 3, "VWH_FB": 3, "VFP_R": 3}
 HOLES = [(4, 4), (W - 4, 4), (4, H - 4), (W - 4, H - 4), (65.5, H - 4)]
+
+
+# KiCad's library has no 3D model for these. Library models of the same body size stand in, or a box made for this board
+SHAPES = "${KICAD10_3DMODEL_DIR}/"
+MODELS = {"RJ45_Hanrun_HR911105A": "${KIPRJMOD}/models/RJ45_envelope.step", "QFN-80-1EP_10x10mm": "${KIPRJMOD}/../main-board/models/RP2350B-clearance.step",
+          "Texas_RTY_WQFN-16": SHAPES + "Package_DFN_QFN.3dshapes/QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm.step", "QFN-24-1EP_4x4mm": SHAPES + "Package_DFN_QFN.3dshapes/QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm.step",
+          "Texas_HSOP-8-1EP_3.9x4.9mm": SHAPES + "Package_SO.3dshapes/HSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.1mm.step", "Texas_DGN0008D_VSSOP-8": SHAPES + "Package_SO.3dshapes/VSSOP-8_3x3mm_P0.65mm.step"}
 
 
 def fixed(nl):
@@ -97,6 +105,26 @@ def margin(w, h, pins):
     return 1.4 if pins > 100 else 0.9 if pins > 40 else 0.5 if pins > 12 else 0.3 if pins > 4 else 0.12
 
 
+def paths(nl):
+    """The supply paths that carry current: (net, from, to, amperes). Each end is (part, pin)."""
+    def find(net, value, other=None):
+        for ref, c in nl.comps.items():
+            if c["value"] == value and (other is None or other in c["pins"].values()):
+                for n, x in c["pins"].items():
+                    if x == net:
+                        return ref, n
+        raise SystemExit(f"no {value} on {net}")
+    fast, wide = "FAST PINS 1.2-5 V", "WIDE PINS -12 to +24 V"
+    return [("PD_VBUS", find("PD_VBUS", "Power"), find("PD_VBUS", "AO4407A"), 1.4), ("VPD", find("VPD", "AO4407A"), find("VPD", "LMR33630ADDA"), 1.4),
+            ("BUCK_SW", find("BUCK_SW", "LMR33630ADDA"), find("BUCK_SW", "8.2uH 4A"), 2.0), ("5V_PD", find("5V_PD", "8.2uH 4A"), find("5V_PD", "PMEG045V050EPD"), 2.0),
+            ("5V_IO", find("5V_IO", "PMEG045V050EPD"), find("5V_IO", "TPS631000DRL"), 0.7), ("5V_IO", find("5V_IO", "PMEG045V050EPD"), find("5V_IO", "TPS2553-1DBV"), 0.5),
+            ("5V_IO", find("5V_IO", "PMEG045V050EPD"), find("5V_IO", "10uH 1.3A", "HV_SW"), 0.7), ("5V_IO", find("5V_IO", "PMEG045V050EPD"), find("5V_IO", "AP2112K-3.3"), 0.15),
+            ("5V_IO", find("5V_IO", "PMEG6010CEH", "5V_ISO"), find("5V_IO", "AP2112K-3.3"), 0.3),
+            ("VL", find("VL", "TPS631000DRL"), find("VL", "TPS22950CDDC"), 0.6), ("VCC_IO", find("VCC_IO", "TPS22950CDDC"), find("VCC_IO", fast), 0.5),
+            ("5V_SW", find("5V_SW", "TPS2553-1DBV"), find("5V_SW", fast), 0.5), ("VCC_HV", find("VCC_HV", "TPS26600PWP"), find("VCC_HV", wide), 0.15),
+            ("VBUS_ISO", find("VBUS_ISO", "TPS22950CDDC"), find("VBUS_ISO", "NXE2S0505MC"), 0.5)]
+
+
 def problem(nl, start=None):
     """The text that place.cpp reads, and the order of the parts."""
     at, fps = fixed(nl), footprints(nl)
@@ -106,7 +134,7 @@ def problem(nl, start=None):
     for k, r in enumerate(isos):
         at[r] = (BAR, 24.0 + 8.2 * k, 0)
     nxe = next(r for r, c in nl.comps.items() if c["value"] == "NXE2S0505MC")
-    at[nxe] = (BAR, 89.0, 0)
+    at[nxe] = (BAR, 89.0, 90)                                 # inputs 1 and 3 on the left of the gap, outputs 7 and 8 on the right
     refs, lines = list(nl.comps), []
     index = {r: i for i, r in enumerate(refs)}
     for r in refs:
@@ -137,6 +165,10 @@ def problem(nl, start=None):
         weight = HOT.get(net, 0.35 if net in POWER or len(pins) > 9 else 1.3 if net[:2] in ("N_", "S_", "B_", "A_") or re.fullmatch(r"UIO\d", net) else 1)
         lines.append(f"N {weight}")
         lines += [f"C {index[r]} {x:.3f} {y:.3f}" for r, x, y in pins]
+    for net, a, z, _ in paths(nl):                              # short, wide supply paths
+        for (r1, n1), (r2, n2) in ((a, z),):
+            (x1, y1), (x2, y2) = pad(r1, n1), pad(r2, n2)
+            lines += ["N 1.5", f"C {index[r1]} {x1:.3f} {y1:.3f}", f"C {index[r2]} {x2:.3f} {y2:.3f}"]
     # Tie each bypass capacitor to one supply pin of a chip in its own group, taking the pins in turn
     for g, rs in groups.items():
         chips = [r for r in rs if r[0] in "UQJ"]
@@ -292,20 +324,24 @@ def board(nl):
     """The placed board with planes, texts and holes, without tracks."""
     rules = Rules(layers=LAYERS, clearance=CLEARANCE, track=TRACK, via_drill=DRILL, via_dia=VIA, hole=0.2, pth=0.15)
     b = Board("next-board", nl, rules, {"emulator_daughterboard": str(HERE.parent / "daughterboard/emulator_daughterboard.pretty")})
-    b.outline(W, H, 3.0)
+    b.outline(W, H + LIP, 3.0)
     at = read_placement()
     if set(at) != set(nl.comps):
         raise SystemExit("placement.csv is out of date: run layout.py --place")
     for r in nl.comps:
-        b.place(r, *at[r], hide_ref=r[0] not in "J")
+        b.place(r, *at[r], hide_ref=True)
+    for r, c in nl.comps.items():
+        for part, model in MODELS.items():
+            if c["footprint"].split(":")[1].startswith(part):
+                b.model(r, model)
     for k, (x, y) in enumerate(HOLES):
         b.add(f"H{k + 1}", "MountingHole:MountingHole_3.2mm_M3", x, y)
         b.parts[f"H{k + 1}"].Reference().SetVisible(False)
-    host, target = (0.5, 0.5, BAR - GAP, H - 0.5), (BAR + GAP, 0.5, W - 0.5, H - 0.5)
+    host, target = (0.5, 0.5, BAR - GAP, H + LIP - 0.5), (BAR + GAP, 0.5, W - 0.5, H + LIP - 0.5)
     for side, g, v in ((host, "GND_H", "+3V3_H"), (target, "GND", "+3V3")):
         b.zone(g, 2, side)
         b.zone(v, 3 if LAYERS == 4 else 5, side)
-    keep_out(b, [(BAR - GAP, -1), (BAR + GAP, -1), (BAR + GAP, H + 1), (BAR - GAP, H + 1)])
+    keep_out(b, [(BAR - GAP, -1), (BAR + GAP, -1), (BAR + GAP, H + LIP + 1), (BAR - GAP, H + LIP + 1)])
     for x, y in HOLES:
         keep_out(b, [(x + 3.3 * math.cos(k * math.pi / 8), y + 3.3 * math.sin(k * math.pi / 8)) for k in range(16)])
     for r, fp in b.parts.items():                               # heat and ground vias under the exposed pads
@@ -343,7 +379,7 @@ def export_dsn(b, path):
     text = Path(path).read_text(encoding="utf-8")
     text = re.sub(r"(\(layer In\d\.(?:GND|PWR)\s+\(type )signal", r"\1power", text)
     i = 200                                                     # the router keeps less than the edge rule from the outline
-    w, h = round(W * 1000), round(H * 1000)
+    w, h = round(W * 1000), round((H + LIP) * 1000)
     text, n = re.subn(r"\(boundary\s+\(path pcb 0 [^)]*\)\s*\)", f"(boundary (path pcb 0  {i} -{i}  {w - i} -{i}  {w - i} -{h - i}  {i} -{h - i}  {i} -{i}))", text)
     assert n == 1, "expected one outline"
     Path(path).write_text(re.sub(r'^\(pcb "[^"]*"', f'(pcb "{Path(path).name}"', text), encoding="utf-8")
@@ -357,12 +393,158 @@ DRU = """(version 1)
 """
 
 
+def labels(b, nl):
+    """Names on the board. Each goes to the free place nearest to where it is wanted."""
+    taken = []
+    for fp in b.pcb.GetFootprints():
+        c = fp.GetCourtyard(pcbnew.F_CrtYd)
+        box = c.BBox() if c.OutlineCount() else fp.GetBoundingBox(False)
+        taken.append([pcbnew.ToMM(v) for v in (box.GetLeft(), box.GetTop(), box.GetRight(), box.GetBottom())])
+        if fp.GetValue() == "Emulator daughterboard":            # the middle of the slot is free
+            x0, y0, x1, y1 = taken.pop()
+            taken += [[x0, y0, x0 + 5.5, y1], [x1 - 5.5, y0, x1, y1]]
+
+    def put(text, x, y, size=1.0, angle=0, move=9.0, bold=1.0):
+        w, h = 0.93 * size * len(text) * (0.95 if len(text) > 3 else 1.05), 1.25 * size
+        if angle:
+            w, h = h, w
+        best = None
+        n = int(move / 0.25)
+        for i in range(-n, n + 1):
+            for j in range(-n, n + 1):
+                cx, cy = x + i * 0.25, y + j * 0.25
+                box = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+                if box[0] < 0.6 or box[1] < 0.6 or box[2] > W - 0.6 or box[3] > H + LIP - 0.4:
+                    continue
+                if (best is None or i * i + j * j < best[0]) and not any(box[0] < t[2] and box[2] > t[0] and box[1] < t[3] and box[3] > t[1] for t in taken):
+                    best = (i * i + j * j, cx, cy, box)
+        if best is None:
+            print(f"  no room for the label {text}")
+            return
+        taken.append(list(best[3]))
+        b.text(text, best[1], best[2], size=size, thickness=0.15 * size * bold, angle=angle)
+
+    at = {nl.comps[r]["value"]: b.parts[r] for r in nl.comps if r[0] in "JD" or r.startswith("SW")}
+    place_of = lambda v: (pcbnew.ToMM(at[v].GetPosition().x), pcbnew.ToMM(at[v].GetPosition().y))
+    for value, header in (("FAST PINS 1.2-5 V", d.FAST_HEADER), ("WIDE PINS -12 to +24 V", d.WIDE_HEADER)):
+        x, _ = place_of(value)
+        for i, n in enumerate(header):                          # left of each pair: the contact nearest the edge
+            b.text("-" if n == "KEY" else n, x + 2.54 * (i // 2) + (-0.6 if i % 2 == 0 else 0.6), H + LIP - 2.2, size=0.66, thickness=0.11, angle=90)
+        taken.append([x - 2, H, x + 2.54 * (len(header) // 2), H + LIP])
+    x, y = place_of("Emulator daughterboard")
+    for k, (t, z) in enumerate((("workbench-io", 1.7), ("next board", 1.7), ("", 1), ("Design only.", 1.2), ("Not built", 1.2), ("or tested.", 1.2), ("", 1), ("EMULATOR", 1.5), ("SLOT", 1.5))):
+        if t:
+            put(t, x, y - 11 + 2.6 * k, z, move=1)
+    put("FAST PINS", 62.5, H + 0.9, 1.1, bold=1.3, move=3); put("1.2 to 5 V", 62.5, H + 2.7, 1.0, move=3)
+    put("WIDE PINS", 189, H - 4.5, 1.2, bold=1.3); put("-12 to +24 V", 189, H - 2.5, 1.1); put("odd left, even right", 188, H + 2.6, 0.7, move=5)
+    for value, text, dx, dy in (("Computer", "COMPUTER", 6.5, 7), ("PMOD", "PMOD", 2, 5), ("QWIIC", "QWIIC 3.3 V", 0, 5), ("ARM DEBUG", "ARM DEBUG", 0, 5.5), ("10BASE-T TX", "10BASE-T TX only", -4, 9), ("Power", "POWER 9-15 V", 12, 6),
+                                ("Controller debug", "CTRL SWD", 2.5, 3), ("I/O controller debug", "I/O SWD", 4, 3), ("BOOT", "BOOT", 0, 4), ("RESET", "RESET", 1, 4),
+                                ("HOLD", "HOLD", 0, 2), ("HIGH POWER", "PD", 0, 2.2), ("OUTPUTS ON", "ON", 0, 2.2), ("FAULT", "FAULT", 0, 2.2)):
+        x, y = place_of(value)
+        put(text, x + dx, y + dy, move=16, size=0.85 if value in ("HIGH POWER", "OUTPUTS ON", "FAULT", "HOLD") else 1.0)
+    put("ISOLATION", BAR, 12, 1.2, angle=90, move=12); put("COMPUTER SIDE", BAR - 4, 12, 0.9, angle=90, move=10); put("TARGET SIDE", BAR + 5, 12, 0.9, angle=90, move=10)
+    put("Use one connector at a time", 95, 20, 1.0, move=14)
+
+
+def copper(b, nl):
+    """For each supply path: length, narrowest track and voltage drop along the best single route. 35 um copper outside, 17 um inside."""
+    import heapq
+    for net, a, z, amps in paths(nl):
+        spots, links = {}, collections.defaultdict(list)
+        key = lambda p, layer: (round(pcbnew.ToMM(p.x), 2), round(pcbnew.ToMM(p.y), 2), layer)
+        cu = [n for n in range(64) if pcbnew.IsCopperLayer(n) and b.pcb.IsLayerEnabled(n)]
+        tracks = [t for t in b.pcb.GetTracks() if t.GetNetname() == net]
+        for t in tracks:
+            if t.Type() == pcbnew.PCB_VIA_T:
+                hub = key(t.GetPosition(), cu[0])
+                for n in cu[1:]:
+                    links[hub].append((key(t.GetPosition(), n), 0.001, 9)); links[key(t.GetPosition(), n)].append((hub, 0.001, 9))
+            else:
+                p, q = key(t.GetStart(), t.GetLayer()), key(t.GetEnd(), t.GetLayer())
+                w, length = pcbnew.ToMM(t.GetWidth()), pcbnew.ToMM(t.GetLength())
+                ohm = 1.75e-5 * length / (w * (0.035 if t.GetLayer() in (pcbnew.F_Cu, pcbnew.B_Cu) else 0.017))
+                links[p].append((q, ohm, w)); links[q].append((p, ohm, w))
+        pads = [(f"{r}.{p.GetNumber()}", p) for r, fp in b.parts.items() for p in fp.Pads() if p.GetNetname() == net]
+        for name, p in pads:                                    # every track end inside a pad meets there
+            for node in list(links):
+                if isinstance(node, tuple) and p.IsOnLayer(node[2]) and p.HitTest(pcbnew.VECTOR2I_MM(node[0], node[1])):
+                    links[name].append((node, 0.0, 9)); links[node].append((name, 0.0, 9))
+        start, goal = f"{a[0]}.{a[1]}", f"{z[0]}.{z[1]}"
+        best, queue = {start: 0.0}, [(0.0, 9, start)]
+        while queue:
+            ohm, narrow, node = heapq.heappop(queue)
+            if node == goal:
+                print(f"  {net} {start} to {goal}: narrowest {narrow:.2f} mm, {1000 * ohm:.0f} mohm, {1000 * ohm * amps:.0f} mV at {amps} A")
+                break
+            if ohm > best.get(node, 1e9):
+                continue
+            for other, x, w in links[node]:
+                if ohm + x < best.get(other, 1e9):
+                    best[other] = ohm + x
+                    heapq.heappush(queue, (ohm + x, min(narrow, w), other))
+        else:
+            print(f"  {net} {start} to {goal}: no track route found")
+
+
+WIDEN = {**{n: w for n, w in POWER.items() if n not in PLANES}, "VCC_IO": 1.2, "5V_SW": 1.2, "VCC_HV": 0.8, "VL": 1.0, "VPD": 1.5, "PD_VBUS": 1.5, "5V_IO": 1.0, "VBUS_ISO": 0.8, "HV_RAW": 0.8}
+
+
+def widen(b):
+    """Cut the supply tracks into short pieces and make each one as wide as its neighbours allow."""
+    mm, cell = pcbnew.FromMM, pcbnew.FromMM(3)
+    cu = [n for n in range(64) if pcbnew.IsCopperLayer(n) and b.pcb.IsLayerEnabled(n)]
+    grid = collections.defaultdict(list)
+
+    def spread(box):
+        for i in range(box.GetLeft() // cell, box.GetRight() // cell + 1):
+            for j in range(box.GetTop() // cell, box.GetBottom() // cell + 1):
+                yield i, j
+    items = list(b.pcb.GetTracks()) + [p for fp in b.pcb.GetFootprints() for p in fp.Pads()]
+    for it in items:
+        npth = isinstance(it, pcbnew.PAD) and it.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH
+        for n in cu:
+            if it.IsOnLayer(n) or npth:
+                shape = it.GetEffectiveHoleShape() if npth else it.GetEffectiveShape(n)
+                for k in spread(it.GetBoundingBox()):
+                    grid[n, k].append((it.GetNetname(), shape, mm(0.2 if npth else CLEARANCE + 0.005)))
+    gained = 0
+    for t in [t for t in b.pcb.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname() in WIDEN]:
+        net, layer, a, z, was = t.GetNetname(), t.GetLayer(), t.GetStart(), t.GetEnd(), pcbnew.ToMM(t.GetWidth())
+        n = max(1, math.ceil(pcbnew.ToMM(t.GetLength()) / 1.5))
+        cuts = [pcbnew.VECTOR2I(round(a.x + (z.x - a.x) * k / n), round(a.y + (z.y - a.y) * k / n)) for k in range(n + 1)]
+        ours = {v: k for k, v in __import__("kicpcb").PCB_LAYERS.items()}[layer]
+        pieces = []
+        for p, q in zip(cuts, cuts[1:]):
+            width = was
+            for w in (x / 20 for x in range(round(WIDEN[net] * 20), round(was * 20), -1)):
+                seg = pcbnew.SHAPE_SEGMENT(p, q, mm(w))
+                box = seg.BBox(mm(0.3))
+                e = mm(0.35)
+                if box.GetLeft() < e or box.GetTop() < e or box.GetRight() > mm(W) - e or box.GetBottom() > mm(H + LIP) - e or box.GetLeft() < mm(BAR + GAP) and box.GetRight() > mm(BAR - GAP):
+                    continue
+                if all(other == net or not shape.Collide(seg, gap) for k in spread(box) for other, shape, gap in grid[layer, k]):
+                    width = w
+                    break
+            pieces.append((p, q, width))
+        if all(w == was for _, _, w in pieces):
+            continue
+        b.pcb.Remove(t)
+        for p, q, w in pieces:
+            new = b.track(net, pcbnew.ToMM(p.x), pcbnew.ToMM(p.y), pcbnew.ToMM(q.x), pcbnew.ToMM(q.y), ours, w)
+            for k in spread(new.GetBoundingBox()):
+                grid[layer, k].append((net, new.GetEffectiveShape(layer), mm(CLEARANCE + 0.005)))
+            gained += w > was
+    print(gained, "pieces of supply track widened")
+
+
 def finish(nl, ses, folder):
     """Import the routing, pour ground on the outer layers, run the rule check. Returns the findings."""
     b = board(nl)
     with tempfile.TemporaryDirectory() as t:
         tracks, vias = b.import_session(ses, t)
-    host, target = (0.5, 0.5, BAR - GAP, H - 0.5), (BAR + GAP, 0.5, W - 0.5, H - 0.5)
+    widen(b)
+    labels(b, nl)
+    host, target = (0.5, 0.5, BAR - GAP, H + LIP - 0.5), (BAR + GAP, 0.5, W - 0.5, H + LIP - 0.5)
     for layer in (0, 1):
         b.zone("GND_H", layer, host, name=f"GND_H outer {layer}")
         b.zone("GND", layer, target, name=f"GND outer {layer}")
@@ -382,6 +564,7 @@ def finish(nl, ses, folder):
         if n in POWER and t.Type() != pcbnew.PCB_VIA_T and pcbnew.ToMM(t.GetWidth()) < POWER[n] - 0.01:
             thin[n] += pcbnew.ToMM(t.GetLength())
     print("narrow supply tracks, mm:", {k: round(v) for k, v in sorted(thin.items(), key=lambda kv: -kv[1])})
+    copper(b, nl)
     for v in (r["unconnected_items"] + r["violations"] + r["schematic_parity"])[:60]:
         print("  ", v["type"], [f"{i['description'][:60]} ({i['pos']['x']:.1f}, {i['pos']['y']:.1f})" for i in v["items"]])
     return len(r["unconnected_items"]) + len(r["violations"]) + len(r["schematic_parity"])

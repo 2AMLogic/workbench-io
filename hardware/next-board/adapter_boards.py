@@ -47,7 +47,7 @@ def rs232(b):
 
 
 def lay_breakout(b):
-    w, h = 78.0, 44.0
+    w, h = 75.5, 44.0                                           # leaves room for a wide-pin adapter beside it
     b.outline(w, h, 2.0)
     for k, (ref, x) in enumerate((("J2", 6.5), ("J3", 29.5), ("J4", 52.5))):
         bank = (d.UIO, d.UO, d.UI)[k]
