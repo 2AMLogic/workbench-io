@@ -184,6 +184,7 @@ class Maps(unittest.TestCase):
         def channel(m): return m["variants"]["NES pad"]["channels"]["UO0"]
         def wrong_contact(m): channel(m)["contact"] = 16
         def reversed(m): m["bindings"]["shift_pad"][0].update(direction="in", drive="input")
+        def bidirectional(m): m["variants"]["XT Type 2"]["channels"]["UIO0"]["direction"] = "both"
         def wrong_target(m): channel(m)["targets"] = {"J2.3": "+"}
         def no_evidence(m): del m["variants"]["NES pad"]["connectors"]["J2"]["source"]
         def wrong_id(m): m["variants"]["NES pad"]["grounded"] = [41]
@@ -194,7 +195,8 @@ class Maps(unittest.TestCase):
         def no_blocker(m): del primary(m, "lk201")["missing"]
         def no_input(m): del m["bindings"]["lk201"][1]
         for change, message in ((wrong_contact, "invalid fast header contact 16"), (reversed, "docs/protocols.md has out"),
-                                (wrong_target, "J2.3 is not CLK"), (no_evidence, "needs connector evidence"), (wrong_id, "grounded ID"),
+                                (bidirectional, "direction in, and channel UIO0 is both"), (wrong_target, "J2.3 is not CLK"),
+                                (no_evidence, "needs connector evidence"), (wrong_id, "grounded ID"),
                                 (supply, "describe use and mating contacts"), (status, "proposed or unavailable"),
                                 (missing_group, "adapter is missing"), (wrong_bank, "expected a fast-only allocation"),
                                 (no_blocker, "lists what is missing"), (no_input, "signal UI1 is not in the map")):

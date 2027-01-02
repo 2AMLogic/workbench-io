@@ -4,19 +4,19 @@
   planned_maps.py           write planned/<batch>.csv and the tables in the batch's document
   planned_maps.py --check   exit 1 if a proposal is wrong or missing, or if a written file is out of date
 
-planned/<batch>.json is written by hand. Format: docs/planned-field.md. The check compares it with adapters.csv, docs/protocols.txt,
+planned/<batch>.json is written by hand. Formats: docs/planned-field.md and docs/planned-maps.md. The check compares it with adapters.csv, docs/protocols.txt,
 docs/protocols.md, design.py, routes.py and routes.csv. There is no schematic to compare with, so nothing here counts as a traced contact or a
-routed program: contact_maps.py refuses these programs, and routes.py keeps them as waiting or refused.
+routed program. contact_maps.py runs this check separately from the drawn maps. routes.py keeps these programs waiting or refused.
 """
 import argparse, collections, csv, io, re, shutil, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import contact_maps as cm, design as d, routes                  # noqa: E402
+import contact_maps as cm, design as d, planned_variants as variants, routes  # noqa: E402
 
 ROOT = HERE.parents[1]
-# A batch is a list of planned adapters. Its programs are those that adapters.csv gives to them
+# Field builds have fixed assignments. Other batches list their adapter groups in the map.
 BATCHES = {"field": ("Vehicle buses", "DMX lighting", "MIDI", "Building buses", "IO-Link", "HP-IL", "SpaceWire", "Outside equipment")}
 WIDE_US = 6.25                                                  # shortest pulse of a wide pin: 160 kbit/s, docs/next-board.md
 TOP = ("format", "about", "inventory", "batch", "methods", "sources", "builds", "programs")
@@ -25,9 +25,14 @@ OWN = "our choice"                                              # connector sour
 PATH = ("adapter", "words", "disposition", "contacts", "electrical", "signals", "shortest_us", "extent", "equipment", "missing", "sources")
 COLUMNS = ["program", "path", "adapter", "build", "words", "disposition", "contacts", "electrical", "signal", "name", "direction", "drive", "inverted", "polarity", "board_pin",
            "header_contact", "conversion", "target_contacts", "release", "supplies", "returns", "header_ground", "id_contacts", "shortest_us", "reason", "missing"]
-files = lambda batch: (HERE / f"planned/{batch}.json", HERE / f"planned/{batch}.csv", ROOT / f"docs/planned-{batch}.md")
-paths = lambda entry: [("primary", entry.get("primary") or {})] + [("alternative", p) for p in entry.get("alternatives", [])]
+paths = cm.program_paths
 numbers = lambda header, net: [i for i, n in enumerate(cm.HEADERS[header][1], 1) if n == net]
+
+
+def files(batch, folder=None):
+    folder = folder or HERE / "planned"
+    doc = ROOT / f"docs/planned-{batch}.md" if batch in BATCHES else variants.DOC
+    return folder / f"{batch}.json", folder / f"{batch}.csv", doc
 
 
 def keys(what, have, want, may=()):
@@ -327,13 +332,14 @@ def simulate(maps):
     """Output of the router.v bench for the proposed settings, or None without Icarus Verilog. This routes nothing in routes.csv."""
     if not shutil.which("iverilog"):
         return None
-    rows = []
+    rows, listed = [], routes.signals()
     for key, entry in maps["programs"].items():
         for label, p in paths(entry):
-            if p["contacts"] == "proposed":
-                listed = routes.signals()[cm.norm(key)][1]
-                # "routed" here only makes routes.bench() include the row
-                rows.append(({"program": key, "adapter": f"{label} proposal", "status": "routed"}, *routes.settings(routes.pad_modes(listed), cm.where(p["signals"]))))
+            # Variants allocate board pins even when the target connector is still unknown.
+            if p["contacts"] == "proposed" or "variant" in p:
+                pads = routes.pad_modes(listed[cm.norm(key)][1])
+                row = {"program": key, "adapter": p.get("variant", f"{label} proposal"), "status": "routed"}
+                rows.append((row, *routes.settings(pads, cm.where(cm.signals(maps, p)))))
     return routes.simulate(rows)
 
 
@@ -402,51 +408,92 @@ def document(text, maps):
     return text
 
 
-def run(batch, write=False, maps=None, csv_text=None):
-    """(problems, lines to print) of one batch. The tests pass another map or table."""
-    source, sheet, doc = files(batch)
-    try:
-        maps = cm.load(source.read_text(encoding="utf-8") if maps is None else maps)
-        bad = problems(maps, batch)
-        if bad:
-            return bad, []
-        text = doc.read_text(encoding="utf-8")
-        if write:
-            sheet.write_text(table(maps), encoding="utf-8")
-            doc.write_text(document(text, maps), encoding="utf-8")
-        else:
-            now = sheet.read_text(encoding="utf-8") if csv_text is None else csv_text
-            bad = [f"{f.relative_to(ROOT)} is out of date: run planned_maps.py" for f, a, b in ((sheet, now, table(maps)), (doc, text, document(text, maps))) if a != b]
-    except cm.Bad as e:
-        return [str(e)], []
-    except FileNotFoundError as e:
-        return [f"cannot check: {e.filename} not found"], []
-    if bad:
-        return bad, []
+def report(batch, maps):
+    """Counts for the batch and the settings sent to the routing test."""
+    if batch not in BATCHES:
+        return f"planned/{batch}: {variants.counts(maps)[1]}", sum(len(paths(e)) for e in maps["programs"].values())
     first, every = [e["primary"] for e in maps["programs"].values()], [p for e in maps["programs"].values() for _, p in paths(e)]
     n = lambda some, k, v: sum(p[k] == v for p in some)
-    lines = [f"{batch}: {len(first)} of {len(members(batch))} planned programs, {len(every) - len(first)} alternatives. Primary paths: {n(first, 'contacts', 'proposed')} proposed, {n(first, 'contacts', 'unavailable')} "
-             f"unavailable; {n(first, 'disposition', 'waiting')} waiting, {n(first, 'disposition', 'refused')} refused. 0 traced, 0 routed. {len(cm.scope()[1]) - len(first)} planned programs are outside this batch"]
-    out = simulate(maps)
-    if out is None:
-        lines.append("skipped: the logic simulation of the proposed settings needs Icarus Verilog")
-    elif not out.startswith("PASS"):
-        return [out.strip()], lines
-    else:
-        lines.append(f"PASS: {n(every, 'contacts', 'proposed')} proposed settings in router.v, logic simulation only")
-    return [], lines
+    line = (f"{batch}: {len(first)} of {len(members(batch))} planned programs, {len(every) - len(first)} alternatives. Primary paths: {n(first, 'contacts', 'proposed')} proposed, {n(first, 'contacts', 'unavailable')} "
+             f"unavailable; {n(first, 'disposition', 'waiting')} waiting, {n(first, 'disposition', 'refused')} refused. 0 traced, 0 routed. {len(cm.scope()[1]) - len(first)} planned programs are outside this batch")
+    return line, n(every, "contacts", "proposed")
+
+
+def run(batch, write=False, maps=None, csv_text=None, *, folder=None, taken=None):
+    """(problems, lines to print) of one batch. The tests pass another map or table."""
+    source, sheet, doc = files(batch, folder)
+    try:
+        maps = cm.load(source.read_text(encoding="utf-8") if maps is None else maps)
+        if batch in BATCHES:
+            bad = problems(maps, batch)
+        else:
+            bad = variants.check_batch(maps)
+            if taken is not None:
+                for group in maps.get("groups", []):
+                    if group in taken:
+                        bad.append(f"{group} is also in planned/{taken[group]}.json")
+                    else:
+                        taken[group] = batch
+        if bad:
+            return bad, []
+        summary, count = report(batch, maps)
+        out = simulate(maps)
+        if out is None:
+            result = "skipped: the logic simulation of the proposed settings needs Icarus Verilog"
+        else:
+            # Icarus can exit cleanly before the assertions or print a $finish notice after PASS.
+            lines = out.splitlines()
+            if any(line.startswith("FAIL") for line in lines):
+                return lines, []
+            if "PASS" not in lines:
+                return lines + ["routing simulation ended without PASS"], []
+            kind = "proposed settings" if batch in BATCHES else "variant settings"
+            result = f"PASS: {count} {kind} in router.v, logic simulation only"
+
+        text = doc.read_text(encoding="utf-8")
+        if batch in BATCHES:
+            rows, page = table(maps), document(text, maps)
+        else:
+            rows, page = variants.table(maps), variants.document(text, batch, maps)
+        if write:
+            sheet.write_text(rows, encoding="utf-8")
+            doc.write_text(page, encoding="utf-8")
+        else:
+            now = sheet.read_text(encoding="utf-8") if csv_text is None else csv_text
+            bad = [f"{f.name} is out of date: run planned_maps.py" for f, a, b in ((sheet, now, rows), (doc, text, page)) if a != b]
+    except (cm.Bad, OSError) as e:
+        return [str(e)], []
+    return bad, [summary, result]
+
+
+def run_all(check, folder=None):
+    """Run every batch, keeping each adapter in just one file."""
+    names = {p.stem for p in (folder or HERE / "planned").glob("*.json")}
+    if folder is None:  # Deleting a whole batch must fail the normal check.
+        names.update(BATCHES)
+        names.add("usb-audio-timing")
+    if not names:
+        return [f"no planned maps in {folder}"], []
+    taken = {g: b for b, groups in BATCHES.items() for g in groups}
+    bad, lines = [], []
+    for batch in sorted(names):
+        issues, info = run(batch, write=not check, folder=folder, taken=taken)
+        bad.extend(f"planned/{batch}.json: {x}" for x in issues)
+        lines.extend(info)
+    if not bad and folder is None:
+        remaining = sum(len(row["programs"].split()) for g, row in variants.groups().items() if g not in taken)
+        lines.append(f"{remaining} planned programs outside contact-maps.json and planned/")
+    return bad, lines
 
 
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--check", action="store_true")
+    a.add_argument("--folder", type=Path, help="other map files, for the tests")
     a = a.parse_args(argv)
-    fail = 0
-    for batch in BATCHES:
-        bad, lines = run(batch, write=not a.check)
-        print("\n".join(bad + lines))
-        fail |= bool(bad)
-    return fail
+    bad, lines = run_all(a.check, a.folder)
+    print("\n".join(bad or lines))
+    return int(bool(bad))
 
 
 if __name__ == "__main__":

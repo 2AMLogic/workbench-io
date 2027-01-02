@@ -3,7 +3,9 @@
 **Design only. Nothing has been built or measured.** A contact map follows one emulator program through the
 [next board](next-board.md) to numbered contacts on the target connector. The eight drawn adapters and the RJ45 cover
 52 programs plus six UART alternatives on RS-232. The [planned peripherals](#planned-peripherals) add 31 programs and
-two alternative plugs. Of the 71 programs outside these tables, 20 have separate [field bus proposals](planned-field.md).
+two alternative plugs. The [field bus proposals](planned-field.md) cover another 20 programs and two alternatives.
+The [USB, audio, timing and sensor maps](planned-maps.md) cover 38 programs and five alternatives.
+That leaves 13 programs without a map.
 
 [The maps](../hardware/next-board/contact-maps.json) (written by hand) · [One row per signal](../hardware/next-board/contact-maps.csv) (generated) ·
 [Check](../hardware/next-board/contact_maps.py) · [Its tests](../hardware/test_contact_maps.py)
@@ -19,7 +21,7 @@ Each path has three separate results. None of them implies another.
 - **Electrical.** *Not established*: no result for this path. *Blocked*: a known limit stops it. No path is qualified.
 
 A contact such as J2.3 is contact 3 of connector J2 on that adapter. "Inverted" after a contact means that it moves against the board pin.
-The first table counts planned primaries only. Waiting and refused come from the [route inventory](../hardware/next-board/routes.csv).
+The first table counts planned peripheral primaries only. Waiting and refused come from the [route inventory](../hardware/next-board/routes.csv).
 All their route fields remain empty. The second table includes alternatives.
 
 <!-- maps -->
@@ -359,16 +361,20 @@ permission limit. Its `use` and `targets` give the narrower design choice. Each 
 
 Planned groups in `contact_maps.PERIPHERALS` keep an empty `set` in `adapters.csv`. Moving a design to the drawn
 set requires a schematic, an `adapters` entry and netlist checks in place of its proposal.
+In `planned/`, the [field bus maps](planned-field.md#format) describe builds and the
+[USB, audio, timing and sensor maps](planned-maps.md#format) use shared variants.
+Both use `waiting` for a program that fits the loader. Each adapter group belongs to just one file.
 
 ## Check
 
 ```sh
 python3 hardware/next-board/contact_maps.py --check   # needs KiCad 10: exit 1 on any problem
-python3 hardware/next-board/contact_maps.py           # write the CSV file and the table above
+python3 hardware/next-board/contact_maps.py           # write the CSV files and documentation tables
 python3 hardware/test_contact_maps.py                 # the same, with faults put in on purpose
 ```
 
-The check exports netlists from the saved schematics each time, so a changed drawing is found. It compares:
+Both commands also run the [planned batch checker](planned-maps.md#check). For `contact-maps.json`, the check
+exports netlists from the saved schematics each time, so a changed drawing is found. It compares:
 
 - program names, lengths and signal directions with the inventory and [protocols.md](protocols.md), and routing with [routes.py](../hardware/next-board/routes.py)
 - each channel with the board netlist from the routing chip to the header, then through the drawn adapters to each connector contact with its sense
