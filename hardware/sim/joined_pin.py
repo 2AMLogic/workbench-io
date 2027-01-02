@@ -126,15 +126,25 @@ def protections():
 
 TICK = 10
 LIMIT = 5000
+# Locked monitor settings, in ns. The unmasked high stage has no low-band rate guard.
+MIN_DWELL = {0: 0, 140: 160, 200: 250}
 PATTERNS = ("0", "1", "01", "0011", "00011101")
 
 
 class Readback:
     """One saturating score and set-dominant latch per pin."""
 
-    def __init__(self):
+    def __init__(self, dwell=0):
+        self.dwell = dwell
+        self.last_edge = -math.inf
         self.score = 0
         self.latched = False
+
+    def transition(self, now):
+        # The command edge detector runs even while mismatch sampling is blanked.
+        if now - self.last_edge < self.dwell:
+            self.latched = True
+        self.last_edge = now
 
     def sample(self, command, read, masked=False):
         if self.latched or masked:
@@ -145,6 +155,7 @@ class Readback:
 
     def recover(self, *, user, off):
         if user and off:
+            self.last_edge = -math.inf
             self.score = 0
             self.latched = False
 
@@ -155,17 +166,25 @@ def monitor(bits, rate, delays, blank=0, short=None, start=0, released=False):
     The counter uses thirds of a tick. Saturate at zero, latch at 5 us.
     Return peak score (ns), trip time from short (ns) and fault-on time.
     """
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError("rate must be finite and positive")
     period = 1e6 / rate  # kbit/s
     bits = tuple(map(int, bits))
     bit = bits[-1]
     changed = -math.inf
-    counter = Readback()
+    counter = Readback(MIN_DWELL[blank])
+    index = 0
     peak = conducting = 0
     trip = None
     for now in range(0, math.ceil(start + max(200_000, 64 * period)), TICK):
-        command = bits[int(now / period) % len(bits)]
-        if command != bit:
-            bit, changed = command, now
+        # Check actual command intervals, including edges between sample ticks.
+        while index * period <= now and not counter.latched:
+            command = bits[index % len(bits)]
+            if command != bit:
+                if not released:
+                    counter.transition(index * period)
+                bit, changed = command, now
+            index += 1
         elapsed = now - changed
         read = bit ^ (elapsed < delays[bit])
         if short is not None and now >= start:
@@ -213,6 +232,8 @@ def study():
         peak = max(p for p, _, _ in results)
         if (rate == 500) != bool(trips) or monitor("1", rate, delays, blank, 0, released=True)[1] is not None:
             raise ValueError(f"false-trip control {name} {rate}: {results}")
+        if blank and monitor("01", 10_000, delays, blank, short=0)[1] != 100 + TICK:
+            raise ValueError(f"masked rate fault {name}")
         if trips:
             yield f"| {name} | {rate:g} | {peak:.2f} ns | {trips} false trips, refuse | — | — |"
             continue

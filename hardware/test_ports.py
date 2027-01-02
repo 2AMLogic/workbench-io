@@ -47,6 +47,26 @@ class Ports(unittest.TestCase):
         self.assertGreater(ports.qwiic(6), 300)
         self.assertLess(ports.qwiic(200), 1000)
 
+    def test_i2c_txn_requires_hold_and_repeated_start_at_contacts(self):
+        # UIO3 and UIO2 with the same external load, different internal stubs.
+        self.assertEqual((ports.load("UIO3", 200), ports.load("UIO2", 200)), (342, 326))
+        edges = dict(scl_fall=157.9, sda_fall=125.9, sda_rise=300, scl_rise=1000, scl_read=900)
+        txn = ports.i2c_txn(10, **edges)
+        self.assertAlmostEqual(txn.hold, -32)
+        self.assertAlmostEqual(txn.restart, 3425.9)
+        self.assertFalse(txn.standard_ok())
+        slow = ports.i2c_txn(5, **edges)
+        self.assertGreater(slow.restart, 4700)
+        self.assertEqual(slow.hold, txn.hold)
+        self.assertFalse(slow.standard_ok())
+
+        # Synthetic delayed SDA controls, including an early low-to-high edge.
+        edges.update(sda_fall=200, scl_read=1250)
+        self.assertEqual(ports.i2c_txn(8, **edges).restart, 4700)
+        self.assertTrue(ports.i2c_txn(8, **edges).standard_ok())
+        self.assertFalse(ports.i2c_txn(8, **dict(edges, scl_read=1249)).standard_ok())
+        self.assertFalse(ports.i2c_txn(8, **dict(edges, sda_rise=150)).standard_ok())
+
     def test_lost_bias_with_one_shorted_stage(self):
         for contact in (0, 1.2, 3.3, 5.31):
             for b_short, a_short in ((False, False), (True, False), (False, True)):
@@ -118,6 +138,10 @@ class Ports(unittest.TestCase):
             (r"I2C rise ([\d.]+) ns at (\d+) pF outside, ([\d.]+) ns at (\d+) pF",
              "Rise {0} ns at {1} pF outside, {2} ns at {3} pF"),
             (r"I2C standard rise (\d+) ns", "Rise {0} ns with 200 pF outside"),
+            (r"I2C at 10 MHz core: low (\d+) ns, high (\d+) ns, ACK spare (\d+) ns",
+             "{0} ns low, {1} ns high and {2} ns ACK spare"),
+            (r"i2c_txn bounds: hold (-\d+) ns, repeated START setup (\d+) ns, refuse",
+             "hold {0} ns and repeated START setup {1} ns"),
             (r"Main signal release (\d+) ns, card (\d+) ns, power hold (\d+) ns",
              "≤{0} ns main, ≤{1} ns card", "**{2} ns earliest**"),
             (r"Forced power command ([\d.]+) us, gate budget (\d+) us",

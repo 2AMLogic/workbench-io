@@ -150,7 +150,9 @@ goes in only one way. See J2 and J4 in the
 - **Voltage.** 3.3 V only. A self-powered supply outside 3.0 to 3.6 V is refused in hardware.
 - **Two-way lines** require the [local low detector and return](#two-way-signals-at-the-barrier) on both SCL and SDA.
   Only a program that polls SCL can wait for stretching. The fixed-clock images still need non-stretching targets.
-- **Without the logic chip,** every `i2c_*` image fits: SCL is `UIO2` and SDA is `UIO3`. **`wii_nunchuk` does not.** It
+- **Pin assignment.** The `i2c_*` images put SCL on `UIO2` and SDA on `UIO3`. The
+  [polling template fails data hold](front-end.md#i2c-pull-ups) at every tested load.
+  **`wii_nunchuk` needs a remap.** It
   has SDA on `UIO0` and SCL on `UIO1`
   ([source](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/controllers.py#L455-L458)).
   The logic chip must route `UIO0` to cell `UIO3` and `UIO1` to cell `UIO2`. Without it, this program reaches no Qwiic
@@ -344,7 +346,11 @@ Use the independent power latch for 15/16, with the two decoders locked to this 
   [fast release timing](#signals-first-then-power) even if one stage sticks. For PS/2 carry the two
   detector outputs on M1 `UIO2/3` and the corresponding comparator returns on otherwise unused M1
   `UI2/3`. In this fixed run take the latter to the pads' weak return gates instead of emulator UI inputs.
-  Swap both routes together for the IBM images.
+  The [locked pairs](front-end.md#routing-a-run) take clock and data from emulator pads
+  `UIO2` and `UIO3` for `ps2_device`. For the IBM mapping use pad `UIO0` ↔ M1
+  (`UIO2`, `UI2`) for clock and pad `UIO7` ↔ M1 (`UIO3`, `UI3`) for data. Reserve
+  all four positions. Keep sends inhibited for receive-only XT. This wiring does
+  not remove the [program size and setup limits](protocols.md).
 - **Other cards.** Use normally open, non-latching relay contacts in both banks. Each coil needs its own
   bank permit. Check contact ratings, insulation and driver disable timing per bus in #69 before granting.
   Allow 10 ms per relay change including bounce as in [the CAN proposal](front-end.md#the-first-module-classic-can).
@@ -372,7 +378,7 @@ The following are bench connections. Ground and shield contacts do not count as 
 | `CAN card` | Keyed four-way C1 | 1 target 5 V **in**, 2 `GND_I`, 3 CANH, 4 CANL, both bidirectional | `UO0` TXD, `UI0` RXD |
 | `RS-485 card`, XLR build | One 5-pin XLR, socket for TX or plug for RX | 1 common, 2 data −, 3 data +. 4 and 5 open | DMX TX on `UO0` or RX to `UI1`. Direction locked per image |
 | `RS-485 card`, terminal build | Keyed 5-way terminal | 1 common, 2/3 pair I −/+, 4/5 pair II −/+ | See below |
-| `PS/2 card` | 6-pin mini-DIN socket | 1 DATA, 3 `GND_I`, 4 +5 V out or in, 5 CLK. 2 and 6 open | `UIO2` CLK, `UIO3` DATA, both open-drain. `ibm_*` use `UIO0` and `UIO7`, by routing |
+| `PS/2 card` | 6-pin mini-DIN socket | 1 DATA, 3 `GND_I`, 4 +5 V out or in, 5 CLK. 2 and 6 open | CLK `UIO2` out and `UI2` back, DATA `UIO3` out and `UI3` back. Both open-drain |
 | `USB card` | USB-A receptacle | 1 VBUS out, 2 D−, 3 D+, 4 `GND_I` | `UO0` D+, `UO1` D−, both out |
 | `MIDI card` | 5-pin DIN socket, output | 4 loop source, 5 loop sink, 2 shield. 1 and 3 open | `UO0` TX |
 | `Audio card` | 3.5 mm TRS jack | 1 tip signal out, 2 ring open, 3 sleeve `GND_I` (our cable numbering) | `UO0` |
@@ -656,7 +662,7 @@ of the two physical TCK cells. These rates supersede the propagation-only 175 ns
 | Pmod, I²S to the adapter | 62 ns setup and 57 ns hold around BCLK, UIO0, UIO1 and UIO3 | BCLK **3.125 MHz** refused, 144.1 ns pulse below 160 ns | 35 pF |
 | Header, UART | Include both directions | 1 Mbaud misses the 100 ns limit | 35 pF |
 | Qwiic, Fast-mode | Rise 299.4 ns at 5 pF outside, 301.5 ns at 6 pF | 400 kHz rise limit only. Reject at 50 MHz core on low time | **5 pF** |
-| Qwiic, Standard-mode | Rise 697 ns with 200 pF outside | 80 kHz bit budget at 10 MHz core, check full image | 200 pF |
+| Qwiic, Standard-mode | Rise 697 ns with 200 pF outside | Refuse `i2c_txn` at 10 MHz core. Hold and repeated START fail | 200 pF |
 | M1 | Include isolation, route, switch, card and both banks | CAN loop 642.2 ns, spare 357.8 ns at 125 kbit/s. Other cards require #69 | CAN test load only |
 | RJ45 | Dedicated translator, driver, relay and transformer | See [RJ45](#rj45) | Matched 100 Ω line |
 
@@ -667,6 +673,13 @@ SDA has 142 pF internally. At 35 pF outside it misses 300 ns. The 300 and 1000 n
 [NXP UM10204 rev. 7.0 p44, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
 At 3.6 V, 2178 Ω draws at most 1.68 mA including leakage. At 3 mA the 80 Ω sink plus 30 Ω loses
 0.33 V. Include existing resistors, leakage, fall time, minimum rise and actual sink ratings in every grant.
+
+The [paired timing study](front-end.md#i2c-pull-ups) also checks when SDA changes relative
+to SCL. With independent worst-case delay bounds at a 10 MHz core, the polling image has
+6800 ns low, 4200 ns high and 2600 ns ACK spare. Allowing an immediate SDA transition
+and the earliest possible SCL read gives hold -200 ns and repeated START setup 2100 ns.
+The simulation also fails both checks with matched delays. A slower clock cannot separate
+simultaneous outputs. Keep this image disabled at all three tested loads.
 
 No guaranteed maximum is given for switch capacitance. Measure loads and repeat the timing checks with
 the actual logic, isolation, routed returns and card before setting speeds. The table predicts edge and

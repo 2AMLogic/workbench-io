@@ -6,7 +6,7 @@ proposed. The existing board, software, firmware, programs and emulator stay unc
 
 **What to try first.** Use a self-powered 3.3 V target and one port. With 35 pF of cable and
 target per wire, the calculations give [2.206 MHz bidirectional SPI](#speed-of-each-protocol)
-on Pmod or Header. Qwiic needs [slower I2C](#i2c-pull-ups) at that load.
+on Pmod or Header. On Qwiic the [polling I2C image fails data hold](#i2c-pull-ups) at that load.
 The [power budget](#what-runs-on-each-input) can veto any rate. Default USB needs DC to run
 this board. A higher offer can run a limited profile on USB alone. No logic port exposes
 the [12–24 V cell experiment](#joined-contact-and-short-detection).
@@ -103,7 +103,13 @@ Any compatible pair can connect without moving a protocol into the FPGA.
 - Reject duplicate pads or destinations, unexposed cells, inputs used as sources, outputs used as
   receivers, a split two-way route, a reserved direction or request bit used as data, a card direction
   outside its ID map, and a mix of ports. Validate inside the FPGA and independently in both RPs.
-  A card with separate send and return wires declares both positions in its locked map.
+  For a split open-drain card endpoint, the route byte indexes the send position in the
+  locked card map. That entry specifies the mode and mandatory return position. Compare
+  both decoded selectors on readback and reserve both positions for the same pad. Reject
+  a missing, substituted or shared return. Neither position gets a second route byte.
+  On the [PS/2 card](ports.md#socket-interlock) M1 UIO2 sends clock and M1 UI2 returns
+  it to the same pad's weak sink. UIO3 and UI3 form the data pair. Moving the pad moves
+  both directions together. Both M1 switches in each pair share the endpoint enable.
 - Hold outputs off, verify all-off feedback and discharge, load the complete table atomically,
   compare the image ID and version **2** against the main controller's allowlist and read the active
   selectors and actual slow latches back. With connectors open, walk a one and a zero in both directions
@@ -223,8 +229,12 @@ with outputs off, reset, recheck and new grant. Power loss may erase the bitmap 
   No blanking. Low band freezes the count over each transition. At 3.3 V budget 13 ns shifter,
   60 ns edge, 55 ns comparator and 10 ns sampling. Blank 140 ns and require ≥160 ns dwell.
   Use 57 ns shifter, 200 ns blank and ≥250 ns dwell at **all other** low rails. This assumes a
-  compensated fast comparator path. Confirm that bound with the real divider. A shorter command
-  interval is a rate fault, never permission to hold the counter frozen.
+  compensated fast comparator path. Confirm that bound with the real divider. An independent
+  edge timer sets the same latch on a shorter command interval, even during blanking. Count
+  transitions, so two equal bits extend the dwell. The model sees every edge and reports the
+  trip by the end of the detecting tick. Alternating every 100 ns trips at 110 ns with either
+  short polarity. Verify edge capture between ticks or constrain all command changes to the
+  monitor clock before using these bounds.
 - Test constant 0 and 1, alternating, 0011 and 00011101, and a released line held low. For each
   short polarity use 16 offsets spanning two bits per pattern that opposes the short, 128 cases
   per accepted row. The table gives maximum normal score, then worst detection time from short,
@@ -665,13 +675,35 @@ The 35 pF comparison thus also fails Fast-mode with this pull. Even at 5 pF the
 [polling template](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/templates/i2c_txn.asm#L99-L145)
 at 50 MHz leaves only 100 ns beyond the 1.3 µs minimum low (70 cycles). That misses the
 200 ns fall/detection allowance. **Do not grant 400 kHz** from the rise result alone.
-For a 10 MHz core and 200 pF outside, allow 1.3 µs for either release and 0.2 µs for
-either low, including the routed delay. Minimum bit intervals of 70 and 55 cycles then
-give 6.8 µs low and 4.2 µs high, 2.1 and 0.2 µs over Standard minima (UM10204 rev 7 p44).
-ACK sampling after at least 28 more cycles leaves 2.6 µs after the return allowance for
-a target already asserting ACK. That is a bit budget of at most 80 kHz. Qualify START,
-repeated START, STOP, simultaneous SCL/SDA hold, data valid time and spike suppression
-per image before use. A fixed-clock image cannot accept stretching. No blanket I2C rate.
+
+**Refuse `i2c_txn.asm` on Qwiic even at a 10 MHz core with 200 pF outside.** Allow
+1.3 µs for either release and 0.2 µs for either low, including the routed delay.
+Minimum bit intervals of 70 and 55 cycles give 6.8 µs low and 4.2 µs high, 2.1 and
+0.2 µs over Standard minima. Sampling at least 28 cycles after reading SCL leaves
+2.6 µs after the return allowance for a target already asserting ACK. Those intervals
+alone suggest 80 kHz. Two other checks fail.
+
+- **Data hold.** The [transmit OUT](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/templates/i2c_txn.asm#L103-L125)
+  changes SDA and drops SCL together. [UM10204 rev. 7.0, Table 11 notes 1–2 and
+  Figure 38, pp44–45](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44)
+  requires SCL below 30% before SDA leaves its valid band. Pair the two independent
+  transients at each of the 288 routed corners, using identical command times and
+  external loads of 5, 35 and 200 pF per wire. Subtract UIO2's fall to 30% from
+  the earlier UIO3 transition into the band (fall through 70% or rise through 30%).
+  The simulated hold is **-32 to -12 ns** even without adverse skew. For example at
+  3.3 V and 200 pF outside, SDA (342 pF) can cross at about 126 ns while SCL (326 pF)
+  reaches low at about 158 ns. Slowing the core leaves this simultaneous write intact.
+- **Repeated START.** From the [successful SCL read to the SDA command](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/templates/i2c_txn.asm#L165-L179)
+  allow 34 cycles, or 3.4 µs. Model the first possible read at the SCL pad's 2 V crossing.
+  Add SDA's delay to 70% falling and the signed difference between that read and
+  SCL's 70% rising crossing at the contact. Repeated START setup is **3291 to 3586 ns**,
+  below the 4700 ns Standard minimum. Even adding a full three-cycle polling interval
+  leaves the best case about 0.81 µs short.
+
+Require separate, timed data changes and a verified repeated START interval before
+reconsidering this image. Check START, STOP, data valid time, spike suppression,
+unequal loads and worst differential skew for each image. Fixed-clock images cannot
+wait for stretching. No Qwiic rate is granted here.
 
 ## Module connector
 
@@ -969,6 +1001,7 @@ through an entire run. Unlock pin settings only with ARM low and verified isolat
 ```text
 FAULT      = FPGA blank, reloading or unverified OR locked map or port mismatch OR
              power bad OR a controller unhealthy OR watchdog OR granted rail or reference out of range
+             OR a second arm edge while the corresponding latch is set
              OR cell trip while connect is on OR rail or target supply overcurrent
              OR MOD_OK low or PRESENT lost (module granted)
              OR setting changed while armed OR an input the grant needs is lost
@@ -996,6 +1029,11 @@ flip-flops. A low preset or clear overrides the clock (TI SCES794G Table 8-1):
   power-on lock requires HOST_OK to have been observed low and then high before accepting
   any arm edge. Loss of HOST_OK clears them and the power request asynchronously.
 - **Final confirmation** takes a fresh pulse from the main RP with all bus pins released, and clears on loss of connect.
+
+Each power or signal arm edge is single-use in the fixed-grant model. The pulse returning
+low leaves its latch set. A second edge while that latch is set trips the run, clears
+confirmation and starts shutdown. It cannot restart a ramp. The disarm and all-off checks
+for a permitted change of settings are described [below](#independent-power-and-signal-gates).
 
 The I/O RP can set none of them. Use `SUPPLY` to gate the pin supplies and connect to gate pulls and receive.
 Require **drive** for any active source or sink. Gate module EN and DRIVE further with
@@ -1169,7 +1207,11 @@ python3 -m unittest discover -s hardware -p 'test_*.py'
 ```
 
 Missing measurements, unexpected control results and failed limits fail the checks.
-The tests compare reported figures to the proposals. Keep all real modes inhibited pending
+The transient tables use ngspice 47. Versions 42 and 44.2 can move a crossing or a
+sampled peak by one printed digit. For these tables the tests allow 1 ns (the decks
+use 1–2 ns maximum steps) and 0.1 mA on peak current. Voltages, case identities and
+calculated rows must match exactly. The simulations enforce electrical limits before
+rounding. Keep all real modes inhibited pending
 the fixture checks above, actual device selection, layout and thermal qualification.
 
 <details>

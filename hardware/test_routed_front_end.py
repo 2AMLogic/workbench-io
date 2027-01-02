@@ -6,7 +6,12 @@ import subprocess
 import sys
 import unittest
 
-from sim import joined_pin, ports, routed_front_end as model, spice
+if __package__:
+    from .sim import joined_pin, ports, routed_front_end as model, spice
+    from .spice_table import assert_spice_table
+else:
+    from sim import joined_pin, ports, routed_front_end as model, spice
+    from spice_table import assert_spice_table
 
 HERE = Path(__file__).resolve().parent
 
@@ -21,8 +26,11 @@ class RoutedBoard(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 rows = [r for r in result.stdout.splitlines() if r.startswith("|")]
                 self.assertEqual(len(rows), count)
+                if script == "joined_pin":
+                    assert_spice_table(self, proposal, "| Supply | Load |", rows[:8])
+                    rows = rows[8:]
                 for row in rows:
-                    self.assertIn(row, proposal)
+                    self.assertIn(row, proposal.splitlines())
 
     def test_missing_measurement_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "missing never"):
@@ -56,6 +64,21 @@ quit
         can = [model.Route("UO0", "UO0", "out"), model.Route("UI0", "UI0", "in")]
         self.assertTrue(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "in"}))
         self.assertFalse(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "out"}))
+
+    def test_ps2_pairs_follow_the_pad_and_reserve_both_positions(self):
+        clock = model.Route("UIO2", "UIO2", "drain", feedback="UI2")
+        data = model.Route("UIO3", "UIO3", "drain", feedback="UI3")
+        for clk, dat in ((clock, data), (replace(clock, pad="UIO0"), replace(data, pad="UIO7"))):
+            self.assertTrue(model.routes_ok([clk, dat], "M1", model.PS2))
+            for bad in ("", "UI3", "UIO2", "UI8"):
+                self.assertFalse(model.routes_ok([replace(clk, feedback=bad)], "M1", model.PS2))
+            other = model.Route("UI1", "UI2", "in")
+            for routes in ([other, clk], [clk, other]):
+                self.assertFalse(model.routes_ok(routes, "M1", {**model.PS2, "UI2": "in"}))
+        self.assertFalse(model.routes_ok([replace(clock, feedback="")], "M1", {"UIO2": "drain"}))
+        alias = dict(model.PS2, UIO3=("drain", "UI2"))
+        self.assertFalse(model.routes_ok([clock, replace(data, feedback="UI2")], "M1", alias))
+        self.assertFalse(model.routes_ok([clock], "Header"))
 
     def test_user_choice_requires_live_reference(self):
         route = model.Route("UO0", "UO0", "out", rail=3.3)
@@ -102,6 +125,32 @@ quit
         self.assertEqual(model.release(False, False, 70, 0), (280, 500, 4500))
         self.assertEqual(model.interlocks(), 13)
 
+    def test_repeated_arm_cannot_reuse_confirmation(self):
+        for source, pulse in ((False, "signal_arm"), (True, "signal_arm"), (True, "power_arm")):
+            with self.subTest(source=source, pulse=pulse):
+                port = 1 if source else 5
+                gate = model.Gates(port, source)
+                idle = model.Inputs(code=port, complement=port ^ 7, volts=0 if source else 3.3)
+                gate.step(0, idle)
+                power = replace(idle, power_arm=source)
+                gate.step(10, power)
+                gate.step(1010, power)
+                live = replace(power, volts=3.3, reference_ok=True, off_checked=not source)
+                gate.step(1020, live)
+                arm = replace(live, signal_arm=True)
+                gate.step(2020, arm)
+                run = replace(arm, confirm=True, contact_ok=True, off_checked=False)
+                self.assertEqual(gate.step(17_071, run)[2], {port})
+                # Returning the pulse low leaves the edge latch set.
+                low = replace(run, confirm=False, **{pulse: False})
+                self.assertEqual(gate.step(17_072, low)[2], {port})
+                again = replace(low, **{pulse: True})
+                for elapsed in (0, 1, 15_000, 15_050, 15_051, 30_000):
+                    self.assertFalse(any(gate.step(17_073 + elapsed, again)))
+                    self.assertFalse(gate.drive)
+                self.assertTrue(gate.fault)
+                self.assertFalse(any(gate.step(50_000, run)))
+
     def test_reversal_and_retrigger(self):
         commands = [1]*150 + [-1]*10 + [1]*120 + [-1]*120
         trace = list(model.bridge(commands))
@@ -127,3 +176,30 @@ quit
             self.assertEqual(joined_pin.monitor(bit, 250, (481, 910), short=1-int(bit)), (5000, 5000, 5000))
         self.assertIsNone(joined_pin.monitor("1", 250, (481, 910), short=0, released=True)[1])
         self.assertIsNotNone(joined_pin.monitor("01", 500, (481, 910))[1])
+
+    def test_rate_guard_cannot_be_blanked(self):
+        for delay, blank, dwell in ((138, 140, 160), (182, 200, 250)):
+            def trip(period, bits="01", **kwargs):
+                return joined_pin.monitor(bits, 1e6 / period, (delay, delay), blank, **kwargs)[1]
+
+            with self.subTest(dwell=dwell):
+                self.assertEqual(trip(100, short=0), 110)
+                self.assertEqual(trip(100, short=1), 110)
+                self.assertEqual(trip(5), 20)  # two edges between samples
+                self.assertEqual(trip(dwell - 1), dwell + 10)
+                self.assertIsNone(trip(dwell))
+                self.assertIsNone(trip(dwell / 2, bits="0011"))
+                self.assertIsNone(trip(100, released=True, short=0))
+
+                pin = joined_pin.Readback(dwell)
+                pin.transition(0)
+                pin.transition(dwell - 1)
+                pin.sample(0, 0, masked=True)
+                self.assertTrue(pin.latched)
+                for user, off in ((True, False), (False, True)):
+                    pin.recover(user=user, off=off)
+                    self.assertTrue(pin.latched)
+                pin.recover(user=True, off=True)
+                pin.transition(0)
+                pin.transition(dwell)
+                self.assertFalse(pin.latched)

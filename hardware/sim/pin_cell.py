@@ -116,6 +116,8 @@ def simulate(rret=430, delay=0, leak=0, feed=1, rtarget=50, **values):
     extra = ""
     if rret == 430:
         extra = f"""meas tran drive_t WHEN v(t)={0.3 * rail} FALL=1
+meas tran leave_high WHEN v(t)={0.7 * rail} FALL=1
+meas tran leave_low WHEN v(t)={0.3 * rail} RISE=1
 meas tran release_e WHEN v(e)=2 RISE=1
 meas tran release_t WHEN v(t)={0.7 * rail} RISE=1
 meas tran stretch_e WHEN v(e)=2 RISE=2
@@ -127,6 +129,26 @@ wrdata states v(sink) v(ret)"""
     deck = DECK.format(rret=rret, leak=leak, feed=feed, rtarget=rtarget, extra=extra, forward=delay_line("sf", "sink", delay),
                        reverse=delay_line("rf", "ret", delay), **values)
     return spice.run(deck, transitions if extra else None)
+
+
+def paired_timing(sda, scl):
+    # The two paths are independent. Align the falling commands at 1 us
+    # and the releases at 3 us to test both possible data transitions.
+    return ports.i2c_txn(10, scl_fall=scl["drive_t"] * 1e9 - 1000,
+                         scl_rise=scl["release_t"] * 1e9 - 3000,
+                         scl_read=scl["release_e"] * 1e9 - 3000,
+                         sda_fall=sda["leave_high"] * 1e9 - 1000,
+                         sda_rise=sda["leave_low"] * 1e9 - 3000)
+
+
+def line_ok(m, rail, vth, routed):
+    levels = (max(m["drive_low"], m["stretch_contact"], m["ack_contact"]) < 0.3 * rail
+              and max(m["stretch_max"], m["ack_max"]) < EMU_VIL
+              and m["stretch_min"] > vth and max(m["stretch_sink"], m["ack_sink"]) < 0.45
+              and min(m["idle_e"], m["free_e"]) > EMU_VIH and min(m["idle_t"], m["free_t"], m["end_t"]) > 0.7 * rail)
+    return levels and (not routed or (m["drive_t"] <= 1.2e-6 and m["ack_e"] <= 11.2e-6
+                                      and max(m["release_t"], m["release_e"]) <= 4.3e-6
+                                      and m["stretch_e"] <= 10.3e-6))
 
 
 bad = 0
@@ -145,7 +167,8 @@ for rail in RAILS:
 
 print("Two-way path. Worst delays from start of 5 ns stimulus, in ns")
 total = 0
-# Keep the original seven-rail sweep. Repeat on the most heavily shared Qwiic line.
+paired = []
+# Keep the original seven-rail sweep. Pair SDA and SCL in every routed case.
 for rail, external in ([(v, None) for v in RAILS] + list(itertools.product((3.0, 3.3, 3.6), (5, 35, 200)))):
     lo, hi = trips(rail)
     routed = external is not None
@@ -160,16 +183,24 @@ for rail, external in ([(v, None) for v in RAILS] + list(itertools.product((3.0,
         paths = [(2200 if rail <= 5.5 else 4700, 1, 0)]
     for v3, (rs, rt), vth, cd, (rp, feed, leak) in itertools.product(
             (3.15, 3.45), ((0.99, 1.01), (1.01, 0.99)), (0.30, 0.38), ("40p", "80p"), paths):
-        m = simulate(rail=rail, v3=v3, rs=rs, rt=rt, vth=vth, cd=cd, lo=lo, hi=hi, ce="46p", remu=100,
-                     rsink=110 if routed else 80, rp=rp, rtarget=80 if routed else 50,
-                     ct=f"{load}p", delay=delay, leak=leak, feed=feed)
-        ok = (max(m["drive_low"], m["stretch_contact"], m["ack_contact"]) < 0.3 * rail
-              and max(m["stretch_max"], m["ack_max"]) < EMU_VIL
-              and m["stretch_min"] > vth and max(m["stretch_sink"], m["ack_sink"]) < 0.45
-              and min(m["idle_e"], m["free_e"]) > EMU_VIH and min(m["idle_t"], m["free_t"], m["end_t"]) > 0.7 * rail)
-        if not ok:
-            print(f"OUTSIDE LIMIT at {rail} V, {load} pF, {v3} V, {rs}, {rt}, {vth}, {cd}: {m}")
-        bad += not ok
+        corner = dict(rail=rail, v3=v3, rs=rs, rt=rt, vth=vth, cd=cd, lo=lo, hi=hi, ce="46p", remu=100,
+                      rsink=110 if routed else 80, rp=rp, rtarget=80 if routed else 50,
+                      delay=delay, leak=leak, feed=feed)
+        m = simulate(ct=f"{load}p", **corner)
+        if not line_ok(m, rail, vth, routed):
+            print(f"OUTSIDE LIMIT at {load} pF, {corner}: {m}")
+            bad += 1
+        if routed:
+            scl = simulate(ct=f"{ports.load('UIO2', external)}p", **corner)
+            if not line_ok(scl, rail, vth, routed):
+                print(f"OUTSIDE LIMIT on SCL at {external} pF external, {corner}: {scl}")
+                bad += 1
+            timing = paired_timing(m, scl)
+            paired.append(timing)
+            # Negative controls: this image fails even with matched paths.
+            if timing.standard_ok() or timing.hold >= 0 or timing.restart >= 4700:
+                print(f"Unexpected i2c_txn timing at {external} pF external, {corner}: {timing}")
+                bad += 1
         sweep.append(m)
     def worst(key, us):
         return max(m[key] * 1e9 - us * 1000 for m in sweep)
@@ -179,11 +210,15 @@ for rail, external in ([(v, None) for v in RAILS] + list(itertools.product((3.0,
     idle = min(min(m["idle_e"], m["free_e"]) for m in sweep)
     low = max(m["drive_low"] for m in sweep)
     total += len(sweep)
-    bad += len(sweep) != 16 * len(paths) or (routed and (drive > 200 or max(release, pad, stretch) > 1300 or ack > 200))
+    bad += len(sweep) != 16 * len(paths)
     print(f"| {rail:g} V | {load} pF | {low:.3f} V | {held:.3f} V | {idle:.3f} V | {drive:.0f} ns | "
           f"{release:.0f} ns | {pad:.0f} ns | {stretch:.0f} ns | {ack:.0f} ns |")
 
 bad += total != 400
+bad += len(paired) != 288
+print(f"i2c_txn: {len(paired)} paired corners, hold {min(t.hold for t in paired):.0f} to "
+      f"{max(t.hold for t in paired):.0f} ns, repeated START setup {min(t.restart for t in paired):.0f} to "
+      f"{max(t.restart for t in paired):.0f} ns, refuse")
 for rail, delay, load in ((1.8, 0, 100), (3.3, ports.CROSS, ports.load("UIO3"))):
     lo, hi = trips(rail)
     m = simulate(rret=150, rail=rail, v3=3.3, rs=1, rt=1, vth=0.34, cd="40p", lo=lo, hi=hi, ce="46p",

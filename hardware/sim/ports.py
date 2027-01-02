@@ -3,6 +3,7 @@
 Run with --check to exit 1 for a missed limit. Units are pF, ohms, ns, MHz and mm
 unless noted. Component limits and the estimates used with them are in the proposal.
 """
+from dataclasses import dataclass
 import math
 import sys
 
@@ -61,6 +62,36 @@ def pull_time(capacitance, start=0.3, resistance=2222, leak=LEAK, rail=3.0):
 def qwiic(external):
     # Charge the entire lumped capacitance through both switches.
     return pull_time(load("UIO3", external), resistance=PULL_PATH, leak=LEAK + BLEED)
+
+
+@dataclass(frozen=True)
+class I2CBudget:
+    low: float
+    high: float
+    ack_spare: float
+    hold: float
+    restart: float
+
+    def standard_ok(self):
+        # UM10204 rev 7, Table 11. Necessary conditions only.
+        return (self.low >= 4700 and self.high >= 4000 and self.ack_spare > 0
+                and self.hold >= 0 and self.restart >= 4700)
+
+
+def i2c_txn(core, *, scl_fall=200, scl_rise=1300, scl_read=0, sda_fall=0, sda_rise=0):
+    """Pinned i2c_txn.asm. Times in ns from each OUT, core in MHz.
+
+    Default to late SCL, immediate read and early SDA for a conservative bound.
+    pin_cell.py supplies the paired contact and pad crossings for each corner.
+    """
+    cycle = 1000 / core
+    # Line 124 changes SDA in the same OUT as SCL. Data must stay outside
+    # the 30–70% band on either transition until SCL has fallen through 30%.
+    hold = min(sda_fall, sda_rise) - scl_fall
+    # Lines 170–179: 34 cycles from successful SCL read to repeated START.
+    # Compare SCL rising through 70% with SDA falling through 70% at the port.
+    restart = scl_read + 34 * cycle + sda_fall - scl_rise
+    return I2CBudget(70 * cycle - scl_fall, 55 * cycle - scl_rise, 28 * cycle - 200, hold, restart)
 
 
 def clock(wait, cycles):
@@ -141,10 +172,12 @@ def timing():
     print(f"I2C rise {qwiic(fast):.1f} ns at {fast} pF outside, {qwiic(fast + 1):.1f} ns at {fast + 1} pF")
     print(f"I2C standard rise {qwiic(200):.0f} ns with 200 pF outside")
     need(fast >= 0 and qwiic(fast) <= 300 < qwiic(fast + 1) and qwiic(200) <= 1000, "I2C rise")
-    # i2c_txn.asm, minimum low, high and resolved SCL to ACK sample.
-    low, high, ack = 70*100 - 200, 55*100 - 1300, 28*100 - 200
-    print(f"I2C at 10 MHz core: low {low} ns, high {high} ns, ACK spare {ack} ns")
-    need(low >= 4700 and high >= 4000 and ack > 0 and 70*20 - 200 < 1300, "I2C phase budget")
+    txn = i2c_txn(10)
+    print(f"I2C at 10 MHz core: low {txn.low:g} ns, high {txn.high:g} ns, ACK spare {txn.ack_spare:g} ns")
+    print(f"i2c_txn bounds: hold {txn.hold:g} ns, repeated START setup {txn.restart:g} ns, refuse")
+    need(txn.low >= 4700 and txn.high >= 4000 and txn.ack_spare > 0 and i2c_txn(50).low < 1300,
+         "I2C phase budget")
+    need(txn.hold < 0 and txn.restart < 4700 and not txn.standard_ok(), "I2C refusal controls")
     can = 2*CROSS + APART + 2*10 + 175 + 150 + 100 + 2*50 + CAPTURE
     print(f"CAN loop {can:.1f} ns, spare {1000-can:.1f} ns")
     need(can < 1000, "CAN loop")

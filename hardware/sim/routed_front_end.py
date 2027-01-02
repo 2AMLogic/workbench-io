@@ -26,9 +26,12 @@ class Route:
     rail: float = 0  # follow the live reference
     pull: int = 0
     direction: str = ""
+    feedback: str = ""  # physical return decoded from a split M1 endpoint
 
 
 WII = (Route("UIO0", "UIO3", "drain", pull=2200), Route("UIO1", "UIO2", "drain", pull=2200))
+# A single route byte selects the send position. The locked map supplies the return.
+PS2 = {"UIO2": ("drain", "UI2"), "UIO3": ("drain", "UI3")}
 
 
 def routes_ok(routes, port, card_map=None):
@@ -39,14 +42,25 @@ def routes_ok(routes, port, card_map=None):
         return False
     seen, used = set(), set()
     for r in routes:
-        if r.pad not in PADS or r.pad in seen or r.cell in used or r.pad in directions:
+        if r.pad not in PADS or r.pad in seen or r.pad in directions:
             return False
         if (r.mode == "turn") != bool(r.direction):
             return False
+        positions = {r.cell}
         if port == "M1":
-            if r.cell not in PADS or not card_map or card_map.get(r.cell) != r.mode or r.rail or r.pull:
+            if r.cell not in PADS or not card_map or r.rail or r.pull:
                 return False
-        elif r.cell not in cells:
+            if r.mode == "drain":
+                if r.cell not in PADS[16:] or r.feedback not in PADS[:8]:
+                    return False
+                if card_map.get(r.cell) != (r.mode, r.feedback):
+                    return False
+                positions.add(r.feedback)
+            elif r.feedback or card_map.get(r.cell) != r.mode:
+                return False
+        elif r.cell not in cells or r.feedback:
+            return False
+        if positions & used:
             return False
         if r.mode not in ("in", "out", "drain", "turn"):
             return False
@@ -57,7 +71,7 @@ def routes_ok(routes, port, card_map=None):
         if port == "Qwiic" and (r.mode != "drain" or r.rail):
             return False
         seen.add(r.pad)
-        used.add(r.cell)
+        used.update(positions)
     return bool(used)
 
 
@@ -115,11 +129,15 @@ class Gates:
 
     def step(self, t, x):
         a, b = ports.banks(x.code, x.complement, self.port, True)
+        signal_edge = x.signal_arm and not self.previous.signal_arm
+        power_edge = x.power_arm and not self.previous.power_arm
         healthy = (x.computer and x.secondary and not (x.reset or x.loading or x.fault or x.write)
                    and x.configured and x.version == VERSION and x.settings_ok and a & b == {self.port})
         if not self.valid and (not x.off_checked or (x.signal_arm and self.supply)):
             healthy = False
-        if x.power_arm and not self.supply:
+        # One arm pulse per latch per grant. A second edge must not restart
+        # the ramp with the old confirmation or keep a sourced target live.
+        if (x.power_arm and not self.supply) or (power_edge and self.valid) or (signal_edge and self.armed):
             healthy = False
         if self.supply:
             self.supply.step(t, arm=x.power_arm, inhibit="" if healthy and not self.fault else "INHIBIT",
@@ -130,28 +148,31 @@ class Gates:
             live = x.valid and not x.power_arm
         low, high = (3, 3.6) if self.port == 1 else (1.2, 5.1)
         qualified = live and x.reference_ok and low <= x.volts <= high
-        if (not healthy or (self.armed and not qualified) or (self.drive and not x.contact_ok)
+        if (not healthy or ((self.armed or signal_edge) and not qualified) or (self.drive and not x.contact_ok)
                 or (self.valid and self.supply and self.supply.phase == "OFF")):
             self.fault = True
-            self.valid = self.armed = self.drive = False
+            self.valid = self.ready = self.armed = False
+            self.armed_at = None
         if not self.fault:
-            if not (x.power_arm or x.signal_arm or x.confirm) and x.off_checked:
+            if not (self.valid or x.power_arm or x.signal_arm or x.confirm) and x.off_checked:
                 self.ready = True
-            grant = x.power_arm if self.supply else x.signal_arm
+            grant = power_edge if self.supply else signal_edge
             if self.ready and grant:
                 self.valid, self.ready = x.off_checked, False
-            if x.signal_arm and not self.previous.signal_arm:
+            if signal_edge:
                 self.armed = self.valid and qualified
                 self.armed_at = t if self.armed else None
-            # The contact check is a hardware timer's feedback. Reject even a
-            # stuck-high input until ramp + switch settling + 50 us have elapsed.
-            if x.confirm and not self.previous.confirm:
-                self.drive = self.connected(t, x)
+        # Loss of connection dominates the final pulse, even during a ramp.
+        connected = self.connected(t, x)
+        if not connected:
+            self.drive = False
+        elif x.confirm and not self.previous.confirm:
+            self.drive = True
         self.previous = x
         # Logical permits. Physical power latch holds the original branch
         # through release(), even if the requested port has changed.
         power = a & b if self.supply and self.supply.power and self.valid else set()
-        signals = a & b if self.connected(t, x) else set()
+        signals = a & b if connected else set()
         return power, signals, signals if self.drive else set()
 
     def connected(self, t, x):
