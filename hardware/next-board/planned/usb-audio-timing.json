@@ -1,0 +1,1803 @@
+{
+  "format": 1,
+  "about": "Written by hand. Format and findings: docs/planned-maps.md. Check: contact_maps.py --check",
+  "inventory": "c018ba5e9cc9c000571c1055af5f2b76cdb8d38a",
+  "groups": [
+    "USB low speed",
+    "Infrared",
+    "Audio",
+    "Digital audio",
+    "Timing and pulses",
+    "Isolated switch",
+    "Measuring tools",
+    "Punched card and tape"
+  ],
+  "methods": {
+    "contacts": "Connector documents in sources, and the contacts each variant declares. No schematic exists",
+    "header": "Compared with design.py by planned_maps.py",
+    "routing": "Logic simulation of router.v with the settings of each proposal, by planned_maps.py",
+    "electrical": "None. Figures marked calculated or estimated are arithmetic",
+    "measurement": "None. Nothing has been built"
+  },
+  "sources": {
+    "table": {
+      "title": "Emulator example index, TABLE.md",
+      "revision": "commit c018ba5",
+      "where": "Row of the program",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/TABLE.md"
+    },
+    "usb_asm": {
+      "title": "Emulator source usb_ls_tx.asm",
+      "revision": "commit c018ba5",
+      "where": "Header comment: pins, line states, bit time and packets",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/usb_ls_tx.asm"
+    },
+    "nec_tx_asm": {
+      "title": "Emulator source nec_ir.asm",
+      "revision": "commit c018ba5",
+      "where": "Header comment: frame and carrier",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/nec_ir.asm"
+    },
+    "nec_rx_asm": {
+      "title": "Emulator source nec_ir_rx.asm",
+      "revision": "commit c018ba5",
+      "where": "Header comment: idle level, frame and results",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/nec_ir_rx.asm"
+    },
+    "interfaces": {
+      "title": "Emulator generator interfaces.py",
+      "revision": "commit c018ba5",
+      "where": "Functions rc5 and spdif",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/interfaces.py"
+    },
+    "instruments": {
+      "title": "Emulator generator instruments.py",
+      "revision": "commit c018ba5",
+      "where": "Functions _nim, _camera, _irig, _ltc and _read_scale",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/instruments.py"
+    },
+    "measurements": {
+      "title": "Emulator generator measurements.py",
+      "revision": "commit c018ba5",
+      "where": "Functions counter, timestamps, trigger, periodic and manchester",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/measurements.py"
+    },
+    "telegraph": {
+      "title": "Emulator generator telegraph.py",
+      "revision": "commit c018ba5",
+      "where": "Functions fsk, spectrum, morse, ita2, reader and examples",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/telegraph.py"
+    },
+    "heritage": {
+      "title": "Emulator generator heritage.py",
+      "revision": "commit c018ba5",
+      "where": "Function hp_printer",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/heritage.py"
+    },
+    "loader": {
+      "title": "Emulator source protocol_program_memory.v",
+      "revision": "commit c018ba5",
+      "where": "Header comment, load protocol: the mode is sampled only when reset is released",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/src/protocol_program_memory.v"
+    },
+    "slot": {
+      "title": "Next-board generator, emulator slot and pad logic",
+      "revision": "commit 8bc2708",
+      "where": "Groups host_ok, ui_gate and uio_return, lines 283-335",
+      "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/generate.py#L283-L335"
+    },
+    "guard": {
+      "title": "Next-board guard",
+      "revision": "commit 8bc2708",
+      "where": "Port list, faults and outputs: no UI signal among them",
+      "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/gateware/guard.v"
+    },
+    "board": {
+      "title": "Next-board page",
+      "revision": "commit 8bc2708",
+      "where": "The two pin types, and Adapters",
+      "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/docs/next-board.md#the-two-pin-types"
+    },
+    "audio_card": {
+      "title": "Audio card study, superseded connector",
+      "revision": "commit 8bc2708",
+      "where": "Circuit and estimated levels",
+      "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/docs/cards/audio.md"
+    },
+    "usb20": {
+      "title": "Universal Serial Bus Specification",
+      "revision": "Revision 2.0, April 27, 2000",
+      "where": "6.5.2 Table 6-1 p94, 7.1.2.1 pp130-131, 7.1.5.1 p141, Table 7-7 pp178-179, Table 7-10 p182",
+      "url": "https://eater.net/downloads/usb_20.pdf"
+    },
+    "tsal6200": {
+      "title": "Vishay TSAL6200",
+      "revision": "81010 Rev. 2.4, 13-Mar-14",
+      "where": "p1, absolute maximum ratings",
+      "url": "https://www.vishay.com/docs/81010/tsal6200.pdf"
+    },
+    "tsop38": {
+      "title": "Vishay TSOP382.., TSOP384..",
+      "revision": "82491 Rev. 2.1, 27-May-2025",
+      "where": "p2 pinning and carrier list, p3 characteristics and Fig. 1",
+      "url": "https://www.vishay.com/docs/82491/tsop382.pdf"
+    },
+    "hp82240": {
+      "title": "HP 82240B Infrared Printer Technical Interfacing Guide",
+      "revision": "Undated, as downloaded 2027-01-02",
+      "where": "p5 bit times, p7 bursts and transmitter",
+      "url": "https://www.keesvandersanden.nl/calculators/downloads/82240bte.pdf"
+    },
+    "sj3523": {
+      "title": "Same Sky SJ-352X-SMT",
+      "revision": "04/15/2025",
+      "where": "p2, Schematic and PIN table",
+      "url": "https://www.sameskydevices.com/product/resource/sj-352x-smt.pdf"
+    },
+    "k302": {
+      "title": "TDK 73K302L single-chip modem",
+      "revision": "February 1998",
+      "where": "p3 FSK modulator, p6 RXA, p9 answer mode",
+      "url": "https://files.tapr.org/product_docs/Pic-E/datasheets/73k302l.pdf"
+    },
+    "dit4192": {"title": "TI DIT4192", "revision": "SBOS229B, June 2003", "where": "p18, Figures 13 and 14", "url": "https://www.ti.com/lit/ds/symlink/dit4192.pdf"},
+    "nim": {
+      "title": "Standard NIM Instrumentation System, DOE/ER-0457T",
+      "revision": "May 1990",
+      "where": "5.6.1 p7, 5.9.1 and 5.9.3 p8",
+      "url": "https://www.osti.gov/servlets/purl/7120327"
+    },
+    "irig": {
+      "title": "IRIG Serial Time Code Formats, RCC 200-16",
+      "revision": "August 2016",
+      "where": "Chapter 3, 3.1 and 3.2, and 3.10",
+      "url": "https://irig106.org/docs/rcc/200-16_IRIG_Serial_Time_Code_Formats.pdf"
+    },
+    "bnc": {
+      "title": "KiCad footprint BNC_TEConnectivity_1478204_Vertical",
+      "revision": "KiCad 10 library",
+      "where": "Pad 1 in the middle, four pads 2 around it",
+      "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/blob/10.0.0/Connector_Coaxial.pretty/BNC_TEConnectivity_1478204_Vertical.kicad_mod"
+    },
+    "g3vm": {
+      "title": "Omron G3VM-61A1/D1",
+      "revision": "K143-E1-01",
+      "where": "p1 ratings and timing, p2 operating conditions",
+      "url": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-g3vm_61a1_d1.pdf"
+    },
+    "canon_jack": {
+      "title": "doc-diy.net, camera remote release pinout list",
+      "revision": "Archived 2016-12-31",
+      "where": "Canon, 2.5mm Jack Connector, drawing. Not a maker's document",
+      "url": "https://web.archive.org/web/20161231165048/http://www.doc-diy.net/photo/remote_pinout/"
+    },
+    "canon_n3": {
+      "title": "P. Jensen, Canon N3 remote release connector information",
+      "revision": "11-May-2020",
+      "where": "Wiring things up. One person's trial, not a maker's document",
+      "url": "https://www.diff.net/peter/photography/canon_n3_connector_info.shtml"
+    },
+    "idc": {
+      "title": "Mitutoyo ABSOLUTE Digimatic Indicator ID-C user's manual",
+      "revision": "No. 99MAH056A3, June 1, 2024",
+      "where": "9.1 p89 I/O connector, 9.2 pp90-91 data format and timing",
+      "url": "https://manual.mitutoyo.co.jp/download/pdf?id=169578&type=web"
+    },
+    "scale": {
+      "title": "ShumaTech, Chinese scales",
+      "revision": "Archived 2012",
+      "where": "Figure 2, Chinese Scale Protocol. Not a maker's document",
+      "url": "https://web.archive.org/web/2012/http://www.shumatech.com/support/chinese_scales.htm"
+    },
+    "caliper_port": {
+      "title": "Robot Room, digital caliper pinouts",
+      "revision": "As downloaded 2027-01-02",
+      "where": "Pinout picture, Caliper Voltage. Not a maker's document",
+      "url": "http://www.robotroom.com/Caliper-Digital-Data-Port.html"
+    }
+  },
+  "variants": {
+    "USB-A, VBUS open": {
+      "adapter": "USB low speed",
+      "connectors": {
+        "J2": {
+          "name": "USB Standard-A receptacle, as on a host",
+          "view": "Contact numbers of USB 2.0 Table 6-1. The mating face of a chosen receptacle still has to be compared",
+          "contacts": {"1": "VBUS", "2": "D-", "3": "D+", "4": "GND", "SH": "shell"}
+        }
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Two gated 3.3 V line drivers, not chosen", "targets": {"J2.3": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Two gated 3.3 V line drivers, not chosen", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference for the fast pins, 3.3 V"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Feeds a 3.3 V regulator for the line drivers. Not connected to VBUS", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO", "5V_SW"],
+      "returns": ["J2.4", "J2.SH"],
+      "commons": {},
+      "open": ["J2.1"],
+      "pulls": {"J2.2": ["15k 5%", "GND"], "J2.3": ["15k 5%", "GND"], "UO0": ["10k", "GND"], "UO1": ["10k", "GND"]},
+      "termination": "15 kOhm to ground on both lines, as a host port has (7.1.5.1). Series resistors depend on the driver",
+      "reference": "VCC_IO at 3.3 V for the board pins. The lines are driven from the adapter's own 3.3 V, so that 5 V on VCC_IO cannot reach them",
+      "pull_ups": "None on the adapter. A low-speed device brings 1.5 kOhm from D- to 3.0-3.6 V, and that alone makes the idle state J (D- high) while the drivers are off",
+      "release": "Drivers off: both lines go low through 15 kOhm, or to J with a device fitted",
+      "sources": ["usb20", "board"]
+    },
+    "USB-A, VBUS powered": {
+      "adapter": "USB low speed",
+      "connectors": {
+        "J2": {
+          "name": "USB Standard-A receptacle, as on a host",
+          "view": "Contact numbers of USB 2.0 Table 6-1. The mating face of a chosen receptacle still has to be compared",
+          "contacts": {"1": "VBUS", "2": "D-", "3": "D+", "4": "GND", "SH": "shell"}
+        }
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Two gated 3.3 V line drivers, not chosen", "targets": {"J2.3": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Two gated 3.3 V line drivers, not chosen", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference for the fast pins, 3.3 V"},
+        "5V_SW": {"header": [2, 50], "targets": ["J2.1"], "use": "Feeds a 3.3 V regulator for the line drivers, and VBUS through a limiter", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO", "5V_SW"],
+      "returns": ["J2.4", "J2.SH"],
+      "commons": {},
+      "open": [],
+      "pulls": {"J2.2": ["15k 5%", "GND"], "J2.3": ["15k 5%", "GND"], "UO0": ["10k", "GND"], "UO1": ["10k", "GND"]},
+      "termination": "15 kOhm to ground on both lines, as a host port has (7.1.5.1). Series resistors depend on the driver",
+      "reference": "VCC_IO at 3.3 V for the board pins. The lines are driven from the adapter's own 3.3 V, so that 5 V on VCC_IO cannot reach them",
+      "pull_ups": "None on the adapter. A low-speed device brings 1.5 kOhm from D- to 3.0-3.6 V, and that alone makes the idle state J (D- high) while the drivers are off",
+      "release": "Drivers off: both lines go low through 15 kOhm, or to J with a device fitted",
+      "sources": ["usb20", "board"]
+    },
+    "Infrared LED and receiver": {
+      "adapter": "Infrared",
+      "connectors": {
+        "D1": {"name": "Infrared LED, Vishay TSAL6200, 940 nm", "view": "Free space, lens towards the target", "optical": true, "contacts": {"light": "infrared light"}},
+        "U2": {
+          "name": "38 kHz receiver module, Vishay TSOP38238. Pins: 1 OUT, 2 GND, 3 VS",
+          "view": "Free space, lens towards the target",
+          "optical": true,
+          "contacts": {"light": "infrared light"}
+        }
+      },
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "conversion": "Low-side transistor, not chosen. High lights D1 from 5V_SW through 68 Ohm: under 5.25 / 68 = 77 mA (calculated), and D1 allows 100 mA",
+          "targets": {"D1.light": "+"}
+        },
+        "UI0": {"contact": 29, "direction": "in", "conversion": "U2 removes the carrier. OUT (pin 1) is low while it sees 38 kHz light", "targets": {"U2.light": "-"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, and supply of U2 (2.0 to 5.5 V, p3)"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "LED current", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO", "5V_SW"],
+      "returns": [],
+      "commons": {},
+      "pulls": {"UO0": ["10k", "GND"]},
+      "termination": "None. The path is optical",
+      "reference": "VCC_IO",
+      "pull_ups": "30 kOhm inside U2 (p1). The board can add 10 kOhm on UI0: 0.33 mA at 3.3 V, and U2's low is specified at 0.5 mA (p3)",
+      "release": "UO0 floats and 10 kOhm turns the LED off",
+      "sources": ["tsal6200", "tsop38"]
+    },
+    "3.5 mm jack, filtered audio": {
+      "adapter": "Audio",
+      "connectors": {
+        "J2": {
+          "name": "3.5 mm stereo jack, Same Sky SJ-3523-SMT",
+          "view": "Contacts of a fitted plug from its end: T tip, R ring, S sleeve. Terminals of the jack: T is 2, R is 3, S is 1",
+          "contacts": {"T": "tip, signal", "R": "ring", "S": "sleeve, ground"}
+        }
+      },
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "conversion": "Divider, two-pole low-pass near 4.8 kHz, level preset, 2.2 uF in series, mute switch, as in the audio card study",
+          "targets": {"J2.T": "+"}
+        }
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference. Sets the height of the square wave before the divider"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Filter amplifiers", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO", "5V_SW"],
+      "returns": ["J2.S"],
+      "commons": {},
+      "open": ["J2.R"],
+      "pulls": {"UO0": ["10k", "GND"]},
+      "termination": "None. The input at the far end must be at least 10 kOhm",
+      "reference": "VCC_IO. The study estimates at most 0.82 V peak to peak at 3.3 V (calculated)",
+      "pull_ups": "None",
+      "release": "UO0 floats low and the mute switch must open. The series capacitor blocks DC",
+      "sources": ["sj3523", "audio_card"]
+    },
+    "Logic output for a keyer": {
+      "adapter": "Audio",
+      "connectors": {},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "None designed", "targets": {}}},
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": [],
+      "commons": {},
+      "pulls": {},
+      "termination": "Unknown",
+      "reference": "VCC_IO",
+      "pull_ups": "Unknown",
+      "release": "UO0 floats",
+      "sources": ["audio_card"]
+    },
+    "Coaxial S/PDIF": {
+      "adapter": "Digital audio",
+      "connectors": {
+        "J2": {
+          "name": "RCA phono jack, 75 Ohm coax",
+          "view": "Facing the jack: 1 the centre, 2 the shell around it. Our numbers",
+          "contacts": {"1": "centre, signal", "2": "shell, return"}
+        }
+      },
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "conversion": "Push-pull driver pair, not chosen, then 0.1 uF, 300 Ohm and a 2:1 transformer as in TI's Figure 13. Biphase does not depend on polarity",
+          "targets": {"J2.1": "+"}
+        }
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Driver supply", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO", "5V_SW"],
+      "returns": [],
+      "commons": {"J2.2": "Return of the transformer's cable side"},
+      "pulls": {"UO0": ["10k", "GND"]},
+      "termination": "75 Ohm in the receiver",
+      "reference": "VCC_IO for the driver's input. The cable side floats",
+      "pull_ups": "None",
+      "release": "UO0 floats low. The line stops and the transformer passes no DC",
+      "sources": ["dit4192"]
+    },
+    "Optical S/PDIF": {
+      "adapter": "Digital audio",
+      "connectors": {},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "Optical transmitter module, not chosen", "targets": {}}},
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Module supply, 5 V in TI's Figure 14", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO", "5V_SW"],
+      "returns": [],
+      "commons": {},
+      "pulls": {"UO0": ["10k", "GND"]},
+      "termination": "None. The path is optical",
+      "reference": "VCC_IO",
+      "pull_ups": "None",
+      "release": "UO0 floats low. Whether the light is then off depends on the module",
+      "sources": ["dit4192"]
+    },
+    "Four BNC jacks, logic levels": {
+      "adapter": "Timing and pulses",
+      "connectors": {
+        "J2": {"name": "BNC jack, IN A", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}},
+        "J3": {"name": "BNC jack, IN B", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}},
+        "J4": {"name": "BNC jack, OUT A", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}},
+        "J5": {"name": "BNC jack, OUT B", "view": "Facing the jack: 1 the centre, 2 the shell around it", "contacts": {"1": "centre", "2": "shell, ground"}}
+      },
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire", "targets": {"J2.1": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "none, a wire", "targets": {"J3.1": "+"}},
+        "UO0": {"contact": 17, "direction": "out", "conversion": "none, a wire", "targets": {"J4.1": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "none, a wire", "targets": {"J5.1": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 2.5 to 5 V, set to the other device's logic level. Not on a contact"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": ["J2.2", "J3.2", "J4.2", "J5.2"],
+      "commons": {},
+      "pulls": {"J2.1": ["100k", "GND"], "J3.1": ["100k", "GND"]},
+      "termination": "None. Each board output has 161 Ohm in series, so 50 Ohm at the far end leaves about a quarter of the level (calculated). Use inputs of 1 kOhm or more",
+      "reference": "VCC_IO",
+      "pull_ups": "None. 100 kOhm holds an open input low. Leave the board's pull-ups off",
+      "release": "Outputs float when OUT_EN drops",
+      "sources": ["bnc", "board"]
+    },
+    "BNC jacks, fast NIM levels": {
+      "adapter": "Timing and pulses",
+      "connectors": {},
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Receiver for -0.6 to -1.8 V, not designed", "targets": {}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "As UI0", "targets": {}},
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Current driver, -14 to -18 mA into 50 Ohm, not designed", "targets": {}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Converter supply", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO", "5V_SW"],
+      "returns": [],
+      "commons": {},
+      "pulls": {},
+      "termination": "50 Ohm on each input",
+      "reference": "VCC_IO",
+      "pull_ups": "None",
+      "release": "The driver must go to 0 mA when UO0 floats",
+      "sources": ["nim"]
+    },
+    "Relay contacts on jack and terminals": {
+      "adapter": "Isolated switch",
+      "connectors": {
+        "J2": {
+          "name": "2.5 mm stereo jack, part not chosen",
+          "view": "Contacts of a fitted plug from its end: T tip, R ring, S sleeve",
+          "contacts": {"T": "shutter", "R": "focus", "S": "common"}
+        },
+        "J3": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: K1, common, K2", "contacts": {"1": "K1", "2": "common", "3": "K2"}},
+        "J4": {
+          "name": "3 screw terminals, board side",
+          "view": "Wires enter from the front. From the left: trigger, GND, not used",
+          "contacts": {"1": "trigger in", "2": "GND", "3": "not used"}
+        }
+      },
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "conversion": "K1: Omron G3VM-61A1 contact, closed while the pin is high. LED in series with 150 Ohm",
+          "targets": {"J2.R": "+", "J3.1": "+"}
+        },
+        "UO1": {
+          "contact": 18,
+          "direction": "out",
+          "conversion": "K2: Omron G3VM-61A1 contact, closed while the pin is high. LED in series with 150 Ohm",
+          "targets": {"J2.T": "+", "J3.3": "+"}
+        },
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire. Not isolated", "targets": {"J4.1": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 3.3 V. Not on a contact"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": ["J4.2"],
+      "commons": {"J2.S": "Common of K1 and K2, apart from board ground", "J3.2": "The same common"},
+      "open": ["J4.3"],
+      "pulls": {"J4.1": ["100k", "GND"], "UO0": ["10k", "GND"], "UO1": ["10k", "GND"]},
+      "reference": "VCC_IO for the board pins. The contacts have no reference of their own",
+      "pull_ups": "None. The switched device supplies its own",
+      "release": "UO0 and UO1 float, the relay LEDs go dark and both contacts open. Opening takes up to 0.5 ms and closing up to 2 ms (p1)",
+      "termination": "None",
+      "sources": ["g3vm", "canon_jack"]
+    },
+    "Relay contacts on a Canon N3 plug": {
+      "adapter": "Isolated switch",
+      "connectors": {},
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "K1: Omron G3VM-61A1 contact, closed while the pin is high. LED in series with 150 Ohm", "targets": {}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "K2: Omron G3VM-61A1 contact, closed while the pin is high. LED in series with 150 Ohm", "targets": {}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire. Not isolated", "targets": {}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 3.3 V. Not on a contact"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": [],
+      "commons": {},
+      "pulls": {},
+      "reference": "VCC_IO for the board pins. The contacts have no reference of their own",
+      "pull_ups": "None. The switched device supplies its own",
+      "release": "UO0 and UO1 float, the relay LEDs go dark and both contacts open. Opening takes up to 0.5 ms and closing up to 2 ms (p1)",
+      "termination": "None",
+      "sources": ["g3vm", "canon_n3"]
+    },
+    "Digimatic, ID-C indicator": {
+      "adapter": "Measuring tools",
+      "connectors": {
+        "J2": {
+          "name": "Cable to the I/O connector of a Mitutoyo ID-C",
+          "view": "The gauge's own numbers, 99MAH056A p89. The drawing marks (1) and (8) at the two ends of the row",
+          "contacts": {
+            "1": "GND",
+            "2": "DATA out of the gauge",
+            "3": "CK out of the gauge",
+            "4": "RD out of the gauge",
+            "5": "REQ into the gauge",
+            "6": "N.C.",
+            "7": "N.C.",
+            "8": "N.C."
+          }
+        }
+      },
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire", "targets": {"J2.3": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "none, a wire", "targets": {"J2.2": "+"}},
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "none, a wire", "targets": {"J2.5": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 3.3 V. Not on a contact: the gauge has its own battery"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": ["J2.1"],
+      "commons": {},
+      "open": ["J2.4", "J2.6", "J2.7", "J2.8"],
+      "pulls": {},
+      "termination": "None",
+      "reference": "VCC_IO at 3.3 V, the level of the REQ input in the manual's drawing (p89)",
+      "pull_ups": "The gauge has its own on REQ. What DATA and CK need is open: see prerequisites",
+      "release": "UIO0 only pulls low. Released, the gauge raises REQ",
+      "sources": ["idc"]
+    },
+    "Digimatic, other gauges": {
+      "adapter": "Measuring tools",
+      "connectors": {},
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire", "targets": {}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "none, a wire", "targets": {}},
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "none, a wire", "targets": {}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": [],
+      "commons": {},
+      "pulls": {},
+      "termination": "None",
+      "reference": "VCC_IO",
+      "pull_ups": "Unknown",
+      "release": "UIO0 only pulls low",
+      "sources": ["idc"]
+    },
+    "Caliper edge contacts": {
+      "adapter": "Measuring tools",
+      "connectors": {
+        "J2": {
+          "name": "Four edge contacts of an imported caliper",
+          "view": "Facing the display with the buttons below: 1 to 4 from the left. Our numbers. Two independent pictures agree, read by text recognition",
+          "contacts": {"1": "battery minus", "2": "data", "3": "clock", "4": "battery plus"}
+        }
+      },
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire", "targets": {"J2.3": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "none, a wire", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Must stay off. The caliper keeps its own 1.5 V cell"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": ["J2.4"], "use": "From the caliper's battery plus, 1.5 to 1.7 V"}
+      },
+      "grant": [],
+      "returns": ["J2.1"],
+      "commons": {},
+      "pulls": {},
+      "termination": "None",
+      "reference": "VREF, contact 39, from the caliper's own cell. The guard's window starts near 1.1 V. The reference input takes about 1.5 V / 115 kOhm = 13 uA (calculated), as much as the caliper itself uses",
+      "pull_ups": "None, and the board's must stay off: data and clock are also the caliper's mode and zero inputs",
+      "release": "Nothing is driven",
+      "sources": ["scale", "caliper_port"]
+    },
+    "Card reader": {
+      "adapter": "Punched card and tape",
+      "connectors": {},
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UI4": {"contact": 35, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UI5": {"contact": 36, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UI6": {"contact": 37, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UI7": {"contact": 38, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UIO0": {"contact": 5, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UIO1": {"contact": 6, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UIO2": {"contact": 7, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UIO3": {"contact": 8, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}},
+        "UIO7": {"contact": 14, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, if the reader does not bring its own"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": [],
+      "commons": {},
+      "pulls": {},
+      "termination": "Unknown",
+      "reference": "Unknown. Either VCC_IO or the reader's supply on VREF",
+      "pull_ups": "Unknown. The board can add 10 kOhm on UI pins, and 4.7 or 2.2 kOhm on UIO pins",
+      "release": "Nothing is driven",
+      "sources": ["board", "slot"]
+    },
+    "Paper tape reader": {
+      "adapter": "Punched card and tape",
+      "connectors": {},
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UI4": {"contact": 35, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UI5": {"contact": 36, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UI6": {"contact": 37, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UI7": {"contact": 38, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}},
+        "UIO7": {"contact": 14, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, if the reader does not bring its own"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": [],
+      "commons": {},
+      "pulls": {},
+      "termination": "Unknown",
+      "reference": "Unknown. Either VCC_IO or the reader's supply on VREF",
+      "pull_ups": "Unknown. The board can add 10 kOhm on UI pins, and 4.7 or 2.2 kOhm on UIO pins",
+      "release": "Nothing is driven",
+      "sources": ["board", "slot"]
+    }
+  },
+  "bindings": {
+    "usb": [
+      {
+        "signal": "UO0",
+        "name": "D+",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High with D- low is K",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      },
+      {
+        "signal": "UO1",
+        "name": "D-",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO1",
+        "polarity": "High with D+ low is J, the idle state. Both low is SE0",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "ir_tx7": [
+      {
+        "signal": "UO7",
+        "name": "carrier",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High lights the LED",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "ir_tx": [
+      {
+        "signal": "UO0",
+        "name": "carrier",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High lights the LED",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "ir_rx": [
+      {
+        "signal": "UI4",
+        "name": "envelope",
+        "direction": "in",
+        "drive": "input",
+        "pin": "UI0",
+        "polarity": "Idle high, low while the carrier is seen",
+        "release": "Never driven"
+      }
+    ],
+    "audio": [
+      {
+        "signal": "UO0",
+        "name": "square wave",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "Each edge is a zero crossing",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "keyer": [
+      {
+        "signal": "UO0",
+        "name": "keying",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High is mark",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "spdif": [
+      {
+        "signal": "UO0",
+        "name": "biphase",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "Only the edges matter",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "nim": [
+      {"signal": "UI0", "name": "pulse A", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is a pulse", "release": "Never driven"},
+      {"signal": "UI1", "name": "pulse B", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is a pulse", "release": "Never driven"},
+      {
+        "signal": "UO0",
+        "name": "gate",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High while both overlapped",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "irig": [{"signal": "UI0", "name": "time code", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is the mark", "release": "Never driven"}],
+    "pulse_a": [{"signal": "UIO0", "name": "pulse", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is a pulse", "release": "Never driven"}],
+    "pulse_ab": [
+      {"signal": "UIO0", "name": "pulse A", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is a pulse", "release": "Never driven"},
+      {"signal": "UIO1", "name": "pulse B", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is a pulse", "release": "Never driven"}
+    ],
+    "start_stop": [
+      {"signal": "UIO0", "name": "start", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Rising edge", "release": "Never driven"},
+      {"signal": "UIO1", "name": "stop", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Rising edge", "release": "Never driven"}
+    ],
+    "delay": [
+      {"signal": "UIO0", "name": "trigger", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High starts it", "release": "Never driven"},
+      {
+        "signal": "UO0",
+        "name": "pulse",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High is the pulse",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "gated": [
+      {"signal": "UIO0", "name": "trigger", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High with the gate high starts it", "release": "Never driven"},
+      {"signal": "UIO1", "name": "gate", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High allows the trigger", "release": "Never driven"},
+      {
+        "signal": "UO0",
+        "name": "sync",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High is the pulse",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "train": [
+      {
+        "signal": "UO0",
+        "name": "pulse",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High for 40 % of the time",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "iq": [
+      {
+        "signal": "UO0",
+        "name": "I",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "Leads Q by a quarter period",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      },
+      {
+        "signal": "UO1",
+        "name": "Q",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO1",
+        "polarity": "Follows I",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "manchester": [{"signal": "UIO0", "name": "signal", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "A 1 is low, then high", "release": "Never driven"}],
+    "divider": [
+      {"signal": "UIO0", "name": "clock", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Rising edges are counted", "release": "Never driven"},
+      {
+        "signal": "UO0",
+        "name": "divided clock",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "Changes at every second rising edge",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "camera": [
+      {"signal": "UI0", "name": "trigger", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High starts the sequence", "release": "Never driven"},
+      {
+        "signal": "UO0",
+        "name": "focus",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High closes K1",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      },
+      {
+        "signal": "UO1",
+        "name": "shutter",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO1",
+        "polarity": "High closes K2",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "key": [
+      {
+        "signal": "UO0",
+        "name": "key",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "polarity": "High closes K1: key down, or mark",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "dial": [
+      {
+        "signal": "UO0",
+        "name": "break",
+        "direction": "out",
+        "drive": "push-pull",
+        "pin": "UO0",
+        "inverted": true,
+        "polarity": "High is the break, so it opens K1",
+        "release": "Driven both ways until OUT_EN drops. Then the pin floats"
+      }
+    ],
+    "digimatic": [
+      {"signal": "UI0", "name": "CK", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Data is read after each falling edge", "release": "Never driven"},
+      {"signal": "UI1", "name": "DATA", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is 1", "release": "Never driven"},
+      {
+        "signal": "UIO0",
+        "name": "REQ",
+        "direction": "out",
+        "drive": "open-drain",
+        "pin": "UIO0",
+        "polarity": "Low asks for a reading",
+        "release": "Released at the first falling edge of CK"
+      }
+    ],
+    "caliper": [
+      {"signal": "UI0", "name": "clock", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Data is read after each falling edge", "release": "Never driven"},
+      {"signal": "UI1", "name": "data", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is 1", "release": "Never driven"}
+    ],
+    "card": [
+      {"signal": "UI0", "name": "row line 1", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI1", "name": "row line 2", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI2", "name": "row line 3", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI3", "name": "row line 4", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI4", "name": "row line 5", "direction": "in", "drive": "input", "pin": "UI4", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI5", "name": "row line 6", "direction": "in", "drive": "input", "pin": "UI5", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI6", "name": "row line 7", "direction": "in", "drive": "input", "pin": "UI6", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI7", "name": "row line 8", "direction": "in", "drive": "input", "pin": "UI7", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UIO0", "name": "row line 9", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UIO1", "name": "row line 10", "direction": "in", "drive": "input", "pin": "UIO1", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UIO2", "name": "row line 11", "direction": "in", "drive": "input", "pin": "UIO2", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UIO3", "name": "row line 12", "direction": "in", "drive": "input", "pin": "UIO3", "polarity": "High is a hole", "release": "Never driven"},
+      {
+        "signal": "UIO7",
+        "name": "column strobe",
+        "direction": "in",
+        "drive": "input",
+        "pin": "UIO7",
+        "polarity": "High while the rows are valid",
+        "release": "Never driven"
+      }
+    ],
+    "paper": [
+      {"signal": "UI0", "name": "data 1", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI1", "name": "data 2", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI2", "name": "data 3", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI3", "name": "data 4", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI4", "name": "data 5", "direction": "in", "drive": "input", "pin": "UI4", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI5", "name": "data 6", "direction": "in", "drive": "input", "pin": "UI5", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI6", "name": "data 7", "direction": "in", "drive": "input", "pin": "UI6", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UI7", "name": "data 8", "direction": "in", "drive": "input", "pin": "UI7", "polarity": "High is a hole", "release": "Never driven"},
+      {"signal": "UIO7", "name": "sprocket", "direction": "in", "drive": "input", "pin": "UIO7", "polarity": "High while the data is valid", "release": "Never driven"}
+    ]
+  },
+  "programs": {
+    "usb_ls_tx.asm": {
+      "primary": {
+        "adapter": "USB low speed",
+        "variant": "USB-A, VBUS open",
+        "words": 247,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "usb",
+        "extent": "Sends two low-speed packets, a SETUP token to address 63 and a DATA0 packet with GET_DESCRIPTOR, 1.515 Mbit/s. Reads nothing: no handshake, reset, enumeration or keep-alive",
+        "equipment": "A passive low-speed packet analyzer with its own supply. Not a USB device: nothing enumerates it",
+        "sources": ["table", "usb_asm", "usb20"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "A driver pair that holds 0 to 0.3 V and 2.8 to 3.6 V with edges of 75 to 300 ns into 200 to 600 pF, crossing at 1.3 to 2.0 V (USB 2.0 pp130-131, 179, 182)",
+          "A measured or simulated skew between UO0 and UO1 through the isolators and the routing logic",
+          "Drivers that stay off until the program has set J. Before its first write both outputs are low, which is SE0",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply"
+        ]
+      },
+      "alternatives": [
+        {
+          "adapter": "USB low speed",
+          "variant": "USB-A, VBUS powered",
+          "differs": "permission",
+          "words": 247,
+          "disposition": "waiting",
+          "contacts": "unavailable",
+          "electrical": "not established",
+          "signals": "usb",
+          "extent": "Sends two low-speed packets, a SETUP token to address 63 and a DATA0 packet with GET_DESCRIPTOR, 1.515 Mbit/s. Reads nothing: no handshake, reset, enumeration or keep-alive",
+          "equipment": "An analyzer or test load that takes its supply from VBUS",
+          "sources": ["table", "usb_asm", "usb20"],
+          "prerequisites": [
+            "An adapter schematic, and a check of this map against it",
+            "A driver pair that holds 0 to 0.3 V and 2.8 to 3.6 V with edges of 75 to 300 ns into 200 to 600 pF, crossing at 1.3 to 2.0 V (USB 2.0 pp130-131, 179, 182)",
+            "A measured or simulated skew between UO0 and UO1 through the isolators and the routing logic",
+            "Drivers that stay off until the program has set J. Before its first write both outputs are low, which is SE0",
+            "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+            "Approval of the supply in the adapter's own review. The guard can already allow 5V_SW for this adapter"
+          ],
+          "missing": "a VBUS circuit. A limiter, at least 120 uF on VBUS (p179) and a check that 4.40 V is left at the contact (p178) are not designed, and 5V_SW was not checked with such a load"
+        }
+      ]
+    },
+    "nec_ir.asm": {
+      "primary": {
+        "adapter": "Infrared",
+        "variant": "Infrared LED and receiver",
+        "words": 164,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "ir_tx7",
+        "extent": "Sends complete NEC frames without end, one every 128 ms, on a 38 kHz carrier. No repeat codes",
+        "equipment": "A 38 kHz NEC receiver",
+        "sources": ["table", "nec_tx_asm", "tsal6200"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "A transistor for the LED, and a check of its edges at the carrier frequency",
+          "A range and eye-safety check of the chosen LED current"
+        ]
+      }
+    },
+    "nec_ir_rx.asm": {
+      "primary": {
+        "adapter": "Infrared",
+        "variant": "Infrared LED and receiver",
+        "words": 139,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "ir_rx",
+        "extent": "Reads NEC frames and reports address and command on emulator UO0-7. Ignores repeat codes and frames with a wrong check byte",
+        "equipment": "A 38 kHz NEC remote control",
+        "sources": ["table", "nec_rx_asm", "tsop38"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "A check that the receiver's pulse stretching, up to 5 carrier periods (p3, Fig. 1), stays within the program's timing",
+          "Result capture from emulator UO0-7. They go to no contact"
+        ]
+      }
+    },
+    "rc5": {
+      "primary": {
+        "adapter": "Infrared",
+        "variant": "Infrared LED and receiver",
+        "words": 227,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "ir_tx",
+        "extent": "Sends one 14-bit RC-5 frame on a 36 kHz carrier",
+        "equipment": "An RC-5 receiver for 36 kHz. The module on this adapter is for 38 kHz",
+        "sources": ["table", "interfaces", "tsal6200"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "A transistor for the LED, and a check of its edges at the carrier frequency",
+          "A range and eye-safety check of the chosen LED current"
+        ]
+      }
+    },
+    "hp_ir": {
+      "primary": {
+        "adapter": "Infrared",
+        "variant": "Infrared LED and receiver",
+        "words": 886,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "ir_tx",
+        "extent": "Sends the letter A and a line feed to the printer, in bursts of seven cycles at 32.768 kHz",
+        "equipment": "An HP 82240B printer, awake",
+        "sources": ["table", "heritage", "hp82240", "tsal6200"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "A transistor for the LED, and a check of its edges at the carrier frequency",
+          "A range and eye-safety check of the chosen LED current"
+        ],
+        "reason": "886 words, and the loader takes 256"
+      }
+    },
+    "ltc": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "3.5 mm jack, filtered audio",
+        "words": 967,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "audio",
+        "extent": "Sends one time code word of 80 bits at 25 frames per second, 2 kbit/s",
+        "equipment": "A time code reader with a line input",
+        "sources": ["table", "instruments", "audio_card", "sj3523"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Filter, preset and mute drawn for this header. The study used the old card slot and its arm signal",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+          "A scope check of level and zero crossings at the real input"
+        ],
+        "reason": "967 words, and the loader takes 256"
+      }
+    },
+    "rtty": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "Logic output for a keyer",
+        "words": 78,
+        "disposition": "waiting",
+        "contacts": "unavailable",
+        "electrical": "not established",
+        "signals": "keyer",
+        "extent": "Sends one five-bit character at 100 baud as on and off levels. It makes no tones",
+        "equipment": "An external keyer or decoder with a logic input",
+        "sources": ["table", "telegraph"],
+        "prerequisites": ["An adapter schematic, and a check of this map against it", "A named keyer or decoder with its input level, polarity and connector"],
+        "missing": "a contact that passes DC. The audio jack has a series capacitor, and symbols of 10 to 15 ms would sag through it. No keyer or decoder is named"
+      }
+    },
+    "bell103": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "3.5 mm jack, filtered audio",
+        "words": 273,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "audio",
+        "extent": "Sends four test symbols at 300 baud, 1070 and 1270 Hz",
+        "equipment": "A Bell 103 demodulator with an audio input. No telephone line",
+        "sources": ["table", "telegraph", "audio_card", "sj3523"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Filter, preset and mute drawn for this header. The study used the old card slot and its arm signal",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+          "A scope check of level and zero crossings at the real input"
+        ],
+        "reason": "273 words, and the loader takes 256"
+      }
+    },
+    "bell202": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "3.5 mm jack, filtered audio",
+        "words": 95,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "audio",
+        "extent": "Sends four test symbols at 1200 baud, 1200 and 2200 Hz",
+        "equipment": "A Bell 202 demodulator with an audio input. No telephone line",
+        "sources": ["table", "telegraph", "audio_card", "sj3523"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Filter, preset and mute drawn for this header. The study used the old card slot and its arm signal",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+          "A scope check of level and zero crossings at the real input"
+        ]
+      }
+    },
+    "caller_id": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "3.5 mm jack, filtered audio",
+        "words": 299,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "audio",
+        "extent": "Sends only the Bell 202 channel seizure prefix, 12 alternating bits at 1200 baud. No mark period, message or checksum, so no number can be shown",
+        "equipment": "External modem simulator: a Bell 202 receiver on the bench, for example one built on the TDK 73K302L in answer mode, which receives 1200 bit/s (p9) at its RXA pin (p6). No telephone line, ring or off-hook signal",
+        "sources": ["table", "telegraph", "k302", "audio_card", "sj3523"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Filter, preset and mute drawn for this header. The study used the old card slot and its arm signal",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+          "A scope check of level and zero crossings at the real input",
+          "A receiver built and powered apart from any telephone line, and the level its input needs"
+        ],
+        "reason": "299 words, and the loader takes 256"
+      }
+    },
+    "kansas": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "3.5 mm jack, filtered audio",
+        "words": 302,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "audio",
+        "extent": "Sends three test symbols at 300 baud, 1200 and 2400 Hz",
+        "equipment": "A Kansas City tape decoder with an audio input",
+        "sources": ["table", "telegraph", "audio_card", "sj3523"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Filter, preset and mute drawn for this header. The study used the old card slot and its arm signal",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+          "A scope check of level and zero crossings at the real input"
+        ],
+        "reason": "302 words, and the loader takes 256"
+      }
+    },
+    "bbc_tape": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "3.5 mm jack, filtered audio",
+        "words": 111,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "audio",
+        "extent": "Sends four test symbols at 1200 baud, 1200 and 2400 Hz",
+        "equipment": "A BBC Micro cassette input or a decoder",
+        "sources": ["table", "telegraph", "audio_card", "sj3523"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Filter, preset and mute drawn for this header. The study used the old card slot and its arm signal",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+          "A scope check of level and zero crossings at the real input"
+        ]
+      }
+    },
+    "spectrum": {
+      "primary": {
+        "adapter": "Audio",
+        "variant": "3.5 mm jack, filtered audio",
+        "words": 197,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "audio",
+        "extent": "Sends four pilot pulses, the sync pair and one byte",
+        "equipment": "A ZX Spectrum tape input or a decoder",
+        "sources": ["table", "telegraph", "audio_card", "sj3523"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Filter, preset and mute drawn for this header. The study used the old card slot and its arm signal",
+          "A hardware release. The fast header carries no sign that the outputs are armed, so the adapter can only react to a floating pin or a missing supply",
+          "A scope check of level and zero crossings at the real input",
+          "A check that the 190 and 210 us sync pulses survive the low-pass filter"
+        ]
+      }
+    },
+    "spdif": {
+      "primary": {
+        "adapter": "Digital audio",
+        "variant": "Coaxial S/PDIF",
+        "words": 693,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "spdif",
+        "extent": "Sends three stereo frames at 48 kHz, marked as invalid audio, then stops. A receiver may not lock on so few",
+        "equipment": "An S/PDIF receiver or analyzer with a coax input",
+        "sources": ["table", "interfaces", "dit4192"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "A driver pair in place of the DIT4192's own outputs, and a 2:1 transformer",
+          "The level and jitter limits of IEC 60958-3, which was not read",
+          "A jitter check. At 50 MHz a half-bit cell is 8.14 clock cycles, so edges move by up to half a cycle, 10 ns (calculated), before the board adds its own"
+        ],
+        "reason": "693 words, and the loader takes 256"
+      },
+      "alternatives": [
+        {
+          "adapter": "Digital audio",
+          "variant": "Optical S/PDIF",
+          "differs": "physical layer",
+          "words": 693,
+          "disposition": "refused",
+          "contacts": "unavailable",
+          "electrical": "not established",
+          "signals": "spdif",
+          "extent": "Sends three stereo frames at 48 kHz, marked as invalid audio, then stops. A receiver may not lock on so few",
+          "equipment": "An S/PDIF receiver or analyzer with an optical input",
+          "sources": ["table", "interfaces", "dit4192"],
+          "prerequisites": [
+            "An adapter schematic, and a check of this map against it",
+            "A transmitter module with a current datasheet: supply, input threshold, pinout and mating face",
+            "A jitter check. At 50 MHz a half-bit cell is 8.14 clock cycles, so edges move by up to half a cycle, 10 ns (calculated), before the board adds its own"
+          ],
+          "missing": "the transmitter module. TI's Figure 14 shows a Toshiba TOTX173, whose datasheet and availability were not checked",
+          "reason": "693 words, and the loader takes 256"
+        }
+      ]
+    },
+    "nim": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 14,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "nim",
+        "extent": "Gives one pulse of 180 ns when two pulses overlap. The overlap must last one 80 ns sample",
+        "equipment": "External converters between fast NIM and logic levels, or modules with positive NIM logic: at least 3 V is high, at most 1.5 V is low (p8), with VCC_IO at 5 V",
+        "sources": ["table", "instruments", "bnc", "board", "nim"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "A named converter with its delay and levels"
+        ]
+      },
+      "alternatives": [
+        {
+          "adapter": "Timing and pulses",
+          "variant": "BNC jacks, fast NIM levels",
+          "differs": "physical layer",
+          "words": 14,
+          "disposition": "waiting",
+          "contacts": "unavailable",
+          "electrical": "not established",
+          "signals": "nim",
+          "extent": "Gives one pulse of 180 ns when two pulses overlap. The overlap must last one 80 ns sample",
+          "equipment": "Fast NIM modules",
+          "sources": ["table", "instruments", "nim"],
+          "prerequisites": ["An adapter schematic, and a check of this map against it", "A negative supply on the adapter. The fast header has none"],
+          "missing": "both level converters. Fast NIM is a current of -14 to -18 mA into 50 Ohm, and inputs see -0.6 to -1.8 V (p8). A fast pin gives 0 to 5 V only"
+        }
+      ]
+    },
+    "irig_b": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 43,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "irig",
+        "extent": "Decodes each pulse of a 100 pulse/s code as 0, 1 or marker. Does not assemble the time",
+        "equipment": "An IRIG source with a DC level shift output from 1.2 to 5 V, at the level set on VCC_IO. Not the modulated carrier (3.10), which needs a demodulator",
+        "sources": ["table", "instruments", "bnc", "board", "irig"],
+        "prerequisites": ["An adapter schematic, and a check of this map against it", "Result capture from the emulator's own outputs. They go to no contact"]
+      }
+    },
+    "irig_a": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 40,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "irig",
+        "extent": "Decodes each pulse of a 1000 pulse/s code as 0, 1 or marker. Does not assemble the time",
+        "equipment": "An IRIG source with a DC level shift output from 1.2 to 5 V, at the level set on VCC_IO. Not the modulated carrier (3.10), which needs a demodulator",
+        "sources": ["table", "instruments", "bnc", "board", "irig"],
+        "prerequisites": ["An adapter schematic, and a check of this map against it", "Result capture from the emulator's own outputs. They go to no contact"]
+      }
+    },
+    "photon": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 12,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "pulse_a",
+        "extent": "Counts pulses, modulo 256. Looks every 80 ns, so shorter pulses can be missed",
+        "equipment": "A detector with a logic output from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "Result capture from the emulator's own outputs. They go to no contact"
+        ]
+      }
+    },
+    "coincidence": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 12,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "pulse_ab",
+        "extent": "Counts overlaps of two pulses, modulo 256. Looks every 80 ns",
+        "equipment": "Two detectors with logic outputs from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO1. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "Result capture from the emulator's own outputs. They go to no contact"
+        ]
+      }
+    },
+    "reciprocal": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 34,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "pulse_a",
+        "extent": "Takes the time of two rising edges, then stops. The host computes the frequency",
+        "equipment": "A logic signal from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "Result capture from the emulator's own outputs, with strobes on UIO6 and UIO7. They go to no contact"
+        ]
+      }
+    },
+    "pulse_width": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 31,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "pulse_a",
+        "extent": "Takes the time of a rising and a falling edge, then stops",
+        "equipment": "A logic signal from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "Result capture from the emulator's own outputs, with strobes on UIO6 and UIO7. They go to no contact"
+        ]
+      }
+    },
+    "interval": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 32,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "start_stop",
+        "extent": "Takes the time of a start and a stop edge, then stops",
+        "equipment": "Two logic signals from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO1. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "Result capture from the emulator's own outputs, with strobes on UIO6 and UIO7. They go to no contact"
+        ]
+      }
+    },
+    "delay": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 11,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "delay",
+        "extent": "Gives one pulse of 200 ns about 1 us after the trigger, then stops",
+        "equipment": "A logic trigger and a logic input from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "The delay from contact to contact. The program's 1 us starts at its own sample, and the board adds up to 200 ns (estimated)"
+        ]
+      }
+    },
+    "pulse_train": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 8,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "train",
+        "extent": "Sends pulses at 100 kHz without end",
+        "equipment": "A logic input from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board"],
+        "prerequisites": ["An adapter schematic, and a check of this map against it"]
+      }
+    },
+    "geiger": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 13,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "pulse_a",
+        "extent": "Counts pulses, modulo 256, and ignores 5 us after each",
+        "equipment": "An external detector with its own high-voltage supply and an isolated logic output from 1.2 to 5 V, at the level set on VCC_IO. Only that output goes to IN A, active high and longer than the sampling interval. No tube or high voltage on this board",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "A named detector: isolation rating, output level, polarity and shortest pulse",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "Result capture from the emulator's own outputs. They go to no contact"
+        ]
+      }
+    },
+    "laser_sync": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 11,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "gated",
+        "extent": "Gives one pulse of 200 ns about 1 us after the trigger if the gate is high, then stops",
+        "equipment": "A simulated trigger on IN A, a simulated gate on IN B and a scope or logic input on OUT A. Not an interlock and not for a real laser",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO1. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "The delay from contact to contact. The program's 1 us starts at its own sample, and the board adds up to 200 ns (estimated)",
+          "A trigger and gate simulator with push-pull logic outputs at the VCC_IO level. The gate must be high before the trigger"
+        ]
+      }
+    },
+    "lock_in": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 13,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "iq",
+        "extent": "Sends two square waves at 500 kHz, a quarter period apart, without end",
+        "equipment": "A lock-in reference input at logic levels. Not 50 Ohm",
+        "sources": ["table", "measurements", "bnc", "board"],
+        "prerequisites": ["An adapter schematic, and a check of this map against it", "The skew between UO0 and UO1, not simulated"]
+      }
+    },
+    "manchester": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 64,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "manchester",
+        "extent": "Measures one training pulse, reads four bits at 50 to 100 kbit/s, then stops",
+        "equipment": "A Manchester source from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "Result capture from the emulator's own outputs. They go to no contact"
+        ]
+      }
+    },
+    "divider": {
+      "primary": {
+        "adapter": "Timing and pulses",
+        "variant": "Four BNC jacks, logic levels",
+        "words": 14,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "divider",
+        "extent": "Divides a clock by four without end",
+        "equipment": "A clock source and a logic input from 1.2 to 5 V, at the level set on VCC_IO",
+        "sources": ["table", "measurements", "bnc", "board", "slot"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0. At rest the board returns only a weak low there",
+          "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
+          "The delay from contact to contact"
+        ]
+      }
+    },
+    "camera": {
+      "primary": {
+        "adapter": "Isolated switch",
+        "variant": "Relay contacts on jack and terminals",
+        "words": 43,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "camera",
+        "extent": "After a trigger: focus for 10 ms, focus and shutter for 10 ms, focus for 10 ms, then release, once. The camera must be focused already",
+        "equipment": "A camera with a Canon-type 2.5 mm remote jack, and a logic trigger on J4",
+        "sources": ["table", "instruments", "g3vm", "canon_jack"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
+          "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
+          "The jack's wiring from the maker, or a check on the camera. Only a hobby drawing was found, read by text recognition",
+          "A camera that accepts a shutter closure of about 8 to 10 ms: the relay closes up to 2 ms late",
+          "A 2.5 mm jack part"
+        ]
+      },
+      "alternatives": [
+        {
+          "adapter": "Isolated switch",
+          "variant": "Relay contacts on a Canon N3 plug",
+          "differs": "connector",
+          "words": 43,
+          "disposition": "waiting",
+          "contacts": "unavailable",
+          "electrical": "not established",
+          "signals": "camera",
+          "extent": "After a trigger: focus for 10 ms, focus and shutter for 10 ms, focus for 10 ms, then release, once. The camera must be focused already",
+          "equipment": "A camera with a Canon N3 socket",
+          "sources": ["table", "instruments", "g3vm", "canon_n3"],
+          "prerequisites": [
+            "An adapter schematic, and a check of this map against it",
+            "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
+            "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it"
+          ],
+          "missing": "a plug part and numbered contacts. One person's trial found the common at the top, shutter at the lower left and focus at the lower right, looking into the camera"
+        }
+      ]
+    },
+    "morse": {
+      "primary": {
+        "adapter": "Isolated switch",
+        "variant": "Relay contacts on jack and terminals",
+        "words": 216,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "key",
+        "extent": "Keys 2AM once at 60 words per minute",
+        "equipment": "A keying simulator or practice oscillator. An isolated bench supply of 48 V DC or less (p2) feeds its loop. No transmitter",
+        "sources": ["table", "telegraph", "g3vm"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
+          "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
+          "A check of the 20 ms dots against the relay's 2 ms"
+        ]
+      }
+    },
+    "american_morse": {
+      "primary": {
+        "adapter": "Isolated switch",
+        "variant": "Relay contacts on jack and terminals",
+        "words": 41,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "key",
+        "extent": "Keys L, a long dash, and then E, once",
+        "equipment": "A telegraph sounder simulator. An isolated bench supply of 48 V DC or less (p2) feeds its loop. Not a historic line",
+        "sources": ["table", "telegraph", "g3vm"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
+          "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it"
+        ]
+      }
+    },
+    "ita2": {
+      "primary": {
+        "adapter": "Isolated switch",
+        "variant": "Relay contacts on jack and terminals",
+        "words": 77,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "key",
+        "extent": "Sends one five-bit character at 45.45 baud and the start bit of the next",
+        "equipment": "A teleprinter loop simulator, mark is current on. An isolated bench supply of 48 V DC or less (p2) feeds its loop. Not a loop with more than that",
+        "sources": ["table", "telegraph", "g3vm"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
+          "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
+          "A simulator that accepts an open loop, which is space, before the program starts and after it is stopped"
+        ]
+      }
+    },
+    "rotary": {
+      "primary": {
+        "adapter": "Isolated switch",
+        "variant": "Relay contacts on jack and terminals",
+        "words": 63,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "dial",
+        "extent": "Dials the digit 3 once: three breaks of 60 ms and closures of 40 ms",
+        "equipment": "A dialing simulator. An isolated bench supply of 48 V DC or less (p2) feeds its loop. No telephone line",
+        "sources": ["table", "telegraph", "g3vm"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
+          "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
+          "A rule for when the loop closes. K1 is open until the outputs are armed, and closed from then on"
+        ]
+      }
+    },
+    "digimatic": {
+      "primary": {
+        "adapter": "Measuring tools",
+        "variant": "Digimatic, ID-C indicator",
+        "words": 71,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "digimatic",
+        "extent": "Asks for one d1 reading and reads 13 digits of 4 bits, then stops",
+        "equipment": "A Mitutoyo ID-C indicator set to d1 output",
+        "sources": ["table", "instruments", "idc"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "The load limit of DATA and CK. The manual's text gives a maximum of 200, and its unit was not readable with certainty. In uA the board's 10 kOhm pull-up is too strong: 0.33 mA at 3.3 V",
+          "Result capture from the emulator's own outputs. They go to no contact",
+          "A cable or plug for the gauge's I/O connector, with its mating view"
+        ]
+      },
+      "alternatives": [
+        {
+          "adapter": "Measuring tools",
+          "variant": "Digimatic, other gauges",
+          "differs": "connector",
+          "words": 71,
+          "disposition": "waiting",
+          "contacts": "unavailable",
+          "electrical": "not established",
+          "signals": "digimatic",
+          "extent": "Asks for one d1 reading and reads 13 digits of 4 bits, then stops",
+          "equipment": "Another Mitutoyo gauge with Digimatic output",
+          "sources": ["table", "instruments", "idc"],
+          "prerequisites": [
+            "An adapter schematic, and a check of this map against it",
+            "The load limit of DATA and CK. The manual's text gives a maximum of 200, and its unit was not readable with certainty. In uA the board's 10 kOhm pull-up is too strong: 0.33 mA at 3.3 V",
+            "Result capture from the emulator's own outputs. They go to no contact"
+          ],
+          "missing": "the plug and contact numbers of each gauge. They differ by model, and only the ID-C manual was read"
+        }
+      ]
+    },
+    "caliper": {
+      "primary": {
+        "adapter": "Measuring tools",
+        "variant": "Caliper edge contacts",
+        "words": 66,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "signals": "caliper",
+        "extent": "Reads one 48-bit word pair. Does not find the start of a word by itself",
+        "equipment": "An imported caliper of the 48-bit kind. Other kinds send 24 bits",
+        "sources": ["table", "instruments", "scale", "caliper_port"],
+        "prerequisites": [
+          "An adapter schematic, and a check of this map against it",
+          "A plug or contact board for the caliper's slot",
+          "The fast input's threshold at 1.5 V and below, as the cell runs down",
+          "A way to start the program in the pause between words",
+          "A filter for the short glitches seen on the data line",
+          "Result capture from the emulator's own outputs. They go to no contact"
+        ]
+      }
+    },
+    "card": {
+      "primary": {
+        "adapter": "Punched card and tape",
+        "variant": "Card reader",
+        "words": 18,
+        "disposition": "waiting",
+        "contacts": "unavailable",
+        "electrical": "not established",
+        "signals": "card",
+        "extent": "At each strobe, reads 12 row lines and shows them as two bytes on emulator UO0-7. Repeats without end",
+        "equipment": "A card reader with conditioned logic outputs and a strobe",
+        "sources": ["table", "telegraph", "board", "slot", "guard", "loader"],
+        "prerequisites": [
+          "Controller firmware that keeps OE_UI_N high from before reset until the program runs. Nothing in hardware ties it to reset. With it low, a hole on UI7 at the end of reset would start a load with the reader's data on UI0",
+          "Controller firmware that lets go of its own UI0-7 pins, which reach the emulator through 1 kOhm, before it connects the reader",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO0-3 and UIO7. At rest the board returns only a weak low there",
+          "Result capture from the emulator's own outputs. They go to no contact",
+          "A strobe that stays high for the whole read, with the rows steady before it rises"
+        ],
+        "missing": "a named reader with its connector, contact numbers, output levels and strobe timing. The program also names no order for rows 12, 11 and 0 to 9"
+      }
+    },
+    "paper": {
+      "primary": {
+        "adapter": "Punched card and tape",
+        "variant": "Paper tape reader",
+        "words": 14,
+        "disposition": "waiting",
+        "contacts": "unavailable",
+        "electrical": "not established",
+        "signals": "paper",
+        "extent": "At each sprocket pulse, reads eight data lines and shows them on emulator UO0-7. Repeats without end",
+        "equipment": "A tape reader with conditioned logic outputs and a sprocket signal",
+        "sources": ["table", "telegraph", "board", "slot", "guard", "loader"],
+        "prerequisites": [
+          "Controller firmware that keeps OE_UI_N high from before reset until the program runs. Nothing in hardware ties it to reset. With it low, a hole on UI7 at the end of reset would start a load with the reader's data on UI0",
+          "Controller firmware that lets go of its own UI0-7 pins, which reach the emulator through 1 kOhm, before it connects the reader",
+          "Controller firmware that turns on the full-strength return for emulator pad UIO7. At rest the board returns only a weak low there",
+          "Result capture from the emulator's own outputs. They go to no contact",
+          "A sprocket signal that stays high for the whole read, with the data steady before it rises"
+        ],
+        "missing": "a named reader with its connector, contact numbers, output levels and sprocket timing"
+      }
+    }
+  }
+}

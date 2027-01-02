@@ -1,0 +1,216 @@
+"""Tests of the planned contact maps: the saved batch passes, and the check exits with 1 for each fault that is put in."""
+import contextlib, copy, csv, io, json, shutil, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NB = HERE / "next-board"
+sys.path.insert(0, str(NB))
+import check                # noqa: E402
+import contact_maps as cm   # noqa: E402
+import planned_maps as pm   # noqa: E402
+import routes               # noqa: E402
+
+FILE = pm.FOLDER / "usb-audio-timing.json"
+GOOD = cm.load(FILE.read_text(encoding="utf-8"))
+COUNTS = {"USB low speed": (1, 1, 0), "Infrared": (4, 3, 1), "Audio": (8, 4, 4), "Digital audio": (1, 0, 1), "Timing and pulses": (15, 15, 0), "Isolated switch": (5, 5, 0),
+          "Measuring tools": (2, 2, 0), "Punched card and tape": (2, 2, 0)}
+REFUSED = {"hp_ir": 886, "ltc": 967, "bell103": 273, "caller_id": 299, "kansas": 302, "spdif": 693}
+
+
+def primary(m, name):
+    return m["programs"][name]["primary"]
+
+
+class Batch(unittest.TestCase):
+    def run_main(self, maps):
+        """(exit status, output) of planned_maps.py --check for another map, with the saved table next to it."""
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()) as out:
+            (Path(t) / FILE.name).write_text(maps if isinstance(maps, str) else json.dumps(maps, ensure_ascii=False), encoding="utf-8")
+            shutil.copy(FILE.with_suffix(".csv"), t)
+            return pm.main(["--check", "--folder", t]), out.getvalue()
+
+    def refused(self, change, message):
+        m = copy.deepcopy(GOOD)
+        change(m)
+        status, out = self.run_main(m)
+        self.assertEqual(status, 1, out)
+        self.assertIn(message, out)
+
+    def test_saved_batch_passes(self):
+        for program in ("planned_maps.py", "contact_maps.py")[:2 if shutil.which("kicad-cli") else 1]:
+            r = subprocess.run([sys.executable, str(NB / program), "--check"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("38 programs (35 proposed, 3 unavailable) and 5 alternatives (0 proposed, 5 unavailable). Loader: 32 waiting, 6 refused", r.stdout)
+
+    def test_keys_and_counts(self):
+        want = {p for a in pm.groups().values() if a["adapter"] in COUNTS for p in a["programs"].split()}
+        keys = [cm.norm(k) for k in GOOD["programs"]]
+        self.assertEqual((len(keys), set(keys)), (38, want))
+        self.assertLessEqual(want, set(cm.inventory()[1]))
+        self.assertEqual(pm.counts(GOOD)[0], COUNTS)
+        self.assertEqual({k: p["words"] for k in keys if (p := (GOOD["programs"].get(k) or GOOD["programs"][k + ".asm"])["primary"])["disposition"] == "refused"}, REFUSED)
+
+    def test_baseline_routes_are_unchanged(self):
+        with open(NB / "routes.csv", encoding="utf-8", newline="") as f:
+            rows = [r for r in csv.DictReader(f) if r["adapter"] in COUNTS]
+        self.assertEqual([(r["program"], r["route"]) for r in rows if r["route"]], [])
+        self.assertEqual({r["program"] for r in rows if r["status"] == "refused"}, set(REFUSED))
+        self.assertEqual({r["status"] for r in rows}, {"waiting", "refused"})
+        self.assertFalse(set(COUNTS) & set(cm.load(cm.MAPS.read_text(encoding="utf-8"))["adapters"]))
+
+    def test_suffix_is_optional(self):
+        m = copy.deepcopy(GOOD)
+        m["programs"] = {cm.norm(k): v for k, v in m["programs"].items()}
+        self.assertEqual(self.run_main(m)[0], 0)
+
+    def test_bad_keys(self):
+        def missing(m): del m["programs"]["geiger"]
+        def twice(m): m["programs"]["usb_ls_tx"] = m["programs"]["usb_ls_tx.asm"]
+        def drawn(m): m["programs"]["sent"] = m["programs"]["geiger"]
+        def other_batch(m): m["programs"]["lin"] = m["programs"]["geiger"]
+        def unknown(m): m["programs"]["geigerr"] = m["programs"]["geiger"]
+        for change, message in ((missing, "missing key geiger"), (twice, "duplicate key usb_ls_tx"), (drawn, "sent: out of scope"), (other_batch, "lin: out of scope"), (unknown, "unknown key geigerr")):
+            with self.subTest(change.__name__):
+                self.refused(change, message)
+        line = '    "geiger": {\n'
+        text = FILE.read_text(encoding="utf-8")
+        self.assertEqual(text.count(line), 1)
+        status, out = self.run_main(text.replace(line, '    "geiger": {},\n' + line))
+        self.assertEqual(status, 1)
+        self.assertIn("duplicate key geiger", out)
+
+    def test_bad_groups(self):
+        self.refused(lambda m: m["groups"].append("CAN"), "groups must be planned adapters")
+        self.refused(lambda m: m["groups"].append("Audio"), "groups must be planned adapters")
+        self.refused(lambda m: m["groups"].remove("Measuring tools"), "digimatic: out of scope")
+        with tempfile.TemporaryDirectory() as t:
+            for name in ("a.json", "b.json"):
+                shutil.copy(FILE, f"{t}/{name}")
+            self.assertTrue(any("Audio is also in planned/a.json" in x for x in pm.run(True, Path(t))[0]))
+
+    def test_missing_fields(self):
+        for field in ("extent", "equipment", "sources", "prerequisites", "contacts", "electrical", "disposition", "words"):
+            with self.subTest(field):
+                self.refused(lambda m: primary(m, "geiger").pop(field), f"{field} is missing")
+        for field in ("polarity", "release", "name", "direction", "drive", "pin"):
+            with self.subTest(field):
+                self.refused(lambda m: m["bindings"]["usb"][1].pop(field), f"{field} is missing")
+        for field in ("connectors", "returns", "rails", "grant", "pulls", "termination", "reference", "release"):
+            with self.subTest(field):
+                self.refused(lambda m: m["variants"]["Four BNC jacks, logic levels"].pop(field), f"{field} is missing")
+        for field in ("contact", "direction", "conversion", "targets"):
+            with self.subTest(field):
+                self.refused(lambda m: m["variants"]["USB-A, VBUS open"]["channels"]["UO1"].pop(field), f"channel UO1: {field}")
+        self.refused(lambda m: m["variants"]["USB-A, VBUS open"]["connectors"]["J2"].pop("view"), "needs a name and a mating view")
+        self.refused(lambda m: m["sources"]["usb20"].pop("revision"), "source usb20: revision is missing")
+        self.refused(lambda m: primary(m, "card").pop("missing"), "says what is missing")
+        self.refused(lambda m: primary(m, "ltc").pop("reason"), "needs its word count")
+
+    def test_a_proposal_is_not_a_trace(self):
+        self.refused(lambda m: primary(m, "geiger").update(contacts="traced"), "a planned path is proposed or unavailable")
+        self.refused(lambda m: primary(m, "geiger").update(disposition="available"), "routes.csv has 'waiting'")
+        self.refused(lambda m: primary(m, "geiger").update(disposition="routed"), "routes.csv has 'waiting'")
+        self.refused(lambda m: primary(m, "ltc").update(disposition="waiting"), "routes.csv has 'refused'")
+        self.refused(lambda m: primary(m, "ltc").update(words=256), "the inventory has 967")
+
+    def test_wrong_contacts(self):
+        usb, bnc = "USB-A, VBUS open", "Four BNC jacks, logic levels"
+        ch = lambda m, v, pin: m["variants"][v]["channels"][pin]
+        def header(m): ch(m, bnc, "UI0")["contact"] = 30
+        def key_contact(m): ch(m, bnc, "UI0")["contact"] = 16
+        def no_such_contact(m): ch(m, usb, "UO0")["targets"] = {"J2.7": "+"}
+        def both_on_one(m): ch(m, usb, "UO0")["targets"] = {"J2.2": "+"}
+        def unused(m): m["variants"][usb]["open"] = []
+        def no_target(m): ch(m, usb, "UO0")["targets"] = {}; m["variants"][usb]["open"].append("J2.3")
+        def no_return(m): v = m["variants"][bnc]; v["open"] = v["returns"]; v["returns"] = []
+        def backwards(m): ch(m, bnc, "UI0")["direction"] = "out"
+        def rail(m): m["variants"][bnc]["rails"]["VCC_IO"]["header"] = [1]
+        def no_rail(m): del m["variants"][bnc]["rails"]["VREF"]
+        def not_allowed(m): m["variants"]["Caliper edge contacts"]["grant"] = ["5V_SW"]
+        def permission(m): m["variants"]["Caliper edge contacts"]["rails"]["5V_SW"]["supply"] = True
+        def not_granted(m): v = m["variants"][usb]; v["rails"]["VCC_IO"]["targets"] = v["open"]; v["open"] = []; v["grant"] = ["5V_SW"]
+        for fault, message in ((header, "header contact 30 carries UI1"), (key_contact, "header contact 16 carries KEY"), (no_such_contact, "contacts that no connector has"), (both_on_one, "contacts used twice"),
+                               (unused, "contacts without an entry"), (no_target, "needs a numbered target contact"), (no_return, "needs a return contact"), (backwards, "the board pin cannot be out"),
+                               (rail, "VCC_IO: header contacts must be [1, 49]"), (no_rail, "rails must cover"), (not_allowed, "adapters.csv allows"), (permission, "supply permission differs"), (not_granted, "is not in grant")):
+            with self.subTest(fault.__name__):
+                self.refused(fault, message)
+
+    def test_wrong_signals(self):
+        b = lambda m, name, k: m["bindings"][name][k]
+        def one_line(m): m["bindings"]["usb"].pop()
+        def no_strobe(m): m["bindings"]["card"].pop()
+        def no_ui7(m): del m["bindings"]["paper"][7]
+        def req_drives(m): b(m, "digimatic", 2).update(drive="push-pull")
+        def reads_out(m): b(m, "irig", 0).update(direction="out", drive="push-pull")
+        def same_pin(m): b(m, "pulse_ab", 1)["pin"] = "UI0"
+        def other_pin(m): b(m, "usb", 0)["pin"] = "UO5"
+        for fault, message in ((one_line, "signal UO1 is not in the map"), (no_strobe, "signal UIO7 is not in the map"), (no_ui7, "signal UI7 is not in the map"), (req_drives, "routing differs from routes.py"),
+                               (reads_out, "docs/protocols.md has in"), (same_pin, "cannot make this path"), (other_pin, "has no channel UO5")):
+            with self.subTest(fault.__name__):
+                self.refused(fault, message)
+
+    def test_alternatives(self):
+        def same(m): m["programs"]["spdif"]["alternatives"][0]["variant"] = "Coaxial S/PDIF"
+        def undeclared(m): m["programs"]["spdif"]["alternatives"][0].pop("differs")
+        def other(m): m["programs"]["spdif"]["alternatives"][0]["variant"] = "3.5 mm jack, filtered audio"
+        def unused(m): m["programs"]["spdif"].pop("alternatives")
+        for fault, message in ((same, "two paths with the same variant"), (undeclared, "differs in one of"), (other, "adapters.csv has 'Digital audio'"), (unused, "Optical S/PDIF: no path uses it")):
+            with self.subTest(fault.__name__):
+                self.refused(fault, message)
+
+    def test_readers_use_every_input(self):
+        for name, want in (("card", "UI 8, UIO 5"), ("paper", "UI 8, UIO 1")):
+            self.assertEqual(pm.demand(GOOD, primary(GOOD, name)), want)
+            self.assertEqual(next(s["pin"] for s in cm.signals(GOOD, primary(GOOD, name)) if s["signal"] == "UI7"), "UI7")
+
+    @unittest.skipUnless(shutil.which("iverilog"), "needs Icarus Verilog")
+    def test_settings_in_the_gateware(self):
+        self.assertEqual(pm.simulate(GOOD), [])
+        good = routes.settings
+        self.addCleanup(setattr, routes, "settings", good)
+        def deaf(pads, where):                             # fault: return paths listen to the wrong contact
+            table, flows = good(pads, where)
+            return {k: v ^ 1 if 24 <= k < 40 else v for k, v in table.items()}, flows
+        routes.settings = deaf
+        self.assertTrue(any("FAIL" in x for x in pm.simulate(GOOD)))
+
+    def test_exit_status_of_the_program(self):
+        def missing(m): del m["programs"]["geiger"]
+        def twice(m): m["programs"]["usb_ls_tx"] = m["programs"]["usb_ls_tx.asm"]
+        def out_of_scope(m): m["programs"]["lin"] = m["programs"]["geiger"]
+        def no_polarity(m): m["bindings"]["usb"][1].pop("polarity")
+        for change, message in ((missing, "missing key geiger"), (twice, "duplicate key usb_ls_tx"), (out_of_scope, "lin: out of scope"), (no_polarity, "polarity is missing")):
+            with self.subTest(change.__name__), tempfile.TemporaryDirectory() as t:
+                m = copy.deepcopy(GOOD)
+                change(m)
+                (Path(t) / FILE.name).write_text(json.dumps(m), encoding="utf-8")
+                r = subprocess.run([sys.executable, str(NB / "planned_maps.py"), "--check", "--folder", t], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(message, r.stdout)
+
+    @unittest.skipUnless(shutil.which("kicad-cli"), "needs kicad-cli")
+    def test_loading_disconnects_every_ui_pin(self):
+        """docs/planned-maps.md relies on this for data on UI7."""
+        parts = check.export()
+        buffers = [p for v, p in parts.values() if v == "74LVC244PW" and "OE_UI_N" in p.values()]
+        self.assertEqual(len(buffers), 1)
+        p = buffers[0]
+        self.assertEqual((p["1"], p["19"]), ("OE_UI_N", "OE_UI_N"))
+        ways = {p[i]: p[o] for i, o in (("2", "18"), ("4", "16"), ("6", "14"), ("8", "12"), ("17", "3"), ("15", "5"), ("13", "7"), ("11", "9"))}
+        self.assertEqual(ways, {f"H_UI{n}": f"UI{n}" for n in range(8)})
+        self.assertTrue(check.Net(parts).pull("OE_UI_N", "+3V3_H"))
+        guard = next(p for v, p in parts.values() if v == "ICE40UP5K-SG48")
+        self.assertFalse([n for n in guard.values() if "UI7" in n])
+
+    def test_old_tables_are_found(self):
+        with tempfile.TemporaryDirectory() as t:
+            shutil.copy(FILE, t)
+            for doc, made, message in ((pm.DOC.read_text(encoding="utf-8"), FILE.with_suffix(".csv").read_text(encoding="utf-8").replace("fast 17", "fast 18", 1), "usb-audio-timing.csv is out of date"),
+                                       (pm.DOC.read_text(encoding="utf-8").replace("35 proposed", "36 proposed", 1), FILE.with_suffix(".csv").read_text(encoding="utf-8"), "doc.md is out of date")):
+                (Path(t) / FILE.with_suffix(".csv").name).write_text(made, encoding="utf-8")
+                (Path(t) / "doc.md").write_text(doc, encoding="utf-8")
+                self.assertTrue(any(message in x for x in pm.run(True, Path(t), Path(t) / "doc.md")[0]), message)
+
+
+if __name__ == "__main__":
+    unittest.main()

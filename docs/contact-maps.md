@@ -3,7 +3,7 @@
 **Design only. Nothing has been built or tested.** A contact map follows one emulator program from its signals, through the
 [next board](next-board.md), to numbered contacts on the connector that a target plugs into. There are maps for the eight drawn
 adapters and the RJ45: 52 programs, and six more paths for the UART programs on RS-232. The other 102 programs wait for an
-adapter drawing.
+adapter drawing. [Planned maps](planned-maps.md) cover 38 of them as proposals.
 
 [The maps](../hardware/next-board/contact-maps.json) (written by hand) · [One row per signal](../hardware/next-board/contact-maps.csv) (generated) ·
 [Check](../hardware/next-board/contact_maps.py) · [Its tests](../hardware/test_contact_maps.py)
@@ -219,6 +219,8 @@ The adapter list assigns RS-232, and this map follows it.
 
 J2.1 is mating contact 1. J2:1 is footprint pad 1. Signal targets use mating numbers. Where a connector has a `pads`
 table, every mating number needs an explicit entry. For example, J9:8 is a grounded pad on the board. J9.8 would mean cable contact 8.
+
+For an adapter without a drawing, use a [planned map](planned-maps.md#format).
 
 To add an adapter: draw it, set `set` in `adapters.csv`, add its `adapters` entry, and add a path for each of its programs. The check then asks for what is missing.
 

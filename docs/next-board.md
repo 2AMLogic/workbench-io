@@ -206,6 +206,7 @@ Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, 
 [routes.csv](../hardware/next-board/routes.csv) lists every program, its adapter and its signals. [routes.py](../hardware/next-board/routes.py) writes it.
 
 [Contact maps](contact-maps.md) follow the 52 programs of the drawn adapters and the RJ45 on to numbered contacts of the plug.
+[Planned maps](planned-maps.md) propose contacts for eight of the undrawn adapters.
 
 "Outside equipment" means that the board supplies logic levels to a modem, coupler or transceiver that the user provides.
 

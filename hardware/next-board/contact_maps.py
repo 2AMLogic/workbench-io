@@ -4,6 +4,7 @@
   contact_maps.py           write contact-maps.csv and the table in docs/contact-maps.md
   contact_maps.py --check   exit 1 if a map is wrong or missing, or if a written file is out of date
 
+Both also do the planned maps in planned/, through planned_maps.py, which needs no KiCad. With --maps only the given file is read.
 contact-maps.json is written by hand. Format: docs/contact-maps.md. Each statement in it is compared with a second source:
 program names and lengths with docs/protocols.txt, signal directions with docs/protocols.md, routing with routes.py, and contacts,
 converters, pulls and termination with netlists exported from the KiCad schematics. This is evidence about drawings. Nothing has been built.
@@ -122,6 +123,47 @@ def where(sigs):
     return {s["pin"]: (s["signal"], s["while"]) if s.get("while") else "~" * bool(s.get("inverted")) + s["signal"] for s in sigs if s.get("pin")}
 
 
+def check_signals(sigs, adapter, channels, listed, routed, loose, need):
+    """Compare a path's signals with docs/protocols.md, the adapter's channels and the routing. routed: flows of routes.py, or None to ask
+    the router which settings it would use. loose: the path says that something is missing, so a driver may lack its enable."""
+    need(sigs, "no signals")
+    for s in sigs:
+        what = f"signal {s.get('signal')}"
+        for k in ("signal", "name", "direction", "drive", "polarity", "release"):
+            need(s.get(k), f"{what}: {k} is missing")
+        need("pin" in s, f"{what}: pin is missing")
+        if "pin" not in s or not all(s.get(k) for k in ("signal", "direction", "drive")):
+            return
+        need(s["drive"] in ("input", "push-pull", "open-drain"), f"{what}: unknown drive {s['drive']}")
+        need((s["direction"] == "in") == (s["drive"] == "input"), f"{what}: drive {s['drive']} does not fit direction {s['direction']}")
+        if s["signal"] in listed:
+            need(s["direction"] == listed[s["signal"]][0], f"{what}: direction {s['direction']}, and docs/protocols.md has {listed[s['signal']][0]}")
+        else:
+            need(s["signal"] == routes.ON or s.get("extra"), f"{what} is not in docs/protocols.md for this program")
+        if s["pin"] is None:
+            need(any(x.get("while") == s["signal"] for x in sigs), f"{what} has no board pin and enables nothing")
+            continue
+        c = channels.get(s["pin"])
+        if c is None:
+            need(False, f"{what}: {adapter} has no channel {s['pin']}")
+            continue
+        need(c.get("direction") in (s["direction"], "both"), f"{what}: direction {s['direction']}, and channel {s['pin']} is {c.get('direction')}")
+        if c.get("enable") and s["direction"] != "in":
+            need(any(x.get("pin") == c["enable"] for x in sigs) or loose, f"{what}: nothing controls {c['enable']}, which enables this driver")
+    for p in listed:
+        need(any(s["signal"] == p for s in sigs), f"signal {p} is not in the map")
+    if routed is None and adapter != "RJ45":
+        # Programs without a route row are compared with the modes that the router would use for the inventory signals.
+        try:
+            _, proposed = routes.settings(routes.pad_modes(listed), where(sigs))
+            routed = set(proposed)
+        except (KeyError, ValueError) as e:
+            need(False, f"the routing logic cannot make this path: {e}")
+    if routed is not None:
+        actual = flows(sigs)
+        need(actual == routed, f"routing differs from routes.py: {sorted(actual ^ routed, key=str)}")
+
+
 def check_path(maps, name, label, path, listed, routed):
     """Problems of one path. listed: the program's signals in docs/protocols.md. routed: its flows in routes.py, or None."""
     exact, words = inventory()[1][name]
@@ -142,44 +184,7 @@ def check_path(maps, name, label, path, listed, routed):
     need(path.get("electrical") != "blocked" or path.get("reason"), "a blocked path needs a reason")
     for s in path.get("sources") or []:
         need(s in maps["sources"], f"unknown source {s!r}")
-    sigs = signals(maps, path)
-    need(sigs, "no signals")
-    for s in sigs:
-        what = f"signal {s.get('signal')}"
-        for k in ("signal", "name", "direction", "drive", "polarity", "release"):
-            need(s.get(k), f"{what}: {k} is missing")
-        need("pin" in s, f"{what}: pin is missing")
-        if "pin" not in s or not all(s.get(k) for k in ("signal", "direction", "drive")):
-            return bad
-        need(s["drive"] in ("input", "push-pull", "open-drain"), f"{what}: unknown drive {s['drive']}")
-        need((s["direction"] == "in") == (s["drive"] == "input"), f"{what}: drive {s['drive']} does not fit direction {s['direction']}")
-        if s["signal"] in listed:
-            need(s["direction"] == listed[s["signal"]][0], f"{what}: direction {s['direction']}, and docs/protocols.md has {listed[s['signal']][0]}")
-        else:
-            need(s["signal"] == routes.ON or s.get("extra"), f"{what} is not in docs/protocols.md for this program")
-        if s["pin"] is None:
-            need(any(x.get("while") == s["signal"] for x in sigs), f"{what} has no board pin and enables nothing")
-            continue
-        c = a["channels"].get(s["pin"])
-        if c is None:
-            bad.append(f"{at}: {what}: {path['adapter']} has no channel {s['pin']}")
-            continue
-        need(c["direction"] in (s["direction"], "both"), f"{what}: direction {s['direction']}, and channel {s['pin']} is {c['direction']}")
-        if c.get("enable") and s["direction"] != "in":
-            need(any(x.get("pin") == c["enable"] for x in sigs) or path.get("contacts") == "partial", f"{what}: nothing controls {c['enable']}, which enables this driver")
-    for p in listed:
-        need(any(s["signal"] == p for s in sigs), f"signal {p} is not in the map")
-    if routed is None and path["adapter"] != "RJ45":
-        # Refused programs have no route row with flows. Check their proposed wiring
-        # against the modes the router would use for the inventory signals.
-        try:
-            _, proposed = routes.settings(routes.pad_modes(listed), where(sigs))
-            routed = set(proposed)
-        except (KeyError, ValueError) as e:
-            bad.append(f"{at}: the routing logic cannot make this path: {e}")
-    if routed is not None:
-        actual = flows(sigs)
-        need(actual == routed, f"routing differs from routes.py: {sorted(actual ^ routed, key=str)}")
+    check_signals(signals(maps, path), path["adapter"], a["channels"], listed, routed, path.get("contacts") == "partial", need)
     return bad
 
 
@@ -479,11 +484,15 @@ def stale(maps, csv_text, doc_text):
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--check", action="store_true")
-    a.add_argument("--maps", type=Path, default=MAPS, help="another map file, for the tests")
+    a.add_argument("--maps", type=Path, help="another map file, for the tests. Leaves out the planned maps")
     a.add_argument("--table", type=Path, default=TABLE, help="another written table, for the tests")
     a = a.parse_args(argv)
+    planned, lines = [], []
+    if not a.maps:
+        import planned_maps                                     # it imports this file
+        planned, lines = planned_maps.run(a.check)
     try:
-        maps = load(a.maps.read_text(encoding="utf-8"))
+        maps = load((a.maps or MAPS).read_text(encoding="utf-8"))
         bad = problems(maps, netlists(maps))
         if not bad and a.check:
             bad = stale(maps, a.table.read_text(encoding="utf-8"), DOC.read_text(encoding="utf-8"))
@@ -493,9 +502,9 @@ def main(argv=None):
         bad, old = [str(e)], []
     except FileNotFoundError as e:
         bad, old = [f"cannot check: {e.filename} not found"], []
-    for x in bad:
+    for x in bad + planned:
         print(x)
-    if bad:
+    if bad or planned:
         return 1
     if not a.check:
         a.table.write_text(table(maps), encoding="utf-8")
@@ -504,6 +513,7 @@ def main(argv=None):
     n = lambda k, v: sum(p[k] == v for p in paths)
     print(f"{len(maps['programs'])} programs, {len(paths)} paths: {n('disposition', 'available')} available, {n('disposition', 'refused')} refused; contacts of {n('contacts', 'traced')} traced and "
           f"{n('contacts', 'partial')} partial; {n('electrical', 'blocked')} blocked electrically. {len(scope()[1])} programs wait for an adapter drawing")
+    print("\n".join(lines), end="\n" * bool(lines))
     if old is None:
         print("skipped: comparing the adapter schematics with adapter_boards.py needs KiCad's Python (pcbnew) and KICAD_SYMBOL_DIR")
     return 0
