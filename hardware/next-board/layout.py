@@ -48,9 +48,8 @@ def fixed(nl):
     one = lambda v: by[v][0]
     at = {one("Computer"): (3.1, 86, 270), one("Emulator daughterboard"): (17.5, 46, 180), one("BOOT"): (4.5, 76.5, 90), one("RESET"): (10, 76.5, 90),
           one("Controller debug"): (10, 2.9, 90),
-          one("FAST PINS 1.2-5 V"): (75.5, 95.4, 90), one("WIDE PINS -12 to +24 V"): (154, 95.4, 90),
-          one("PMOD"): (72, 13.4, 270), one("QWIIC"): (91.5, 4.2, 180), one("ARM DEBUG"): (101.5, 4.9, 0),
-          one("I/O controller debug"): (109, 2.9, 90), one("10BASE-T TX"): (133, 17.2, 180), one("Power"): (152, 3.1, 180)}
+          one("FAST PINS 1.2-5 V"): (75.5, 95.4, 90), one("WIDE PINS -12 to +24 V"): (176.86, 95.4, 270),
+          one("I/O controller debug"): (72, 2.9, 90), one("Guard program"): (88, 2.9, 90), one("10BASE-T TX"): (133, 17.2, 180), one("Power"): (152, 3.1, 180)}
     for k, v in enumerate(("HIGH POWER", "OUTPUTS ON", "FAULT")):
         at[one(v)] = (161.5 + 5 * k, 1.9, 0)
     at[one("HOLD")] = (24, 2, 0)
@@ -309,13 +308,16 @@ def choose_pins(nl):
                 lane["X_" + n.replace("H_", "").replace("X_", "")] = spot[t]
     for n, (x, y) in lane.items():
         where[n] = [(r, p, a, c) for r, p, a, c in where[n] if r not in iso] + [("lane", "", x, y)]
-    latch = [r for r in chips("74HC595PW") if nl.comps[r]["pins"]["12"] == "RCLK_SIG"]
+    latch = [r for r in chips("74HC595PW") if nl.comps[r]["pins"]["12"] == "RCLK_SIG_G"]
     outs = [((r, str(p)),) for r in latch for p in (15, 1, 2, 3, 4, 5, 6, 7)]
     best["SIGNAL_BITS"], total["SIGNAL_BITS"] = solve(d.SIGNAL_BITS, outs, set(latch))
     pins = [p for p in sorted({*d._west, *d._south, *d._east, *d._north}) if p != 21]
     names = [n for p, n in d.FPGA.items() if p != 21]
     got, total["FPGA"] = solve(names, [((fpga, str(p)),) for p in pins], {fpga})
     best["FPGA"] = {"21": "FPGA_CLK", **{str(p): n for p, n in zip(pins, got) if n}}
+    guard = chips("ICE40UP5K-SG48")[0]
+    got, total["GUARD"] = solve(d.GUARD_NETS, [((guard, str(p)),) for p in d._guard], {guard})
+    best["GUARD"] = {str(p): n for p, n in zip(d._guard, got) if n}
     (HERE / "pins.json").write_text(json.dumps(best, indent=1) + "\n", encoding="utf-8")
     print({k: round(v) for k, v in total.items()})
 
@@ -431,9 +433,11 @@ def labels(b, nl):
     place_of = lambda v: (pcbnew.ToMM(at[v].GetPosition().x), pcbnew.ToMM(at[v].GetPosition().y))
     for value, header in (("FAST PINS 1.2-5 V", d.FAST_HEADER), ("WIDE PINS -12 to +24 V", d.WIDE_HEADER)):
         x, _ = place_of(value)
+        way = -1 if value.startswith("WIDE") else 1             # a socket is numbered from the other end
         for i, n in enumerate(header):                          # left of each pair: the contact nearest the edge
-            b.text("-" if n == "KEY" else n, x + 2.54 * (i // 2) + (-0.6 if i % 2 == 0 else 0.6), H + LIP - 2.0, size=0.62, thickness=0.11, angle=90)
-        taken.append([x - 2, H, x + 2.54 * (len(header) // 2), H + LIP])
+            b.text("-" if n == "KEY" else n, x + way * 2.54 * (i // 2) + (-0.6 if i % 2 == 0 else 0.6), H + LIP - 2.0, size=0.62, thickness=0.11, angle=90)
+        end = x + way * 2.54 * (len(header) // 2 - 1)
+        taken.append([min(x, end) - 2, H, max(x, end) + 2, H + LIP])
     x, y = place_of("Emulator daughterboard")
     for k, (t, z) in enumerate((("workbench-io", 1.7), ("next board", 1.7), ("", 1), ("", 1), ("", 1), ("", 1), ("EMULATOR", 1.5), ("SLOT", 1.5))):
         if t:
@@ -441,8 +445,8 @@ def labels(b, nl):
     put("design only, not built or tested", 30, H + 1.2, 1.1, move=14)
     put("FAST PINS", 62.5, H + 0.9, 1.1, bold=1.3, move=3); put("1.2 to 5 V", 62.5, H + 2.7, 1.0, move=3)
     put("WIDE PINS", 189, H - 4.5, 1.2, bold=1.3); put("-12 to +24 V", 189, H - 2.5, 1.1); put("odd left, even right", 188, H + 2.6, 0.7, move=5)
-    for value, text, dx, dy in (("Computer", "COMPUTER", 6.5, 7), ("PMOD", "PMOD", 2, 5), ("QWIIC", "QWIIC 3.3 V", 0, 5), ("ARM DEBUG", "ARM DEBUG", 0, 5.5), ("10BASE-T TX", "10BASE-T TX only", -4, 9), ("Power", "POWER 9-15 V", 15, 9),
-                                ("Controller debug", "CTRL SWD", 2.5, 3), ("I/O controller debug", "I/O SWD", 4, 3), 
+    for value, text, dx, dy in (("Computer", "COMPUTER", 6.5, 7), ("10BASE-T TX", "10BASE-T TX only", -4, 9), ("Power", "POWER 9-15 V", 15, 9),
+                                ("Controller debug", "CTRL SWD", 2.5, 3), ("I/O controller debug", "I/O SWD", 4, 3), ("Guard program", "GUARD", 3, 3),
                                 ("HOLD", "HOLD", 0, 2), ("HIGH POWER", "PD", 0, 2.2), ("OUTPUTS ON", "ON", 0, 2.2), ("FAULT", "FAULT", 0, 2.2)):
         x, y = place_of(value)
         put(text, x + dx, y + dy, move=16, size=0.85 if value in ("HIGH POWER", "OUTPUTS ON", "FAULT", "HOLD", "BOOT", "RESET") else 1.0)
@@ -450,7 +454,6 @@ def labels(b, nl):
         x, y = place_of(value)
         put(value, x + dx, y, 0.85, angle=90, move=2)
     put("ISOLATION", BAR, 12, 1.2, angle=90, move=12); put("COMPUTER SIDE", 42, 5, 1.0); put("TARGET SIDE", 66, 23, 1.0)
-    put("Use one connector at a time", 95, 20, 1.0, move=14)
 
 
 INNER_OUTER = (0.035, 0.035)                                     # copper thickness in mm. Thinner inner copper would not carry the 1.4 A supplies

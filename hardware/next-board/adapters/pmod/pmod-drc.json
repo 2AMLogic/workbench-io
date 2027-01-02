@@ -1,0 +1,866 @@
+{
+    "$schema": "https://schemas.kicad.org/drc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2027-01-02T03:27:22",
+    "ignored_checks": [
+        {
+            "description": "Footprint has no courtyard defined",
+            "key": "missing_courtyard"
+        },
+        {
+            "description": "Track endpoint not centered on via",
+            "key": "track_not_centered_on_via"
+        },
+        {
+            "description": "Tuning profile track geometries",
+            "key": "tuning_profile_track_geometries"
+        },
+        {
+            "description": "Footprint doesn't match symbol's footprint filters",
+            "key": "footprint_filters_mismatch"
+        },
+        {
+            "description": "Footprint component type doesn't match footprint pads",
+            "key": "footprint_type_mismatch"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.9",
+    "schematic_parity": [],
+    "source": "pmod.kicad_pcb",
+    "unconnected_items": [],
+    "violations": [
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 18.67,
+                        "y": 31.23
+                    },
+                    "uuid": "63637a08-d43a-57d6-a944-35380777a152"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 18.79,
+                        "y": 31.23
+                    },
+                    "uuid": "402e6dd2-919b-51d7-96ec-efe841ab9fa2"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.02619,
+                        "y": 31.23
+                    },
+                    "uuid": "4c184f20-5c26-5a12-be01-cf704f5aa309"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.144286,
+                        "y": 31.23
+                    },
+                    "uuid": "f67ef23e-608e-5d1d-933f-3c8608f8341c"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 18.908095,
+                        "y": 31.23
+                    },
+                    "uuid": "c55b5ae1-d9f8-5ee2-a172-5cfe80edcd76"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.380476,
+                        "y": 31.23
+                    },
+                    "uuid": "cd432052-6615-5778-b108-757dd8355a38"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.498571,
+                        "y": 31.23
+                    },
+                    "uuid": "d5e0b361-2fa1-5175-8bc4-49738ecd2b78"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.616667,
+                        "y": 31.23
+                    },
+                    "uuid": "2f99d419-7793-5bfb-9952-e21290693380"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.734762,
+                        "y": 31.23
+                    },
+                    "uuid": "9f070214-177f-5000-8a04-35f3c3c262dc"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.852857,
+                        "y": 31.23
+                    },
+                    "uuid": "8b6e8b75-78e6-5b68-aedb-492edbf876fc"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.089048,
+                        "y": 31.23
+                    },
+                    "uuid": "04d74fb0-2e9f-5d89-b363-7fad89c038c4"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.207143,
+                        "y": 31.23
+                    },
+                    "uuid": "39cd4411-7f98-5173-8360-b8fdb0636c78"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.970952,
+                        "y": 31.23
+                    },
+                    "uuid": "d5a577ea-aa68-5bd5-b888-de1b4bb722a7"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.561429,
+                        "y": 31.23
+                    },
+                    "uuid": "f29cd18d-137f-56db-a0d1-e0c3749855b0"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.679524,
+                        "y": 31.23
+                    },
+                    "uuid": "8d6253cf-11c2-542e-949b-9ae9c6b883b4"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.262381,
+                        "y": 31.23
+                    },
+                    "uuid": "f568a7e7-7ad9-5a49-8692-041386f6eaed"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.325238,
+                        "y": 31.23
+                    },
+                    "uuid": "9f2a7bc9-976e-5fbe-aa51-7190abcdaabd"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.797619,
+                        "y": 31.23
+                    },
+                    "uuid": "0f61efe7-d434-575f-8137-b1045f9483b2"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.915714,
+                        "y": 31.23
+                    },
+                    "uuid": "69b19f68-3e6b-5512-87e4-f9a8b667e6c9"
+                },
+                {
+                    "description": "PCB text 'workbench-io, adapter 2 5 6' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 29.2
+                    },
+                    "uuid": "aa0629f9-10f8-5fdd-869b-ead03f25b586"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.498571,
+                        "y": 31.23
+                    },
+                    "uuid": "d5e0b361-2fa1-5175-8bc4-49738ecd2b78"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.616667,
+                        "y": 31.23
+                    },
+                    "uuid": "2f99d419-7793-5bfb-9952-e21290693380"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.734762,
+                        "y": 31.23
+                    },
+                    "uuid": "9f070214-177f-5000-8a04-35f3c3c262dc"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.852857,
+                        "y": 31.23
+                    },
+                    "uuid": "8b6e8b75-78e6-5b68-aedb-492edbf876fc"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.089048,
+                        "y": 31.23
+                    },
+                    "uuid": "04d74fb0-2e9f-5d89-b363-7fad89c038c4"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.207143,
+                        "y": 31.23
+                    },
+                    "uuid": "39cd4411-7f98-5173-8360-b8fdb0636c78"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.325238,
+                        "y": 31.23
+                    },
+                    "uuid": "9f2a7bc9-976e-5fbe-aa51-7190abcdaabd"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.443333,
+                        "y": 31.23
+                    },
+                    "uuid": "efa2230d-beb1-5b4f-a407-ab2aefcf53a4"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 19.970952,
+                        "y": 31.23
+                    },
+                    "uuid": "d5a577ea-aa68-5bd5-b888-de1b4bb722a7"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.679524,
+                        "y": 31.23
+                    },
+                    "uuid": "8d6253cf-11c2-542e-949b-9ae9c6b883b4"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.797619,
+                        "y": 31.23
+                    },
+                    "uuid": "0f61efe7-d434-575f-8137-b1045f9483b2"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 20.915714,
+                        "y": 31.23
+                    },
+                    "uuid": "69b19f68-3e6b-5512-87e4-f9a8b667e6c9"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 21.03381,
+                        "y": 31.23
+                    },
+                    "uuid": "2373ad4f-1cd7-5ab5-b97e-b43e8038cdb1"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 21.151905,
+                        "y": 31.23
+                    },
+                    "uuid": "9968a55c-96c2-5cb4-98e9-e492546b7d3e"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 21.27,
+                        "y": 31.23
+                    },
+                    "uuid": "2df09172-06bd-5f3e-8639-8744e187d776"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 18.67,
+                        "y": 31.23
+                    },
+                    "uuid": "63637a08-d43a-57d6-a944-35380777a152"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 18.79,
+                        "y": 31.23
+                    },
+                    "uuid": "402e6dd2-919b-51d7-96ec-efe841ab9fa2"
+                },
+                {
+                    "description": "PCB text 'Design only, not tested' on F.Silkscreen",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 30.5
+                    },
+                    "uuid": "908fe04a-2cd3-5367-871a-f26e60b97552"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        }
+    ]
+}

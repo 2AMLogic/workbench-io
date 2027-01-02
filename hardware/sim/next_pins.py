@@ -11,13 +11,15 @@ SN74LXC1T45 SCES934A, TMUX7462F SCDS394B, TMUX7219 SCDS407F, ISO7763 SLLSER1H, T
 import itertools, re, subprocess, sys, tempfile
 from pathlib import Path
 
-# Fast pin: driver - 22 ohm - node with two clamp diodes - protector - 100 ohm - contact
-R_IN, R_OUT = 22, 100
+# Fast pin: shifter, with two clamp diodes, pull-ups and survey switch - 120 ohm - protector - 47 ohm - contact
+R_IN, R_OUT = 120, 47
 PROT = (4, 13.5)                 # ohm, TMUX7462F on-resistance: assumed minimum, maximum at 85 C
 PROT_TIME = 380e-9               # s, longest fault response at 85 C (p8)
 V_CLAMP = 5.3                    # V, the clamp rail and the protector's upper fault supply
+V_TRIP = 0.7                     # V beyond the fault supply at which the protector opens, typical (p7). No maximum is given: 1.0 is tried too
+I_LIMIT = 0.050                  # A, SN74LXC1T45 continuous output current, absolute (p4)
 LXC_ABS = (-0.5, 6.5)            # V, SN74LXC1T45 absolute limits
-NODE_C = 45e-12                  # F: protector 20, clamp diodes 12, shifter 6, pull-up and survey switches 7 (estimate)
+NODE_C, PROT_C = 25e-12, 20e-12  # F: at the shifter clamp diodes 12, shifter 6, pull-up and survey switches 7 (estimate). Protector 20
 DRIVER = {5.0: 17, 3.3: 23, 2.5: 25, 1.8: 56}   # ohm, from the VOL and VOH limits
 # Wide pin: switch - 330 ohm - node with 3.3 nF and two clamp diodes - protector - 22 ohm - contact
 W_DRIVE, W_OUT, W_CAP = 330, 22, 3.3e-9
@@ -35,8 +37,8 @@ MODELS = """
 """
 
 
-def run(body, measures, stop, step="1n", on=8.3):
-    deck = f"next pins\n{MODELS.format(on=on)}\n{body}\n.control\nset noaskquit\ntran {step} {stop} 0 {step}\n"
+def run(body, measures, stop, step="1n", on=8.3, tail=""):
+    deck = f"next pins\n{MODELS.format(on=on)}\n{body}\n{tail}\n.control\nset noaskquit\ntran {step} {stop} 0 {step}\n"
     deck += "\n".join(f"meas tran {k} {v}" for k, v in measures.items()) + "\nquit\n.endc\n.end\n"
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "a.cir"
@@ -54,8 +56,9 @@ def fast_edge(v, load):
     r = run(f"""
 V1 a 0 PULSE(0 {v} 10n 1n 1n 200n 400n)
 R1 a b {DRIVER[v]}
+Cb b 0 {NODE_C}
 R2 b n {R_IN}
-Cn n 0 {NODE_C}
+Cn n 0 {PROT_C}
 R3 n s {PROT[1]}
 R4 s p {R_OUT}
 Cp p 0 {load + 4.2e-12}
@@ -64,25 +67,52 @@ Cp p 0 {load + 4.2e-12}
 
 
 def fast_fault(volts, source=1, protector=PROT[0]):
-    """A stiff supply touches the contact while the shifter only listens. The protector opens late."""
+    """A stiff supply touches the contact while the shifter only listens. The protector opens late. i is the shifter's pin."""
     r = run(f"""
 Vf f 0 PWL(0 0 1u 0 1.01u {volts})
 Rs f p {source}
 R4 p s {R_OUT}
 S1 s n ctl 0 sw
 Vc ctl 0 PWL(0 1 {1e-6 + PROT_TIME} 1 {1.001e-6 + PROT_TIME} 0)
-Cn n 0 {NODE_C}
+Cn n 0 {PROT_C}
+R2 n i {R_IN}
+Ci i 0 {NODE_C}
 Vk k 0 {V_CLAMP}
-D1 n k dfast
-D2 0 n dfast
-Vm n b 0
-R2 b i {R_IN}
-Ci i 0 6p
-D3 0 i dfast
+D1 i k dfast
+D2 0 i dfast
 """, {"hi": "max v(i) from=1u to=3u", "lo": "min v(i) from=1u to=3u", "ipk": "max i(vf) from=1u to=3u", "ineg": "min i(vf) from=1u to=3u",
       "after": "find i(vf) at=2.9u"}, "3u", "1n", on=protector)
     r["peak"] = max(abs(r["ipk"]), abs(r["ineg"]))
     return r
+
+
+def fast_hold(volts, source, state, trip=V_TRIP, protector=PROT[0]):
+    """A lasting outside voltage, with the protector opening only when its own S pin passes a fault supply by the trip voltage.
+
+    state: low or high drives at half the datasheet resistance, listen is high impedance, off is an unpowered board: no clamp
+    rail, and a protector that blocks by itself. The outside voltage is swept, since the worst case is just below the trip."""
+    strong = {"low": f"Rd i 0 {DRIVER[5.0] * 0.5}", "high": f"Vd d 0 5\nRd i d {DRIVER[5.0] * 0.5}", "listen": "", "off": ""}[state]
+    rail = 0 if state == "off" else V_CLAMP
+    opens = "0" if state == "off" else f"(v(s) > {V_CLAMP + trip} || v(s) < {-trip}) ? 0 : 1"
+    worst = None
+    steps = sorted({volts} | {volts * k / 60 for k in range(1, 61)})
+    body = f"""
+Vf f 0 PWL(0 0 {len(steps)}m {volts})
+Rs f p {source}
+R4 p s {R_OUT}
+Bc ctl 0 V = {opens}
+Gs s n cur='v(ctl) * v(s, n) / {protector}'
+Rl s n 1e9
+R2 n i {R_IN}
+Rb i 0 1e9
+{strong}
+Vk k 0 {rail}
+D1 i k dfast
+D2 0 i dfast
+"""
+    r = run(body, {"vi": "max v(i)", "vl": "min v(i)", "rail": "max i(vk)", "railn": "min i(vk)", "sm": "max v(s)", "nm": "max v(n)", "nl": "min v(n)",
+                   "imax": "max i(vx)", "imin": "min i(vx)"}, f"{len(steps)}m", "5u", tail="Vx dummy 0 0\nBx 0 dummy I = (v(n) - v(i)) / " + str(R_IN))
+    return {"pin": max(abs(r["imax"]), abs(r["imin"])), "rail": max(abs(r["rail"]), abs(r["railn"])), "hi": r["vi"], "lo": r["vl"]}
 
 
 def wide_drive(high, low, rload, cload, protector):
@@ -167,7 +197,21 @@ def main():
         need(r["peak"] < 0.6, f"{volts} V fault exceeds the clamp diode's surge current")
         need(abs(r["after"]) < 1e-5, "the protector does not block")
         # Below -0.5 V the input diode conducts. The limit then is its 50 mA
-        need((-r["lo"] - 0.5) / R_IN < 0.05 if r["lo"] < -0.5 else True, f"{volts} V fault drives too much current into the shifter")
+        need(r["lo"] > -1.0, f"{volts} V fault pulls the shifter to {r['lo']:.2f} V")
+    print("\nFast pin, an outside voltage that stays. Worst point of a sweep from 0 V, through each source resistance, with the protector's own trip")
+    print("| Pin | Outside | Current at the shifter or its clamps | Into the clamp rail | At the shifter |")
+    print("|---|---:|---:|---:|---:|")
+    for state, volts in itertools.product(("low", "high", "listen", "off"), (24, -24)):
+        worst = [fast_hold(volts, source, state, trip) for source in (1, 100, 330, 1000) for trip in (V_TRIP, 1.0)]
+        pin, rail = max(w["pin"] for w in worst), max(w["rail"] for w in worst)
+        hi, lo = max(w["hi"] for w in worst), min(w["lo"] for w in worst)
+        print(f"| {dict(low='Drives low', high='Drives 5 V', listen='Listens', off='Board unpowered')[state]} | to {volts:+d} V | {pin * 1e3:.1f} mA | {rail * 1e3:.1f} mA | {hi if volts > 0 else lo:+.2f} V |")
+        need(pin < I_LIMIT, f"{volts} V on a pin that is {state}: {pin * 1e3:.0f} mA")
+        need(rail < 0.010, f"{volts} V on a pin that is {state}: {rail * 1e3:.0f} mA into the clamp rail")
+        need(-1.0 < lo and hi <= LXC_ABS[1], f"{volts} V on a pin that is {state}: {lo:.2f} to {hi:.2f} V at the shifter")
+    heat = I_LIMIT ** 2 * R_IN
+    print(f"At the 50 mA limit the {R_IN} ohm resistor takes {heat:.2f} W of its 0.5 W, and the {R_OUT} ohm one {I_LIMIT ** 2 * R_OUT:.2f} W of its 0.2 W")
+    need(heat < 0.4 and I_LIMIT ** 2 * R_OUT < 0.16, "a series resistor overheats")
 
     print("\nWide pin as an RS-232 driver. Limits: ±5 V to ±15 V, at most 30 V/µs")
     print("| Load | High | Low | Slope |")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the five adapters that ship with the next board. Runs on KiCad's Python (pcbnew).
+"""Draw the eight adapters that ship with the next board. Runs on KiCad's Python (pcbnew).
 
   adapter_boards.py --dsn FOLDER   write the unrouted boards for Freerouting
   adapter_boards.py                write adapters/<name>/ with the routing saved there, and check it
@@ -27,9 +27,11 @@ DB9 = {2: "W1", 3: "W0", 5: "GND", 7: "W2", 8: "W3"}
 
 
 def header(b, names, grounded):
-    """The socket that meets the board's header. Grounded ID contacts name the adapter; the others stay open."""
+    """The connector that meets the board's header: a socket for the fast one, shrouded pins for the wide one. Grounded ID contacts name the adapter; the others stay open."""
     nets = {i + 1: None if n == "KEY" or n.startswith("ID") and int(n[2:]) not in grounded else "GND" if n.startswith("ID") else n for i, n in enumerate(names)}
     n = len(names) // 2
+    if names is d.WIDE_HEADER:
+        return b.conn(f"{G}Conn_02x{n}_Odd_Even", nets, "To the board, underside. Cut pin 12", f"Connector_IDC:IDC-Header_2x{n}_P2.54mm_Vertical", "SBH11-PBPC-D10-ST-BK")
     return b.conn(f"{G}Conn_02x{n}_Odd_Even", nets, "To the board, underside. Block the key hole", SOCKET.format(n), f"SSW-1{n}-01-G-D")
 
 
@@ -85,6 +87,55 @@ def onewire(b):
     b.conn(f"{G}Conn_01x06", {1: None, 2: "GND", 3: "UIO0", 4: "GND", 5: None, 6: None}, "1-Wire socket", "Connector_RJ:RJ12_Amphenol_54601-x06_Horizontal", "54601-906WPLF")
     b.r("UIO0", "VCC_IO", "4.7k", gen.R0603)
     terminals(b, ["VCC_IO", "UIO0", "GND"], "1-Wire")
+
+
+def pmod(b):
+    header(b, d.FAST_HEADER, {2, 5, 6})
+    row = {1: "UIO0", 2: "UIO1", 3: "UIO2", 4: "UIO3", 5: "GND", 6: "VCC_IO", 7: "UIO4", 8: "UIO5", 9: "UIO6", 10: "UIO7", 11: "GND", 12: "VCC_IO"}
+    b.conn(f"{G}Conn_02x06_Odd_Even", {**{2 * k - 1: row[k] for k in range(1, 7)}, **{2 * k: row[k + 6] for k in range(1, 7)}}, "PMOD",
+           "Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal", "SSW-106-02-G-D-RA")
+    b.c("VCC_IO", "4.7uF")
+
+
+def qwiic(b):
+    header(b, d.FAST_HEADER, {3, 4, 5})
+    b.conn("Connector_Generic_MountingPin:Conn_01x04_MountingPin", {1: "GND", 2: "VCC_IO", 3: "UIO3", 4: "UIO2", "MP": "GND"}, "QWIIC",
+           "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal", "SM04B-SRSS-TB")
+    b.c("VCC_IO", "4.7uF")
+
+
+def arm(b):
+    """The target powers itself: its reference comes in on contact 1 and no supply goes out."""
+    header(b, d.FAST_HEADER, {3, 4, 6})
+    b.conn(f"{G}Conn_02x05_Odd_Even", {1: "VREF", 2: "UIO4", 3: "GND", 4: "UIO5", 5: "GND", 6: "UI0", 7: None, 8: "UO0", 9: "GND", 10: "UO1"}, "ARM DEBUG",
+           "Connector_PinHeader_1.27mm:PinHeader_2x05_P1.27mm_Vertical_SMD", "FTSH-105-01-L-DV-K")
+
+
+def lay_pmod(b):
+    w, h = 75.5, 32.0
+    b.outline(w, h, 2.0)
+    b.place("J2", 20.0, h - 13.4, 90, hide_ref=True)
+    b.place("C1", 41.0, 19.0, 90, hide_ref=True)
+    marks(b, w, h, "2 5 6", "Pmod", "SPI: UIO0 CS, UIO1 MOSI,", "UIO2 MISO, UIO3 SCLK", "set VCC_IO to 2.5 to 5 V")
+    return 7.5, 8.0
+
+
+def lay_qwiic(b):
+    w, h = 75.5, 26.0
+    b.outline(w, h, 2.0)
+    b.place("J2", 34.0, h - 4.2, 0, hide_ref=True)
+    b.place("C1", 40.5, h - 5.5, 90, hide_ref=True)
+    marks(b, w, h, "3 4 5", "Qwiic", "3.3 V only", "UIO3 data, UIO2 clock")
+    return 7.5, 8.0
+
+
+def lay_arm(b):
+    w, h = 75.5, 28.0
+    b.outline(w, h, 2.0)
+    b.place("J2", 34.0, 19.5, 0, hide_ref=True)
+    b.text("1", 30.0, 15.6, size=1.0)
+    marks(b, w, h, "3 4 6", "Arm debug", "the target powers itself", "SWD and JTAG")
+    return 7.5, 8.0
 
 
 def lay_breakout(b):
@@ -176,14 +227,16 @@ def lay_onewire(b):
 
 
 ADAPTERS = {"breakout": (breakout, lay_breakout, d.FAST_HEADER), "rs232": (rs232, lay_rs232, d.WIDE_HEADER),
-            "rs485": (rs485, lay_rs485, d.FAST_HEADER), "can": (can, lay_can, d.FAST_HEADER), "onewire": (onewire, lay_onewire, d.FAST_HEADER)}
+            "rs485": (rs485, lay_rs485, d.FAST_HEADER), "can": (can, lay_can, d.FAST_HEADER), "onewire": (onewire, lay_onewire, d.FAST_HEADER),
+            "pmod": (pmod, lay_pmod, d.FAST_HEADER), "qwiic": (qwiic, lay_qwiic, d.FAST_HEADER), "arm": (arm, lay_arm, d.FAST_HEADER)}
 
 
 def board(name, out):
     draw, lay, names = ADAPTERS[name]
     b = gen.Board(gen.library(HERE))
     b.name = name
-    s = b.sheet(name, {"breakout": "Labelled breakout adapter", "rs232": "RS-232 adapter", "rs485": "RS-485 and RS-422 adapter", "can": "CAN adapter", "onewire": "1-Wire adapter"}[name], "workbench-io next board. Design only, not built or tested", (297, 210))
+    s = b.sheet(name, {"breakout": "Labelled breakout adapter", "rs232": "RS-232 adapter", "rs485": "RS-485 and RS-422 adapter", "can": "CAN adapter", "onewire": "1-Wire adapter",
+                       "pmod": "Pmod adapter", "qwiic": "Qwiic adapter", "arm": "Arm debug adapter"}[name], "workbench-io next board. Design only, not built or tested", (297, 210))
     b.group(name)
     draw(b)
     s.heading("Power marker for the rule check")
@@ -197,12 +250,14 @@ def board(name, out):
     net.unlink()
     p = Board(name, nl, Rules(layers=2, clearance=0.2, track=0.3, via_drill=0.3, via_dia=0.6, hole=0.25, pth=0.2))
     x, y = lay(p)
+    wide = names is d.WIDE_HEADER                               # numbered from the right, like the socket that it enters
+    x, way = (x + 2.54 * (len(names) // 2 - 1), -1) if wide else (x, 1)
     fp = p.place("J1", x, y, 0, hide_ref=True)
     fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
-    fp.SetOrientationDegrees(270)
+    fp.SetOrientationDegrees(90 if wide else 270)
     for pad in fp.Pads():                                        # every socket contact must sit over the header pin with the same number
         i = int(pad.GetNumber()) - 1
-        want = (x + 2.54 * (i // 2), y - 2.54 * (i % 2))
+        want = (x + way * 2.54 * (i // 2), y - 2.54 * (i % 2))
         got = (pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y))
         assert max(abs(a - c) for a, c in zip(want, got)) < 0.01, f"{name}: socket contact {i + 1} at {got}, not {want}"
         if names[i] == "KEY":

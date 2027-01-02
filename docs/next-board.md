@@ -98,8 +98,8 @@ A 20-way plug cannot enter the shroud of the 50-way header in line with the key,
 
 | |  |  |  |  |  |  |  |  |  |  |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2–20 | 5V_SW | VCC_IO | GND | GND | GND | no pin | ID1 | ID3 | ID5 | GND |
-| 1–19 | VCC_HV | GND | W0 | W1 | W2 | W3 | ID0 | ID2 | ID4 | ID6 |
+| 20–2 | GND | ID5 | ID3 | ID1 | no pin | GND | GND | GND | GND | GND |
+| 19–1 | ID6 | ID4 | ID2 | ID0 | W3 | W2 | W1 | W0 | GND | VCC_HV |
 <!-- end -->
 
 ## Adapters
@@ -120,11 +120,14 @@ turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 | Adapter | Connector | Header | Grounded ID contacts | Supplies it may use | Programs |
 |---|---|---|---|---|---|
 | **Labelled breakout** | Pins and screw terminals | fast | 0 | VCC_IO, 5V_SW | `uart_tx`, `uart_tx_115200`, `uart_tx_9600`, `uart_rx`, `uart_rx_115200`, `uart_rx_9600`, `ws2812`, `sent`, `dshot600`, `wiegand26`, `wiegand34`, `quadrature`, `mdio`, `dht22`, `sdi12`, `quad_decode`, `spi_monitor`, `wwvb`, `dcf77`, `msf`, `pocsag`, `ax25`, `track2`, `aiken` |
-| **RS-232** | 9-pin D | wide | 1 | VCC_IO | `ft12` |
+| **RS-232** | 9-pin D | wide | 1 | none | `ft12` |
 | **RS-485 and RS-422** | Screw terminals, two pairs | fast | 2 | VCC_IO, 5V_SW | `modbus_rtu`, `ssi`, `biss_c`, `nmea0183`, `endat`, `bacnet` |
 | **CAN** | 9-pin D and terminals | fast | 3 | VCC_IO, 5V_SW | `can_2a` |
 | **1-Wire** | Terminals and iButton probe | fast | 4 | VCC_IO | `onewire_master`, `teds`, `ibutton`, `microlan` |
-| Vehicle buses | Screw terminals | wide | 5 | VCC_IO, VCC_HV | `lin`, `lin_sync`, `psi5`, `vpw`, `pwm`, `kline` |
+| **Pmod** | 12-pin Pmod socket | fast | 2 5 6 | VCC_IO | `spi_mode0`, `spi_mode1`, `spi_mode2`, `spi_mode3`, `spi_mode0_burst3`, `i2s_tx` |
+| **Qwiic** | 4-pin Qwiic | fast | 3 4 5 | VCC_IO, 3.3 V only | `i2c_std`, `i2c_fast`, `i2c_std_sr`, `i2c_std_sr_poll`, `i2c_fast_sr`, `i2c_fast_sr_poll` |
+| **Arm debug** | 10-pin Cortex debug | fast | 3 4 6 | none | `swd_probe`, `jtag_probe` |
+| Vehicle buses | Screw terminals | wide | 5 | VCC_HV | `lin`, `lin_sync`, `psi5`, `vpw`, `pwm`, `kline` |
 | PC keyboard and mouse | 6-pin mini-DIN and 5-pin DIN | fast | 6 | VCC_IO, 5V_SW | `ps2_device`, `ibm_xt`, `ibm_at` |
 | DMX lighting | 5-pin XLR | fast | 0 1 2 | VCC_IO, 5V_SW | `dmx512_tx`, `dmx512_rx` |
 | MIDI | 5-pin DIN | fast | 0 1 3 | VCC_IO, 5V_SW | `midi_tx` |
@@ -133,11 +136,11 @@ turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 | Audio | 3.5 mm jack | fast | 0 1 6 | VCC_IO, 5V_SW | `ltc`, `rtty`, `bell103`, `bell202`, `caller_id`, `kansas`, `bbc_tape`, `spectrum` |
 | Digital audio | Optical and coax | fast | 0 2 3 | VCC_IO, 5V_SW | `spdif` |
 | Building buses | Two-pin terminals, one version per bus | both | 0 2 4 | VCC_IO, VCC_HV | `dali_master`, `knx`, `mbus`, `opentherm`, `ebus` |
-| IO-Link | M12 | wide | 0 2 5 | VCC_IO, VCC_HV | `io_link` |
+| IO-Link | M12 | wide | 0 2 5 | VCC_HV | `io_link` |
 | GPIB | 24-pin IEEE 488 | fast | 0 2 6 | VCC_IO, 5V_SW | `gpib` |
 | Parallel printer | 25-pin D | fast | 0 3 4 | VCC_IO, 5V_SW | `centronics`, `epp` |
 | LED panel | HUB75 16-pin | fast | 0 3 5 | VCC_IO, 5V_SW | `hub75` |
-| SD card | Card socket | fast | 0 3 6 | VCC_IO | `sd_1bit` |
+| SD card | Card socket | fast | 0 3 6 | VCC_IO, 3.3 V only | `sd_1bit` |
 | Smart card | Card socket | fast | 0 4 5 | VCC_IO, 5V_SW | `iso7816` |
 | Timing and pulses | BNC | fast | 0 4 6 | VCC_IO, 5V_SW | `nim`, `irig_b`, `irig_a`, `photon`, `coincidence`, `reciprocal`, `pulse_width`, `interval`, `delay`, `pulse_train`, `geiger`, `laser_sync`, `lock_in`, `manchester`, `divider` |
 | Isolated switch | Terminals and 2.5 mm jack | fast | 0 5 6 | VCC_IO | `camera`, `morse`, `american_morse`, `ita2`, `rotary` |
@@ -165,16 +168,16 @@ turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 <!-- power -->
 | Load on 5V_IO | USB alone | With the power input |
 |---|---:|---:|
-| Logic and barrier | 125 mA | 125 mA |
+| Logic and barrier | 140 mA | 140 mA |
 | Pin supplies, idle | 50 mA | 50 mA |
 | RS-232, four drivers | 105 mA | 105 mA |
 | VCC_IO 5 V at 500 mA | off or reduced | 568 mA |
 | 5V_SW at 500 mA | off or reduced | 500 mA |
 | VCC_HV 24 V at 100 mA | off or reduced | 600 mA |
-| **Total** | **280 mA** | **1949 mA** |
+| **Total** | **295 mA** | **1964 mA** |
 
-USB alone: 646 mA from the computer with RS-232 running, 504 mA without. The isolated supply has 80 mA left for a target with RS-232 running and 185 mA without.
-Power input: 11.0 W of the 18 W that a 9 V, 2 A charger gives.
+USB alone: 666 mA from the computer with RS-232 running, 524 mA without. The isolated supply has 65 mA left for a target with RS-232 running and 170 mA without.
+Power input: 11.1 W of the 18 W that a 9 V, 2 A charger gives.
 <!-- end -->
 
 - **Without the power input** everything up to 5 V works, and so does RS-232. Target supply is limited to what is left over.

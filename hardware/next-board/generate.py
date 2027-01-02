@@ -20,7 +20,7 @@ from kisch import Library, box_symbol                           # noqa: E402
 
 NAME = "next-board"
 TI = "https://www.ti.com/lit/ds/symlink/"
-R0402, R0603, R1206 = ("Resistor_SMD:R_0402_1005Metric", "Resistor_SMD:R_0603_1608Metric", "Resistor_SMD:R_1206_3216Metric")
+R0402, R0603, R0805, R1206 = (f"Resistor_SMD:R_{x}Metric" for x in ("0402_1005", "0603_1608", "0805_2012", "1206_3216"))
 C0402, C0603, C0805, C1210 = (f"Capacitor_SMD:C_{x}Metric" for x in ("0402_1005", "0603_1608", "0805_2012", "1210_3225"))
 SOT23 = "Package_TO_SOT_SMD:SOT-23"
 QFN16 = "Package_DFN_QFN:Texas_RTY_WQFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm"
@@ -39,8 +39,8 @@ CAPS = {"10pF": (C0402, "CL05C100JB5NNNC"), "15pF": (C0402, "CL05C150JB5NNNC"), 
 IC_MPN = {
     "RP2350B": "SC1510-A4", "W25Q32JVSS": "W25Q32JVSSIQ", "AP7361C-33E": "AP7361C-33E-13", "USBLC6-2SC6": "USBLC6-2SC6", "TLV3502DCN": "TLV3502AIDCNR",
     "74LVC125PW": "SN74LVC125APWR", "74LVC244PW": "SN74LVC244APWR", "74HC595PW": "SN74HC595PWR", "74HC165PW": "SN74HC165PWR", "ISO7763DBQ": "ISO7763DBQR",
-    "ISO7762FDBQ": "ISO7762FDBQR", "ICE40HX4K-TQ144": "ICE40HX4K-TQ144", "STM32G0B1RET6": "STM32G0B1RET6", "SN74LVC07APW": "SN74LVC07APWR",
-    "SN74LVC1G38DBV": "SN74LVC1G38DBVR", "SN74LVC1G17DBV": "SN74LVC1G17DBVT", "SN74LVC1G74DCU": "SN74LVC1G74DCUR", "TPS3823-33DBV": "TPS3823-33DBVR",
+    "ISO7762FDBQ": "ISO7762FDBQR", "ICE40HX4K-TQ144": "ICE40HX4K-TQ144", "ICE40UP5K-SG48": "ICE40UP5K-SG48I", "STM32G0B1RET6": "STM32G0B1RET6", "SN74LVC07APW": "SN74LVC07APWR",
+    "SN74LVC1G38DBV": "SN74LVC1G38DBVR", "TPS3823-33DBV": "TPS3823-33DBVR",
     "TLV6700DDC": "TLV6700DDCR", "TMUX1108PW": "TMUX1108PWR", "TMUX1511PW": "TMUX1511PWR", "SN74LXC1T45DCK": "SN74LXC1T45DCKR",
     "SN74LXC8T245PW": "SN74LXC8T245PWR", "TMUX7462FRRP": "TMUX7462FRRPR", "TMUX7219DGK": "TMUX7219DGKR", "TLV3202DGK": "TLV3202AIDGKR",
     "ESD2CAN24DBZ": "ESD2CAN24DBZRQ1", "BAT54S": "BAT54S-7-F", "NXE2S0505MC": "NXE2S0505MC-R7", "TPS22950CDDC": "TPS22950CDDCR",
@@ -115,7 +115,7 @@ class Board(Base):
 
     def r(self, a, b, value, fp=R0402, mpn=None, **fields):
         v = value.split()[0]
-        part = mpn or {R0402: f"ERJ-2RKF{eseries(v)}X", R0603: f"ERJ-P03F{eseries(v)}V", R1206: f"ERJ-P08F{eseries(v)}V"}[fp]
+        part = mpn or {R0402: f"ERJ-2RKF{eseries(v)}X", R0603: f"ERJ-P03F{eseries(v)}V", R0805: f"ERJ-P06F{eseries(v)}V", R1206: f"ERJ-P08F{eseries(v)}V"}[fp]
         ref = self.ref("R")
         self.s.two(ref, "Device:R", a, b, value, fp, {**fields, "MPN": part})
         return ref
@@ -181,14 +181,14 @@ def octal(b, pairs, oe1, oe2):
     b.u("74xx:74HC244", nets, "74LVC244PW", footprint="Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm", decouple=(b.v33,))
 
 
-def latches(b, bits, chain_in, rclk, oe, tag):
+def latches(b, bits, chain_in, rclk, oe, tag, tail=None):
     """A chain of 74HC595 latches. Outputs float while OE is high, so each one needs its own pull-down or an inactive default."""
     data = chain_in
     for i in range(0, len(bits), 8):
         nets = {14: data, 11: "S_SCK", 12: rclk, 13: oe, 10: b.v33, 16: b.v33, 8: b.gnd}
         nets.update(zip((15, 1, 2, 3, 4, 5, 6, 7), bits[i:i + 8]))
         last = i + 8 >= len(bits)
-        data = None if last else f"CHAIN_{tag}{i // 8}"
+        data = tail if last else f"CHAIN_{tag}{i // 8}"
         nets[9] = data
         b.u("74xx:74HC595", nets, "74HC595PW", footprint="Package_SO:TSSOP-16_4.4x5mm_P0.65mm", decouple=(b.v33,))
 
@@ -406,12 +406,14 @@ def build(lib):
     s.column()
     b.group("latch_sig")
     s.heading("Signal settings: float until OUT_EN. The switches they drive have pull-downs inside")
-    latches(b, d.SIGNAL_BITS, "S_MOSI", "RCLK_SIG", "OUT_EN_N", "S")
+    latches(b, d.SIGNAL_BITS, "S_MOSI", "RCLK_SIG_G", "OUT_EN_N", "S", "SIG_TAIL")
+    b.pull("RCLK_SIG_G"); b.pull("RCLK_SIG")
     b.pulls([f"WT_EN{n}" for n in range(4)])
     s.column()
     b.group("latch_pwr")
-    s.heading("Supply settings: float until PWR_EN")
-    latches(b, d.POWER_BITS, "S_MOSI", "RCLK_PWR", "PWR_EN_N", "P")
+    s.heading("Supply settings: copied and turned on by the guard")
+    latches(b, d.POWER_BITS, "S_MOSI", "PWR_RCLK", "PWR_EN_N", "P")
+    b.pull("PWR_RCLK")
     b.pulls([x for x in d.POWER_BITS if x])
     s.column()
     b.group("ident")
@@ -419,7 +421,7 @@ def build(lib):
     ids = [f"FID{n}" for n in range(7)] + [f"WID{n}" for n in range(7)]
     for k, head in enumerate(("F", "W")):
         q = "ID_Q" if k else "ID_LINK"
-        b.u("74xx:74HC165", {1: "ID_LOAD_N", 2: "S_SCK", 15: "GND", 10: "GND" if k == 0 else "ID_LINK", 9: q, 7: None, 16: "+3V3", 8: "GND",
+        b.u("74xx:74HC165", {1: "ID_LOAD_N", 2: "ID_CK", 15: "GND", 10: "GND" if k == 0 else "ID_LINK", 9: q, 7: None, 16: "+3V3", 8: "GND",
                              **dict(zip((11, 12, 13, 14, 3, 4, 5), [f"{head}ID{n}_R" for n in range(7)])), 6: "GND"}, "74HC165PW",
             footprint="Package_SO:TSSOP-16_4.4x5mm_P0.65mm", decouple=("+3V3",))
     b.pulls([f"{x}_R" for x in ids] , "+3V3", "47k")
@@ -427,23 +429,52 @@ def build(lib):
     for x in ids:
         b.r(x, f"{x}_R", "1k")
 
-    s = b.sheet("lockout", "Output lock-out", "Every gate here works without firmware")
+    s = b.sheet("lockout", "Guard and output lock-out", "The guard alone can turn on a target supply or an output. Logic: gateware/guard.v", (594, 420))
     b.group("lockout")
     s.heading("PWR_OK: computer side healthy and I/O controller alive")
-    b.r("+3V3", "PWR_OK", "4.7k"); b.r("+3V3", "OUT_OK", "4.7k")
+    b.r("+3V3", "PWR_OK", "4.7k")
     b.u(f"{L}:TPS3823", {3: "+3V3", 4: "IO_WDI", 5: "+3V3", 1: "IO_ALIVE", 2: "GND"}, "TPS3823-33DBV", decouple=("+3V3",))
-    b.u("workbench_io:SN74LVC07A", {1: "X_HOST_OK", 2: "PWR_OK", 3: "IO_ALIVE", 4: "PWR_OK", 5: "MCU_OK", 6: "PWR_OK", 9: "PWR_OK", 8: "OUT_OK", 11: "X_ARM", 10: "OUT_OK",
-                                    13: "FPGA_CDONE", 12: "OUT_OK", 14: "+3V3", 7: "GND"}, "SN74LVC07APW", decouple=("+3V3",))
-    b.u("workbench_io:SN74LVC1G38", {1: "TRIP", 2: "+3V3", 4: "OUT_OK", 5: "+3V3", 3: "GND"}, "SN74LVC1G38DBV", decouple=("+3V3",))
-    b.pull("MCU_OK"); b.pull("PWR_ARM"); b.pull("X_ARM_CLK"); b.pull("TRIP", "+3V3")
+    b.u("workbench_io:SN74LVC07A", {1: "X_HOST_OK", 2: "PWR_OK", 3: "IO_ALIVE", 4: "PWR_OK", 5: "MCU_OK", 6: "PWR_OK", 9: "GND", 8: None, 11: "GND", 10: None,
+                                    13: "GND", 12: None, 14: "+3V3", 7: "GND"}, "SN74LVC07APW", decouple=("+3V3",))
+    b.pull("MCU_OK"); b.pull("X_ARM_CLK")
     s.column()
-    s.heading("Two latches: each needs a new edge after any fault")
-    for clk, ok, q in (("PWR_ARM", "PWR_OK", "PWR_EN"), ("X_ARM_CLK", "OUT_OK", "OUT_EN")):
-        b.u("74xGxx:74LVC1G17", {1: None, 2: ok, 3: "GND", 4: f"{ok}_B", 5: "+3V3"}, "SN74LVC1G17DBV", footprint="Package_TO_SOT_SMD:SOT-23-5", decouple=("+3V3",))
-        b.u("workbench_io:SN74LVC1G74", {1: clk, 2: "+3V3", 7: "+3V3", 6: f"{ok}_B", 5: q if q == "OUT_EN" else None, 3: f"{q}_N", 8: "+3V3", 4: "GND"}, "SN74LVC1G74DCU", decouple=("+3V3",))
-        b.pull(f"{q}_N", "+3V3")
-    b.pull("OUT_EN")
+    b.group("guard")
+    s.heading("Guard. With no logic loaded its pins are weakly pulled up, so the 2.2 k resistors hold everything off")
+    sym = lib.get("FPGA_Lattice:ICE40UP5K-SG48ITR")
+    names = dict((n, m) for m, n in re.findall(r'\(name "([^"]*)".*?\(number "([^"]*)"', sym["block"], re.S))
+    rail = {"GND": "GND", "VCC": "+1V2", "VCCPLL": "GUARD_PLL"}
+    nets = {num: d.GUARD.get(int(num)) or d.GUARD_FIXED.get(int(num)) or rail.get(names[num]) or ("+3V3" if names[num][:3] in ("VCC", "VPP", "SPI") else None) for num in sym["pins"]}
+    guard = b.ref("U")
+    for unit in range(1, 5):
+        b.u("FPGA_Lattice:ICE40UP5K-SG48ITR", nets, "ICE40UP5K-SG48", ref=guard, unit=unit, margin=25.4)
+    for _ in range(4):
+        b.c("+3V3", "100nF")
+    b.c("+1V2", "100nF"); b.c("+1V2", "1uF"); b.r("+1V2", "GUARD_PLL", "100"); b.c("GUARD_PLL", "4.7uF")
     s.column()
+    b.group("guard_flash")
+    s.heading("Its own program memory. Only this socket can write it")
+    b.u("Memory_Flash:W25Q32JVSS", {1: "GF_CS_N", 2: "GF_DO", 3: "+3V3", 4: "GND", 5: "GF_DI", 6: "GF_SCK", 7: "+3V3", 8: "+3V3"}, "W25Q32JVSS", decouple=("+3V3",))
+    b.pull("GF_CS_N", "+3V3"); b.pull("GF_SCK", "+3V3"); b.pull("GUARD_CDONE", "+3V3", "4.7k"); b.pull("GUARD_CRESET", "+3V3")
+    b.conn("Connector_Generic:Conn_01x06", {1: "GUARD_CRESET", 2: "GF_CS_N", 3: "GF_SCK", 4: "GF_DI", 5: "GF_DO", 6: "GND"}, "Guard program", "Connector_PinHeader_1.27mm:PinHeader_1x06_P1.27mm_Vertical", "GRPB061VWVN-RC")
+    b.group("guard")
+    s.heading("Every permission rests off")
+    for n in ("OUT_EN", "VCCIO_EN", "V5SW_EN", "HV_EN"):
+        b.pull(n, value="2.2k")
+    b.pull("OUT_EN_N", "+3V3", "2.2k"); b.pull("PWR_EN_N", "+3V3", "2.2k"); b.pull("LOCK"); b.pull("GO")
+    s.column()
+    b.group("sense")
+    s.heading("What the guard watches, by comparator: 0.40 V rising, 0.3945 V falling")
+    for net in ("RAILS_OK", "PD_OK", "VL_SOURCE_OK", "VL_LOW_OK", "VCCIO_LIVE", "V5SW_LIVE_N", "HV_LIVE_N", "WINDOW_OK"):
+        b.pull(net, "+3V3")
+    # INA+ pulls OUTA low when its input is low. INB- pulls OUTB low when its input is high
+    for a, outa, c, outb in (("VCCIO_T", "VCCIO_LIVE", "V5SW_T", "V5SW_LIVE_N"), ("PD_T", "PD_OK", "HV_DIV5", "HV_LIVE_N"), ("VLS_T", "VL_SOURCE_OK", "VLL_T", "VL_LOW_OK"), ("VP_T", "RAILS_OK", "VFP_T", "RAILS_OK")):
+        b.u("workbench_io:TLV6700", {3: a, 4: c, 5: "+3V3", 2: "GND", 1: outa, 6: outb}, "TLV6700DDC", decouple=("+3V3",))
+    b.r("VCC_IO", "VCCIO_T", "10k"); b.r("5V_SW", "V5SW_T", "10k")                   # anything above 0.4 V counts as powered
+    for net, tap, top, low in d.TAPS:
+        for one, two, value in ((net, tap, top), (tap, "GND", low)):
+            b.r(one, two, value, mpn=f"ERA-2AEB{eseries(value.split()[0])}X" if "0.1%" in value else None)
+    s.column()
+    b.group("lockout")
     s.heading("Reference window: about 1.1 to 5.5 V, or no outputs")
     b.r("VREF", "VREF_R", "10k", fp=R0603)
     b.conn("Diode:BAT54S", {1: "GND", 2: "VFP", 3: "VREF_R"}, "BAT54S", SOT23, "BAT54S-7-F", prefix="D")
@@ -451,7 +482,7 @@ def build(lib):
     b.r("VCC_HV", "HV_DIV5", "100k"); b.r("HV_DIV5", "GND", "24.9k")
     b.r("VREF_SEL", "UV_IN", "169k"); b.r("UV_IN", "GND", "100k"); b.c("UV_IN", "1nF")
     b.r("VREF_SEL", "OV_IN", "1.21M"); b.r("OV_IN", "GND", "100k"); b.c("OV_IN", "100nF")
-    b.u("workbench_io:TLV6700", {3: "UV_IN", 4: "OV_IN", 5: "+3V3", 2: "GND", 1: "OUT_OK", 6: "OUT_OK"}, "TLV6700DDC", decouple=("+3V3",))
+    b.u("workbench_io:TLV6700", {3: "UV_IN", 4: "OV_IN", 5: "+3V3", 2: "GND", 1: "WINDOW_OK", 6: "WINDOW_OK"}, "TLV6700DDC", decouple=("+3V3",))
     b.r("VREF_SEL", "VREF_ADC", "100k"); b.r("VREF_ADC", "GND", "100k"); b.c("VREF_ADC", "100nF")
 
     # --- fast pins
@@ -471,14 +502,15 @@ def build(lib):
                 b.r(f"D_{p}", f"A_{p}", "100")
                 b.u("Logic_LevelTranslator:SN74LVC1T45DCK", {1: "+3V3", 2: "GND", 3: f"A_{p}", 4: f"B_{p}", 5: f"DIR_{p}", 6: "VL"}, "SN74LXC1T45DCK")
                 b.c("VL", "100nF")
-            b.r(f"B_{p}", f"N_{p}", "22")
-            b.conn("Diode:BAT54S", {1: "GND", 2: "VFP", 3: f"N_{p}"}, "BAT54S", SOT23, "BAT54S-7-F", prefix="D")
+            # 120 ohm inside the protector: no voltage that it lets through can push more than 50 mA into the shifter or the clamp rail
+            b.r(f"B_{p}", f"N_{p}", "120", fp=R0603 if bank == "UI" else R0805)
+            b.conn("Diode:BAT54S", {1: "GND", 2: "VFP", 3: f"B_{p}"}, "BAT54S", SOT23, "BAT54S-7-F", prefix="D")
             if bank == "UIO":
                 b.r(f"PRA_{p}", "VL", "4.7k"); b.r(f"PRB_{p}", "VL", "2.2k")
             elif bank == "UI":
                 b.r(f"PR_{p}", "VL", "10k")
-            b.r(f"N_{p}", f"SV_{p}", "100k")
-            b.r(f"S_{p}", f"P_{p}", "100", fp=R0603)
+            b.r(f"B_{p}", f"SV_{p}", "100k")
+            b.r(f"S_{p}", f"P_{p}", "47", fp=R0603)
             if n % 2:
                 s.column()
         for n in (0, 4):
@@ -486,7 +518,7 @@ def build(lib):
             s.heading(f"Protector for {bank}{n} to {bank}{n + 3}", 80)
             c = [f"{bank}{k}" for k in range(n, n + 4)]
             b.u(f"{L}:TMUX7462F", {**dict(zip((1, 4, 12, 9), [f"S_{x}" for x in c])), **dict(zip((16, 5, 13, 8), [f"N_{x}" for x in c])), 6: "+3V3", 7: None, 11: "VP", 14: "VFP",
-                                   10: "FF_FAST_N", 2: "GND", 15: "GND", 3: "GND", 17: "GND"}, "TMUX7462FRRP")
+                                   10: "FF_N", 2: "GND", 15: "GND", 3: "GND", 17: "GND"}, "TMUX7462FRRP")
             b.c("VP", "100nF 50V"); b.c("VFP", "100nF")
             for k in (n, n + 2):
                 b.u(f"{L}:ESD2CAN24", {1: f"P_{bank}{k}", 2: f"P_{bank}{k + 1}", 3: "GND"}, "ESD2CAN24DBZ", prefix="D")
@@ -497,22 +529,22 @@ def build(lib):
                 s.heading("Pull-up switches", 60)
                 c = [f"{bank}{k}" for k in range(n, n + 4)]
                 pre = f"P{x or 'U'}_"
-                b.u("workbench_io:TMUX1511", {**dict(zip((2, 5, 9, 12), [f"PR{x}_{y}" for y in c])), **dict(zip((3, 6, 8, 11), [f"N_{y}" for y in c])),
+                b.u("workbench_io:TMUX1511", {**dict(zip((2, 5, 9, 12), [f"PR{x}_{y}" for y in c])), **dict(zip((3, 6, 8, 11), [f"B_{y}" for y in c])),
                                               **dict(zip((1, 4, 10, 13), [pre + y for y in c])), 14: "+3V3", 7: "GND"}, "TMUX1511PW", decouple=("+3V3",))
         s.heading("Level survey with the pins floating", 60)
         k = {"UIO": 0, "UO": 1, "UI": 2}[bank]
         mux8(b, ("MUX_A0", "MUX_A1", "MUX_A2"), f"SURVEY{k}", [f"SV_{bank}{n}" for n in range(8)], "5V_IO")
         b.r(f"SURVEY{k}", "GND", "150k"); b.c(f"SURVEY{k}", "1nF")
         if k == 0:
-            b.pull("FF_FAST_N", "+3V3", "1k")
+            b.pull("FF_N", "+3V3", "1k")
 
     # --- wide pins
     s = b.sheet("wide", "Wide-voltage pins", "-12 to +24 V. Simulated only", (841, 420))
     b.group("wide_shared")
     s.heading("One protector for the four contacts", 80)
     b.u(f"{L}:TMUX7462F", {**dict(zip((1, 4, 12, 9), [f"WS{n}" for n in range(4)])), **dict(zip((16, 5, 13, 8), [f"WN{n}" for n in range(4)])), 6: "+3V3", 7: None, 11: "VP", 14: "VP",
-                           10: "FF_WIDE_N", 2: "VN", 15: "VN", 3: "GND", 17: "VN"}, "TMUX7462FRRP")
-    b.c("VP", "100nF 50V"); b.c("VN", "100nF 50V"); b.pull("FF_WIDE_N", "+3V3", "1k")
+                           10: "FF_N", 2: "VN", 15: "VN", 3: "GND", 17: "VN"}, "TMUX7462FRRP")
+    b.c("VP", "100nF 50V"); b.c("VN", "100nF 50V")
     for n in (0, 2):
         b.u(f"{L}:ESD2CAN24", {1: f"P_W{n}", 2: f"P_W{n + 1}", 3: "GND"}, "ESD2CAN24DBZ", prefix="D")
     s.heading("Low level: ground, or VN for RS-232", 60)
@@ -607,20 +639,20 @@ def build(lib):
     b.c("5V_IO", "10uF"); b.inductor("VL_L1", "VL_L2", "1uH 4A", "Inductor_SMD:L_1008_2520Metric", "DFE252012P-1R0M=P2"); b.c("VL", "22uF"); b.c("VL", "22uF")
     b.r("VL", "VL_FB", "412k"); b.r("VL_FB", "GND", "49.9k"); b.r("VL_FB", "VL_DAC", "330k"); b.c("VL", "10pF", "VL_FB")
     b.group("vccio")
-    s.heading("VCC_IO for the target, same voltage as the pins", 60)
-    b.u(f"{L}:TPS22950C", {2: "VL", 1: "VCCIO_EN", 4: "VCCIO_LIM", 5: "VCC_IO", 6: "VCCIO_FLT_N", 3: "GND"}, "TPS22950CDDC")
-    b.r("VCCIO_LIM", "GND", "2.21k"); b.pull("VCCIO_FLT_N", "+3V3"); b.c("VCC_IO", "4.7uF"); b.r("VCC_IO", "GND", "10k"); b.diode("VCC_IO", "GND", "SMAJ5.0A", "Diode:SMAJ5.0A")
+    s.heading("VCC_IO for the target, same voltage as the pins, 2.5 V and up: the switch needs 1.8 V", 60)
+    b.u(f"{L}:TPS22950C", {2: "VL", 1: "VCCIO_EN", 4: "VCCIO_LIM", 5: "VCC_IO", 6: "SUP_FLT_N", 3: "GND"}, "TPS22950CDDC")
+    b.r("VCCIO_LIM", "GND", "2.21k"); b.pull("SUP_FLT_N", "+3V3", "4.7k"); b.c("VCC_IO", "4.7uF"); b.r("VCC_IO", "GND", "10k"); b.diode("VCC_IO", "GND", "SMAJ5.0A", "Diode:SMAJ5.0A")
     b.group("v5sw")
     s.heading("5V_SW for adapters", 60)
-    b.u(f"{L}:TPS2553", {1: "5V_IO", 3: "V5SW_EN", 5: "V5SW_LIM", 6: "5V_SW", 4: "V5SW_FLT_N", 2: "GND"}, "TPS2553-1DBV")
-    b.r("V5SW_LIM", "GND", "49.9k"); b.pull("V5SW_FLT_N", "+3V3"); b.c("5V_SW", "4.7uF"); b.r("5V_SW", "GND", "10k"); b.diode("5V_SW", "GND", "SMAJ5.0A", "Diode:SMAJ5.0A")
+    b.u(f"{L}:TPS2553", {1: "5V_IO", 3: "V5SW_EN", 5: "V5SW_LIM", 6: "5V_SW", 4: "SUP_FLT_N", 2: "GND"}, "TPS2553-1DBV")
+    b.r("V5SW_LIM", "GND", "49.9k"); b.c("5V_SW", "4.7uF"); b.r("5V_SW", "GND", "10k"); b.diode("5V_SW", "GND", "SMAJ5.0A", "Diode:SMAJ5.0A")
     s.column()
     b.group("hv")
     s.heading("VCC_HV, 12 or 24 V for the target", 60)
     boost(b, "HV", "HV_EN", "HV_RAW", "187k", "20.5k", ("HV_24", "19.1k"))
     b.u("Power_Management:TPS26600PWP", {1: "HV_RAW", 2: "HV_RAW", 3: "GND", 4: None, 5: "GND", 6: "GND", 7: "HV_SHDN_N", 8: "GND", 9: "GND", 10: None, 11: "HV_LIM", 12: "HV_RAMP", 13: None,
                                          14: "HV_FLT_N", 15: "VCC_HV", 16: "VCC_HV", 17: "GND"}, "TPS26600PWP")
-    b.r("HV_EN", "HV_SHDN_N", "10k"); b.r("HV_LIM", "GND", "88.7k"); b.c("HV_RAMP", "100nF"); b.pull("HV_FLT_N", "+3V3"); b.c("HV_RAW", "1uF 50V"); b.c("VCC_HV", "1uF 50V")
+    b.r("HV_EN", "HV_SHDN_N", "10k"); b.r("HV_LIM", "GND", "88.7k"); b.pull("HV_FLT_N", "+3V3"); b.c("HV_RAMP", "100nF"); b.c("HV_RAW", "1uF 50V"); b.c("VCC_HV", "1uF 50V")
     b.r("VCC_HV", "GND", "47k", fp=R0603); b.diode("VCC_HV", "GND", "SMAJ28A", "Diode:SMAJ28A")
     s.column()
     b.group("rails")
@@ -637,31 +669,16 @@ def build(lib):
         s.flag(n)
 
     # --- connectors
-    s = b.sheet("connectors", "Headers and ports", "Use one connector at a time. The ports share the fast pins", (594, 420))
+    s = b.sheet("connectors", "Headers and Ethernet", "Each contact is on one connector only", (594, 420))
     contact = lambda n: f"P_{n}" if n in d.FAST + d.WIDE else None if n == "KEY" else n
     b.group("fast_header")
     s.heading("Fast header. Contact 16 is the key", 110)
     b.conn("Connector_Generic:Conn_02x25_Odd_Even", {i + 1: f"F{n}" if n.startswith("ID") else contact(n) for i, n in enumerate(d.FAST_HEADER)}, "FAST PINS 1.2-5 V",
            "Connector_IDC:IDC-Header_2x25_P2.54mm_Vertical", "SBH11-PBPC-D25-ST-BK")
     b.group("wide_header")
-    s.heading("Wide-voltage header. Contact 12 is the key", 60)
+    s.heading("Wide-voltage header, a socket so that no fast adapter fits. Contact 12 is the key", 60)
     b.conn("Connector_Generic:Conn_02x10_Odd_Even", {i + 1: f"W{n}" if n.startswith("ID") else contact(n) for i, n in enumerate(d.WIDE_HEADER)}, "WIDE PINS -12 to +24 V",
-           "Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical", "SBH11-PBPC-D10-ST-BK")
-    s.column()
-    b.group("pmod")
-    s.heading("Pmod", 50)
-    row = lambda k: k if k <= 6 else k                                  # Pmod 1-6 are the upper row, 7-12 the lower
-    pm = {**{k: contact(v) for k, v in d.PMOD.items()}, 5: "GND", 11: "GND", 6: "VCC_IO", 12: "VCC_IO"}
-    b.conn("Connector_Generic:Conn_02x06_Odd_Even", {**{2 * k - 1: pm[row(k)] for k in range(1, 7)}, **{2 * k: pm[row(k + 6)] for k in range(1, 7)}}, "PMOD",
-           "Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal", "SSW-106-02-G-D-RA")
-    b.group("qwiic")
-    s.heading("Qwiic, 3.3 V only", 40)
-    b.conn("Connector_Generic_MountingPin:Conn_01x04_MountingPin", {1: "GND", 2: "VCC_IO", **{k: contact(v) for k, v in d.QWIIC.items()}, "MP": "GND"}, "QWIIC",
-           "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal", "SM04B-SRSS-TB")
-    b.group("arm")
-    s.heading("Arm debug", 40)
-    b.conn("Connector_Generic:Conn_02x05_Odd_Even", {1: "VREF", 3: "GND", 5: "GND", 7: None, 9: "GND", **{k: contact(v) for k, v in d.ARM.items()}}, "ARM DEBUG",
-           "Connector_PinHeader_1.27mm:PinHeader_2x05_P1.27mm_Vertical_SMD", "FTSH-105-01-L-DV-K")
+           "Connector_PinSocket_2.54mm:PinSocket_2x10_P2.54mm_Vertical", "SSW-110-01-G-D")
     s.column()
     b.group("rj45")
     s.heading("10BASE-T, transmit only. No link pulses and no receiver", 70)
@@ -699,6 +716,8 @@ def generate(out):
                                       '(uri "${KIPRJMOD}/../daughterboard/emulator_daughterboard.pretty")(options "")(descr ""))\n)\n')
     (out / f"{NAME}.kicad_pro").write_text(project(NAME), encoding="utf-8")
     (out / "gateware/pins.pcf").write_text(d.pcf(), encoding="utf-8")
+    (out / "gateware/guard.pcf").write_text(d.guard_pcf(), encoding="utf-8")
+    (out / "gateware/adapters.vh").write_text(d.permits(), encoding="utf-8")
     return b
 
 
@@ -715,12 +734,14 @@ def tables():
         for start in range(0, n, 13):
             cols = range(start, min(n, start + 13))
             cell = lambda i: "no pin" if h[i] == "KEY" else h[i]
+            if name.startswith("Wide"):                         # a socket is numbered from the other end
+                cols = range(n - 1, -1, -1)
             head += ["| | " + " | ".join("" for _ in cols) + " |", "|---|" + "---|" * len(cols),
-                     "| " + f"{2 * start + 2}–{2 * cols[-1] + 2} | " + " | ".join(cell(2 * k + 1) for k in cols) + " |",
-                     "| " + f"{2 * start + 1}–{2 * cols[-1] + 1} | " + " | ".join(cell(2 * k) for k in cols) + " |", ""]
+                     "| " + f"{2 * cols[0] + 2}–{2 * cols[-1] + 2} | " + " | ".join(cell(2 * k + 1) for k in cols) + " |",
+                     "| " + f"{2 * cols[0] + 1}–{2 * cols[-1] + 1} | " + " | ".join(cell(2 * k) for k in cols) + " |", ""]
     ad = ["| Adapter | Connector | Header | Grounded ID contacts | Supplies it may use | Programs |", "|---|---|---|---|---|---|"]
     for a in d.adapters():
-        ad.append(f"| {'**' + a['adapter'] + '**' if a['set'] else a['adapter']} | {a['connector']} | {a['header']} | {a['grounded']} | {a['supplies'].replace(' ', ', ')} | {', '.join(f'`{p}`' for p in a['programs'].split())} |")
+        ad.append(f"| {'**' + a['adapter'] + '**' if a['set'] else a['adapter']} | {a['connector']} | {a['header']} | {a['grounded']} | {(a['supplies'].replace(' ', ', ') or 'none') + (', 3.3 V only' if a['volts'] else '')} | {', '.join(f'`{p}`' for p in a['programs'].split())} |")
     return {"headers": "\n".join(head[:-1]), "adapters": "\n".join(ad), "power": "\n".join(budget()[0])}
 
 
