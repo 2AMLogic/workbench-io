@@ -15,7 +15,8 @@ void io_clock_start(int divider);     // C_CLK = 150 MHz / divider, starting fro
 void io_clock_stop(void);             // C_CLK back to an ordinary output, low
 
 // The private sensing bus on GPIO31 and GPIO35: ADS1115 at 0x48 and TCA9539 at 0x74, open-drain with 4.7 kohm to 3.3 V.
-// A write sends the bytes; a read sets the register pointer first. False when no device acknowledged or the line stuck
+// A write sends the bytes; a read sets the register pointer first. Both first
+// free a slave that still holds SDA from a transfer cut short. False when no device acknowledged or a line stays low. core/i2c_bus.c
 bool io_i2c_write(uint8_t address, const uint8_t *data, int count);
 bool io_i2c_read(uint8_t address, uint8_t reg, uint8_t *data, int count);
 

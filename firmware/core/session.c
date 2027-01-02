@@ -61,6 +61,7 @@ static bool analog_on;                   // the analog switch is closed
 static pull_t pulls[2];                  // the I2C pull-ups committed for SCL and SDA. Both or neither
 static double external[2][2];            // the lowest and highest external pull each line may have, from its probes
 static uint32_t monitored_at;
+static bool requests_clear;              // the expander confirmed at the last stop that it asks for nothing
 static uint32_t analog_mv[ANALOG_CHANNELS];   // what each channel is set to, 0 = off. The DAC holds both when the switch closes
 
 static void drive(int pin, bool high) {
@@ -128,7 +129,7 @@ static void pins_off(void) {
 
 static void all_off(void) {
     pins_off();
-    sense_stop();
+    requests_clear = sense_stop();
     io_watchdog(0);                      // last, so that a hang in here still ends. ARM is already low
 }
 
@@ -151,7 +152,8 @@ void session_init(void) {
     io_wait_us(SUPPLY_WAIT_US);
     // U62 resets with HOST_OK, not with the controller. Clear any retained requests once its supplies are ready,
     // including I2C_MODE which otherwise masks SEL_TW and prevents U9 from arming after a watchdog reset.
-    sense_stop();
+    // If that is not confirmed, session_poll() says so, and every later stop tries again.
+    requests_clear = sense_stop();
     io_watchdog(0);
     // The DAC has no reset line and keeps its registers while its own 5 V stays up, so zero is written, not assumed.
     // Gain 2 on both channels is also the power-up default (SBAS793A p31); p37 lists setting the gain before the data.
@@ -274,6 +276,9 @@ static session_result_t stop_with(session_result_t why) {
     stop_and_show(true);
     return why;
 }
+
+// The latch did not set outside I2C mode. The expander may still ask for that mode, which blocks the latch: name that cause
+static session_result_t not_armed(void) { return stop_with(requests_clear ? SESSION_NOT_ARMED : SESSION_I2C_SENSE); }
 
 #define REQUEST(bits) (SENSE_INACTIVE | SENSE_I2C_MODE | (bits))
 
@@ -465,7 +470,7 @@ session_result_t session_start_engines(bus_t bus, const program_t programs[ENGIN
         io_wait_us(EDGE_US);
         io_put(PIN_ARM_CLK, false);
         io_wait_us(TWO_WAY_WAIT_US);
-        if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_NOT_ARMED);
+        if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return not_armed();
     }
 
     // Arming was checked before the last conversions, each 3 ms long. Look again before a receiver turns on, and last before the clock
@@ -507,7 +512,7 @@ bool session_practising(void) { return practising; }
 session_result_t session_poll(void) {
     lights_poll();
     if (practising) return io_get(PIN_OUT_EN) ? stop_with(SESSION_FAULT) : SESSION_OK;
-    if (!running_divider && !analog_on) return SESSION_STOPPED;
+    if (!running_divider && !analog_on) return requests_clear ? SESSION_STOPPED : SESSION_I2C_SENSE;
     if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_FAULT);
     uint32_t mv = session_vt_mv();
     if (running_divider && running_bus == BUS_I2C && io_micros() - monitored_at >= MONITOR_US) {
@@ -548,7 +553,7 @@ session_result_t session_analog(int channel, uint32_t mv) {
         io_wait_us(EDGE_US);
         io_put(PIN_ARM_CLK, false);
         io_wait_us(TWO_WAY_WAIT_US);
-        if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_NOT_ARMED);
+        if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return not_armed();
     }
     if (!analog_mv[0] && !analog_mv[1]) {   // the last channel went to 0 V
         session_analog_off();

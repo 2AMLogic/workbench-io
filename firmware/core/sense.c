@@ -98,8 +98,10 @@ bool sense_inputs(bool *qualified, bool *idle) {
     return true;
 }
 
-void sense_stop(void) {
-    expander_write(EXPANDER_OUTPUT, SENSE_INACTIVE);   // best effort: the interlocks drop everything with ARM anyway
+// The interlocks drop everything with ARM anyway, but a request for I2C mode that stays set keeps every other bus from arming
+bool sense_stop(void) {
+    uint16_t out;
+    return expander_write(EXPANDER_OUTPUT, SENSE_INACTIVE) && expander_read(EXPANDER_OUTPUT, &out) && out == SENSE_INACTIVE;
 }
 
 bool sense_adc(uint8_t channel, uint32_t *mv) {

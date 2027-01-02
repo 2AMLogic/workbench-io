@@ -7,7 +7,7 @@ project(workbench_io C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-set(SOURCES main.c io_rp2350.c ../core/session.c ../core/sense.c ../core/link.c ../core/lights.c)
+set(SOURCES main.c io_rp2350.c ../core/session.c ../core/sense.c ../core/i2c_bus.c ../core/link.c ../core/lights.c)
 add_executable(workbench_io ${SOURCES})
 target_compile_options(workbench_io PRIVATE -Wall -Wextra)
 # Only this repo's files: the SDK's libraries and TinyUSB compile as part of this target too

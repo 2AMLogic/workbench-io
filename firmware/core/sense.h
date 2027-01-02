@@ -33,7 +33,7 @@ bool sense_start(void);                      // every request off, then the port
 bool sense_request(uint16_t outputs);        // writes the port bits and reads the pins back. False if a pin differs
 bool sense_inputs(bool *qualified, bool *idle);   // P16 and P17. False on a bus error
 bool sense_adc(uint8_t channel, uint32_t *mv);     // one conversion, in volts before the divider. False on a bus error, a wrong rate, or after 3 ms
-void sense_stop(void);                       // request inactive latches even after a controller-only reset. ARM must already be low
+bool sense_stop(void);                       // every request off, also those kept through a controller reset, and read back. False if not confirmed. ARM must already be low
 
 // Decides a line's setting from its readings. LINE_OK sets *pull. Fail closed: any other result commits nothing
 line_t sense_line(uint32_t t_mv, const readings_t *r, pull_t *pull);

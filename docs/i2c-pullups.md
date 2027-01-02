@@ -57,8 +57,9 @@ Sheet `pullups` of [the schematic](../hardware/generate_schematics.py), [exact n
     setting that is no longer safe at the present T stops the run (`i2c_supply`), as does a lost latch or sensing bus (`i2c_sense`).
 
   The simulated board ([`test/board_model.c`](../firmware/test/board_model.c)) models both chips by register and by bus time, the
-  gates, the relays and the divider equation. The bit-banged bus in [`rp2350/io_rp2350.c`](../firmware/rp2350/io_rp2350.c) is
-  compiled only.
+  gates, the relays and the divider equation. The bit-banged bus in [`core/i2c_bus.c`](../firmware/core/i2c_bus.c) has
+  its own test, [`test/test_bus.c`](../firmware/test/test_bus.c), against slaves that follow each edge. It resets the controller at every
+  pin change of a transfer and requires the next one to free SDA and clear the expander. Simulation only.
 * **SWD values.** R123/R124 are 221 Ω, R89/R90 2.49 kΩ ±0.1% and R25 5.6 kΩ, as [proposed below](#swd). [`two_way_path.py`](../hardware/sim/two_way_path.py) uses
   them with the relay contacts, and takes its I2C rows from `pullup_study.py`.
 * **Layout.** The [placement generator](layout.md#i2c-placement) includes the complete branch. The saved routing,

@@ -130,6 +130,9 @@ class ExportCheckTest(unittest.TestCase):
     VIEWS = ["docs/images/icepi-adapter-bottom.png", "docs/images/icepi-adapter-top.png",
              "docs/images/main-board-bottom.png", "docs/images/main-board-top.png"]
 
+    KEY = {"type": "net_conflict", "description": "No pad found for pin 40 in schematic"}
+    parity = {"icepi-adapter": [KEY]}
+
     def export(self, root, *argv, render_fails=False):
         commands, report = [], StringIO()
 
@@ -141,6 +144,9 @@ class ExportCheckTest(unittest.TestCase):
                 Path(cmd[cmd.index("--output") + 1]).write_text(self.BOM, encoding="utf-8")
             if cmd[2] == "render":
                 Path(cmd[cmd.index("--output") + 1]).touch()
+            if cmd[2] == "drc":
+                self.assertIn("--schematic-parity", cmd)
+                Path(cmd[cmd.index("--output") + 1]).write_text(json.dumps({"schematic_parity": self.parity.get(cmd[-1].stem, [])}))
 
         with patch.object(export_fab, "ROOT", root), patch.object(export_fab, "run", kicad), \
                 patch.object(sys, "argv", ["export_fab.py", *argv]), redirect_stdout(report):
@@ -167,7 +173,7 @@ class ExportCheckTest(unittest.TestCase):
     def test_check_passes_on_a_current_tree_with_small_renders(self):
         root = self.current_tree()
         status, report, renders = self.export(root, "--check")
-        self.assertEqual((status, report), (0, "All fabrication checksums and BOMs are up to date."))
+        self.assertEqual((status, report), (0, "All fabrication checksums and BOMs are up to date, and both PCBs match their schematics."))
         self.assertEqual(self.sizes(renders), [("200", "140")] * 4)
 
     def test_check_rejects_blank_mpns_even_when_boms_match(self):
@@ -192,6 +198,17 @@ class ExportCheckTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertEqual(report, "Out of date: hardware/main-board/bom.csv, docs/images/icepi-adapter-bottom.png, "
                                  "hardware/fab-checksums.json")
+
+    def test_check_rejects_a_pcb_that_predates_the_schematic(self):
+        # The old board's own checksums and a current BOM both pass, so only the comparison with the schematic shows this
+        missing = {"type": "missing_footprint", "description": "Missing footprint K1 (G6K-2F DC5)"}
+        for name, entries, want in (("main-board", [missing, self.KEY], "main-board: 2 differences, 1 of them missing footprints"),
+                                    ("icepi-adapter", [self.KEY, dict(self.KEY, description="Pad net differs")],
+                                     "icepi-adapter: 1 differences, 0 of them missing footprints")):
+            with self.subTest(name):
+                self.parity = {"icepi-adapter": [self.KEY], name: entries}
+                status, report, _ = self.export(self.current_tree(), "--check")
+                self.assertEqual((status, report), (1, "PCB does not match the schematic, do not fabricate: " + want))
 
     def test_check_fails_when_a_render_fails(self):
         with self.assertRaises(CalledProcessError):

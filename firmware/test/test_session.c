@@ -131,13 +131,15 @@ static void i2c_safety(void) {
         check(ppm == -40000 ? r == SESSION_OK && session_pull(false) == PULL_OFF : ppm == -60000 ? r == SESSION_I2C_CALIBRATION : true, "calibration", "the record was not applied");
         end("calibration");
     }
-    // Time: a slow bus, one long stall and a hang. The watchdog ends the last with ARM low
+    // Time: a slow bus, one long stall and a hang. The watchdog ends the last with ARM low. The stall must fall in a conversion:
+    // the code under test runs on after the watchdog, and would make requests that a controller in reset cannot
+    const double probing = 110990;
     for (int k = 0; k < 4; k++) {
         begin();
         faults.ext_scl = faults.ext_sda = 10000;
         if (k == 0) faults.bus_extra_us = 150;
-        if (k == 1) faults.bus_hang_at_us = 110000, faults.bus_hang_us = 50000;
-        if (k == 2) faults.bus_hang_at_us = 110000, faults.bus_hang_us = 1e6;
+        if (k == 1) faults.bus_hang_at_us = probing, faults.bus_hang_us = 50000;
+        if (k == 2) faults.bus_hang_at_us = probing, faults.bus_hang_us = 1e6;
         if (k == 3) faults.adc_slow = true;
         check(session_start(BUS_I2C, program, 4, false) == SESSION_I2C_SENSE && armings == 0 && !clock_divider, "time limits", "did not refuse");
         check(board_watchdog_fired() == (k == 2), "time limits", "the watchdog fired, or did not");
@@ -211,6 +213,21 @@ static void retained_expander(void) {
         check(result == SESSION_OK && board_out_en(), "controller reset", "could not arm without a prior I2C run");
         session_stop();
         end("controller reset");
+
+        // The sensing bus does not answer after the reset. Say so at once and when the latch does not set, and recover with the bus
+        board_reset();
+        io_i2c_write(0x74, mode, sizeof mode), io_i2c_write(0x74, direction, sizeof direction);
+        faults.sense_broken = true;
+        session_init();
+        check(session_poll() == SESSION_I2C_SENSE, "requests not cleared", "not reported after the reset");
+        result = bus == BUS_COUNT ? session_analog(1, 1000) : session_start(bus, program, 4, false);
+        check(result == SESSION_I2C_SENSE && !board_out_en() && !clock_divider, "requests not cleared", "the cause was not named");
+        faults.sense_broken = false;
+        result = bus == BUS_COUNT ? session_analog(1, 1000) : session_start(bus, program, 4, false);
+        check(result == SESSION_OK && board_out_en(), "requests not cleared", "did not recover");
+        session_stop();
+        check(session_poll() == SESSION_STOPPED, "requests not cleared", "still reported");
+        end("requests not cleared");
     }
 }
 

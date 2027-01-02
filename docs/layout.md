@@ -248,7 +248,9 @@ Run `python3 hardware/export_fab.py` to generate fabrication output for local in
 The repository tracks the checksums, BOMs and PNG views. `python3 hardware/export_fab.py --check` regenerates the exports
 in a temporary directory and verifies the BOMs and fabrication checksums. The check verifies that KiCad can render both
 views of each board and that the committed PNGs exist. It renders those views at 200 × 140 and discards them, because it
-compares no pixels; a normal export writes the 2000 × 1400 views. The fabrication checksums ignore KiCad's exporter
+compares no pixels; a normal export writes the 2000 × 1400 views. It also runs DRC with schematic parity on both saved boards and
+fails on any difference other than contact 40, the key. **It fails now**, with 137 differences on the main board, 106 of them missing
+footprints: the saved PCB predates the I2C circuit. It will pass once the new board is routed and saved. The fabrication checksums ignore KiCad's exporter
 version and timestamps.
 
 | File | Command |

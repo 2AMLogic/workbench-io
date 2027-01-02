@@ -1,7 +1,7 @@
 """Export Gerbers, drills, placement files, bills of materials and renders using kicad-cli 10.
 
   export_fab.py           write the files
-  export_fab.py --check   verify the committed BOMs and fabrication checksums
+  export_fab.py --check   verify the committed BOMs and fabrication checksums, and that each saved PCB matches its schematic
 """
 import argparse
 import csv
@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 COPPER = {"main-board": "F.Cu,In1.GND,In2.Cu,In3.Cu,In4.PWR,B.Cu", "icepi-adapter": "F.Cu,B.Cu"}
 OTHER = "F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 MANIFEST = Path("hardware/fab-checksums.json")
+# Contact 40 is the key position of docs/daughterboard.md. It has no copper on purpose
+ACCEPTED_PARITY = {("icepi-adapter", "net_conflict", "No pad found for pin 40 in schematic")}
 RENDER_SIZE = (2000, 1400)
 CHECK_RENDER_SIZE = (200, 140)
 GERBER_METADATA = re.compile(rb"^(?:G04 #@! |%|; #@! )TF\.(?:GenerationSoftware|CreationDate),"
@@ -81,6 +83,14 @@ def missing_mpns(bom):
                 if row.get("DNP") != "DNP" and not (row.get("MPN") or "").strip()}
 
 
+def parity_differences(pcb, scratch):
+    """Where the saved PCB and the schematic disagree: a part without a footprint, or a pad on another net."""
+    report = scratch / f"{pcb.stem}-parity.json"
+    run("kicad-cli", "pcb", "drc", "--schematic-parity", "--severity-all", "--format", "json", "--output", report, pcb)
+    return [entry for entry in json.loads(report.read_text(encoding="utf-8"))["schematic_parity"]
+            if (pcb.stem, entry["type"], entry["description"]) not in ACCEPTED_PARITY]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
@@ -106,9 +116,17 @@ def main():
                 print("Out of date: " + ", ".join(stale))
             if missing:
                 print("Missing MPN: " + ", ".join(missing))
-            if stale or missing:
+            unmatched = []
+            for name in COPPER:
+                found = parity_differences(ROOT / "hardware" / name / f"{name}.kicad_pcb", out)
+                if found:
+                    absent = sum(entry["type"] == "missing_footprint" for entry in found)
+                    unmatched.append(f"{name}: {len(found)} differences, {absent} of them missing footprints")
+            if unmatched:
+                print("PCB does not match the schematic, do not fabricate: " + "; ".join(unmatched))
+            if stale or missing or unmatched:
                 return 1
-            print("All fabrication checksums and BOMs are up to date.")
+            print("All fabrication checksums and BOMs are up to date, and both PCBs match their schematics.")
             return 0
         for f in files:
             (ROOT / f).parent.mkdir(parents=True, exist_ok=True)

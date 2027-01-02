@@ -141,7 +141,21 @@ per pin. Two such faults plus up to 1 + 5 mA of supply current can exceed the 10
 ([SCPS245E pp5,7](https://www.ti.com/lit/ds/symlink/tca9517a.pdf#page=5)).
 F2 cannot limit an external drive through J3. The startup check rejects a hard high but cannot
 bound a subsequent short's duration. Do not rely on software or a resistor pulse rating to protect
-against that fault. Review protection before any build and test faults only with current-limited sources.
+against that fault. Test faults only with current-limited sources.
+
+**Open decision, to settle before routing.** A larger R210/R213 lowers the fault current but raises the low
+level a target sees while the board sends. The `off` setting has only 2 mV to spare there at 120 Ω. Calculated at 5.42 V
+with the terms above and the equations of [`i2c_pullups.py`](../hardware/sim/i2c_pullups.py), not simulated in ngspice:
+
+| R210, R213 (±1%) | Each resistor, shorted | U46 per pin, 50 mA absolute | U46 ground with both shorted, 100 mA absolute | Lowest external pull for `off` at 3.6 V |
+|---|---:|---:|---:|---:|
+| 120 Ω, fitted | 247 mW | 48.6 mA | 103.3 mA | 1.98 kΩ |
+| 127 Ω | 234 mW | 46.1 mA | 98.2 mA | 2.10 kΩ |
+| 130 Ω | 228 mW | 45.1 mA | 96.2 mA | 2.15 kΩ |
+| 140 Ω | 212 mW | 42.1 mA | 90.2 mA | 2.32 kΩ |
+
+Every row needs resistors rated above 250 mW in place of the 100 mW parts. From 127 Ω up the 2.0 kΩ end of the `off` band no
+longer passes at 3.6 V, so the band, the controller's limits and both sweeps would have to change with the value.
 
 ## Speed
 

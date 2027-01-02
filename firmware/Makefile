@@ -10,15 +10,21 @@ LIGHTS = lights/panel.c lights/panel.h lights/practice.c lights/practice.h core/
 PANEL = lights/panel.c lights/practice.c
 CORE = core/session.c core/session.h core/sense.c core/sense.h core/lights.c core/lights.h core/pins.h core/io.h test/board_model.c test/board_model.h $(LIGHTS)
 
-test: $(B)/test_session $(B)/test_lights $(B)/sim_board
+test: $(B)/test_session $(B)/test_bus $(B)/test_lights $(B)/sim_board
 	python3 test/check_pins.py
 	$(B)/test_session
+	$(B)/test_bus
 	$(B)/test_lights
 	python3 test/test_host.py
 
 $(B)/test_session: $(CORE) test/test_session.c test/emulator_model.c
 	mkdir -p $(B)
 	$(CC) $(CFLAGS) -o $@ core/session.c core/sense.c core/lights.c $(PANEL) test/board_model.c test/emulator_model.c test/test_session.c -lm
+
+# The sensing bus bit by bit, against slaves that follow each edge
+$(B)/test_bus: core/i2c_bus.c core/sense.c core/sense.h core/io.h core/pins.h test/test_bus.c
+	mkdir -p $(B)
+	$(CC) $(CFLAGS) -o $@ core/i2c_bus.c core/sense.c test/test_bus.c -lm
 
 $(B)/sim_board: $(CORE) core/link.c core/link.h test/sim_board.c test/emulator_model.c
 	mkdir -p $(B)
