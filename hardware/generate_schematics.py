@@ -95,7 +95,7 @@ PRECISION_RESISTORS = {
     "102k": "RT0402BRD07102KL", "124k": "ARG02BTC1243",
     # The I2C branch (docs/i2c-pullups.md): the two pulls, the two test loads, the sense dividers and the B-side bleed
     "2.32k": "RT0402BRD072K32L", "1.82k": "RT0402BRD071K82L", "2.21k": "RT0402BRD072K21L", "8.2k": "RT0402BRD078K2L",
-    "49.9k": "RT0402BRD0749K9L", "24.9k": "RT0402BRD0724K9L", "82k": "RT0402BRD0782K5L",
+    "49.9k": "RT0402BRD0749K9L", "24.9k": "RT0402BRD0724K9L", "82k": "RT0402BRD0782KL",
 }
 CAPACITORS = {
     "15pF": (C0402, "CL05C150JB5NNNC"), "100pF": (C0402, "CL05C101JB5NNNC"), "220pF": (C0402, "CL05C221JB5NNNC"),
@@ -455,7 +455,7 @@ def pullups(b):
     The port bits of U62 are requests only. Nothing closes without Q (U47), which needs OUT_OK and I2C mode.
     """
     s = b.sheet("pullups", "I2C pull-up selection and line sensing",
-                "Port bits are requests. Q, OUT_EN and the validity of the settings gate every enable. docs/i2c-pullups.md", (594, 420))
+                "Port bits are requests. Q, OUT_EN and the validity of the settings gate every enable. docs/i2c-pullups.md", (1400, 420))
     rn, cn = (iter(range(start, start + 60)) for start in (200, 70))   # R200 and C70 upward; the other sheets stop at R193 and C63
     res = lambda a, c, value, **fields: b.r(a, c, value, ref=f"R{next(rn)}", **fields)
     cap = lambda a, value, bb="GND": b.c(a, value, bb, ref=f"C{next(cn)}")
@@ -507,6 +507,7 @@ def pullups(b):
     res("+5V", "H_IN", "33")
     s.part("D36", "workbench_io:BAT54", {"1": "H_IN", "2": None, "3": "H"}, "BAT54", footprint="Package_TO_SOT_SMD:SOT-23", fields={"MPN": "BAT54-7-F"})
     cap("H", "10uF")
+    b.c("H", "10uF", ref="C93")   # parallel with C77 for the DC bias loss at 5 V
     s.flag("H")
     s.heading("Operating pulls need Q, OUT_EN and valid settings. Probes need Q and OUT_EN low", 60)
     for line, sw in (("SCL", "U63"), ("SDA", "U64")):

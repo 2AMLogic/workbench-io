@@ -403,6 +403,9 @@ def i2c_branch(n):
     need(n.resistors("H_IN") == [("+5V", "33")] and n.pin("D36", BAT54["cathode"]) == "H" and n.pin("D36", BAT54["anode"]) == "H_IN" and n.val["D36"] == "BAT54" and n.resistors("H") == [],
          "rule 3", "H is not host 5 V through 33 ohm and a diode")
     need({r for r, p in n.nets["H"] if r[0] not in "RC"} == {"U63", "U64", "U65", "D36"}, "rule 3", "something else is on H")
+    # One 10 uF part under DC bias misses the 5 uF effective hold-up requirement (docs/parts.md).
+    reservoirs = {ref for ref, pin in n.nets["H"] if ref.startswith("C") and n.val[ref] == "10uF" and n.pin(ref, 2) == "GND"}
+    need(reservoirs == {"C77", "C93"}, "rule 3", "H needs both 10uF reservoirs to ground during relay release")
     # What each relay joins, from Omron's terminals and not from the net each pin is meant to have
     for ref, rest, on in (("K1", {("T_SCL", "T_UIO2"), ("T_SDA", "T_UIO3")}, {("T_SCL", "P_SCL"), ("T_SDA", "P_SDA")}),
                           ("K2", {("UIO2", "PCA_SCL"), ("UIO3", "PCA_SDA")}, {("UIO2", "B_SCL"), ("UIO3", "B_SDA")}),

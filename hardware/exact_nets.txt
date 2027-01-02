@@ -207,7 +207,8 @@ PCA_SDA: K2.22 U29.4 |
 B_SCL: K2.14 U46.7 | GND 82k
 B_SDA: K2.24 U46.6 | GND 82k
 VT_P: K3.14 U46.1 C75.1 | GND 100k  PULL_SCL_S 1.82k  PULL_SCL_W 2.32k  PULL_SDA_S 1.82k  PULL_SDA_W 2.32k  TEST_SCL_U 8.2k  TEST_SDA_U 8.2k
-H: D36.3 U63.14 U64.14 U65.14 C77.1 C78.1 C79.1 C80.1 | 
+# C93 parallels C77 so the switch supply survives the relay release interval under DC bias.
+H: D36.3 U63.14 U64.14 U65.14 C77.1 C78.1 C79.1 C80.1 C93.1 |
 H_IN: D36.1 | +5V 33
 T_DIV: U39.5 | GND 49.9k  T_VT 49.9k
 ADC_T: U39.6 U61.4 | 

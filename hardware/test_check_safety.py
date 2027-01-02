@@ -303,6 +303,11 @@ class Faults(unittest.TestCase):
         self.n.val.update({"R210": "0"})
         self.expect("rule 4")
 
+    def test_i2c_release_reservoirs(self):
+        self.each(("C77", "C93"), lambda ref: self.n.val.update({ref: "100nF"}), "rule 3")
+        self.move("C93", 2, "+5V")
+        self.expect("rule 3")
+
     def test_i2c_expander_reset_and_sense_taps(self):
         """The expander must reset with the host supplies, read Q and idle behind resistors, and keep its address and the ADC's."""
         for ref, pin, net in (("U62", 3, "+3V3"), ("U62", 21, "+3V3"), ("U61", 1, "+3V3"), ("U62", 19, "Q_OUT"), ("U62", 20, "IDLE_BUF"), ("U61", 4, "ADC_SCL"),
