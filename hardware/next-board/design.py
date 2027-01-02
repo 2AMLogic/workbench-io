@@ -2,7 +2,7 @@
 
 Design only. Nothing here has been built or tested. See docs/next-board.md.
 """
-import csv
+import csv, json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -20,6 +20,10 @@ WIDE_HEADER = ["VCC_HV", "5V_SW", "GND", "VCC_IO", "W0", "GND", "W1", "GND", "W2
 PMOD = {1: "UIO0", 2: "UIO1", 3: "UIO2", 4: "UIO3", 7: "UIO4", 8: "UIO5", 9: "UIO6", 10: "UIO7"}
 QWIIC = {3: "UIO3", 4: "UIO2"}                      # SDA, SCL
 ARM = {2: "UIO4", 4: "UIO5", 6: "UI0", 8: "UO0", 10: "UO1"}   # SWDIO/TMS, SWCLK/TCK, SWO/TDO, TDI, nRESET
+
+# Programs that need no adapter: they use a port on the board
+PORTS = {"Pmod": "spi_mode0 spi_mode1 spi_mode2 spi_mode3 spi_mode0_burst3 i2s_tx", "Qwiic": "i2c_std i2c_fast i2c_std_sr i2c_std_sr_poll i2c_fast_sr i2c_fast_sr_poll",
+         "Arm debug": "swd_probe jtag_probe", "RJ45": "eth_10bt_p eth_10bt_n"}
 
 
 def adapters():
@@ -73,6 +77,16 @@ def _fpga():
 
 
 FPGA = _fpga()
+
+# Lanes, latch outputs and routing-logic pins are interchangeable. layout.py --pins picks the order that gives short tracks
+if (HERE / "pins.json").is_file():
+    _best = json.loads((HERE / "pins.json").read_text(encoding="utf-8"))
+    for _name, _now in (("TO_IO", TO_IO), ("TO_HOST", TO_HOST), ("SIGNAL_BITS", SIGNAL_BITS)):
+        assert sorted(map(str, _best[_name])) == sorted(map(str, _now)), f"pins.json is out of date: {_name}"
+        _now[:] = _best[_name]
+    _new = {int(k): v for k, v in _best["FPGA"].items()}
+    assert sorted(_new.values()) == sorted(FPGA.values()) and _new[21] == "FPGA_CLK", "pins.json is out of date: FPGA"
+    FPGA = _new
 FPGA_FIXED = {65: "FPGA_CDONE", 66: "FPGA_CRESET", 67: "S_MISO", 68: "S_MOSI", 70: "S_SCK", 71: "FPGA_SS"}
 
 

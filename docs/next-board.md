@@ -1,0 +1,208 @@
+# The next board
+
+**Design only, 2027-01-02. Nothing here has been built, ordered or tested.** The schematic, gateware and layout are
+drawn and checked by programs. Electrical figures come from datasheets, arithmetic or simple simulations. The
+[first board](concept.md), its firmware, the emulator and the contest entry are unchanged.
+
+This design replaces the pin circuit in [front-end.md](front-end.md), the sockets in [ports.md](ports.md), the supply in
+[target-power.md](target-power.md), the card slot in [cards](cards/README.md) and the [PoE study](poe.md). Those pages
+stay as background. Where they differ, this page is right.
+
+![The next board, drawn by KiCad](images/next-board-top.png)
+
+[Schematic (PDF)](schematics/next-board.pdf) · [KiCad files](../hardware/next-board) ·
+[Pin maps](../hardware/next-board/design.py) · [Adapter list](../hardware/next-board/adapters.csv)
+
+## What it is for
+
+The emulator runs [154 protocol programs](protocols.md). Each one needs the right voltage, pull-ups and plug. The next
+board provides them in three parts:
+
+- **24 fast pins, 1.2 to 5 V.** Eight two-way, eight outputs and eight inputs, all on one 50-way header.
+- **Four wide pins, −12 to +24 V**, on their own 20-way header. They give real RS-232 levels, and the 12 and 24 V buses.
+- **Adapters** that plug into a header and carry the expected connector and a printed label. Sixteen programs need no
+  adapter: they use the Pmod, Qwiic, Arm debug and Ethernet sockets on the board.
+
+It connects to a computer with one USB-C cable. A second USB-C socket takes a charger when a target needs more power.
+
+## How it fits together
+
+```text
+Computer side                                ║  Target side
+USB-C ─ main controller ─ emulator slot ─────║── routing logic ─┬─ 24 fast pins ─ header, Pmod, Qwiic, Arm debug
+             │                               ║        │         ├─ 4 wide pins ── header
+             │                               ║        │         └─ 10BASE-T transmitter
+             ├─ settings, arm ───────────────║── I/O controller ─ setting latches, supplies, adapter identity
+             └─ "computer side healthy" ─────║── lock-out ─ holds every output and supply off
+       isolated 5 V converter ───────────────║── supplies ◄─ USB-C power input, 9 to 15 V (optional)
+```
+
+- **Isolation.** Seven digital isolators and one isolated converter are the only parts that cross the gap, which is at
+  least 3.5 mm wide on every copper layer. It breaks ground loops and noise. It has no safety or working-voltage rating.
+  A grounded charger, scope or second USB cable on the target side can join the grounds again.
+- **Routing logic** (Lattice iCE40HX4K). Connects any emulator signal to any pin, with inversion and push-pull or open-drain drive. It
+  adds no clock delay. [Gateware](../hardware/next-board/gateware/router.v) and its simulation are in the repository.
+- **I/O controller** (STM32G0B1). Measures the target, reads adapters, sets each pin from a short list of settings, and reports to the computer.
+- **Two-way pins.** The emulator gives no direction signal. A comparator tells a low from the emulator (under 0.34 V) from
+  a low sent back by the board (about 0.5 V), so an open-drain bus works without one.
+
+## The two pin types
+
+| | Fast pin | Wide pin |
+|---|---|---|
+| Levels | 1.2 to 5 V, one setting for all 24 | High 3.3 to 24 V, low 0 or −14 V |
+| Drive | Push-pull or open drain | Push-pull, or pull low up to about 50 mA |
+| Pull-ups | 4.7 k and 2.2 k on two-way pins, 10 k on inputs | 1 k pull-up or 5.1 k load |
+| Short to ground | 37 mA at 5 V | 67 mA at 24 V until the trip |
+| Meant to survive | ±24 V, powered or not | −12 to +24 V |
+| Reads | 1.2 to 5 V logic | Adjustable threshold |
+
+Each contact has an ESD part, a series resistor and a protector (TI TMUX7462F) that opens when the voltage leaves the
+allowed range, also with the board unpowered. In the [simulation](../hardware/sim/next_pins.py), a fast contact that touches 24 V reaches 6.35 V
+at the level shifter for under 0.4 µs. The part's absolute limit is 6.5 V, so the margin is small.
+**The supply contacts on the headers are not protected against 24 V.**
+
+**SPI reads are slow.** A reply crosses the isolators twice, 166 to 184 ns in the worst case. Reads work up to about **2.7 MHz**.
+Writes keep the emulator's full speed.
+
+## Before an output turns on
+
+Hardware gates enforce this order. Firmware can stop it but cannot skip it:
+
+1. At power-up, reset and while a program loads, every driver, pull-up and supply is off. Inputs are disconnected from the emulator.
+2. The I/O controller reads every pin while it floats, and reads the adapter. The computer shows the levels and suggests settings. The user chooses.
+3. The user may switch on a target supply. The I/O controller first checks that the contact is unpowered. **That check is firmware, not a gate.**
+4. The reference voltage must lie between about 1.1 and 5.5 V. For RS-232, a steady negative level from the other device can stand in for it.
+5. The user arms the outputs. Any fault, a stopped controller, an unplugged computer or a wide pin that does not follow
+   its command turns them off, and only a new arm turns them on again.
+
+## Headers
+
+Seen from above with the board's front edge towards you. Odd contacts are the row nearest the edge. Each header is keyed twice: by its shroud, and by one missing pin whose hole is blocked in the plug.
+A 20-way plug cannot enter the shroud of the 50-way header in line with the key, and a 50-way plug is too long for the other.
+
+<!-- headers -->
+**Fast header, 50 contacts.**
+
+| |  |  |  |  |  |  |  |  |  |  |  |  |  |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2–26 | 5V_SW | GND | UIO1 | UIO3 | GND | UIO5 | UIO7 | no pin | UO1 | UO3 | GND | UO5 | UO7 |
+| 1–25 | VCC_IO | GND | UIO0 | UIO2 | GND | UIO4 | UIO6 | GND | UO0 | UO2 | GND | UO4 | UO6 |
+
+| |  |  |  |  |  |  |  |  |  |  |  |  |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 28–50 | GND | UI1 | UI3 | GND | UI5 | UI7 | GND | ID1 | ID3 | ID5 | GND | 5V_SW |
+| 27–49 | GND | UI0 | UI2 | GND | UI4 | UI6 | VREF | ID0 | ID2 | ID4 | ID6 | VCC_IO |
+
+**Wide header, 20 contacts.**
+
+| |  |  |  |  |  |  |  |  |  |  |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2–20 | 5V_SW | VCC_IO | GND | GND | GND | no pin | ID1 | ID3 | ID5 | GND |
+| 1–19 | VCC_HV | GND | W0 | W1 | W2 | W3 | ID0 | ID2 | ID4 | ID6 |
+<!-- end -->
+
+## Adapters
+
+An adapter tells the board what it is by grounding some of seven contacts. The board has the pull-ups. An adapter always grounds an odd number, so no
+single bad contact can turn one adapter into another, and no grounds at all means that no adapter is fitted. An adapter's code only
+limits what the user may switch on. It never turns anything on.
+
+The first five ship with the board. The rest are planned as separate products.
+
+<!-- adapters -->
+| Adapter | Connector | Header | Grounded ID contacts | Supplies it may use | Programs |
+|---|---|---|---|---|---|
+| **Labelled breakout** | Pins and screw terminals | fast | 0 | VCC_IO, 5V_SW | `uart_tx`, `uart_tx_115200`, `uart_tx_9600`, `uart_rx`, `uart_rx_115200`, `uart_rx_9600`, `ws2812`, `sent`, `dshot600`, `wiegand26`, `wiegand34`, `quadrature`, `mdio`, `dht22`, `sdi12`, `quad_decode`, `spi_monitor`, `wwvb`, `dcf77`, `msf`, `pocsag`, `ax25`, `track2`, `aiken` |
+| **RS-232** | 9-pin D | wide | 1 | VCC_IO | `ft12` |
+| **RS-485 and RS-422** | Screw terminals, two pairs | fast | 2 | VCC_IO, 5V_SW | `modbus_rtu`, `ssi`, `biss_c`, `nmea0183`, `endat`, `bacnet` |
+| **CAN** | 9-pin D and terminals | fast | 3 | VCC_IO, 5V_SW | `can_2a` |
+| **1-Wire** | Terminals and iButton probe | fast | 4 | VCC_IO | `onewire_master`, `teds`, `ibutton`, `microlan` |
+| Vehicle buses | Screw terminals | wide | 5 | VCC_IO, VCC_HV | `lin`, `lin_sync`, `psi5`, `vpw`, `pwm`, `kline` |
+| PC keyboard and mouse | 6-pin mini-DIN and 5-pin DIN | fast | 6 | VCC_IO, 5V_SW | `ps2_device`, `ibm_xt`, `ibm_at` |
+| DMX lighting | 5-pin XLR | fast | 0 1 2 | VCC_IO, 5V_SW | `dmx512_tx`, `dmx512_rx` |
+| MIDI | 5-pin DIN | fast | 0 1 3 | VCC_IO, 5V_SW | `midi_tx` |
+| USB low speed | USB-A | fast | 0 1 4 | VCC_IO, 5V_SW | `usb_ls_tx` |
+| Infrared | LED and receiver module | fast | 0 1 5 | VCC_IO, 5V_SW | `nec_ir`, `nec_ir_rx`, `rc5`, `hp_ir` |
+| Audio | 3.5 mm jack | fast | 0 1 6 | VCC_IO, 5V_SW | `ltc`, `rtty`, `bell103`, `bell202`, `caller_id`, `kansas`, `bbc_tape`, `spectrum` |
+| Digital audio | Optical and coax | fast | 0 2 3 | VCC_IO, 5V_SW | `spdif` |
+| Building buses | Two-pin terminals, one version per bus | both | 0 2 4 | VCC_IO, VCC_HV | `dali_master`, `knx`, `mbus`, `opentherm`, `ebus` |
+| IO-Link | M12 | wide | 0 2 5 | VCC_IO, VCC_HV | `io_link` |
+| GPIB | 24-pin IEEE 488 | fast | 0 2 6 | VCC_IO, 5V_SW | `gpib` |
+| Parallel printer | 25-pin D | fast | 0 3 4 | VCC_IO, 5V_SW | `centronics`, `epp` |
+| LED panel | HUB75 16-pin | fast | 0 3 5 | VCC_IO, 5V_SW | `hub75` |
+| SD card | Card socket | fast | 0 3 6 | VCC_IO | `sd_1bit` |
+| Smart card | Card socket | fast | 0 4 5 | VCC_IO, 5V_SW | `iso7816` |
+| Timing and pulses | BNC | fast | 0 4 6 | VCC_IO, 5V_SW | `nim`, `irig_b`, `irig_a`, `photon`, `coincidence`, `reciprocal`, `pulse_width`, `interval`, `delay`, `pulse_train`, `geiger`, `laser_sync`, `lock_in`, `manchester`, `divider` |
+| Isolated switch | Terminals and 2.5 mm jack | fast | 0 5 6 | VCC_IO | `camera`, `morse`, `american_morse`, `ita2`, `rotary` |
+| Nintendo | Console plugs | fast | 1 2 3 | VCC_IO | `nes`, `snes`, `n64_joybus`, `gamecube`, `wii_nunchuk` |
+| 9-pin controllers and mice | 9-pin D | fast | 1 2 4 | VCC_IO, 5V_SW | `atari_joystick`, `atari_paddles`, `genesis3`, `genesis6`, `amiga_mouse`, `atari_st_mouse` |
+| Other consoles | Console plugs | fast | 1 2 5 | VCC_IO, 5V_SW | `saturn`, `dreamcast_maple`, `playstation`, `pc_engine`, `neo_geo`, `three_do` |
+| PC game port | 15-pin D | fast | 1 2 6 | VCC_IO, 5V_SW | `pc_gameport` |
+| Link cables | Handheld and 2.5 mm plugs | fast | 1 3 4 | VCC_IO | `gameboy`, `gameboy_color`, `ti_link` |
+| Vintage keyboards | Mixed plugs | both | 1 3 5 | VCC_IO, 5V_SW | `adb`, `sun_type4`, `lk201`, `amiga_keyboard`, `mac_m0110` |
+| Commodore | 6-pin DIN and edge connector | fast | 1 3 6 | VCC_IO, 5V_SW | `commodore_iec`, `datasette` |
+| Floppy drives | 34-pin ribbon | fast | 1 4 5 | VCC_IO, 5V_SW | `disk_ii`, `c1541`, `mfm`, `fm` |
+| IBM terminals | BNC and twinax | fast | 1 4 6 | VCC_IO, 5V_SW | `ibm3270`, `ibm5250` |
+| Measuring tools | Gauge plugs | fast | 1 5 6 | VCC_IO | `digimatic`, `caliper` |
+| Punched card and tape | Ribbon header | fast | 2 3 4 | VCC_IO, 5V_SW | `card`, `paper` |
+| HP-IL | HP-IL plugs | fast | 2 3 5 | VCC_IO, 5V_SW | `hpil` |
+| SpaceWire | 9-pin micro-D | fast | 2 3 6 | VCC_IO, 5V_SW | `spacewire` |
+| CAMAC | Crate edge connector | fast | 2 4 5 | VCC_IO, 5V_SW | `camac` |
+| Outside equipment | Terminals to a modem or coupler | fast | 2 4 6 | VCC_IO, 5V_SW | `hart`, `x10`, `profibus` |
+<!-- end -->
+
+"Outside equipment" means that the board supplies logic levels to a modem, coupler or transceiver that the user provides.
+
+## Power
+
+<!-- power -->
+| Load on 5V_IO | USB alone | With the power input |
+|---|---:|---:|
+| Logic and barrier | 125 mA | 125 mA |
+| Pin supplies, idle | 50 mA | 50 mA |
+| RS-232, four drivers | 105 mA | 105 mA |
+| VCC_IO 5 V at 500 mA | off or reduced | 568 mA |
+| 5V_SW at 500 mA | off or reduced | 500 mA |
+| VCC_HV 24 V at 100 mA | off or reduced | 600 mA |
+| **Total** | **280 mA** | **1949 mA** |
+
+USB alone: 646 mA from the computer with RS-232 running, 504 mA without. The isolated supply has 80 mA left for a target with RS-232 running and 185 mA without.
+Power input: 11.0 W of the 18 W that a 9 V, 2 A charger gives.
+<!-- end -->
+
+- **Without the power input** everything up to 5 V works, and so does RS-232. Target supply is limited to what is left over.
+  The computer's socket must offer more than the basic 500 mA. The controller reads the USB-C current advertisement before it switches the target side on.
+- **With a 9 to 15 V USB-C charger** the board can supply a target with up to 500 mA at 1.2 to 5 V, 500 mA at 5 V, and 12 or 24 V at about 100 mA.
+- If the charger cannot give 9 V, or is unplugged, the 12 and 24 V supply stays off and the board falls back to USB.
+- Every target supply limits its current, blocks current flowing back, and needs the user's request.
+
+## Ports on the board
+
+The ports share the fast pins, so use **one connector at a time**.
+
+| Port | Pins | Notes |
+|---|---|---|
+| Pmod | UIO0 to UIO7 | SPI and I2S |
+| Qwiic | UIO3 data, UIO2 clock | I2C. Qwiic is 3.3 V only |
+| Arm debug, 10-pin | UIO4, UIO5, UI0, UO0, UO1 | SWD and JTAG |
+| RJ45 | Own driver | 10BASE-T **transmit only**. No link pulses and no receiver. For PoE, add an injector |
+
+## Checks
+
+```sh
+python3 hardware/next-board/generate.py --check   # files match the generator
+python3 hardware/next-board/check.py              # safety rules on the netlist, power budget
+python3 hardware/sim/next_pins.py --check         # pin simulation against datasheet limits
+python3 hardware/test_next_board.py               # the above, with faults put in on purpose, and the gateware
+```
+
+<!-- layout -->
+<!-- end -->
+
+## Not settled
+
+- Nothing has been measured. The first things to test are the 24 V fault on a fast pin, the 0.34 V detector, and heat in the supplies.
+- The pin simulation uses simple models, not the makers' models.
+- Firmware for both controllers and the computer's software is not written for this board.
+- Only the labelled breakout and the RS-232 adapter have been drawn. The others are a list of connectors and circuits to design.

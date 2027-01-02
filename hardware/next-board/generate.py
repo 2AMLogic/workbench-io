@@ -341,7 +341,7 @@ def build(lib):
         host = lambda n: n and n.replace("X_", "H_")
         io_ = lambda n: "X_" + n.replace("H_", "")
         ref = b.u("Isolator:ISO7763DBQ", {1: "+3V3_H", 8: "GND_H", 16: "+3V3", 9: "GND", 2: fwd[0], 3: fwd[1], 4: fwd[2], 15: io_(fwd[0]), 14: io_(fwd[1]), 13: io_(fwd[2]),
-                                          12: back[0], 11: back[1], 10: back[2] or "GND", 5: host(back[0]), 6: host(back[1]), 7: host(back[2])}, "ISO7763DBQ")
+                                          12: back[0] or "GND", 11: back[1] or "GND", 10: back[2] or "GND", 5: host(back[0]), 6: host(back[1]), 7: host(back[2])}, "ISO7763DBQ")
         b.side(True); b.c("+3V3_H", "100nF"); b.side(False); b.c("+3V3", "100nF")
     s.column()
     b.group("iso6")
@@ -553,7 +553,7 @@ def build(lib):
             **{p: "GND" for p in ("A1", "A12", "B1", "B12")}}
     b.conn("Connector:USB_C_Receptacle_USB2.0_16P", nets, "Power", usb_fp, "USB4105-GF-A")
     b.diode("PD_VBUS", "GND", "SMAJ18A", "Diode:SMAJ18A")
-    b.c("PD_VBUS", "1uF 50V"); b.c("PD_CC1", "220nF" if False else "1nF"); b.c("PD_CC2", "1nF")
+    b.c("PD_VBUS", "1uF 50V"); b.c("PD_CC1", "1nF"); b.c("PD_CC2", "1nF")
     b.u("Interface_USB:CYPD3177-24LQ", {1: "PD_MIN", 2: "PD_MAX", 3: "PD_GATE", 4: "PD_SAFE_N", 5: "PD_ISNK", 6: "GND", 7: "PD_INT_N", 8: None, 9: "PD_FAULT_RAW", 10: None, 11: "PD_VOUT",
                                         12: "PD_SDA", 13: "PD_SCL", 14: "PD_CC2", 15: "PD_CC1", 16: None, 17: None, 18: "PD_VBUS", 19: "GND", 20: None, 21: None, 22: "GND", 23: "PD_3V3",
                                         24: "PD_1V8", 25: "GND"}, "CYPD3177")
@@ -573,7 +573,7 @@ def build(lib):
     for _ in range(4):
         b.c("5V_PD", "22uF")
     b.r("5V_PD", "BUCK_FB", "100k"); b.r("BUCK_FB", "GND", "22.6k"); b.pull("PG_5V", "+3V3")
-    b.diode("5V_IO", "5V_PD", "PMEG045V050EPD", "Device:D_Schottky", "Diode_SMD:D_SMA", "B540C-13-F" if False else "SK54A")
+    b.diode("5V_IO", "5V_PD", "PMEG045V050EPD", "Device:D_Schottky", "Diode_SMD:D_SMA", "SK54A")
     b.c("5V_IO", "22uF"); b.c("5V_IO", "22uF")
     s.column()
     b.group("logic_supply")
@@ -702,17 +702,49 @@ def generate(out):
     return b
 
 
+DOC = HERE.parent.parent / "docs/next-board.md"
+
+
+def tables():
+    """The generated parts of docs/next-board.md: {marker: text}."""
+    from check import budget
+    head = []
+    for name, h in (("Fast header, 50 contacts", d.FAST_HEADER), ("Wide header, 20 contacts", d.WIDE_HEADER)):
+        n = len(h) // 2
+        head += [f"**{name}.**", ""]
+        for start in range(0, n, 13):
+            cols = range(start, min(n, start + 13))
+            cell = lambda i: "no pin" if h[i] == "KEY" else h[i]
+            head += ["| | " + " | ".join("" for _ in cols) + " |", "|---|" + "---|" * len(cols),
+                     "| " + f"{2 * start + 2}–{2 * cols[-1] + 2} | " + " | ".join(cell(2 * k + 1) for k in cols) + " |",
+                     "| " + f"{2 * start + 1}–{2 * cols[-1] + 1} | " + " | ".join(cell(2 * k) for k in cols) + " |", ""]
+    ad = ["| Adapter | Connector | Header | Grounded ID contacts | Supplies it may use | Programs |", "|---|---|---|---|---|---|"]
+    for a in d.adapters():
+        ad.append(f"| {'**' + a['adapter'] + '**' if a['set'] else a['adapter']} | {a['connector']} | {a['header']} | {a['grounded']} | {a['supplies'].replace(' ', ', ')} | {', '.join(f'`{p}`' for p in a['programs'].split())} |")
+    return {"headers": "\n".join(head[:-1]), "adapters": "\n".join(ad), "power": "\n".join(budget()[0])}
+
+
+def document(text):
+    for k, v in tables().items():
+        text, n = re.subn(rf"<!-- {k} -->\n.*?<!-- end -->", lambda m: f"<!-- {k} -->\n{v}\n<!-- end -->", text, count=1, flags=re.S)
+        assert n == 1, f"docs/next-board.md has no {k} marker"
+    return text
+
+
 def main():
     bad = d.check()
     if bad:
         raise SystemExit("\n".join(bad))
     if "--check" not in sys.argv:
         generate(HERE)
+        DOC.write_text(document(DOC.read_text(encoding="utf-8")), encoding="utf-8")
         return 0
     with tempfile.TemporaryDirectory() as t:
         generate(t)
         stale = [str(p.relative_to(t)) for p in Path(t).rglob("*") if p.is_file() and
                  not ((HERE / p.relative_to(t)).is_file() and filecmp.cmp(p, HERE / p.relative_to(t), shallow=False))]
+    if DOC.read_text(encoding="utf-8") != document(DOC.read_text(encoding="utf-8")):
+        stale.append("docs/next-board.md")
     if stale:
         print("out of date: " + ", ".join(sorted(stale)))
     return bool(stale)

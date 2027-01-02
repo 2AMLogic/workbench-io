@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 import pcbnew
 
-PCB_LAYERS = {0: pcbnew.F_Cu, 1: pcbnew.B_Cu, 2: pcbnew.In1_Cu, 3: pcbnew.In2_Cu}
+PCB_LAYERS = {0: pcbnew.F_Cu, 1: pcbnew.B_Cu, 2: pcbnew.In1_Cu, 3: pcbnew.In2_Cu, 4: pcbnew.In3_Cu, 5: pcbnew.In4_Cu}
 
 
 def parse(text):
@@ -110,6 +110,9 @@ class Board:
         if rules.layers == 4:
             self.pcb.SetLayerName(pcbnew.In1_Cu, "In1.GND")
             self.pcb.SetLayerName(pcbnew.In2_Cu, "In2.PWR")
+        if rules.layers == 6:
+            self.pcb.SetLayerName(pcbnew.In1_Cu, "In1.GND")
+            self.pcb.SetLayerName(pcbnew.In4_Cu, "In4.PWR")
         self.parts, self.stitch_nets = {}, []
         ds = self.pcb.GetDesignSettings()
         ds.m_TrackMinWidth, ds.m_ViasMinSize, ds.m_ViasMinAnnularWidth = (pcbnew.FromMM(v) for v in (rules.track, rules.via_dia, 0.12))

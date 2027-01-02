@@ -36,6 +36,7 @@ module test;
         put(8 + 5, 8'h40 | 1); put(24, 16 + 6); put(25, 24 + 1);     // UO5 from UO1, UI0 from pin UI6, UI1 from W1
         put(16, 8'h60 | 2); put(18, 8'h80 | 3); put(20, 8'h40 | 4);  // W0 inverted from UO2, W2 pull-down from UO3, TX from UO4
         check(contact[3] === 1'b1, "nothing drives before OUT_EN");
+        ext_low[3] = 1; #200 check(duio[3] === 1'b0, "no contention with the shifter before OUT_EN"); ext_low[3] = 0; #200;
         out_en = 1; #1000;
         for (i = 0; i < 64; i = i + 1) begin
             {us[2], us[0]} = i[1:0]; {uo[4:1]} = i[5:2]; ui[6] = i[3]; wrd[1] = i[4];

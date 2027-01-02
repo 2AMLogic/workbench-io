@@ -40,6 +40,7 @@ static double clash(int i) {                       // overlap of part i with all
 }
 int main(int argc, char **argv) {
     long moves = argc > 1 ? atol(argv[1]) : 20000000; unsigned seed = argc > 2 ? atoi(argv[2]) : 1;
+    double warm = argc > 3 && string(argv[3]) == "warm" ? 0.55 : 0;         // a warm start keeps the given places and only refines them
     string k;
     while (cin >> k) {
         if (k == "P") { Part p; cin >> p.ref >> p.w >> p.h >> p.ox >> p.oy >> p.fixed >> p.x >> p.y >> p.r >> p.X0 >> p.Y0 >> p.X1 >> p.Y1 >> p.m; P.push_back(p); }
@@ -51,7 +52,7 @@ int main(int argc, char **argv) {
     vector<int> mv; for (size_t i = 0; i < P.size(); i++) { if (!P[i].fixed) { mv.push_back(i); if (P[i].x < -900) { P[i].x = P[i].X0 + U(g) * (P[i].X1 - P[i].X0); P[i].y = P[i].Y0 + U(g) * (P[i].Y1 - P[i].Y0); } } box(P[i]); }
     for (auto &n : N) n.cost = wire(n);
     for (long s = 0; s < moves; s++) {
-        double f = (double)s / moves, T = 30 * pow(0.0006, f), lam = 1.5 * pow(400, f), reach = 60 * pow(0.006, f) + 0.15;
+        double f = warm + (1 - warm) * s / moves, T = 30 * pow(0.0006, f), lam = 1.5 * pow(400, f), reach = 60 * pow(0.006, f) + 0.15;
         int i = mv[(size_t)(U(g) * mv.size()) % mv.size()], j = -1; Part a = P[i], b;
         double before = lam * clash(i);
         double u = U(g);
