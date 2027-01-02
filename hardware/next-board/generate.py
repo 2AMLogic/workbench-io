@@ -6,7 +6,7 @@
 
 Design only: nothing has been built or tested. Explanation and limits: docs/next-board.md. Pin maps: design.py.
 GND_H, +3V3_H and VBUS_H belong to the computer side. GND, +3V3 and 5V_IO belong to the target side. Only the seven
-isolators and the isolated converter join the two.
+isolators and the isolated converter join the two. Away from a Mac, set KICAD_SYMBOL_DIR to KiCad's symbols folder.
 """
 import csv, filecmp, io, re, sys, tempfile
 from pathlib import Path
@@ -31,7 +31,7 @@ RP2350_PINS = {"DVDD": "DVDD", "IOVDD": "+3V3_H", "VREG_AVDD": "VREG_AVDD", "VRE
                "QSPI_SD2": "QSPI_SD2", "QSPI_SD3": "QSPI_SD3", "QSPI_SCLK": "QSPI_SCLK", "~{QSPI_SS}": "QSPI_SS", "GND": "GND_H"}
 
 # Value -> (footprint, part number). Part numbers are candidates. Nothing has been quoted or ordered
-CAPS = {"10pF": (C0402, "CL05C100JB5NNNC"), "15pF": (C0402, "CL05C150JB5NNNC"), "1nF": (C0402, "CL05B102KB5NNNC"), "3.3nF 50V": (C0603, "GRM1885C1H332JA01D"),
+CAPS = {"10pF": (C0402, "CL05C100JB5NNNC"), "15pF": (C0402, "CL05C150JB5NNNC"), "470pF": (C0402, "CL05B471KB5NNNC"), "1nF": (C0402, "CL05B102KB5NNNC"), "3.3nF 50V": (C0603, "GRM1885C1H332JA01D"),
         "4.7nF": (C0402, "CL05B472KB5NNNC"), "100nF": (C0402, "CL05B104KO5NNNC"), "100nF 50V": (C0603, "CL10B104KB8NNNC"),
         "220nF": (C0402, "CL05A224KO5NNNC"), "1uF": (C0402, "CL05A105KA5NQNC"), "1uF 50V": (C0805, "CL21B105KBFNNNE"),
         "4.7uF": (C0603, "CL10A475KO8NNNC"), "10uF": (C0805, "CL21A106KAYNNNE"), "4.7uF 50V": (C1210, "GRM32ER71H475KA88L"),
@@ -467,7 +467,7 @@ def build(lib):
     for net in ("RAILS_OK", "PD_OK", "VL_SOURCE_OK", "VL_LOW_OK", "VCCIO_LIVE", "V5SW_LIVE_N", "HV_LIVE_N", "WINDOW_OK"):
         b.pull(net, "+3V3")
     # INA+ pulls OUTA low when its input is low. INB- pulls OUTB low when its input is high
-    for a, outa, c, outb in (("VCCIO_T", "VCCIO_LIVE", "V5SW_T", "V5SW_LIVE_N"), ("PD_T", "PD_OK", "HV_DIV5", "HV_LIVE_N"), ("VLS_T", "VL_SOURCE_OK", "VLL_T", "VL_LOW_OK"), ("VP_T", "RAILS_OK", "VFP_T", "RAILS_OK")):
+    for a, outa, c, outb in (("VCCIO_T", "VCCIO_LIVE", "V5SW_T", "V5SW_LIVE_N"), ("PD_T", "PD_OK", "HV_DIV5", "HV_LIVE_N"), ("VLS_T", "VL_SOURCE_OK", "VLL_T", "VL_LOW_OK"), ("VP_T", "RAILS_OK", "VFP_T", "RAILS_OK"), ("VCL_LO", "RAILS_OK", "VCL_HI", "RAILS_OK")):
         b.u("workbench_io:TLV6700", {3: a, 4: c, 5: "+3V3", 2: "GND", 1: outa, 6: outb}, "TLV6700DDC", decouple=("+3V3",))
     b.r("VCC_IO", "VCCIO_T", "10k"); b.r("5V_SW", "V5SW_T", "10k")                   # anything above 0.4 V counts as powered
     for net, tap, top, low in d.TAPS:
@@ -502,15 +502,18 @@ def build(lib):
                 b.r(f"D_{p}", f"A_{p}", "100")
                 b.u("Logic_LevelTranslator:SN74LVC1T45DCK", {1: "+3V3", 2: "GND", 3: f"A_{p}", 4: f"B_{p}", 5: f"DIR_{p}", 6: "VL"}, "SN74LXC1T45DCK")
                 b.c("VL", "100nF")
-            # 120 ohm inside the protector: no voltage that it lets through can push more than 50 mA into the shifter or the clamp rail
-            b.r(f"B_{p}", f"N_{p}", "120", fp=R0603 if bank == "UI" else R0805)
-            b.conn("Diode:BAT54S", {1: "GND", 2: "VFP", 3: f"B_{p}"}, "BAT54S", SOT23, "BAT54S-7-F", prefix="D")
+            # The strong clamp keeps the protector's own output pin in range until it opens. 110 ohm then keeps what it lets through
+            # under 50 mA at the shifter, and the small clamp at the end holds the shifter and the pull-up switches
+            b.r(f"B_{p}", f"N_{p}", "110", fp=R0603 if bank == "UI" else R0805)
+            for k, a in (("VCLAMP", f"N_{p}"), (f"N_{p}", "GND")):
+                b.diode(k, a, "NSR0530P2", "Device:D_Schottky", "Diode_SMD:D_SOD-923", "NSR0530P2T5G")
+            b.conn("Diode:BAT54S", {1: "GND", 2: "VCLAMP", 3: f"B_{p}"}, "BAT54S", SOT23, "BAT54S-7-F", prefix="D")
             if bank == "UIO":
                 b.r(f"PRA_{p}", "VL", "4.7k"); b.r(f"PRB_{p}", "VL", "2.2k")
             elif bank == "UI":
                 b.r(f"PR_{p}", "VL", "10k")
             b.r(f"B_{p}", f"SV_{p}", "100k")
-            b.r(f"S_{p}", f"P_{p}", "47", fp=R0603)
+            b.r(f"S_{p}", f"P_{p}", "51", fp=R0805)
             if n % 2:
                 s.column()
         for n in (0, 4):
@@ -578,7 +581,7 @@ def build(lib):
         s.column()
 
     # --- supplies
-    s = b.sheet("supplies", "Target-side supplies", "", (860, 420))
+    s = b.sheet("supplies", "Target-side supplies", "", (920, 420))
     b.group("pd")
     s.heading("USB-C power input. 9 to 15 V at up to 3 A, or nothing", 90)
     nets = {"A5": "PD_CC1", "B5": "PD_CC2", "A6": None, "B6": None, "A7": None, "B7": None, "A8": None, "B8": None, "SH": "GND", **{p: "PD_VBUS" for p in ("A4", "A9", "B4", "B9")},
@@ -617,9 +620,18 @@ def build(lib):
     boost(b, "VP", "VP_EN", "VP", "205k", "10k 1%", None)
     b.pull("VP_EN", "+3V3", "100k")
     b.group("vfp")
-    s.heading("VFP, 5.3 V clamp rail")
+    s.heading("VFP, 5.3 V: where the fast protectors open", 60)
     b.r("VP", "VFP", "10k", fp=R1206)
-    b.u(f"{L}:TLV431", {1: "VFP_R", 2: "VFP", 3: "GND"}, "TLV431BDBZ"); b.r("VFP", "VFP_R", "33.2k"); b.r("VFP_R", "GND", "10.2k"); b.c("VFP", "10uF"); b.c("VFP", "10uF")
+    b.u(f"{L}:TLV431", {1: "VFP_R", 2: "VFP", 3: "GND"}, "TLV431BDBZ"); b.r("VFP", "VFP_R", "33.2k 0.1%", mpn="ERA-2AEB3322X"); b.r("VFP_R", "GND", "10.2k 0.1%", mpn="ERA-2AEB1022X"); b.c("VFP", "10uF"); b.c("VFP", "10uF")
+    s.column()
+    b.group("vclamp")
+    s.heading("VCLAMP, 5.2 V: takes the current of a fault, 0.5 A", 60)
+    b.r("VP", "VCLAMP", "10k", fp=R1206)
+    b.u(f"{L}:TLV431", {1: "VCL_R", 2: "VCL_B", 3: "GND"}, "TLV431BDBZ"); b.r("VCLAMP", "VCL_R", "32.4k 0.1%", mpn="ERA-2AEB3242X"); b.r("VCL_R", "GND", "10.2k 0.1%", mpn="ERA-2AEB1022X")
+    b.c("VCLAMP", "470pF", "VCL_R"); b.r("VCLAMP", "VCL_B", "1k")
+    b.conn("Transistor_BJT:Q_PNP_BCE", {1: "VCL_B", 2: "GND", 3: "VCLAMP"}, "MJD45H11", "Package_TO_SOT_SMD:TO-252-2", "MJD45H11T4G", prefix="Q")
+    for _ in range(6):
+        b.c("VCLAMP", "22uF")
     s.column()
     b.group("vn")
     s.heading("VN, -14.4 V", 70)

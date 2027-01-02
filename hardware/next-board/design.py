@@ -85,7 +85,8 @@ if (HERE / "pins.json").is_file():
     assert sorted(_new.values()) == sorted(FPGA.values()) and _new[21] == "FPGA_CLK", "pins.json is out of date: FPGA"
     FPGA = _new
 # --- what the guard's comparators see: (supply, tap, upper resistor, lower resistor). They switch at 0.40 V rising and 0.3945 V falling
-TAPS = [("VPD", "PD_T", "191k", "10k"), ("VL", "VLS_T", "47.5k", "10k"), ("VL", "VLL_T", "78.7k 0.1%", "10k 0.1%"), ("VP", "VP_T", "487k", "10k"), ("VFP", "VFP_T", "137k", "10k")]
+TAPS = [("VPD", "PD_T", "191k", "10k"), ("VL", "VLS_T", "47.5k", "10k"), ("VL", "VLL_T", "78.7k 0.1%", "10k 0.1%"), ("VP", "VP_T", "487k", "10k"), ("VFP", "VFP_T", "137k", "10k"),
+        ("VCLAMP", "VCL_HI", "137k", "10k"), ("VCLAMP", "VCL_LO", "107k", "10k")]
 
 # --- guard, iCE40UP5K-SG48 pin -> net. It starts from its own flash on pins 14 to 17, which no other chip can reach
 GUARD_NETS = ["S_SCK", "S_MOSI", "GUARD_SS_N", "GUARD_Q", "ID_LOAD_N", "ID_CK", "ID_Q", "PWR_OK", "RAILS_OK", "PD_OK", "VL_SOURCE_OK", "VL_LOW_OK", "VCCIO_LIVE", "V5SW_LIVE_N",
@@ -121,15 +122,15 @@ def code(a):
 
 
 def permits():
-    """adapters.vh: what the guard allows each adapter, {3.3 V only, VCC_HV, 5V_SW, VCC_IO}."""
-    out = ["// Written by hardware/next-board/generate.py from adapters.csv. Do not edit", "// {3.3 V only, VCC_HV, 5V_SW, VCC_IO}. Bit n of a code is set if the adapter grounds contact n"]
+    """adapters.vh: what the guard allows each adapter, {known, 3.3 V only, VCC_HV, 5V_SW, VCC_IO}. No adapter is known too: outputs, but no supply."""
+    out = ["// Written by hardware/next-board/generate.py from adapters.csv. Do not edit", "// {known, 3.3 V only, VCC_HV, 5V_SW, VCC_IO}. Bit n of a code is set if the adapter grounds contact n"]
     for side in ("fast", "wide"):
         mine = [x for x in adapters() if x["header"] in (side, "both")]
-        out += [f"function [3:0] allowed_{side}(input [6:0] c);", "    case (c)"]
+        out += [f"function [4:0] allowed_{side}(input [6:0] c);", "    case (c)", f"        7'h00: allowed_{side} = 5'b10000;        // No adapter fitted"]
         for x in mine:
             ok = {k: k in x["supplies"].split() and (k == "VCC_HV") == (side == "wide") for k in ("VCC_HV", "5V_SW", "VCC_IO")}
-            out.append(f"        7'h{code(x):02x}: allowed_{side} = 4'b{int(x['volts'] == '3.3')}{''.join(str(int(v)) for v in ok.values())};        // {x['adapter']}")
-        out += [f"        default: allowed_{side} = 4'b0000;", "    endcase", "endfunction"]
+            out.append(f"        7'h{code(x):02x}: allowed_{side} = 5'b1{int(x['volts'] == '3.3')}{''.join(str(int(v)) for v in ok.values())};        // {x['adapter']}")
+        out += [f"        default: allowed_{side} = 5'b00000;", "    endcase", "endfunction"]
     return "\n".join(out) + "\n"
 
 
@@ -150,6 +151,9 @@ def misplugs(columns, key, slack=4):
 def check():
     """Problems in the tables above, as a list of strings."""
     bad = []
+    for x in adapters():                                 # with its only contact lost, the guard would see no adapter and drop the limit
+        if x["volts"] == "3.3" and len(x["grounded"].split()) < 3:
+            bad.append(f"{x['adapter']}: a 3.3 V adapter needs three grounded contacts")
     for name, header, size in (("fast", FAST_HEADER, 50), ("wide", WIDE_HEADER, 20)):
         if len(header) != size:
             bad.append(f"{name} header has {len(header)} contacts, not {size}")

@@ -120,8 +120,11 @@ class Netlist(unittest.TestCase):
         def watches_wrong(p): self.find(p, "TLV6700DDC", _3="VCCIO_T")["3"] = "VLS_T"
         def no_flag(p): self.find(p, "TMUX7462FRRP", _1="WS0")["10"] = "unconnected"
         def shared_contact(p): self.find(p, "WIDE PINS -12 to +24 V")["2"] = "VCC_IO"
-        def no_limit(p): next(x for v, x in p.values() if v == "120" and set(x.values()) == {"N_UIO0", "B_UIO0"}).update({"1": "B_UIO0", "2": "B_UIO0"})
-        for fault in (supply_on, supply_5v_on, hv_on, second_source, bypass, latch_free, guard_open, controller_enables, no_rest, watches_wrong, no_flag, shared_contact, no_limit, bridge, no_protector, ungated, always_on, no_arm, wrong_contact, wide_limits, loading):
+        def no_limit(p): next(x for v, x in p.values() if v == "110" and set(x.values()) == {"N_UIO0", "B_UIO0"}).update({"1": "B_UIO0", "2": "B_UIO0"})
+        def no_strong_clamp(p): next(x for v, x in p.values() if v == "NSR0530P2" and x["2"] == "N_UIO0")["2"] = "GND"
+        def weak_part(p): self.find(p, "TMUX1108PW", _8="VREF_SEL")["4"] = "B_UIO0"
+        def clamp_unwatched(p): self.find(p, "TLV6700DDC", _4="VCL_HI")["4"] = "VFP_T"
+        for fault in (no_strong_clamp, weak_part, clamp_unwatched, supply_on, supply_5v_on, hv_on, second_source, bypass, latch_free, guard_open, controller_enables, no_rest, watches_wrong, no_flag, shared_contact, no_limit, bridge, no_protector, ungated, always_on, no_arm, wrong_contact, wide_limits, loading):
             with self.subTest(fault.__name__):
                 self.assertTrue(self.faulty(fault))
 
@@ -157,9 +160,9 @@ class Simulation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / "next_pins.py"
             text = (HERE / "sim/next_pins.py").read_text(encoding="utf-8")
-            self.assertIn("R_IN, R_OUT = 120, 47", text)
-            for worse in ("120, 10", "22, 47"):              # too little at the contact, and too little in front of the shifter
-                f.write_text(text.replace("R_IN, R_OUT = 120, 47", "R_IN, R_OUT = " + worse), encoding="utf-8")
+            self.assertIn("R_IN, R_OUT = 110, 51", text)
+            for worse in ("110, 10", "22, 51"):              # too little at the contact, and too little in front of the shifter
+                f.write_text(text.replace("R_IN, R_OUT = 110, 51", "R_IN, R_OUT = " + worse), encoding="utf-8")
                 self.assertEqual(subprocess.run([sys.executable, str(f), "--check"], capture_output=True).returncode, 1, worse)
 
 
@@ -188,7 +191,7 @@ class Gateware(unittest.TestCase):
     def test_guard(self):
         r, g = ((NB / f"gateware/{n}.v").read_text(encoding="utf-8") for n in ("router", "guard"))
         self.assertTrue(self.run_bench(r, g).startswith("PASS"))
-        for old, new in ((") != 0 ? CONTACT : NONE;", ") != 0 ? NONE : NONE;"), ("if (timer == HOLD)", "if (1)"), ("(fid != want_f || wid != want_w) ? IDENT", "0 ? IDENT"), ("!prot_n ? PROTECT : (state", "(state"),
+        for old, new in ((") != 0 ? CONTACT : NONE;", ") != 0 ? NONE : NONE;"), ("if (timer == HOLD)", "if (1)"), ("(fid != want_f || wid != want_w) ? IDENT", "0 ? IDENT"), ("stranger = !may_f[4] || !may_w[4]", "stranger = !may_w[4]"), ("stranger = !may_f[4] || !may_w[4]", "stranger = !may_f[4]"), ("!prot_n ? PROTECT : (state", "(state"),
                          ("(want & ~live) != 0) ? ABSENT", "0) ? ABSENT"), ("out_en = drive && pwr_ok && window_ok", "out_en = drive"), ("rclk_sig_g <= rclk && !lock", "rclk_sig_g <= rclk"),
                          ("word[14:8] == 7'h5A", "1"), ("(charger && !pd) ? CHARGER", "0 ? CHARGER"), ("(started && !flt_n) ? SUPPLY", "0 ? SUPPLY")):
             self.assertEqual(g.count(old), 1, old)

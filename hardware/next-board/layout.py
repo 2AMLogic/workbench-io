@@ -29,7 +29,7 @@ GAP = 1.75                                                      # half of it: no
 PLANES = {"GND", "GND_H", "+3V3", "+3V3_H"}
 HOST = {"usb", "rp", "flash", "host_ok", "slot", "ui_gate", "uio_hold", "uio_detect", "uio_return"}
 HOT = {"BUCK_SW": 5, "VL_L1": 5, "VL_L2": 5, "VN_SW": 5, "VP_SW": 5, "HV_SW": 5, "VREG_LX": 5, "XIN": 4, "XOUT": 3, "XTAL2": 4, "USB_DP": 2, "USB_DM": 2, "USB_DP_C": 3, "USB_DM_C": 3,
-       "PD_VBUS": 1.5, "VPD": 1.2, "5V_PD": 1.5, "HV_RAW": 1, "RP_DP": 2, "RP_DM": 2, "BUCK_FB": 3, "VL_FB": 3, "VN_FB": 3, "HV_FB": 3, "VP_FB": 3, "VWH_FB": 3, "VFP_R": 3}
+       "PD_VBUS": 1.5, "VPD": 1.2, "5V_PD": 1.5, "HV_RAW": 1, "RP_DP": 2, "RP_DM": 2, "BUCK_FB": 3, "VL_FB": 3, "VN_FB": 3, "HV_FB": 3, "VP_FB": 3, "VWH_FB": 3, "VFP_R": 3, "VCL_R": 3, "VCL_B": 3, "GF_SCK": 2, "GF_DI": 2, "GF_DO": 2, "GF_CS_N": 2, "FPGA_CDONE": 2}
 HOLES = [(4, 4), (W - 4, 4), (4, H - 4), (W - 4, H - 4), (65.5, H - 4)]
 
 
@@ -122,7 +122,8 @@ def paths(nl):
             ("5V_IO", find("5V_IO", "PMEG6010CEH", "5V_ISO"), find("5V_IO", "AP2112K-3.3"), 0.3),
             ("VL", find("VL", "TPS631000DRL"), find("VL", "TPS22950CDDC"), 0.6), ("VCC_IO", find("VCC_IO", "TPS22950CDDC"), find("VCC_IO", fast), 0.5),
             ("5V_SW", find("5V_SW", "TPS2553-1DBV"), find("5V_SW", fast), 0.5), ("VCC_HV", find("VCC_HV", "TPS26600PWP"), find("VCC_HV", wide), 0.15),
-            ("VBUS_ISO", find("VBUS_ISO", "TPS22950CDDC"), find("VBUS_ISO", "NXE2S0505MC"), 0.5)]
+            ("VBUS_ISO", find("VBUS_ISO", "TPS22950CDDC"), find("VBUS_ISO", "NXE2S0505MC"), 0.5),
+            *(("VCLAMP", find("VCLAMP", "NSR0530P2", f"N_{x}"), find("VCLAMP", "MJD45H11"), 0.25) for x in ("UO0", "UI0", "UIO0"))]
 
 
 def problem(nl, start=None):
@@ -357,6 +358,7 @@ def board(nl):
         side = min(pcbnew.ToMM(big.GetSize().x), pcbnew.ToMM(big.GetSize().y))
         if side >= 0.95 and (big.GetPosition() - fp.GetPosition()).EuclideanNorm() < pcbnew.FromMM(0.3):
             b.via_grid(r, big.GetNumber(), *((0.8, 4) if side > 3 else (0.75, 3) if side > 2 else (0.7, 2) if side > 1.2 else (0.5, 1)))
+    b.via_grid(next(r for r, c in nl.comps.items() if c["value"] == "MJD45H11"), "2", 1.1, 4)      # the clamp transistor's tab heats the ground plane
     return b
 
 
@@ -497,9 +499,9 @@ def copper(b, nl):
                         if isinstance(node, tuple) and p.IsOnLayer(node[2]) and p.HitTest(pcbnew.VECTOR2I_MM(node[0], node[1])):
                             links[f"{r}.{p.GetNumber()}"].append((node, 0.0, 99.0, "")); links[node].append((f"{r}.{p.GetNumber()}", 0.0, 99.0, ""))
         start, goal = f"{a[0]}.{a[1]}", f"{z[0]}.{z[1]}"
-        best, queue = {start: 0.0}, [(0.0, 99.0, "", start)]
+        best, queue = {start: 0.0}, [(0.0, 99.0, "", start, start)]
         while queue:
-            ohm, weak, what, node = heapq.heappop(queue)
+            ohm, weak, what, _, node = heapq.heappop(queue)
             if node == goal:
                 rows.append((net, start, goal, amps, 1000 * ohm * amps, what, weak))
                 break
@@ -508,7 +510,7 @@ def copper(b, nl):
             for other, x, can, name in links[node]:
                 if ohm + x < best.get(other, 1e9):
                     best[other] = ohm + x
-                    heapq.heappush(queue, (ohm + x, *min((weak, what), (can, name)), other))
+                    heapq.heappush(queue, (ohm + x, *min((weak, what), (can, name)), str(other), other))
         else:
             raise SystemExit(f"{net} {start} to {goal}: no track route")
     return rows
@@ -573,12 +575,11 @@ def placed():
     return read_placement()
 
 
-WIDEN = {**{n: w for n, w in POWER.items() if n not in PLANES}, "VCC_IO": 1.2, "5V_SW": 1.2, "VCC_HV": 0.8, "VL": 1.0, "VPD": 1.5, "PD_VBUS": 1.5, "5V_IO": 1.0, "VBUS_ISO": 0.8, "HV_RAW": 0.8}
+WIDEN = {**{n: w for n, w in POWER.items() if n not in PLANES}, "VCC_IO": 1.2, "5V_SW": 1.2, "VCC_HV": 0.8, "VL": 1.0, "VPD": 1.5, "PD_VBUS": 1.5, "5V_IO": 1.0, "VBUS_ISO": 0.8, "HV_RAW": 0.8, "VCLAMP": 0.6}
 
 
 # Corrections to the routed session: (net, layer, x, y, dx, dy) moves the track ends at that point
-NUDGES = [("B_UIO1", "In2.Cu", x, y, dx, dy) for x, y, dx, dy in
-          ((74.266, 54.646, 0, 0.04), (74.297, 54.678, 0, 0.04), (74.5495, 54.931, -0.02, 0.02))]
+NUDGES = []
 BYPASS = {"VPD": (1.0,), "5V_SW": (0.5, 0.4, 0.3), "VL": (0.5, 0.4, 0.3), "VCC_IO": (0.5, 0.4, 0.3)}              # supplies that get a second, wider path: widths to try
 
 

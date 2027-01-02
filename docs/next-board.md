@@ -60,17 +60,24 @@ USB-C ─ main controller ─ emulator slot ─────║── routing log
 | Reads | 1.2 to 5 V logic | Adjustable threshold |
 
 Each contact has an ESD part, a series resistor and a protector (TI TMUX7462F) that opens when the voltage leaves the
-allowed range, also with the board unpowered. Two resistors, 47 Ω at the contact and 120 Ω behind the protector, limit the current while it is still closed.
+allowed range, also with the board unpowered. A fast pin has two clamps as well.
+In order from the contact: 51 Ω, protector, strong clamp, 110 Ω, small clamp, then the level shifter and the pull-up switches. The clamps lead into a 5.2 V supply that can take current.
 In the [simulation](../hardware/sim/next_pins.py):
 
-- A fast contact that touches ±24 V reaches 6.12 V at the level shifter for a moment. The part's absolute limit is 6.5 V, so the margin is small.
-- If an outside voltage stays on a driving pin, at most 47.5 mA flows. The part's absolute limit is 50 mA, so this margin is small too. It is no reason to leave two drivers connected.
+| A fast contact touches | At the protector's inner pin, limits −0.7 and 5.94 V | At the shifter and switches, limits −0.5 and 6.0 V |
+|---|---:|---:|
+| +24 V | +5.78 V | +5.56 V |
+| −24 V | −0.59 V | −0.35 V |
+
+- These are peaks, in the first 0.4 µs. The limits are the absolute maximum of the weakest part at each point. The strong clamp is modelled at its datasheet maximum for 25 °C. The margins are small, so this is the first thing to measure.
+- If an outside voltage stays on a driving pin, at most 47.7 mA flows in the shifter. The part's absolute limit is 50 mA, so this margin is small too. It is no reason to leave two drivers connected.
+- An outside voltage of about 6 to 9 V can stay below the protector's limit and push up to 60 mA into the clamp supply. That supply takes 0.5 A, which is eight pins at once. More pins than that are not covered.
 - **The resistors cost drive strength.** A device that pulls a pin up with 3 mA sees a low of about 0.6 V.
 - At a low level setting, an outside voltage under about 6 V can push the pin supply up through the shifter.
 
 **The supply contacts on the headers are not protected against 24 V.**
 
-**SPI reads are slow.** A reply crosses the isolators twice, 174 to 192 ns in the worst case. Reads work up to about **2.6 MHz**.
+**SPI reads are slow.** A reply crosses the isolators twice, 180 to 200 ns in the worst case. Reads work up to about **2.5 MHz**.
 Writes keep the emulator's full speed.
 
 **Wide pins are slow.** Time during which a pin disagrees with its command uses up a heat budget. Agreement refills it at a third of that rate. A short therefore
@@ -84,7 +91,9 @@ The guard enforces this order. Firmware and the computer can stop it but cannot 
 1. At power-up, reset and while a program loads, every driver, pull-up and supply is off. Inputs are disconnected from the emulator.
 2. The I/O controller reads every pin while it floats. The computer shows the levels and suggests settings. The user chooses.
 3. The user may ask for target supplies. The request names the adapter. The guard allows it only if that adapter is fitted and may have those supplies,
-   each supply contact is unpowered, and the charger and protector supplies are in range. With no adapter it allows no supply.
+   each supply contact is unpowered, and the charger and protector supplies are in range. It refuses
+   a code that no adapter has, also when no supply is asked for. So an adapter with one bad contact gets no outputs, unless that was its only one.
+   With nothing fitted it allows outputs for loose wires, but no supply, and **the 3.3 V limit does not apply**: nothing tells the guard what is connected.
 4. The reference voltage must lie between about 1.1 and 5.5 V. For RS-232, a steady negative level from the other device can stand in for it. It must last 256 µs,
    and is lost after 40 ms without it. Data at 300 baud or more does not disturb it.
 5. The routing logic must report a complete settings table, by checksum. The user then arms the outputs. From that moment the routing and the pin settings cannot change.
@@ -94,7 +103,7 @@ missing or overloaded, a protector that opens, a lost charger, a stopped control
 its command, turns only the outputs off. They need a new arm.
 
 **What the guard does not check:** the level voltage, the wide pins' high level and the reading threshold. The I/O controller's firmware sets those, also while outputs are on.
-The guard only refuses more than 3.6 V for an adapter marked 3.3 V. Its comparators have tolerances, which `check.py` works out.
+The guard only refuses more than 3.6 V for an adapter marked 3.3 V. An adapter that grounds only one contact is never marked 3.3 V, since losing that contact would look like no adapter. Its comparators have tolerances, which `check.py` works out.
 
 ## Headers
 
@@ -204,15 +213,15 @@ Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, 
 | Load on 5V_IO | USB alone | With the power input |
 |---|---:|---:|
 | Logic and barrier | 140 mA | 140 mA |
-| Pin supplies, idle | 50 mA | 50 mA |
+| Pin supplies, idle | 65 mA | 65 mA |
 | RS-232, four drivers | 105 mA | 105 mA |
 | VCC_IO 5 V at 500 mA | off or reduced | 568 mA |
 | 5V_SW at 500 mA | off or reduced | 500 mA |
 | VCC_HV 24 V at 100 mA | off or reduced | 600 mA |
-| **Total** | **295 mA** | **1964 mA** |
+| **Total** | **310 mA** | **1978 mA** |
 
-USB alone: 666 mA from the computer with RS-232 running, 524 mA without. The isolated supply has 65 mA left for a target with RS-232 running and 170 mA without.
-Power input: 11.1 W of the 18 W that a 9 V, 2 A charger gives.
+USB alone: 686 mA from the computer with RS-232 running, 544 mA without. The isolated supply has 50 mA left for a target with RS-232 running and 155 mA without.
+Power input: 11.2 W of the 18 W that a 9 V, 2 A charger gives.
 <!-- end -->
 
 - **Without the power input** everything up to 5 V works, and so does RS-232. Target supply is limited to what is left over.
@@ -262,7 +271,7 @@ some other chips.
 <!-- layout -->
 Checked with KiCad 10.0.9 by `hardware/next-board/layout.py`, with zones refilled and the board compared to the schematic:
 0 unconnected items, 0 rule findings and 0 differences from the schematic.
-The 200 x 104 mm board has 6 copper layers, 799 parts, all on the top side, 9774 tracks and 1894 vias. Full report: [next-board-drc.json](../hardware/next-board/next-board-drc.json).
+The 200 x 104 mm board has 6 copper layers, 866 parts, all on the top side, 10167 tracks and 1962 vias. Full report: [next-board-drc.json](../hardware/next-board/next-board-drc.json).
 
 Computer-side and target-side copper must stay 3.5 mm apart. This is a design choice to break ground loops, not a safety rating.
 
@@ -271,28 +280,31 @@ Computer-side and target-side copper must stay 3.5 mm apart. This is a design ch
 | F.Cu | 3.50 mm | 55, 1 |
 | B.Cu | 3.50 mm | 55, 1 |
 | In1.GND | 3.50 mm | 55, 1 |
-| In2.Cu | 4.12 mm | 55, 45 |
-| In3.Cu | 4.70 mm | 55, 52 |
+| In2.Cu | 3.92 mm | 55, 60 |
+| In3.Cu | 4.31 mm | 55, 69 |
 | In4.PWR | 3.50 mm | 55, 1 |
 
 Supply paths, calculated from the routed copper. "Good for" is the continuous current that warms the weakest section by 20 °C (IPC-2221, 35 µm copper on every layer, 25 µm via plating). The drop is along the single best route. Current returns through the inner ground plane and the ground pours.
 
 | Supply | From, to | Current | Drop | Weakest section | Good for |
 |---|---|---|---|---|---|
-| PD_VBUS | J6.A4, Q9.1 | 1.4 A | 10 mV | 1.00 mm inner | 1.6 A |
-| VPD | Q9.5, U95.2 | 1.4 A | 10 mV | 0.55 mm outer | 2.1 A |
-| BUCK_SW | U95.8, L2.1 | 2 A | 5 mV | 1.00 mm outer | 3.2 A |
-| 5V_PD | L2.2, D58.2 | 2 A | 5 mV | 1.00 mm outer | 3.2 A |
-| 5V_IO | D58.1, U101.4 | 0.7 A | 8 mV | 0.70 mm outer | 2.5 A |
-| 5V_IO | D58.1, U103.1 | 0.5 A | 25 mV | 1 via | 0.9 A |
-| 5V_IO | D58.1, L6.1 | 0.7 A | 6 mV | 0.80 mm inner | 1.4 A |
-| 5V_IO | D58.1, U96.1 | 0.15 A | 4 mV | 0.75 mm inner | 1.3 A |
-| 5V_IO | D1.1, U96.1 | 0.3 A | 0 mV | 1.00 mm outer | 3.2 A |
-| VL | U101.1, U102.2 | 0.6 A | 35 mV | 0.40 mm outer | 1.7 A |
-| VCC_IO | U102.5, J7.1 | 0.5 A | 27 mV | 0.40 mm outer | 1.7 A |
-| 5V_SW | U103.6, J7.2 | 0.5 A | 25 mV | 0.60 mm inner | 1.1 A |
-| VCC_HV | U105.15, J8.1 | 0.15 A | 10 mV | 0.40 mm inner | 0.8 A |
+| PD_VBUS | J6.A4, Q9.1 | 1.4 A | 3 mV | 0.70 mm outer | 2.5 A |
+| VPD | Q9.5, U96.2 | 1.4 A | 7 mV | 1.00 mm outer | 3.2 A |
+| BUCK_SW | U96.8, L2.1 | 2 A | 3 mV | 1.00 mm outer | 3.2 A |
+| 5V_PD | L2.2, D106.2 | 2 A | 12 mV | 1.00 mm outer | 3.2 A |
+| 5V_IO | D106.1, U103.4 | 0.7 A | 12 mV | 1 via | 0.9 A |
+| 5V_IO | D106.1, U105.1 | 0.5 A | 34 mV | 1 via | 0.9 A |
+| 5V_IO | D106.1, L6.1 | 0.7 A | 1 mV | 1.00 mm outer | 3.2 A |
+| 5V_IO | D106.1, U97.1 | 0.15 A | 3 mV | 0.50 mm inner | 1.0 A |
+| 5V_IO | D1.1, U97.1 | 0.3 A | 0 mV | 1.00 mm outer | 3.2 A |
+| VL | U103.1, U104.2 | 0.6 A | 32 mV | 0.40 mm outer | 1.7 A |
+| VCC_IO | U104.5, J7.1 | 0.5 A | 21 mV | 0.40 mm outer | 1.7 A |
+| 5V_SW | U105.6, J7.2 | 0.5 A | 25 mV | 0.50 mm outer | 2.0 A |
+| VCC_HV | U107.15, J8.1 | 0.15 A | 6 mV | 0.40 mm inner | 0.8 A |
 | VBUS_ISO | U3.5, U4.3 | 0.5 A | 4 mV | 0.50 mm outer | 2.0 A |
+| VCLAMP | D35.1, Q10.3 | 0.25 A | 2 mV | 0.30 mm outer | 1.4 A |
+| VCLAMP | D63.1, Q10.3 | 0.25 A | 2 mV | 0.30 mm outer | 1.4 A |
+| VCLAMP | D7.1, Q10.3 | 0.25 A | 2 mV | 0.30 mm outer | 1.4 A |
 <!-- end -->
 
 ## Case
@@ -314,6 +326,7 @@ and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelle
 - Heat was calculated for the supply tracks only. The supply chips have no thermal simulation.
 
 - Nothing has been measured. The first things to test are the 24 V fault on a fast pin, the 0.34 V detector, and heat in the supplies.
+- The clamp supply is a feedback loop that was simulated with a simple model of its reference. Its transistor gives off 2.6 W at 0.5 A, and how long it can do that is not worked out.
 - The pin simulation uses simple models, not the makers' models.
 - Both Lattice chips get 3.3 V before 1.2 V. The maker recommends the other order. Each is held in reset until the supplies settle, which should be enough, but it must be tested.
 - The guard must be programmed through its own pin header before the board can switch anything on.

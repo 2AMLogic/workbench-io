@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 POWER = {"VBUS_C": .5, "VBUS_H": .5, "VBUS_ISO": .5, "+3V3_H": .3, "DVDD": .25, "5V_ISO": .5, "5V_IO": .5, "5V_PD": 1., "PD_VBUS": 1., "VPD": 1., "BUCK_SW": 1.,
-         "+3V3": .3, "+1V2": .3, "VP": .25, "VN": .25, "VFP": .25, "VWH": .25, "VWL": .25, "VL": .4, "VL_L1": .5, "VL_L2": .5, "VCC_IO": .5, "5V_SW": .5, "VCC_HV": .4, "HV_RAW": .4,
+         "+3V3": .3, "+1V2": .3, "VP": .25, "VN": .25, "VFP": .25, "VCLAMP": .3, "VWH": .25, "VWL": .25, "VL": .4, "VL_L1": .5, "VL_L2": .5, "VCC_IO": .5, "5V_SW": .5, "VCC_HV": .4, "HV_RAW": .4,
          "HV_SW": .5, "VP_SW": .5, "VN_SW": .5, "GND": .3, "GND_H": .3}
 CLEARANCE, TRACK, VIA, DRILL = 0.127, 0.15, 0.45, 0.2
 

@@ -18,7 +18,8 @@ module test;
         rclkp, pen, e1, e5, eh, lock, rsg, oe, oen);
     wire [3:0] wen, wsel, wlow; wire miso, txp, txn, alt; wire [7:0] ur, xui, qa, qb; wire [7:0] da, db;
     router r (fclk, oe, lock, go, 8'h00, 8'hff, ur, xui, da, qa, db, qb, 8'h00, wen, wsel, wlow, 4'h0, txp, txn, alt, sck, mosi, miso, fss);
-    integer errors = 0, i; realtime off_out, off_sup; reg watching = 0, blip = 0;
+    `include "adapters.vh"
+    integer errors = 0, i, c; reg known; realtime off_out, off_sup; reg watching = 0, blip = 0;
     always @(negedge oe) off_out = $realtime; always @(negedge e1) off_sup = $realtime;
     always @(posedge oe or posedge e1 or posedge e5 or posedge eh) if (watching) blip = 1;
     task check(input ok, input [8*60:1] what); if (!ok) begin errors = errors + 1; $display("FAIL %0s at %0t", what, $time); end endtask
@@ -67,6 +68,15 @@ module test;
         ask(0, 0, 0); wcode = 7'b0100000; fcode = 7'h00; pd = 0; #150000 ask(0, 7'b0100000, 3'b100); #200000 expect_(7, "VCC_HV without the charger");
         pd = 1; ask(0, 7'b0100000, 3'b100); #300000 check(eh && !e1 && !e5, "VCC_HV with charger and adapter"); hvf = 0; #10000 expect_(9, "VCC_HV fault"); hvf = 1; #200000; ask(0, 0, 0); wcode = 0;
         fcode = 7'b0111000; #150000 vll = 0; ask(7'b0111000, 0, 3'b001); #200000 expect_(6, "5 V refused for a 3.3 V adapter"); vll = 1; ask(7'b0111000, 0, 3'b001); #300000 check(e1, "3.3 V allowed"); ask(0, 0, 0);
+        // every code on each header, with no supply asked for. An adapter's code has an odd number of contacts, so the even ones are all
+        // the codes that one bad contact can make of it. They must be refused, apart from no contact at all: nothing is fitted
+        for (c = 0; c < 256; c = c + 1) begin
+            {wcode, fcode} = c[7] ? {c[6:0], 7'h00} : {7'h00, c[6:0]}; #130000 ask(fcode, wcode, 0); #20000 status;
+            known = c[6:0] == 0 || (c[7] ? |(allowed_wide(c[6:0])) : |(allowed_fast(c[6:0])));
+            if (known) begin check(stat[7:5] == 1 && (c[6:0] == 0 || ^c[6:0]), "a listed code is accepted"); ask(0, 0, 0); end
+            else begin check(stat[7:5] == 5 && stat[4:1] == 4, "an unlisted code is refused"); arm; check(!oe, "no outputs with an unlisted code"); xarm = 0; end
+        end
+        wcode = 0;
         // damaged words
         fcode = 1; #150000 word({7'h01, 7'h00, 3'b001, 7'h5B, 8'h01}, 32); #200000 check(!e1 && pen, "wrong key"); word({7'h01, 7'h00, 3'b001, 7'h5A, 8'h01} >> 1, 31); #200000 check(!e1 && pen, "wrong length");
         if (errors == 0) $display("PASS"); $finish;

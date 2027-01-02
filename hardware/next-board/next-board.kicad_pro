@@ -219,6 +219,9 @@
       "VFP": [
         "P250"
       ],
+      "VCLAMP": [
+        "P300"
+      ],
       "VWH": [
         "P250"
       ],
@@ -326,6 +329,10 @@
       {
         "netclass": "P250",
         "pattern": "VFP"
+      },
+      {
+        "netclass": "P300",
+        "pattern": "VCLAMP"
       },
       {
         "netclass": "P250",

@@ -40,6 +40,8 @@ circuit was designed from, and the PDF page with its absolute maximum ratings.
 | AP2112K | DS39724 Rev. 2, June 2017 | 3 |
 | AP7361C | DS37274 Rev. 5, October 2020 | 4 |
 | BAT54S | DS11005 Rev. 35-2 | 2 |
+| NSR0530P2 | Rev. 3, July 2024 | 1 |
+| MJD45H11 | MJD44H11/D Rev. 22, December 2025 | 2 |
 | NXE2S0505MC | KDC_NXE2.E01 | 2 |
 | CYPD3177 | 002-25383 Rev. *B | 11 |
 | ICE40HX4K-TQ144 | FPGA-DS-02029-4.3, February 2025 | 21 |

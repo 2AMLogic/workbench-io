@@ -10,11 +10,12 @@ import re, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(HERE.parent / "sim")]
 import design as d  # noqa: E402
+import next_pins    # noqa: E402
 
 CAP_LIMIT = {"100nF": 16, "1uF": 25, "4.7uF": 16, "10uF": 25, "22uF": 25, "220nF": 16}      # V. Others are 50 V parts
-RAIL = {"VP": 26.8, "VWH": 24.6, "HV_RAW": 25.2, "VCC_HV": 25.2, "VN": 15, "PD_VBUS": 16, "VPD": 16, "5V_IO": 5.5, "5V_ISO": 5.9, "VL": 5.4, "VCC_IO": 5.4, "VFP": 5.5}
+RAIL = {"VP": 26.8, "VWH": 24.6, "HV_RAW": 25.2, "VCC_HV": 25.2, "VN": 15, "PD_VBUS": 16, "VPD": 16, "5V_IO": 5.5, "5V_ISO": 5.9, "VL": 5.4, "VCC_IO": 5.4, "VFP": 5.5, "VCLAMP": 5.5}
 
 
 def read(path):
@@ -85,7 +86,7 @@ def problems(parts):
         users = [(r, v) for r, v, _ in n.on[net] if r[0] != "J"]
         res = [r for r, v in users if r[0] == "R"]
         need(len(res) == 1 and sum(v.startswith("ESD2CAN24") for _, v in users) == 1 and len(users) == 2, f"{x}: something bypasses the contact's protection")
-        want = "22" if x in d.WIDE else "47"
+        want = "22" if x in d.WIDE else "51"
         need(res and parts[res[0]][0] == want, f"{x}: contact resistor is not {want} ohm")
         inner = next((y for y in parts[res[0]][1].values() if y != net), "") if res else ""
         need([(v, p in ("1", "12", "9", "4")) for r, v, p in n.on.get(inner, []) if r not in res] == [("TMUX7462FRRP", True)], f"{x}: the protector does not sit directly behind the contact resistor")
@@ -97,10 +98,17 @@ def problems(parts):
             wide = pins["1"].startswith("WS")
             need((pins["14"], pins["15"]) == (("VP", "VN") if wide else ("VFP", "GND")) and pins["6"] == "+3V3", f"{ref}: wrong fault limits")
     for x in d.FAST:
-        need(any(v == "BAT54S" and parts[r][1] == {"1": "GND", "2": "VFP", "3": f"B_{x}"} for r, v, _ in n.on[f"B_{x}"]), f"{x}: no clamp at the shifter")
-        # Only the protector and the 120 ohm resistor may touch the node between them
+        need(any(v == "BAT54S" and parts[r][1] == {"1": "GND", "2": "VCLAMP", "3": f"B_{x}"} for r, v, _ in n.on[f"B_{x}"]), f"{x}: no clamp at the shifter")
+        # Only the protector, its two strong clamps and the 110 ohm resistor may touch the node between them
         inside = [(v, parts[r][1]) for r, v, _ in n.on[f"N_{x}"] if v != "TMUX7462FRRP"]
-        need(len(inside) == 1 and inside[0][0] == "120" and set(inside[0][1].values()) == {f"N_{x}", f"B_{x}"}, f"{x}: the current limit is bypassed")
+        clamps = sorted((p["1"], p["2"]) for v, p in inside if v == "NSR0530P2")
+        need(clamps == sorted([("VCLAMP", f"N_{x}"), (f"N_{x}", "GND")]), f"{x}: no clamp at the protector")
+        rest_ = [(v, set(p.values())) for v, p in inside if v != "NSR0530P2"]
+        need(rest_ == [("110", {f"N_{x}", f"B_{x}"})], f"{x}: the current limit is bypassed")
+        # The simulation compares each node with the limits of these chips, so the lists must be complete
+        for node in "NB":
+            chips = {v for r, v, _ in n.on[f"{node}_{x}"] if r[0] == "U"}
+            need(chips <= set(next_pins.LIMITS[node]), f"{x}: {sorted(chips - set(next_pins.LIMITS[node]))} at {node} has no voltage limit in next_pins.py")
 
     # Each contact and each target supply reaches one connector only, so two targets can never meet on the board
     for net in [f"P_{x}" for x in d.FAST + d.WIDE] + ["VCC_IO", "5V_SW", "VCC_HV"]:
@@ -170,14 +178,14 @@ def problems(parts):
         got = [parts[r][1][i] for r, v, p in n.on[net] if v == "TLV6700DDC" and p == o]
         need(got == [tap] and len(drivers_of(net)) == 1 and n.pull(net, "+3V3"), f"{net} does not watch {tap}")
     rails = sorted(parts[r][1]["3" if p == "1" else "4"] for r, v, p in n.on["RAILS_OK"] if v == "TLV6700DDC")
-    need(rails == ["VFP_T", "VP_T"], f"RAILS_OK watches {rails}")
+    need(rails == ["VCL_HI", "VCL_LO", "VFP_T", "VP_T"], f"RAILS_OK watches {rails}")
     need([p for _, v, p in n.on["FF_N"] if v == "TMUX7462FRRP"] == ["10"] * 7, "a protector's fault flag does not reach the guard")
     ohms = lambda t: float(t.split()[0].rstrip("kM")) * (1e6 if t.endswith("M") else 1e3 if t.split()[0].endswith("k") else 1)
     for net, tap, top, low in d.TAPS:
         have = sorted((next(x for x in parts[r][1].values() if x != tap), v) for r, v, _ in n.on[tap] if r[0] == "R")
         need(have == sorted([(net, top), ("GND", low)]), f"{tap}: divider is {have}")
     # Comparator limits over temperature, TLV6700 datasheet section 7.5: 387 to 400 mV falling, 396 to 404 mV rising. Resistors 1% or 0.1%
-    for tap, low_side, high_side in (("PD_T", 7.6, 9.0 * 0.95), ("VLS_T", 1.8, 2.5 * 0.97), ("VLL_T", 3.3 * 1.03, 3.63), ("VP_T", 15.0, 26.0 * 0.9), ("VFP_T", 5.46, 6.1)):
+    for tap, low_side, high_side in (("PD_T", 7.6, 9.0 * 0.95), ("VLS_T", 1.8, 2.5 * 0.97), ("VLL_T", 3.3 * 1.03, 3.63), ("VP_T", 15.0, 26.0 * 0.9), ("VFP_T", 5.46, 6.1), ("VCL_HI", 5.46, 6.1), ("VCL_LO", 4.3, 5.1)):
         _, _, top, low = next(t for t in d.TAPS if t[1] == tap)
         e = 0.001 if "0.1%" in top and "0.1%" in low else 0.01
         k = [1 + ohms(top) * a / (ohms(low) * b) for a, b in ((1 - e, 1 + e), (1 + e, 1 - e))]
@@ -223,7 +231,7 @@ def problems(parts):
 # --- power budget, mA. (largest datasheet value or an estimate marked ~)
 HOST_3V3 = {"controller ~": 60, "emulator board, allowance ~": 120, "detectors, 4 x TLV3502": 40, "isolators, computer side": 7 * 6, "buffers and supervisor ~": 5}
 IO_3V3 = {"routing logic ~": 40, "guard and its memory ~": 15, "I/O controller ~": 25, "isolators, target side": 7 * 6, "buffers, latches, comparators ~": 12, "lights": 6}
-VP_LOAD = {"six fast protectors": 6 * 0.5, "wide protector": 0.5, "nine two-way switches ~": 9 * 0.1, "clamp rail": 2.1}
+VP_LOAD = {"six fast protectors": 6 * 0.5, "wide protector": 0.5, "nine two-way switches ~": 9 * 0.1, "fault limit and clamp supply": 4.2}
 VN_LOAD = {"wide protector": 0.4, "nine two-way switches ~": 9 * 0.1}
 EFF = {"iso": 0.74, "vp": 0.75, "vn": 0.7, "vl": 0.88, "hv": 0.8, "buck": 0.9}
 RS232 = 4 * 12.5 / 3.3                                      # four drivers into 3 kilohms, mA from VWH, or from VN when low

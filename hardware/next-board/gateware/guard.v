@@ -72,7 +72,8 @@ module guard #(
         if (ss && !ss1) commit <= count == 6'd32 && word[14:8] == 7'h5A;
     end
     reg [6:0] want_f = 0, want_w = 0; reg charger = 0;
-    wire [3:0] may_f = allowed_fast(word[31:25]), may_w = allowed_wide(word[24:18]);               // {3.3 V only, VCC_HV, 5V_SW, VCC_IO}
+    wire [4:0] may_f = allowed_fast(word[31:25]), may_w = allowed_wide(word[24:18]);               // {known, 3.3 V only, VCC_HV, 5V_SW, VCC_IO}
+    wire stranger = !may_f[4] || !may_w[4];                                                        // a code that no adapter has, as with one bad contact
     reg low_only = 0;
 
     // --- faults during a grant. Each must last FILTER clocks
@@ -97,9 +98,9 @@ module guard #(
                 if (commit) begin
                     want_f <= word[31:25]; want_w <= word[24:18]; want <= word[17:15]; charger <= pd; low_only <= may_f[3]; timer <= 0;
                     reason <= !pwr ? LOST : !rails ? RAIL : (!known || fid != word[31:25] || wid != word[24:18]) ? IDENT :
-                              (word[17] && !may_w[2]) || (word[16] && !may_f[1]) || (word[15] && !may_f[0]) ? REFUSED :
+                              stranger || (word[17] && !may_w[2]) || (word[16] && !may_f[1]) || (word[15] && !may_f[0]) ? REFUSED :
                               (word[17] && !pd) ? CHARGER : !prot_n ? PROTECT : (word[17:15] & live) != 0 ? CONTACT : NONE;
-                    state <= (!pwr || !rails || !known || fid != word[31:25] || wid != word[24:18] || (word[17] && (!may_w[2] || !pd)) ||
+                    state <= (!pwr || !rails || !known || fid != word[31:25] || wid != word[24:18] || stranger || (word[17] && (!may_w[2] || !pd)) ||
                               (word[16] && !may_f[1]) || (word[15] && !may_f[0]) || !prot_n || (word[17:15] & live) != 0) ? FAULT : BIASED;
                     pwr_rclk <= 1;                                                       // the supply settings follow the word, and are held from here
                 end
