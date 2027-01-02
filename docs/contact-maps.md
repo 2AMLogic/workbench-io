@@ -3,7 +3,8 @@
 **Design only. Nothing has been built or measured.** A contact map follows one emulator program through the
 [next board](next-board.md) to numbered contacts on the target connector. The eight drawn adapters and the RJ45 cover
 52 programs plus six UART alternatives on RS-232. The [planned peripherals](#planned-peripherals) add 31 programs and
-two alternative plugs. Of the 71 programs outside these tables, 20 have separate [field bus proposals](planned-field.md).
+two alternative plugs. Of the 71 programs outside these tables, 20 have separate [field bus proposals](planned-field.md) and 13 have
+[parallel bus proposals](planned-parallel.md).
 
 [The maps](../hardware/next-board/contact-maps.json) (written by hand) · [One row per signal](../hardware/next-board/contact-maps.csv) (generated) ·
 [Check](../hardware/next-board/contact_maps.py) · [Its tests](../hardware/test_contact_maps.py)
