@@ -1,0 +1,597 @@
+{
+  "format": 1,
+  "about": "Written by hand. Format and findings: docs/contact-maps.md. Check: contact_maps.py --check",
+  "inventory": "c018ba5e9cc9c000571c1055af5f2b76cdb8d38a",
+  "methods": {
+    "contacts": "Netlists exported from the KiCad schematics, compared by contact_maps.py",
+    "connectors": "The makers' documents in sources",
+    "routing": "Logic simulation of router.v by routes.py --check",
+    "electrical": "None for the adapters. The board's pin circuits alone: simple ngspice models in hardware/sim/next_pins.py",
+    "measurement": "None. Nothing has been built"
+  },
+  "sources": {
+    "table": {"title": "Emulator example index, TABLE.md", "revision": "commit c018ba5", "where": "Row of the program", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/TABLE.md"},
+    "uart_tx": {"title": "Emulator source uart_tx.asm", "revision": "commit c018ba5", "where": "Header comment, TX pin and bit period", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/uart_tx.asm"},
+    "uart_tx_9600": {"title": "Emulator source uart_tx_9600.asm", "revision": "commit c018ba5", "where": "Header comment", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/uart_tx_9600.asm"},
+    "uart_rx": {"title": "Emulator source uart_rx.asm", "revision": "commit c018ba5", "where": "Header comment, pins", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/uart_rx.asm"},
+    "spi": {"title": "Emulator source spi_mode0.asm", "revision": "commit c018ba5", "where": "Header comment, pin map. Modes 1 to 3 have the same one", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/spi_mode0.asm"},
+    "spi_burst": {"title": "Emulator source spi_mode0_burst3.asm", "revision": "commit c018ba5", "where": "Header comment", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/spi_mode0_burst3.asm"},
+    "i2c": {"title": "Emulator source i2c_std.asm", "revision": "commit c018ba5", "where": "Header comment, pin plan. i2c_fast has the same one", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/i2c_std.asm"},
+    "i2c_sr": {"title": "Emulator source i2c_std_sr.asm", "revision": "commit c018ba5", "where": "Header comment, transfer and pin plan. The four repeated-start programs share it", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/i2c_std_sr.asm"},
+    "ws2812": {"title": "Emulator source ws2812.asm", "revision": "commit c018ba5", "where": "Header comment", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/ws2812.asm"},
+    "swd": {"title": "Emulator source swd_probe.asm", "revision": "commit c018ba5", "where": "Header comment, role and sequence", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/swd_probe.asm"},
+    "jtag": {"title": "Emulator source jtag_probe.asm", "revision": "commit c018ba5", "where": "Header comment, role and sequence", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/jtag_probe.asm"},
+    "can": {"title": "Emulator source can_2a.asm", "revision": "commit c018ba5", "where": "Header comment, frame and timing", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/can_2a.asm"},
+    "onewire": {"title": "Emulator source onewire_master.asm", "revision": "commit c018ba5", "where": "Header comment, bus and sequence", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/onewire_master.asm"},
+    "modbus": {"title": "Emulator source modbus_rtu.asm", "revision": "commit c018ba5", "where": "Header comment, pins and server scope; labels main, poll and tx_go", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/modbus_rtu.asm"},
+    "i2s": {"title": "Emulator source i2s_tx.asm", "revision": "commit c018ba5", "where": "Header comment, pins and framing", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/i2s_tx.asm"},
+    "eth": {"title": "Emulator decision record 0029, 10BASE-T transmit", "revision": "commit c018ba5", "where": "Whole record: two engines, 60 MHz, no link pulses", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/spec/decision-records/0029-10base-t-transmit-in-firmware.md"},
+    "interfaces": {"title": "Emulator generator interfaces.py", "revision": "commit c018ba5", "where": "Function of the program", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/interfaces.py"},
+    "instruments": {"title": "Emulator generator instruments.py", "revision": "commit c018ba5", "where": "Functions _uart, _endat and _teds", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/instruments.py"},
+    "measurements": {"title": "Emulator generator measurements.py", "revision": "commit c018ba5", "where": "Functions quadrature and spi_monitor", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/measurements.py"},
+    "telegraph": {"title": "Emulator generator telegraph.py", "revision": "commit c018ba5", "where": "Function of the program", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/telegraph.py"},
+    "industrial": {"title": "Emulator generator industrial.py", "revision": "commit c018ba5", "where": "Functions track, aiken, uart and skip_rom", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/industrial.py"},
+    "heritage": {"title": "Emulator generator heritage.py", "revision": "commit c018ba5", "where": "Function ibutton", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/heritage.py"},
+    "tmux7219": {"title": "TI TMUX7219", "revision": "SCDS407F, July 2024", "where": "Table 7-1, p30", "url": "https://www.ti.com/lit/ds/symlink/tmux7219.pdf"},
+    "thvd1450": {"title": "TI THVD1450", "revision": "SLLSEY3E, May 2019", "where": "Section 6, p5; 7.4, p9; 9.4.1, Tables 1 and 2, p19", "url": "https://www.ti.com/lit/ds/symlink/thvd1450.pdf"},
+    "tcan1044v": {"title": "TI TCAN1044V", "revision": "SLLSFG2, December 2019", "where": "Section 5, p3; 6.4, p4; 8.4.4, Tables 5 and 6, p21", "url": "https://www.ti.com/lit/ds/symlink/tcan1044v.pdf"},
+    "sn74lv4t125": {"title": "TI SN74LV4T125", "revision": "SCLS749C, June 2022", "where": "Table 8-1, p11", "url": "https://www.ti.com/lit/ds/symlink/sn74lv4t125.pdf"},
+    "tia232": {"title": "TI, Interface Circuits for TIA/EIA-232-F", "revision": "SLLA037A, September 2002", "where": "Figure 6, printed p7; signal meanings, printed p8", "url": "https://www.ti.com/lit/an/slla037a/slla037a.pdf"},
+    "canbus": {"title": "TI, CAN Physical Layer Requirements", "revision": "SLLA270, January 2008", "where": "Section 4.6, Figure 11, p8", "url": "https://www.ti.com/lit/an/slla270/slla270.pdf"},
+    "pmod": {"title": "Digilent Pmod Interface Specification", "revision": "28 October 2020", "where": "Figures 1 to 5, pp3-5; Type 2, 5.2, p7; Type 7, 5.6, p12", "url": "https://digilent.com/reference/_media/reference/pmod/pmod-interface-specification-1_3_1.pdf"},
+    "qwiic": {"title": "SparkFun Qwiic Connect System", "revision": "web page, read 2027-01-02", "where": "Questions on the cable pinout and the connector part", "url": "https://www.sparkfun.com/qwiic"},
+    "jst": {"title": "JST SH connector", "revision": "undated", "where": "p2, SM04B-SRSS-TB and SHR-04V-S", "url": "https://www.jst-mfg.com/product/pdf/eng/eSH.pdf"},
+    "cortex": {"title": "Arm, Cortex-M Debug Connectors", "revision": "undated, marked as general information", "where": "p2, 10-pin connector", "url": "https://documentation-service.arm.com/static/5fce6c49e167456a35b36af1"},
+    "hr911105a": {"title": "Hanrun HR911105A", "revision": "Rev A, 2001 drawing, archived copy", "where": "p2, Schematics", "url": "https://web.archive.org/web/2018id_/https://www.kosmodrom.com.ua/pdf/HR911105A.pdf"},
+    "ds18b20": {"title": "Analog Devices DS18B20", "revision": "Rev 6", "where": "p2, p7 and p12, as cited in docs/protocols.md", "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf"},
+    "ds2430a": {"title": "Analog Devices DS2430A", "revision": "Rev 3/26", "where": "pp16-17, as cited in docs/protocols.md", "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds2430a.pdf"},
+    "ds1920": {"title": "Analog Devices DS1920", "revision": "Rev 8/09", "where": "p19, as cited in docs/protocols.md", "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds1920.pdf"}
+  },
+  "adapters": {
+    "Labelled breakout": {
+      "folder": "breakout",
+      "header": "fast",
+      "connectors": {
+        "J2": {"name": "2 x 8 pins, UIO bank", "view": "From above, front edge towards you: odd contacts carry UIO0 to UIO7, even ones are ground"},
+        "J3": {"name": "2 x 8 pins, UO bank", "view": "As J2, for UO0 to UO7"},
+        "J4": {"name": "2 x 8 pins, UI bank", "view": "As J2, for UI0 to UI7"},
+        "J5": {"name": "8 screw terminals, Phoenix 1984675", "view": "Wires enter from the front. Contact 1 is at the left: GND UIO0 UIO1 UO0 UI0 VREF VCC_IO 5V_SW"}
+      },
+      "jumpers": {"J6": ["VCC_IO", "VREF"]},
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "none, a wire", "targets": {"J2.1": "+", "J5.2": "+"}},
+        "UIO1": {"contact": 6, "direction": "both", "conversion": "none, a wire", "targets": {"J2.3": "+", "J5.3": "+"}},
+        "UIO2": {"contact": 7, "direction": "both", "conversion": "none, a wire", "targets": {"J2.5": "+"}},
+        "UIO3": {"contact": 8, "direction": "both", "conversion": "none, a wire", "targets": {"J2.7": "+"}},
+        "UIO4": {"contact": 11, "direction": "both", "conversion": "none, a wire", "targets": {"J2.9": "+"}},
+        "UIO5": {"contact": 12, "direction": "both", "conversion": "none, a wire", "targets": {"J2.11": "+"}},
+        "UIO6": {"contact": 13, "direction": "both", "conversion": "none, a wire", "targets": {"J2.13": "+"}},
+        "UIO7": {"contact": 14, "direction": "both", "conversion": "none, a wire", "targets": {"J2.15": "+"}},
+        "UO0": {"contact": 17, "direction": "out", "conversion": "none, a wire", "targets": {"J3.1": "+", "J5.4": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "none, a wire", "targets": {"J3.3": "+"}},
+        "UO2": {"contact": 19, "direction": "out", "conversion": "none, a wire", "targets": {"J3.5": "+"}},
+        "UO3": {"contact": 20, "direction": "out", "conversion": "none, a wire", "targets": {"J3.7": "+"}},
+        "UO4": {"contact": 23, "direction": "out", "conversion": "none, a wire", "targets": {"J3.9": "+"}},
+        "UO5": {"contact": 24, "direction": "out", "conversion": "none, a wire", "targets": {"J3.11": "+"}},
+        "UO6": {"contact": 25, "direction": "out", "conversion": "none, a wire", "targets": {"J3.13": "+"}},
+        "UO7": {"contact": 26, "direction": "out", "conversion": "none, a wire", "targets": {"J3.15": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire", "targets": {"J4.1": "+", "J5.5": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "none, a wire", "targets": {"J4.3": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "none, a wire", "targets": {"J4.5": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "none, a wire", "targets": {"J4.7": "+"}},
+        "UI4": {"contact": 35, "direction": "in", "conversion": "none, a wire", "targets": {"J4.9": "+"}},
+        "UI5": {"contact": 36, "direction": "in", "conversion": "none, a wire", "targets": {"J4.11": "+"}},
+        "UI6": {"contact": 37, "direction": "in", "conversion": "none, a wire", "targets": {"J4.13": "+"}},
+        "UI7": {"contact": 38, "direction": "in", "conversion": "none, a wire", "targets": {"J4.15": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": ["J5.7"], "supply": true, "use": "Optional supply to the target, 2.5 to 5 V, off until asked for"},
+        "5V_SW": {"header": [2, 50], "targets": ["J5.8"], "supply": true, "use": "Optional 5 V to the target, off until asked for"},
+        "VREF": {"header": [39], "targets": ["J5.6"], "use": "Reference in from the target. Jumper J6 joins it to VCC_IO only when the board powers the target"}
+      },
+      "returns": ["J2.2", "J2.4", "J2.6", "J2.8", "J2.10", "J2.12", "J2.14", "J2.16", "J3.2", "J3.4", "J3.6", "J3.8", "J3.10", "J3.12", "J3.14", "J3.16", "J4.2", "J4.4", "J4.6", "J4.8", "J4.10", "J4.12", "J4.14", "J4.16", "J5.1"],
+      "reference": "1.2 to 5 V, one level for all fast pins, set from VREF",
+      "pull_ups": "None on the adapter. The board can switch in 4.7 k and 2.2 k on UIO pins and 10 k on UI pins",
+      "release": "The guard's OUT_EN turns every board driver off. Push-pull pins then float",
+      "sources": ["table"]
+    },
+    "RS-232": {
+      "folder": "rs232",
+      "header": "wide",
+      "connectors": {
+        "J2": {"name": "DE-9 with pins, wired as a computer (DTE)", "view": "Facing the plug's pins: 1 to 5 from left to right in the longer row, 6 to 9 below. Contact numbers are the moulded ones"}
+      },
+      "channels": {
+        "W0": {"contact": 5, "direction": "both", "conversion": "Wide pin: SEL high picks VWH, low picks VWL (VN, about -14 V, for RS-232)", "targets": {"J2.3": "+"}},
+        "W1": {"contact": 7, "direction": "both", "conversion": "Wide pin receiver, threshold about -1.5 V for RS-232", "targets": {"J2.2": "+"}},
+        "W2": {"contact": 9, "direction": "both", "conversion": "Wide pin: SEL high picks VWH", "targets": {"J2.7": "+"}},
+        "W3": {"contact": 11, "direction": "both", "conversion": "Wide pin. No program uses it", "targets": {"J2.8": "+"}}
+      },
+      "rails": {
+        "VCC_HV": {"header": [1], "targets": [], "use": "Not used and not allowed for this adapter"}
+      },
+      "returns": ["J2.5", "J2.SH"],
+      "open": ["J2.1", "J2.4", "J2.6", "J2.9"],
+      "reference": "No reference contact. A steady negative level on W1 (contact 2) has to stand in for it before the outputs can turn on",
+      "pull_ups": "None on the adapter. The board can switch a 5.1 k load onto W1, inside the 3 to 7 k of a receiver",
+      "release": "OUT_EN low turns the wide switch off, and the contact floats",
+      "sources": ["tmux7219", "tia232"]
+    },
+    "RS-485 and RS-422": {
+      "folder": "rs485",
+      "header": "fast",
+      "connectors": {
+        "J4": {"name": "6 screw terminals, Phoenix 1984659", "view": "Wires enter from the front. From the left: A1+ B1- GND A2+ B2- GND"}
+      },
+      "parts": {"U1": "THVD1450D", "U2": "THVD1450D"},
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "U1 driver, pair 1", "targets": {"J4.1": "+", "J4.2": "-"}, "enable": "UO1"},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Enables the U1 driver while high. Its receiver stays on", "controls": {"U1.3": "driver enable"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "U1 receiver, pair 1", "targets": {"J4.1": "+", "J4.2": "-"}},
+        "UO2": {"contact": 19, "direction": "out", "conversion": "U2 driver, pair 2", "targets": {"J4.4": "+", "J4.5": "-"}, "enable": "UO3"},
+        "UO3": {"contact": 20, "direction": "out", "conversion": "Enables the U2 driver while high. Its receiver stays on", "controls": {"U2.3": "driver enable"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "U2 receiver, pair 2", "targets": {"J4.4": "+", "J4.5": "-"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Supplies U1 and U2, so it must be on: 3.3 or 5 V"},
+        "5V_SW": {"header": [2, 50], "targets": [], "supply": true, "use": "Not used"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "returns": ["J4.3", "J4.6"],
+      "pulls": {"UO1": ["10k", "GND"], "UO3": ["10k", "GND"]},
+      "termination": [{"jumper": "J2", "ohms": "120", "across": ["J4.1", "J4.2"]}, {"jumper": "J3", "ohms": "120", "across": ["J4.4", "J4.5"]}],
+      "reference": "Logic level is VCC_IO. The bus needs the common return on contact 3 or 6",
+      "pull_ups": "10 k from each driver enable to ground. No bus bias: the receivers read high on an open or idle pair",
+      "release": "With UO1 or UO3 low or floating the pair is high impedance",
+      "sources": ["thvd1450"]
+    },
+    "CAN": {
+      "folder": "can",
+      "header": "fast",
+      "connectors": {
+        "J2": {"name": "DE-9 with pins", "view": "Facing the plug's pins: 1 to 5 from left to right in the longer row, 6 to 9 below"},
+        "J4": {"name": "3 screw terminals, Phoenix 1984620", "view": "Wires enter from the front. From the left: H GND L"}
+      },
+      "parts": {"U1": "TCAN1044VD"},
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "U1 TXD to CANH and CANL. Low is dominant", "targets": {"J2.7": "-", "J2.2": "+", "J4.1": "-", "J4.3": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "CANH and CANL to U1 RXD. Dominant reads low", "targets": {"J2.7": "-", "J2.2": "+", "J4.1": "-", "J4.3": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Logic side of U1. The part allows 1.7 to 5.5 V, the board's supply switch 2.5 V and up"},
+        "5V_SW": {"header": [2, 50], "targets": [], "supply": true, "use": "Bus side of U1, 4.5 to 5.5 V. Must be on"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "returns": ["J2.3", "J2.SH", "J4.2"],
+      "open": ["J2.1", "J2.4", "J2.5", "J2.6", "J2.8", "J2.9"],
+      "pulls": {"UO0": ["10k", "VCC_IO"]},
+      "termination": [{"jumper": "J3", "ohms": "120", "across": ["J4.1", "J4.3"]}],
+      "reference": "Logic level is VCC_IO. Use J4 contact 2 as the bus return: sources disagree on DE-9 contact 3",
+      "pull_ups": "10 k from UO0 to VCC_IO keeps the bus recessive while the pin floats",
+      "release": "UO0 high or floating is recessive, and CANH and CANL are then not driven",
+      "sources": ["tcan1044v", "canbus"]
+    },
+    "1-Wire": {
+      "folder": "onewire",
+      "header": "fast",
+      "connectors": {
+        "J2": {"name": "6-way modular socket, Amphenol 54601-906WPLF", "view": "Footprint pad numbers. Their order from the front was not checked against the maker's drawing"},
+        "J3": {"name": "3 screw terminals, Phoenix 1984620", "view": "Wires enter from the front. From the left: VCC DATA GND"}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "none, a wire", "targets": {"J2.3": "+", "J3.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": ["J3.1"], "supply": true, "use": "Supply and pull-up rail, 3.3 or 5 V"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "returns": ["J2.2", "J2.4", "J3.3"],
+      "open": ["J2.1", "J2.5", "J2.6"],
+      "pulls": {"UIO0": ["4.7k", "VCC_IO"]},
+      "reference": "Logic level is VCC_IO",
+      "pull_ups": "4.7 k from UIO0 to VCC_IO. The board can add 4.7 k or 2.2 k in parallel. No strong pull-up",
+      "release": "The pin only pulls low. It lets go for a high, and the pull-up raises the line",
+      "sources": ["ds18b20"]
+    },
+    "Pmod": {
+      "folder": "pmod",
+      "header": "fast",
+      "connectors": {
+        "J2": {"name": "2 x 6 socket, host side", "view": "From the front: 1 to 6 from right to left in the upper row, 7 to 12 below. These are mating numbers. Footprint pads differ: contact 1 is pad 11", "pads": {"1": "11", "2": "9", "3": "7", "4": "5", "5": "3", "6": "1", "7": "12", "8": "10", "9": "8", "10": "6", "11": "4", "12": "2"}}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "none, a wire", "targets": {"J2.1": "+"}},
+        "UIO1": {"contact": 6, "direction": "both", "conversion": "none, a wire", "targets": {"J2.2": "+"}},
+        "UIO2": {"contact": 7, "direction": "both", "conversion": "none, a wire", "targets": {"J2.3": "+"}},
+        "UIO3": {"contact": 8, "direction": "both", "conversion": "none, a wire", "targets": {"J2.4": "+"}},
+        "UIO4": {"contact": 11, "direction": "both", "conversion": "none, a wire", "targets": {"J2.7": "+"}},
+        "UIO5": {"contact": 12, "direction": "both", "conversion": "none, a wire", "targets": {"J2.8": "+"}},
+        "UIO6": {"contact": 13, "direction": "both", "conversion": "none, a wire", "targets": {"J2.9": "+"}},
+        "UIO7": {"contact": 14, "direction": "both", "conversion": "none, a wire", "targets": {"J2.10": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": ["J2.6", "J2.12"], "supply": true, "use": "3.3 V to the module"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "returns": ["J2.5", "J2.11"],
+      "reference": "3.3 V only. The guard refuses more than 3.6 V for this adapter",
+      "pull_ups": "None on the adapter. The board can switch in 4.7 k and 2.2 k",
+      "release": "The guard's OUT_EN turns every board driver off. Push-pull pins then float",
+      "sources": ["pmod"]
+    },
+    "Qwiic": {
+      "folder": "qwiic",
+      "header": "fast",
+      "connectors": {
+        "J2": {"name": "JST SH, 4 contacts", "view": "The plug fits one way. Contact order: GND, 3.3 V, SDA, SCL"}
+      },
+      "channels": {
+        "UIO2": {"contact": 7, "direction": "both", "conversion": "none, a wire", "targets": {"J2.4": "+"}},
+        "UIO3": {"contact": 8, "direction": "both", "conversion": "none, a wire", "targets": {"J2.3": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": ["J2.2"], "supply": true, "use": "3.3 V to the module"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "returns": ["J2.1", "J2.MP"],
+      "reference": "3.3 V only. The guard refuses more than 3.6 V for this adapter",
+      "pull_ups": "None on the adapter. Switch in the board's 4.7 k or 2.2 k unless the module has its own",
+      "release": "Both pins only pull low. They let go for a high",
+      "sources": ["qwiic", "jst"]
+    },
+    "Arm debug": {
+      "folder": "arm",
+      "header": "fast",
+      "connectors": {
+        "J2": {"name": "2 x 5 pins, 1.27 mm, Samtec FTSH-105", "view": "From above: odd contacts in one row, 2 opposite 1. Contact 7 is the key"}
+      },
+      "channels": {
+        "UIO4": {"contact": 11, "direction": "both", "conversion": "none, a wire", "targets": {"J2.2": "+"}},
+        "UIO5": {"contact": 12, "direction": "both", "conversion": "none, a wire", "targets": {"J2.4": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire", "targets": {"J2.6": "+"}},
+        "UO0": {"contact": 17, "direction": "out", "conversion": "none, a wire", "targets": {"J2.8": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "none, a wire to nRESET. No program uses it", "targets": {"J2.10": "+"}}
+      },
+      "rails": {
+        "VREF": {"header": [39], "targets": ["J2.1"], "use": "Reference in from the target, 1.2 to 5 V. The board never drives it"},
+        "VCC_IO": {"header": [1, 49], "targets": [], "use": "Not connected and not allowed for this adapter"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not connected and not allowed for this adapter"}
+      },
+      "returns": ["J2.3", "J2.5", "J2.9"],
+      "open": ["J2.7"],
+      "reference": "The target's own supply on contact 1 sets the level",
+      "pull_ups": "None on the adapter. SWDIO needs the board's pull-up on UIO4",
+      "release": "The guard's OUT_EN turns every board driver off. Push-pull pins then float",
+      "sources": ["cortex"]
+    },
+    "RJ45": {
+      "folder": null,
+      "header": null,
+      "connectors": {
+        "J9": {"name": "Hanrun HR911105A jack with transformer, on the board", "view": "Cable contacts are on the far side of the transformer: TD+ pad 1 to contact 1, TD- pad 2 to contact 2. J9:n means a pad on the board", "pads": {"1": "1", "2": "2"}}
+      },
+      "channels": {
+        "TXP": {"direction": "out", "conversion": "Two SN74LV4T125 buffers at 5 V, each through 78.7 ohm, then the transformer", "targets": {"J9.1": "+"}},
+        "TXN": {"direction": "out", "conversion": "Two SN74LV4T125 buffers at 5 V, each through 78.7 ohm, then the transformer", "targets": {"J9.2": "+"}}
+      },
+      "rails": {
+        "TX_CT": {"targets": ["J9:4"], "use": "Centre tap of the transmit winding, 100 nF to ground"}
+      },
+      "returns": ["J9:8", "J9:SH"],
+      "open": ["J9:3", "J9:5", "J9:6", "J9:7", "J9:9", "J9:10", "J9:11", "J9:12"],
+      "reference": "None at the cable: the transformer isolates the pair",
+      "pull_ups": "None. TX_EN rests low, so the buffers are off",
+      "release": "With TX_EN low all four buffers are high impedance. TX_EN is a setting and holds for the whole run",
+      "sources": ["sn74lv4t125", "hr911105a"]
+    }
+  },
+  "bindings": {
+    "uart_tx": [
+      {"signal": "UO0", "name": "TXD", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Idle and stop bit high", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "uart_rx": [
+      {"signal": "UI1", "name": "RXD", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Idle and stop bit high", "release": "Input, never driven"}
+    ],
+    "rs232_tx": [
+      {"signal": "UO0", "name": "TXD", "direction": "out", "drive": "push-pull", "pin": "W0", "polarity": "Idle is high at the emulator and negative (mark) on the contact", "release": "Driven both ways until OUT_EN drops", "inverted": true},
+      {"signal": "1", "name": "RTS", "direction": "out", "drive": "push-pull", "pin": "W2", "polarity": "Held at VWH, positive, which is ON", "release": "Driven until OUT_EN drops"}
+    ],
+    "rs232_rx": [
+      {"signal": "UI1", "name": "RXD", "direction": "in", "drive": "input", "pin": "W1", "polarity": "Idle is negative (mark) on the contact and high at the emulator", "release": "Input, never driven", "inverted": true},
+      {"signal": "1", "name": "RTS", "direction": "out", "drive": "push-pull", "pin": "W2", "polarity": "Held at VWH, positive, which is ON", "release": "Driven until OUT_EN drops"}
+    ],
+    "spi": [
+      {"signal": "UIO0", "name": "CS", "direction": "out", "drive": "push-pull", "pin": "UIO0", "polarity": "Active low", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UIO1", "name": "MOSI", "direction": "out", "drive": "push-pull", "pin": "UIO1", "polarity": "High is 1", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UIO2", "name": "MISO", "direction": "in", "drive": "input", "pin": "UIO2", "polarity": "High is 1", "release": "Input, never driven"},
+      {"signal": "UIO3", "name": "SCLK", "direction": "out", "drive": "push-pull", "pin": "UIO3", "polarity": "Rests low in modes 0 and 1, high in 2 and 3", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "i2c": [
+      {"signal": "UIO2", "name": "SCL", "direction": "out", "drive": "open-drain", "pin": "UIO2", "polarity": "Low is asserted", "release": "Pulls low for 0, lets go for 1"},
+      {"signal": "UIO3", "name": "SDA", "direction": "both", "drive": "open-drain", "pin": "UIO3", "polarity": "Low is asserted", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "i2c_poll": [
+      {"signal": "UIO2", "name": "SCL", "direction": "both", "drive": "open-drain", "pin": "UIO2", "polarity": "Low is asserted. Read back, so the target may stretch it", "release": "Pulls low for 0, lets go for 1"},
+      {"signal": "UIO3", "name": "SDA", "direction": "both", "drive": "open-drain", "pin": "UIO3", "polarity": "Low is asserted", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "ws2812": [
+      {"signal": "UO7", "name": "DIN", "direction": "out", "drive": "push-pull", "pin": "UO7", "polarity": "High pulses, rests low", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "swd": [
+      {"signal": "UIO2", "name": "SWCLK", "direction": "out", "drive": "push-pull", "pin": "UIO5", "polarity": "Target samples on the rising edge", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UIO3", "name": "SWDIO", "direction": "both", "drive": "open-drain", "pin": "UIO4", "polarity": "High is 1", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "jtag": [
+      {"signal": "UIO0", "name": "TMS", "direction": "out", "drive": "push-pull", "pin": "UIO4", "polarity": "High is 1", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UIO1", "name": "TDI", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High is 1", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UIO2", "name": "TDO", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is 1", "release": "Input, never driven"},
+      {"signal": "UIO3", "name": "TCK", "direction": "out", "drive": "push-pull", "pin": "UIO5", "polarity": "Rests low", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "can": [
+      {"signal": "UO0", "name": "TXD", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Low is dominant", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UI0", "name": "RXD", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Low is dominant", "release": "Input, never driven"}
+    ],
+    "onewire_uio3": [
+      {"signal": "UIO3", "name": "DQ", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Low is asserted", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "onewire": [
+      {"signal": "UIO0", "name": "DQ", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Low is asserted", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "modbus": [
+      {"signal": "UI1", "name": "RX", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High is mark: A above B", "release": "Input, never driven"},
+      {"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High is mark: A above B", "release": "Pair 1 is released when DE drops, half a bit after the last stop bit"},
+      {"signal": "UO1", "name": "DE", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "High turns the pair 1 driver on", "release": "Low again after each reply. The 10 k resistor holds it low while the pin floats"}
+    ],
+    "i2s": [
+      {"signal": "UO5", "name": "WS", "direction": "out", "drive": "push-pull", "pin": "UIO0", "polarity": "Low is the left channel", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UO7", "name": "SD", "direction": "out", "drive": "push-pull", "pin": "UIO1", "polarity": "High is 1", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UO6", "name": "BCLK", "direction": "out", "drive": "push-pull", "pin": "UIO3", "polarity": "Data changes on the falling edge", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "eth": [
+      {"signal": "UO0", "name": "TD+", "direction": "out", "drive": "push-pull", "pin": "TXP", "polarity": "High half of the pair", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UIO0", "name": "TD-", "direction": "out", "drive": "push-pull", "pin": "TXN", "polarity": "The opposite half. Both rest low between frames", "release": "Driven both ways until OUT_EN drops", "extra": true}
+    ],
+    "eth_n": [
+      {"signal": "UO0", "name": "TD+", "direction": "out", "drive": "push-pull", "pin": "TXP", "polarity": "High half of the pair", "release": "Driven both ways until OUT_EN drops", "extra": true},
+      {"signal": "UIO0", "name": "TD-", "direction": "out", "drive": "push-pull", "pin": "TXN", "polarity": "The opposite half. Both rest low between frames", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "ssi": [
+      {"signal": "UIO1", "name": "CLK", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Rests high: A above B", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "1", "name": "DE, pair 1", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "Held high, so the clock driver is on for the whole run", "release": "Low again once OUT_EN drops, by the 10 k resistor"},
+      {"signal": "UIO0", "name": "DATA", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is 1: A above B", "release": "Input, never driven"}
+    ],
+    "biss": [
+      {"signal": "UIO1", "name": "MA", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Rests high: A above B", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "1", "name": "DE, pair 1", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "Held high, so the clock driver is on for the whole run", "release": "Low again once OUT_EN drops, by the 10 k resistor"},
+      {"signal": "UIO0", "name": "SLO", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High is 1: A above B", "release": "Input, never driven"}
+    ],
+    "endat": [
+      {"signal": "UO0", "name": "CLOCK", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Rests high: A above B", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "1", "name": "DE, pair 1", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "Held high, so the clock driver is on for the whole run", "release": "Low again once OUT_EN drops, by the 10 k resistor"},
+      {"signal": "UO1", "name": "DATA", "direction": "out", "drive": "push-pull", "pin": "UO2", "polarity": "High is 1: A above B", "release": "Pair 2 is released when DE of pair 2 drops, for the encoder's reply"},
+      {"signal": "UO2", "name": "DE, pair 2", "direction": "out", "drive": "push-pull", "pin": "UO3", "polarity": "High turns the pair 2 driver on", "release": "Low for the turnaround. The 10 k resistor holds it low while the pin floats"}
+    ],
+    "nmea": [
+      {"signal": "UO0", "name": "data", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High is mark: A above B", "release": "Pair 1 is released when DE drops"},
+      {"signal": "UO1", "name": "DE", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "High turns the pair 1 driver on", "release": "The 10 k resistor holds it low while the pin floats"}
+    ],
+    "bacnet": [
+      {"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High is mark: A above B", "release": "Never, without an enable"}
+    ],
+    "wiegand": [
+      {"signal": "UIO0", "name": "D0", "direction": "out", "drive": "open-drain", "pin": "UIO0", "polarity": "Low pulse for a 0", "release": "Pulls low for 0, lets go for 1"},
+      {"signal": "UIO1", "name": "D1", "direction": "out", "drive": "open-drain", "pin": "UIO1", "polarity": "Low pulse for a 1", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "quadrature": [
+      {"signal": "UI0", "name": "A", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Either, the order gives the direction", "release": "Input, never driven"},
+      {"signal": "UI1", "name": "B", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Either, the order gives the direction", "release": "Input, never driven"}
+    ],
+    "mdio": [
+      {"signal": "UIO1", "name": "MDC", "direction": "out", "drive": "push-pull", "pin": "UIO1", "polarity": "Data changes on the falling edge", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UIO0", "name": "MDIO", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "High is 1", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "dht22": [
+      {"signal": "UIO0", "name": "DATA", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Low is asserted", "release": "Pulls low for 0, lets go for 1"}
+    ],
+    "sdi12": [
+      {"signal": "UO0", "name": "DATA", "direction": "out", "drive": "push-pull", "pin": "UIO0", "polarity": "Negative logic: rests low", "release": "Let go while UO1 is low", "while": "UO1"},
+      {"signal": "UO1", "name": "enable", "direction": "out", "drive": "push-pull", "pin": null, "polarity": "High drives the line", "release": "Low lets the line go"},
+      {"signal": "UI0", "name": "DATA monitor", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "As on the contact. The program does not read it", "release": "Input, never driven", "extra": true}
+    ],
+    "quad_decode": [
+      {"signal": "UIO0", "name": "A", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "Either, the order gives the direction", "release": "Input, never driven"},
+      {"signal": "UIO1", "name": "B", "direction": "in", "drive": "input", "pin": "UIO1", "polarity": "Either, the order gives the direction", "release": "Input, never driven"}
+    ],
+    "spi_monitor": [
+      {"signal": "UIO0", "name": "SCK", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "Mode 0", "release": "Input, never driven"},
+      {"signal": "UIO1", "name": "MOSI", "direction": "in", "drive": "input", "pin": "UIO1", "polarity": "High is 1", "release": "Input, never driven"},
+      {"signal": "UIO2", "name": "CS", "direction": "in", "drive": "input", "pin": "UIO2", "polarity": "Active low", "release": "Input, never driven"}
+    ],
+    "track2": [
+      {"signal": "UO0", "name": "DATA", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Low is 1", "release": "Driven both ways until OUT_EN drops"},
+      {"signal": "UO1", "name": "STROBE", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "Data is valid at the falling edge", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "single": [
+      {"signal": "UO0", "name": "signal", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "See the program's extent", "release": "Driven both ways until OUT_EN drops"}
+    ]
+  },
+  "programs": {
+    "uart_tx.asm": {
+      "primary": {"adapter": "Labelled breakout", "words": 34, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "uart_tx", "extent": "Send only, 8N1, 0x5A then 0xA5, no flow control, 1 Mbaud (50 cycles a bit at 50 MHz)", "equipment": "A target with logic levels at the pin voltage, and a common ground", "sources": ["uart_tx"]},
+      "alternatives": [
+        {"adapter": "RS-232", "words": 34, "disposition": "available", "contacts": "traced", "electrical": "blocked", "signals": "rs232_tx", "extent": "Send only, 8N1, 0x5A then 0xA5, no flow control, 1 Mbaud. RTS is a fixed level, not a handshake", "equipment": "An RS-232 peer wired as a modem (DCE), or a null-modem cable to a computer. It must hold contact 2 negative at idle", "sources": ["uart_tx", "tia232"], "reason": "1 Mbaud, and the heat budget limits a wide pin to about 160 kbit/s (calculation, docs/next-board.md)"}
+      ]
+    },
+    "uart_tx_115200.asm": {
+      "primary": {"adapter": "Labelled breakout", "words": 177, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "uart_tx", "extent": "Send only, 8N1, 0x5A then 0xA5, no flow control, 115200 baud (434 cycles a bit at 50 MHz)", "equipment": "A target with logic levels at the pin voltage, and a common ground", "sources": ["uart_tx_9600"]},
+      "alternatives": [
+        {"adapter": "RS-232", "words": 177, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "rs232_tx", "extent": "Send only, 8N1, 0x5A then 0xA5, no flow control, 115200 baud. RTS is a fixed level, not a handshake", "equipment": "An RS-232 peer wired as a modem (DCE), or a null-modem cable to a computer. It must hold contact 2 negative at idle", "sources": ["uart_tx_9600", "tia232"]}
+      ]
+    },
+    "uart_tx_9600.asm": {
+      "primary": {"adapter": "Labelled breakout", "words": 177, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "uart_tx", "extent": "Send only, 8N1, 0x5A then 0xA5, no flow control, 9600 baud (5208 cycles a bit at 50 MHz)", "equipment": "A target with logic levels at the pin voltage, and a common ground", "sources": ["uart_tx_9600"]},
+      "alternatives": [
+        {"adapter": "RS-232", "words": 177, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "rs232_tx", "extent": "Send only, 8N1, 0x5A then 0xA5, no flow control, 9600 baud. RTS is a fixed level, not a handshake", "equipment": "An RS-232 peer wired as a modem (DCE), or a null-modem cable to a computer. It must hold contact 2 negative at idle", "sources": ["uart_tx_9600", "tia232"]}
+      ]
+    },
+    "uart_rx.asm": {
+      "primary": {"adapter": "Labelled breakout", "words": 132, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "uart_rx", "extent": "Receive only, 8N1, one byte at a time, shown on the emulator's UO outputs, 1 Mbaud (50 cycles a bit at 50 MHz)", "equipment": "A target with logic levels at the pin voltage, and a common ground. UI1 is on pin bank J4 only, not on the screw terminals", "sources": ["uart_rx"]},
+      "alternatives": [
+        {"adapter": "RS-232", "words": 132, "disposition": "available", "contacts": "traced", "electrical": "blocked", "signals": "rs232_rx", "extent": "Receive only, 8N1, one byte at a time, shown on the emulator's UO outputs, 1 Mbaud. RTS is a fixed level, not a handshake", "equipment": "An RS-232 peer wired as a modem (DCE), or a null-modem cable to a computer. It must hold contact 2 negative at idle", "sources": ["uart_rx", "tia232"], "reason": "1 Mbaud: an assumed 300 ohm driver into the wide pin's 3.3 nF has a time constant of about 1 us, a whole bit (calculation)"}
+      ]
+    },
+    "uart_rx_115200.asm": {
+      "primary": {"adapter": "Labelled breakout", "words": 168, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "uart_rx", "extent": "Receive only, 8N1, one byte at a time, shown on the emulator's UO outputs, 115200 baud (434 cycles a bit at 50 MHz)", "equipment": "A target with logic levels at the pin voltage, and a common ground. UI1 is on pin bank J4 only, not on the screw terminals", "sources": ["uart_rx"]},
+      "alternatives": [
+        {"adapter": "RS-232", "words": 168, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "rs232_rx", "extent": "Receive only, 8N1, one byte at a time, shown on the emulator's UO outputs, 115200 baud. RTS is a fixed level, not a handshake", "equipment": "An RS-232 peer wired as a modem (DCE), or a null-modem cable to a computer. It must hold contact 2 negative at idle", "sources": ["uart_rx", "tia232"]}
+      ]
+    },
+    "uart_rx_9600.asm": {
+      "primary": {"adapter": "Labelled breakout", "words": 168, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "uart_rx", "extent": "Receive only, 8N1, one byte at a time, shown on the emulator's UO outputs, 9600 baud (5208 cycles a bit at 50 MHz)", "equipment": "A target with logic levels at the pin voltage, and a common ground. UI1 is on pin bank J4 only, not on the screw terminals", "sources": ["uart_rx"]},
+      "alternatives": [
+        {"adapter": "RS-232", "words": 168, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "rs232_rx", "extent": "Receive only, 8N1, one byte at a time, shown on the emulator's UO outputs, 9600 baud. RTS is a fixed level, not a handshake", "equipment": "An RS-232 peer wired as a modem (DCE), or a null-modem cable to a computer. It must hold contact 2 negative at idle", "sources": ["uart_rx", "tia232"]}
+      ]
+    },
+    "spi_mode0.asm": {
+      "primary": {"adapter": "Pmod", "words": 142, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "spi", "extent": "Controller, mode 0: byte 0xA5 at a quarter of the core clock, then 0x3C at a tenth, one byte read for each", "equipment": "A 3.3 V Pmod Type 2 module. Reads work up to about 2.5 MHz through the barrier, so both reads need a core clock of 10 MHz or less", "sources": ["spi", "pmod"]}
+    },
+    "spi_mode1.asm": {
+      "primary": {"adapter": "Pmod", "words": 141, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "spi", "extent": "Controller, mode 1: byte 0xA5 at a quarter of the core clock, then 0x3C at a tenth, one byte read for each", "equipment": "A 3.3 V Pmod Type 2 module. Reads work up to about 2.5 MHz through the barrier, so both reads need a core clock of 10 MHz or less", "sources": ["spi", "pmod"]}
+    },
+    "spi_mode2.asm": {
+      "primary": {"adapter": "Pmod", "words": 142, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "spi", "extent": "Controller, mode 2: byte 0xA5 at a quarter of the core clock, then 0x3C at a tenth, one byte read for each", "equipment": "A 3.3 V Pmod Type 2 module. Reads work up to about 2.5 MHz through the barrier, so both reads need a core clock of 10 MHz or less", "sources": ["spi", "pmod"]}
+    },
+    "spi_mode3.asm": {
+      "primary": {"adapter": "Pmod", "words": 141, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "spi", "extent": "Controller, mode 3: byte 0xA5 at a quarter of the core clock, then 0x3C at a tenth, one byte read for each", "equipment": "A 3.3 V Pmod Type 2 module. Reads work up to about 2.5 MHz through the barrier, so both reads need a core clock of 10 MHz or less", "sources": ["spi", "pmod"]}
+    },
+    "spi_mode0_burst3.asm": {
+      "primary": {"adapter": "Pmod", "words": 113, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "spi", "extent": "Controller, mode 0, three bytes sent under one CS at a quarter of the core clock. The bytes read are overwritten", "equipment": "A 3.3 V Pmod Type 2 module that only needs to be written", "sources": ["spi_burst", "pmod"]}
+    },
+    "i2c_std.asm": {
+      "primary": {"adapter": "Qwiic", "words": 245, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "i2c", "extent": "Controller, 100 kHz timing, address 0x50: writes one byte, 0x5A. No clock stretching", "equipment": "A 3.3 V Qwiic module at address 0x50 that does not stretch the clock", "sources": ["i2c", "qwiic"]}
+    },
+    "i2c_fast.asm": {
+      "primary": {"adapter": "Qwiic", "words": 245, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "i2c", "extent": "Controller, 400 kHz timing, address 0x50: writes one byte, 0x5A. No clock stretching", "equipment": "A 3.3 V Qwiic module at address 0x50 that does not stretch the clock", "sources": ["i2c", "qwiic"]}
+    },
+    "i2c_std_sr.asm": {
+      "primary": {"adapter": "Qwiic", "words": 152, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "i2c", "extent": "Controller, 100 kHz timing, address 0x50: one byte written, repeated start, one byte read. No clock stretching", "equipment": "A 3.3 V Qwiic module at address 0x50 that does not stretch the clock", "sources": ["i2c_sr", "qwiic"]}
+    },
+    "i2c_std_sr_poll.asm": {
+      "primary": {"adapter": "Qwiic", "words": 192, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "i2c_poll", "extent": "Controller, 100 kHz timing, address 0x50: one byte written, repeated start, one byte read. The clock may be stretched", "equipment": "A 3.3 V Qwiic module at address 0x50", "sources": ["i2c_sr", "qwiic"]}
+    },
+    "i2c_fast_sr.asm": {
+      "primary": {"adapter": "Qwiic", "words": 152, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "i2c", "extent": "Controller, 400 kHz timing, address 0x50: one byte written, repeated start, one byte read. No clock stretching", "equipment": "A 3.3 V Qwiic module at address 0x50 that does not stretch the clock", "sources": ["i2c_sr", "qwiic"]}
+    },
+    "i2c_fast_sr_poll.asm": {
+      "primary": {"adapter": "Qwiic", "words": 192, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "i2c_poll", "extent": "Controller, 400 kHz timing, address 0x50: one byte written, repeated start, one byte read. The clock may be stretched", "equipment": "A 3.3 V Qwiic module at address 0x50", "sources": ["i2c_sr", "qwiic"]}
+    },
+    "ws2812.asm": {
+      "primary": {"adapter": "Labelled breakout", "words": 60, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "ws2812", "extent": "Sends a short table of 24-bit pixels again and again, with a reset gap", "equipment": "A WS2812B strip with its own 5 V supply. Its input needs a high of 0.7 x VDD, so set the pins to 5 V. UO7 is on pin bank J3 only", "sources": ["ws2812"]}
+    },
+    "swd_probe.asm": {
+      "primary": {"adapter": "Arm debug", "words": 256, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "swd", "extent": "Line reset, JTAG-to-SWD switch, IDCODE read, and one memory word read at 0x20000004. Stops at the first error", "equipment": "A powered Arm target. Switch in the board's pull-up on UIO4. A strict simulated target refused the connection sequence (docs/protocols.md)", "sources": ["swd", "cortex"]}
+    },
+    "can_2a.asm": {
+      "primary": {"adapter": "CAN", "words": 253, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "can", "extent": "CAN 2.0A at 400 cycles a bit: sends one data frame, ID 0x5A5, 3 bytes, with arbitration, then receives one 3-byte frame and acknowledges it", "equipment": "A second CAN node on a terminated bus. 5V_SW and VCC_IO on. Fit J3 only at an end of the cable", "sources": ["can", "tcan1044v"]}
+    },
+    "onewire_master.asm": {
+      "primary": {"adapter": "1-Wire", "words": 252, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "onewire_uio3", "extent": "Reset, Read ROM, Convert T and Read Scratchpad for one DS18B20", "equipment": "One DS18B20 on terminals J3, powered from VCC_IO. No parasite power", "sources": ["onewire", "ds18b20"]}
+    },
+    "modbus_rtu.asm": {
+      "primary": {"adapter": "RS-485 and RS-422", "words": 236, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "modbus", "extent": "Server at address 0x11, 8N2, 434 cycles a bit. Functions 03 and 06 on two registers, eight-byte requests. Other requests get no answer", "equipment": "A Modbus master on pair 1. Peers may name the two lines the other way round, so match them by level: A is above B at idle", "sources": ["modbus", "thvd1450"]}
+    },
+    "i2s_tx.asm": {
+      "primary": {"adapter": "Pmod", "words": 256, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "i2s", "extent": "Sends 16-bit stereo in 32-clock slots, a stored sine, without end. BCLK is 3.125 MHz at 50 MHz", "equipment": "A Pmod Type 7 converter that needs no master clock. Contact 9 (MCLK) is not driven", "sources": ["i2s", "pmod"]}
+    },
+    "jtag_probe.asm": {
+      "primary": {"adapter": "Arm debug", "words": 128, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "jtag", "extent": "Test-Logic-Reset, 32-bit IDCODE scan, BYPASS scan for instruction registers up to 16 bits in total", "equipment": "A powered JTAG target. nRESET is not driven", "sources": ["jtag", "cortex"]}
+    },
+    "eth_10bt_p.asm": {
+      "primary": {"adapter": "RJ45", "words": 216, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "eth", "extent": "Transmit only: the positive half of one stored frame about every 14 ms. No receiver, no link pulses", "equipment": "A 10BASE-T receiver that accepts a partner without link pulses. Needs both programs, one on each of two engines, and a 60 MHz clock that no firmware of this board sets yet", "sources": ["eth", "hr911105a", "sn74lv4t125"], "with": "eth_10bt_n.asm"}
+    },
+    "eth_10bt_n.asm": {
+      "primary": {"adapter": "RJ45", "words": 209, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "eth_n", "extent": "Transmit only: the negative half of one stored frame about every 14 ms. No receiver, no link pulses", "equipment": "A 10BASE-T receiver that accepts a partner without link pulses. Needs both programs, one on each of two engines, and a 60 MHz clock that no firmware of this board sets yet", "sources": ["eth", "hr911105a", "sn74lv4t125"], "with": "eth_10bt_p.asm"}
+    },
+    "sent": {
+      "primary": {"adapter": "Labelled breakout", "words": 133, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends one fast-channel frame with six data nibbles and a checksum, 3 us tick. Falling edges carry the timing", "equipment": "A SENT receiver. Output stage and thresholds are not checked", "sources": ["table", "interfaces"]}
+    },
+    "dshot600": {
+      "primary": {"adapter": "Labelled breakout", "words": 96, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends one motor-stop command, 600 kbit/s. Active high. No telemetry is read", "equipment": "A motor controller input at logic levels", "sources": ["table", "interfaces"]}
+    },
+    "wiegand26": {
+      "primary": {"adapter": "Labelled breakout", "words": 453, "disposition": "refused", "contacts": "traced", "electrical": "not established", "signals": "wiegand", "extent": "Sends one 26-bit test frame, 50 us pulses", "equipment": "An access controller with its own pull-ups, at pin levels", "sources": ["table", "interfaces"], "reason": "453 words, and the loader takes 256"}
+    },
+    "wiegand34": {
+      "primary": {"adapter": "Labelled breakout", "words": 598, "disposition": "refused", "contacts": "traced", "electrical": "not established", "signals": "wiegand", "extent": "Sends one 34-bit test frame, 50 us pulses", "equipment": "An access controller with its own pull-ups, at pin levels", "sources": ["table", "interfaces"], "reason": "598 words, and the loader takes 256"}
+    },
+    "ft12": {
+      "primary": {"adapter": "RS-232", "words": 616, "disposition": "refused", "contacts": "traced", "electrical": "not established", "signals": "rs232_tx", "extent": "Sends one variable-length frame, 19200 baud, 8E1. No station logic and no reply", "equipment": "An RS-232 peer wired as a modem (DCE), or a null-modem cable to a computer. It must hold contact 2 negative at idle", "sources": ["table", "interfaces", "tia232"], "reason": "616 words, and the loader takes 256"}
+    },
+    "quadrature": {
+      "primary": {"adapter": "Labelled breakout", "words": 77, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "quadrature", "extent": "Counts modulo 256 and stops at an illegal step. The fault output UIO0 is not routed", "equipment": "An encoder with logic outputs. UI1 is on pin bank J4 only, not on the screw terminals", "sources": ["table", "interfaces"]}
+    },
+    "mdio": {
+      "primary": {"adapter": "Labelled breakout", "words": 238, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "mdio", "extent": "Clause 22 read of PHY 1, register 2", "equipment": "An Ethernet PHY at address 1 with its MDIO pull-up, or the board's own on UIO0", "sources": ["table", "interfaces"]}
+    },
+    "ssi": {
+      "primary": {"adapter": "RS-485 and RS-422", "words": 183, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "ssi", "extent": "Reads two 16-bit positions at 1 MHz", "equipment": "An SSI encoder with RS-422 lines: clock on pair 1, data on pair 2. Fit jumper J3 to terminate the data pair", "sources": ["table", "interfaces", "thvd1450"]}
+    },
+    "biss_c": {
+      "primary": {"adapter": "RS-485 and RS-422", "words": 399, "disposition": "refused", "contacts": "traced", "electrical": "not established", "signals": "biss", "extent": "One point-to-point read of a 16-bit position at 2 MHz", "equipment": "A BiSS-C encoder: clock on pair 1, data on pair 2", "sources": ["table", "interfaces", "thvd1450"], "reason": "399 words, and the loader takes 256"}
+    },
+    "dht22": {
+      "primary": {"adapter": "Labelled breakout", "words": 130, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "dht22", "extent": "One request, five bytes, checksum", "equipment": "One DHT22 with a pull-up, its own or the board's on UIO0", "sources": ["table", "interfaces"]}
+    },
+    "sdi12": {
+      "primary": {"adapter": "Labelled breakout", "words": 185, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "sdi12", "extent": "Sends a break and the command 0M!, then lets go of the line. Does not read the reply", "equipment": "An SDI-12 sensor at 5 V levels with its own supply", "sources": ["table", "instruments"]}
+    },
+    "nmea0183": {
+      "primary": {"adapter": "RS-485 and RS-422", "words": 991, "disposition": "refused", "contacts": "traced", "electrical": "not established", "signals": "nmea", "extent": "Sends one heading sentence at 4800 baud, then turns its driver off", "equipment": "An NMEA 0183 listener on pair 1", "sources": ["table", "instruments", "thvd1450"], "reason": "991 words, and the loader takes 256"}
+    },
+    "endat": {
+      "primary": {"adapter": "RS-485 and RS-422", "words": 63, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "endat", "extent": "Sends one EnDat 2.1 position request, releases the data pair and clocks twice. Does not read the reply", "equipment": "An EnDat encoder with its own supply: clock on pair 1, data on pair 2", "sources": ["table", "instruments", "thvd1450"]}
+    },
+    "teds": {
+      "primary": {"adapter": "1-Wire", "words": 243, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "onewire", "extent": "Reads the 64-bit application register of one DS2430A", "equipment": "One DS2430A digital interface on terminals J3. It asks for a pull-up of 0.3 to 2.2 k: the adapter's 4.7 k alone is too weak, so add the board's 2.2 k", "sources": ["table", "instruments", "ds2430a"]}
+    },
+    "quad_decode": {
+      "primary": {"adapter": "Labelled breakout", "words": 73, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "quad_decode", "extent": "Counts forward and back modulo 256", "equipment": "An encoder with logic outputs", "sources": ["table", "measurements"]}
+    },
+    "spi_monitor": {
+      "primary": {"adapter": "Labelled breakout", "words": 139, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "spi_monitor", "extent": "Listens only: bytes on MOSI in mode 0, up to 500 kHz", "equipment": "An SPI bus with its own controller. UIO2 is on pin bank J2 only, not on the screw terminals", "sources": ["table", "measurements"]}
+    },
+    "ibutton": {
+      "primary": {"adapter": "1-Wire", "words": 178, "disposition": "available", "contacts": "partial", "electrical": "not established", "signals": "onewire", "extent": "Reads the ROM code of one DS1920 and checks it", "equipment": "One DS1920 button in a holder wired to terminals J3, or the probe once its plug is known", "sources": ["table", "heritage", "ds1920"], "missing": "the probe's plug: no probe part is chosen, and no maker's drawing shows which plug contacts carry data and ground. Socket J2 has data on 3 and ground on 2 and 4"}
+    },
+    "wwvb": {
+      "primary": {"adapter": "Labelled breakout", "words": 30, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends one marker symbol as an envelope. High is reduced power", "equipment": "A decoder with a logic input. No radio transmitter", "sources": ["table", "telegraph"]}
+    },
+    "dcf77": {
+      "primary": {"adapter": "Labelled breakout", "words": 30, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends a logical one as an envelope. High is reduced amplitude", "equipment": "A decoder with a logic input. No radio transmitter", "sources": ["table", "telegraph"]}
+    },
+    "msf": {
+      "primary": {"adapter": "Labelled breakout", "words": 29, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends the minute marker as an envelope. High is carrier off", "equipment": "A decoder with a logic input. No radio transmitter", "sources": ["table", "telegraph"]}
+    },
+    "pocsag": {
+      "primary": {"adapter": "Labelled breakout", "words": 211, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends the preamble and the sync word, 2400 bit/s, as bits", "equipment": "A decoder with a logic input. No radio transmitter", "sources": ["table", "telegraph"]}
+    },
+    "ax25": {
+      "primary": {"adapter": "Labelled breakout", "words": 919, "disposition": "refused", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends one UI frame, 9600 bit/s, NRZI, as bits", "equipment": "A decoder with a logic input. No radio transmitter", "sources": ["table", "telegraph"], "reason": "919 words, and the loader takes 256"}
+    },
+    "track2": {
+      "primary": {"adapter": "Labelled breakout", "words": 522, "disposition": "refused", "contacts": "traced", "electrical": "not established", "signals": "track2", "extent": "Sends a made-up card track with its check character, 10 kbit/s", "equipment": "A reader input at logic levels", "sources": ["table", "industrial"], "reason": "522 words, and the loader takes 256"}
+    },
+    "aiken": {
+      "primary": {"adapter": "Labelled breakout", "words": 111, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "single", "extent": "Sends one byte in two-frequency code, 10 kbit/s. Only the changes carry data", "equipment": "A decoder with a logic input. No magnetic head", "sources": ["table", "industrial"]}
+    },
+    "bacnet": {
+      "primary": {"adapter": "RS-485 and RS-422", "words": 299, "disposition": "refused", "contacts": "partial", "electrical": "not established", "signals": "bacnet", "extent": "Sends one token frame, 38400 baud. Receives nothing", "equipment": "A BACnet MS/TP listener on pair 1", "sources": ["table", "industrial", "thvd1450"], "reason": "299 words, and the loader takes 256", "missing": "a driver enable: the program has no such output. Holding UO1 high would keep the driver on a shared bus all the time"}
+    },
+    "microlan": {
+      "primary": {"adapter": "1-Wire", "words": 119, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "onewire", "extent": "Reset, presence and Skip ROM. Reads no data", "equipment": "Any single 1-Wire device on terminals J3", "sources": ["table", "industrial", "ds18b20"]}
+    }
+  }
+}

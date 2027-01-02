@@ -36,8 +36,8 @@ ALSO = [(p, "RS-232", {"W0": "~UO0", "W2": ON}) for p in ("uart_tx", "uart_tx_11
 DRAWN = {a["adapter"] for a in d.adapters() if a["set"]}
 
 
-def programs():
-    """{name: (words, {emulator pad: 'out' | 'in' | 'both'})}. 'both' also covers an open-drain output."""
+def signals():
+    """{name: (words, {emulator pad: ('out' | 'in' | 'both', open drain)})}, as docs/protocols.md lists them."""
     text = DOC.read_text(encoding="utf-8")
     text = text[text.index("## README programs"):text.index("## Voltage references")]
     out = {}
@@ -47,10 +47,15 @@ def programs():
             m = re.search(r"([→←↔])(UIO|UO|UI)(\d)(?:[–-](\d))?", part)
             if m:
                 for n in range(int(m[3]), int(m[4] or m[3]) + 1):
-                    pads[f"{m[2]}{n}"] = "both" if m[1] == "↔" or (every or part.rstrip().endswith(" OD")) and m[1] == "→" else "out" if m[1] == "→" else "in"
+                    pads[f"{m[2]}{n}"] = ({"→": "out", "←": "in", "↔": "both"}[m[1]], every or part.rstrip().endswith(" OD"))
         assert pads, f"{name}: no signals found"
         out[name.removesuffix(".asm")] = (int(words), pads)
     return out
+
+
+def programs():
+    """{name: (words, {emulator pad: 'out' | 'in' | 'both'})}. 'both' also covers an open-drain output."""
+    return {name: (words, {p: "both" if way == "out" and drain else way for p, (way, drain) in pads.items()}) for name, (words, pads) in signals().items()}
 
 
 def source(signal):

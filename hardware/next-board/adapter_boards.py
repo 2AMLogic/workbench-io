@@ -237,19 +237,25 @@ ADAPTERS = {"breakout": (breakout, lay_breakout, d.FAST_HEADER), "rs232": (rs232
             "pmod": (pmod, lay_pmod, d.FAST_HEADER), "qwiic": (qwiic, lay_qwiic, d.FAST_HEADER), "arm": (arm, lay_arm, d.FAST_HEADER)}
 
 
-def board(name, out):
-    draw, lay, names = ADAPTERS[name]
+def schematic(name, out):
+    """Write out/<name>.kicad_sch. contact_maps.py compares it with the saved one."""
     b = gen.Board(gen.library(HERE))
     b.name = name
     s = b.sheet(name, {"breakout": "Labelled breakout adapter", "rs232": "RS-232 adapter", "rs485": "RS-485 and RS-422 adapter", "can": "CAN adapter", "onewire": "1-Wire adapter",
                        "pmod": "Pmod adapter", "qwiic": "Qwiic adapter", "arm": "Arm debug adapter"}[name], "workbench-io next board. Design only, not built or tested", (297, 210))
     b.group(name)
-    draw(b)
+    ADAPTERS[name][0](b)
     s.heading("Power marker for the rule check")
     for net in {"rs485": ("GND", "VCC_IO"), "can": ("GND", "VCC_IO", "5V_SW")}.get(name, ("GND",)):
         s.flag(net)
     sch = out / f"{name}.kicad_sch"
     s.write(str(sch), (), date="2027-01-02")
+    return sch
+
+
+def board(name, out):
+    _, lay, names = ADAPTERS[name]
+    sch = schematic(name, out)
     net = out / f"{name}.net"
     subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", str(net), str(sch)], check=True, stdout=subprocess.DEVNULL)
     nl = Netlist(str(net))
