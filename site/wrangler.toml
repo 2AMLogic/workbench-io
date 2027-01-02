@@ -1,0 +1,21 @@
+name = "workbench-io-2amlogic-com"
+main = "worker.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "workbench-io.2amlogic.com", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+run_worker_first = ["/api/*"]
+not_found_handling = "404-page"
+
+[[ratelimits]]
+name = "SIGNUPS"
+namespace_id = "25318740"
+simple = { limit = 10, period = 60 }
+
+[[d1_databases]]
+binding = "DB"
+database_name = "workbench-io-launch"
+# build.py --live adds the ID from the authenticated account to an ignored config.
