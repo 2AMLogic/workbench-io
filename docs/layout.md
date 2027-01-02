@@ -1,5 +1,7 @@
 # Layout
 
+This page covers the first board and its Icepi adapter. The next board has [its own layout section](next-board.md#layout).
+
 **Design only, 2026-12-27. No board has been ordered, built or tested.** Both boards are placed and every net is routed.
 KiCad's design-rule checks report no errors and no open connections, and one accepted warning on the adapter. See [Checks](#checks-2027-01-01). The two questions
 for the maker under [Design rules](#design-rules) come before any order. Schematics: [schematics.md](schematics.md).

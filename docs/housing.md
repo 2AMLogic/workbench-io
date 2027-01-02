@@ -1,5 +1,7 @@
 # Housing
 
+This page covers the first board. The next board has [its own case](next-board.md#case).
+
 A printed case for the main board. **Design only, 2026-12-27: nothing has been printed or fitted.** Dimensions are in mm.
 
 | Closed | Apart |

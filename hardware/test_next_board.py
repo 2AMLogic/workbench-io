@@ -1,5 +1,5 @@
 """Tests of the next board's design files: the checks pass, and each one fails when its fault is put in."""
-import copy, shutil, subprocess, sys, tempfile, unittest
+import copy, json, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -74,6 +74,27 @@ class Netlist(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("ngspice"), "needs ngspice")
+class Layout(unittest.TestCase):
+    def test_saved_reports_are_clean(self):
+        for name in ("next-board", "adapters/breakout/breakout", "adapters/rs232/rs232"):
+            r = json.loads((NB / f"{name}-drc.json").read_text())
+            self.assertEqual([r["unconnected_items"], r["violations"], r["schematic_parity"]], [[], [], []], name)
+
+    def test_isolation_gap(self):
+        try:
+            import pcbnew
+            import layout
+        except ImportError:
+            self.skipTest("needs KiCad's Python")
+        board = pcbnew.LoadBoard(str(NB / "next-board.kicad_pcb"))
+        self.assertGreaterEqual(min(d for d, _, _ in layout.isolation(board).values()), 2 * layout.GAP - 0.005)
+        t = pcbnew.PCB_TRACK(board)                             # fault: a track that reaches into the gap
+        t.SetStart(pcbnew.VECTOR2I_MM(50, 50)); t.SetEnd(pcbnew.VECTOR2I_MM(54.5, 50))
+        t.SetLayer(pcbnew.B_Cu); t.SetNet(board.FindNet("GND_H")); board.Add(t)
+        with self.assertRaises(SystemExit):
+            layout.isolation(board)
+
+
 class Simulation(unittest.TestCase):
     def test_pins(self):
         r = subprocess.run([sys.executable, str(HERE / "sim/next_pins.py"), "--check"], capture_output=True, text=True)

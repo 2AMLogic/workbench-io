@@ -133,7 +133,7 @@ def main():
             print(name, "tracks and vias:", p.import_session(out / f"{name}.ses", t))
         p.save(str(pcb)); pcb.with_suffix(".kicad_pro").write_text(pro, encoding="utf-8")
         with tempfile.TemporaryDirectory() as t:
-            rep = Path(t) / "drc.json"
+            rep = out / f"{name}-drc.json"
             subprocess.run(["kicad-cli", "pcb", "drc", "--schematic-parity", "--severity-all", "--refill-zones", "--save-board", "--format", "json", "-o", str(rep), str(pcb)], check=True, stdout=subprocess.DEVNULL)
             r = json.loads(rep.read_text(encoding="utf-8"))
             erc = Path(t) / "erc.json"

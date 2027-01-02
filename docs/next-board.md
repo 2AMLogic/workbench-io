@@ -11,7 +11,7 @@ stay as background. Where they differ, this page is right.
 ![The next board, drawn by KiCad](images/next-board-top.png)
 
 [Schematic (PDF)](schematics/next-board.pdf) · [KiCad files](../hardware/next-board) ·
-[Pin maps](../hardware/next-board/design.py) · [Adapter list](../hardware/next-board/adapters.csv)
+[Pin maps](../hardware/next-board/design.py) · [Parts and datasheets](next-board-parts.md) · [Adapter list](../hardware/next-board/adapters.csv)
 
 ## What it is for
 
@@ -197,10 +197,78 @@ python3 hardware/sim/next_pins.py --check         # pin simulation against datas
 python3 hardware/test_next_board.py               # the above, with faults put in on purpose, and the gateware
 ```
 
+Two more need extra tools. `hardware/next-board/layout.py` rebuilds the board from the placement and the saved routing and
+checks it. Run it with the Python that comes with KiCad. `hardware/housing/next_housing.py --check` compares the case with the board and needs
+CadQuery 2.6.1 and KiCad's 3D models.
+
+## Layout
+
+| Top | Bottom |
+|---|---|
+| ![Top](images/next-board-top.png) | ![Bottom](images/next-board-bottom.png) |
+
+![The next board at an angle](images/next-board-angle.png)
+
+A program placed the parts. [Freerouting](https://github.com/freerouting/freerouting) 2.6.0 drew the tracks from that placement,
+and `layout.py` then widened the supplies and added vias. Four layers could not hold the routing: 139 connections were
+still open after four passes. Six layers closed all of them.
+
+The pictures use stand-in shapes for the Ethernet socket and the main controller, and library parts of the same body size for
+some other chips.
+
 <!-- layout -->
+Checked with KiCad 10.0.9 by `hardware/next-board/layout.py`, with zones refilled and the board compared to the schematic:
+0 unconnected items, 0 rule findings and 0 differences from the schematic.
+The 200 x 104 mm board has 6 copper layers, 765 parts, all on the top side, 9706 tracks and 1858 vias. Full report: [next-board-drc.json](../hardware/next-board/next-board-drc.json).
+
+Computer-side and target-side copper must stay 3.5 mm apart. This is a design choice to break ground loops, not a safety rating.
+
+| Layer | Closest approach | Near x, y |
+|---|---|---|
+| F.Cu | 3.50 mm | 55, 1 |
+| B.Cu | 3.50 mm | 55, 1 |
+| In1.GND | 3.50 mm | 55, 1 |
+| In2.Cu | 4.18 mm | 55, 44 |
+| In3.Cu | 5.64 mm | 55, 76 |
+| In4.PWR | 3.50 mm | 55, 1 |
+
+Supply paths, calculated from the routed copper. "Good for" is the continuous current that warms the weakest section by 20 °C (IPC-2221, 35 µm copper on every layer, 25 µm via plating). The drop is along the single best route. Current returns through the inner ground plane and the ground pours.
+
+| Supply | From, to | Current | Drop | Weakest section | Good for |
+|---|---|---|---|---|---|
+| PD_VBUS | J5.A4, Q9.1 | 1.4 A | 13 mV | 1.00 mm inner | 1.6 A |
+| VPD | Q9.5, U94.2 | 1.4 A | 7 mV | 0.80 mm outer | 2.8 A |
+| BUCK_SW | U94.8, L2.1 | 2 A | 4 mV | 1.00 mm outer | 3.2 A |
+| 5V_PD | L2.2, D58.2 | 2 A | 11 mV | 1.00 mm outer | 3.2 A |
+| 5V_IO | D58.1, U100.4 | 0.7 A | 3 mV | 0.50 mm outer | 2.0 A |
+| 5V_IO | D58.1, U102.1 | 0.5 A | 29 mV | 1 via | 0.9 A |
+| 5V_IO | D58.1, L6.1 | 0.7 A | 10 mV | 0.80 mm inner | 1.4 A |
+| 5V_IO | D58.1, U95.1 | 0.15 A | 17 mV | 1 via | 0.9 A |
+| 5V_IO | D1.1, U95.1 | 0.3 A | 2 mV | 0.50 mm outer | 2.0 A |
+| VL | U100.1, U101.2 | 0.6 A | 24 mV | 0.40 mm inner | 0.8 A |
+| VCC_IO | U101.5, J6.1 | 0.5 A | 68 mV | 1 via | 0.9 A |
+| 5V_SW | U102.6, J6.2 | 0.5 A | 37 mV | 0.40 mm outer | 1.7 A |
+| VCC_HV | U104.15, J7.1 | 0.15 A | 12 mV | 0.40 mm inner | 0.8 A |
+| VBUS_ISO | U3.5, U4.3 | 0.5 A | 5 mV | 0.50 mm outer | 2.0 A |
 <!-- end -->
 
+## Case
+
+| Closed | Apart |
+|---|---|
+| ![Closed case](images/next-housing.png) | ![Case taken apart](images/next-housing-exploded.png) |
+
+**Nothing has been printed or fitted.** The case is 205.8 × 109.8 × 27.1 mm: a base, a lid and a cover over the emulator. The front is
+open so that adapters and ribbon plugs can go in with the lid on. Files are in [`hardware/housing/next`](../hardware/housing/next).
+
+Against the 3D model of the board, the nearest part is 0.45 mm from the case. The limit we set is 0.4 mm. Both adapters fit at the same time,
+and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelled.
+
 ## Not settled
+
+- The 24 fast pins share a circuit but not one repeated layout. Each was placed and routed on its own, so delays differ slightly from pin to pin.
+- Signal timing was simulated from parts, without the routed track lengths. USB and the 10BASE-T pair have no impedance check.
+- Heat was calculated for the supply tracks only. The supply chips have no thermal simulation.
 
 - Nothing has been measured. The first things to test are the 24 V fault on a fast pin, the 0.34 V detector, and heat in the supplies.
 - The pin simulation uses simple models, not the makers' models.

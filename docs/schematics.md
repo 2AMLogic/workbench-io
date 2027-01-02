@@ -1,5 +1,7 @@
 # Schematics
 
+This page covers the first board and its Icepi adapter. The next board has [its own schematic](schematics/next-board.pdf) and [page](next-board.md).
+
 **Design only, 2026-12-27.** These results come from electrical rule checks, calculation and simulation. **Nothing has been
 built or tested on hardware.** Parts and limits are in [parts.md](parts.md). The emulator is at commit
 [`267ac84`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/tree/267ac84e199e9c166766bb65046255d6f75231f1).

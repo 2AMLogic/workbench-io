@@ -80,7 +80,7 @@ def lid(v, at, labels=True):
     for x0, n in ((72, 7), (145, 11)):                          # air, over the routing logic and the supplies
         for k in range(n):
             part = part.cut(box(x0 + 4 * k, 30, x0 + 1.6 + 4 * k, 52, CEILING - 1, CEILING + TOP + 1))
-    words = (("workbench-io", 105, 66, 7.0, 0), ("FAST PINS 1.2 to 5 V", 106, 81, 3.4, 0), ("WIDE PINS -12 to +24 V", 168, 81, 3.0, 0), ("COMPUTER", 14, 86, 3.0, 90),
+    words = (("workbench-io", 105, 66, 7.0, 0), ("FAST PINS 1.2 to 5 V", 106, 81, 3.4, 0), ("WIDE PINS -12 to +24 V", 168, 81, 3.0, 0), ("COMPUTER", 16, 92, 3.0, 0),
              ("POWER", v["Power"][1], 10, 3.0, 0), ("10BASE-T TX", v["10BASE-T TX"][1] - 4.4, 10, 2.8, 0), ("PMOD", v["PMOD"][1] - 6.4, 10, 2.8, 0), ("QWIIC", v["QWIIC"][1], 10, 2.4, 0),
              ("ARM", v["ARM DEBUG"][1], 13.5, 2.4, 0), ("PD  ON  FAULT", v["OUTPUTS ON"][1] + 1, 6.5, 2.2, 0), ("BOOT RESET", 11, 79.8, 2.0, 0))
     for text, x, y, size, turn in words if labels else ():
