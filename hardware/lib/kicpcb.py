@@ -36,6 +36,10 @@ def field(item, key):
     return None
 
 
+# Where KiCad installs its footprints on Linux and on a Mac
+FOOTPRINTS = ("/usr/share/kicad/footprints", "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
+
+
 class Netlist:
     """KiCad netlist: every component with its footprint, schematic path and pin nets."""
 
@@ -131,7 +135,7 @@ class Board:
 
     def libdir(self, lib):
         if lib not in self.libdirs:
-            self.libdirs[lib] = f'{os.environ.get("KICAD_FOOTPRINT_DIR", "/usr/share/kicad/footprints")}/{lib}.pretty'
+            self.libdirs[lib] = f'{os.environ.get("KICAD_FOOTPRINT_DIR") or next((d for d in FOOTPRINTS if os.path.isdir(d)), FOOTPRINTS[0])}/{lib}.pretty'
         return self.libdirs[lib]
 
     def _identify(self, item, *key):
