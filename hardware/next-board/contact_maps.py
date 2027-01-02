@@ -4,6 +4,7 @@
   contact_maps.py           write contact-maps.csv and the table in docs/contact-maps.md
   contact_maps.py --check   exit 1 if a map is wrong or missing, or if a written file is out of date
 
+Both commands also run planned_maps.py on planned/ unless --maps selects a single file.
 contact-maps.json is written by hand. Format: docs/contact-maps.md. Each statement in it is compared with a second source:
 program names and lengths with docs/protocols.txt, signal directions with docs/protocols.md, routing with routes.py, and contacts,
 converters, pulls and termination of drawn adapters with netlists exported from KiCad. Planned variants use the same board
@@ -123,6 +124,11 @@ def reach(parts, start):
 
 # --- the parts of the map that need no netlist
 
+def program_paths(entry):
+    """Label the primary path and any alternative paths in a program entry."""
+    return [("primary", entry.get("primary") or {})] + [("alternative", p) for p in entry.get("alternatives", [])]
+
+
 def signals(maps, path):
     s = path.get("signals", [])
     return maps["bindings"].get(s, []) if isinstance(s, str) else s
@@ -162,20 +168,27 @@ def check_path(maps, name, label, path, listed, routed, planned):
     for s in path.get("sources") or []:
         need(s in maps["sources"], f"unknown source {s!r}")
     sigs = signals(maps, path)
-    need(sigs, "no signals")
+    channels = a.get("channels", {})
     if planned:
-        roles = mating_roles(a)
         need(a.get("program") == name, f"variant {path.get('variant')} is for {a.get('program')}")
         need(len(sigs) == len(listed) and {s.get("signal") for s in sigs} == set(listed), "expected each emulator signal once")
-        channels = a.get("channels", {})
         need(len(sigs) == len(channels) and {s.get("pin") for s in sigs} == set(channels), "expected one channel per signal")
+    check_signals(sigs, path.get("adapter"), channels, listed, routed, need,
+                  allow_missing_enable=path.get("contacts") == "partial", roles=mating_roles(a) if planned else None)
+    return bad
+
+
+def check_signals(sigs, adapter, channels, listed, routed, need, *, allow_missing_enable, roles=None):
+    """Check directions and routing for both map formats. A peripheral's mating list fixes the exact
+    direction and role of each channel. Other adapters can share a bidirectional channel across programs."""
+    need(sigs, "no signals")
     for s in sigs:
         what = f"signal {s.get('signal')}"
         for k in ("signal", "name", "direction", "drive", "polarity", "release"):
             need(s.get(k), f"{what}: {k} is missing")
         need("pin" in s, f"{what}: pin is missing")
         if "pin" not in s or not all(s.get(k) for k in ("signal", "direction", "drive")):
-            return bad
+            return
         need(s["drive"] in ("input", "push-pull", "open-drain"), f"{what}: unknown drive {s['drive']}")
         need((s["direction"] == "in") == (s["drive"] == "input"), f"{what}: drive {s['drive']} does not fit direction {s['direction']}")
         if s["signal"] in listed:
@@ -185,42 +198,41 @@ def check_path(maps, name, label, path, listed, routed, planned):
         if s["pin"] is None:
             need(any(x.get("while") == s["signal"] for x in sigs), f"{what} has no board pin and enables nothing")
             continue
-        c = a.get("channels", {}).get(s["pin"])
+        c = channels.get(s["pin"])
         if c is None:
-            bad.append(f"{at}: {what}: {path.get('adapter')} has no channel {s['pin']}")
+            need(False, f"{what}: {adapter} has no channel {s['pin']}")
             continue
-        compatible = c.get("direction") == s["direction"] or (not planned and c.get("direction") == "both")
+        compatible = c.get("direction") == s["direction"] or (roles is None and c.get("direction") == "both")
         need(compatible, f"{what}: direction {s['direction']}, and channel {s['pin']} is {c.get('direction')}")
-        if planned:
+        if roles is not None:
             for t in c.get("targets", {}):
                 need(roles.get(t) == s.get("name"), f"{what}: {t} is not {s.get('name')} in the cited mating view")
         if c.get("enable") and s["direction"] != "in":
-            need(any(x.get("pin") == c["enable"] for x in sigs) or path.get("contacts") == "partial", f"{what}: nothing controls {c['enable']}, which enables this driver")
+            need(any(x.get("pin") == c["enable"] for x in sigs) or allow_missing_enable, f"{what}: nothing controls {c['enable']}, which enables this driver")
     for p in listed:
         need(any(s["signal"] == p for s in sigs), f"signal {p} is not in the map")
-    if routed is None and path.get("adapter") != "RJ45":
+    if routed is None and adapter != "RJ45":
         # Waiting and refused programs have no route row with flows. Check their proposed wiring
         # against the modes the router would use for the inventory signals.
         try:
             _, proposed = routes.settings(routes.pad_modes(listed), where(sigs))
             routed = set(proposed)
         except (KeyError, ValueError) as e:
-            bad.append(f"{at}: the routing logic cannot make this path: {e}")
+            need(False, f"the routing logic cannot make this path: {e}")
     if routed is not None:
         actual = flows(sigs)
         need(actual == routed, f"routing differs from routes.py: {sorted(actual ^ routed, key=str)}")
-    return bad
 
 
-def check_batch_routes(peripherals, known, listed, rows):
+def check_batch_routes(programs, known, listed, rows):
     """Every planned primary must still be waiting or refused, with no deployable route."""
-    saved = {name: [] for name in peripherals}
+    saved = {name: [] for name in programs}
     for r in rows:
         name = norm(r["program"])
         if name in saved:
             saved[name].append((r["adapter"], r["words"], r["status"], r["route"]))
     bad = []
-    for name, row in peripherals.items():
+    for name, row in programs.items():
         words = known[name][1]
         status = "refused" if words > routes.LOADER else "waiting"
         if listed[name][0] != words or saved[name] != [(row["adapter"], str(words), status, "")]:
@@ -257,7 +269,7 @@ def check_programs(maps):
         if name not in required:
             continue
         pending = name in planned
-        paths = [("primary", entry.get("primary") or {})] + [("alternative", p) for p in entry.get("alternatives", [])]
+        paths = program_paths(entry)
         want = VARIANT_ALSO.get(name, []) if pending else [a for p, a, _ in routes.ALSO if p == name]
         have = [str(p.get("variant" if pending else "adapter")) for _, p in paths[1:]]
         bad += [f"{known[name][0]}: undeclared alternative {a}" for a in have if a not in want]
@@ -559,7 +571,7 @@ def rows(maps):
     known, given = inventory()[1], {norm(k): v for k, v in maps["programs"].items()}
     for name in (n for n in known if n in given):
         entry = given[name]
-        for label, p in [("primary", entry["primary"])] + [("alternative", x) for x in entry.get("alternatives", [])]:
+        for label, p in program_paths(entry):
             a = adapter(maps, p)
             for s in signals(maps, p):
                 c = a["channels"].get(s["pin"], {})
@@ -624,11 +636,15 @@ def stale(maps, csv_text, doc_text):
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--check", action="store_true")
-    a.add_argument("--maps", type=Path, default=MAPS, help="another map file, for the tests")
+    a.add_argument("--maps", type=Path, help="another map file, for the tests. Skips the separate batches in planned/")
     a.add_argument("--table", type=Path, default=TABLE, help="another written table, for the tests")
     a = a.parse_args(argv)
+    planned, lines = [], []
+    if not a.maps:
+        import planned_maps                                     # it imports this file
+        planned, lines = planned_maps.run_all(a.check)
     try:
-        maps = load(a.maps.read_text(encoding="utf-8"))
+        maps = load((a.maps or MAPS).read_text(encoding="utf-8"))
         bad = problems(maps, netlists(maps))
         if not bad and a.check:
             bad = stale(maps, a.table.read_text(encoding="utf-8"), DOC.read_text(encoding="utf-8"))
@@ -638,18 +654,20 @@ def main(argv=None):
         bad, old = [str(e)], []
     except FileNotFoundError as e:
         bad, old = [f"cannot check: {e.filename} not found"], []
-    for x in bad:
+    for x in bad + planned:
         print(x)
-    if bad:
+    if bad or planned:
         return 1
     if not a.check:
         a.table.write_text(table(maps), encoding="utf-8")
         DOC.write_text(document(DOC.read_text(encoding="utf-8"), maps), encoding="utf-8")
     paths = [p for e in maps["programs"].values() for p in (e["primary"], *e.get("alternatives", []))]
     n = lambda k, v: sum(p[k] == v for p in paths)
-    print(f"{len(maps['programs'])} programs, {len(paths)} paths: {n('disposition', 'available')} fit the loader, {n('disposition', 'refused')} refused. "
+    print(f"{(a.maps or MAPS).name}: {len(maps['programs'])} programs, {len(paths)} paths: {n('disposition', 'available')} fit the loader, {n('disposition', 'refused')} refused. "
           f"{n('contacts', 'traced')} traced, {n('contacts', 'partial')} partial, {n('contacts', 'proposed')} proposed, {n('contacts', 'unavailable')} unavailable. "
-          f"{n('electrical', 'blocked')} blocked electrically. {len(scope()[1]) - len(batch())} planned programs outside scope")
+          f"{n('electrical', 'blocked')} blocked electrically.")
+    for line in lines:
+        print(line)
     if old is None:
         print("skipped: comparing the adapter schematics with adapter_boards.py needs KiCad's Python (pcbnew) and KICAD_SYMBOL_DIR")
     return 0

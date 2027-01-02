@@ -147,7 +147,7 @@ For [#103](https://github.com/2AMLogic/workbench-io/issues/103). Paths, contacts
 | Equipment outside the board: a GPIB listener; a printer; an EPP peripheral; a panel with its supply; an initialised SD card; a smart-card reader; a floppy drive with its supply and a blank disk; a control unit line or analyser; a crate with a module at station 1 | all 13 |
 
 **Reconciliation.** adapters.csv gives these eight adapters 13 programs. The map has 13 keys: none missing, extra or twice. Nine wait and four are
-refused, as in [routes.csv](../hardware/next-board/routes.csv). The 38 programs of the USB, audio, timing and sensor adapters are not covered here.
+refused, as in [routes.csv](../hardware/next-board/routes.csv). The 38 programs of the USB, audio, timing and sensor adapters are in [their own maps](planned-maps.md).
 
 ## Format
 

@@ -2,6 +2,8 @@
 
   export_fab.py           write the files
   export_fab.py --check   verify the committed BOMs and fabrication checksums
+
+The eight adapters of the next board get Gerbers, drills and placement files only.
 """
 import argparse
 import csv
@@ -15,6 +17,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 COPPER = {"main-board": "F.Cu,In1.GND,In2.PWR,B.Cu", "icepi-adapter": "F.Cu,B.Cu"}
+ADAPTERS = ("breakout", "rs232", "rs485", "can", "onewire", "pmod", "qwiic", "arm")
 OTHER = "F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 MANIFEST = Path("hardware/fab-checksums.json")
 RENDER_SIZE = (2000, 1400)
@@ -39,27 +42,30 @@ def fabrication_content(path):
     return b"\n".join(line for line in path.read_bytes().splitlines() if not GERBER_METADATA.match(line))
 
 
+def write_fab(source, out, board, name, copper):
+    """Export one board's fabrication files. Return their paths under out."""
+    pcb = source / board / f"{name}.kicad_pcb"
+    fab = out / board / "fab"
+    fab.mkdir(parents=True, exist_ok=True)
+    run("kicad-cli", "pcb", "export", "gerbers", "--output", f"{fab}/", "--layers", f"{copper},{OTHER}", "--no-x2",
+        "--disable-aperture-macros", "--subtract-soldermask", pcb)
+    run("kicad-cli", "pcb", "export", "drill", "--output", f"{fab}/", "--format", "excellon", "--drill-origin", "absolute",
+        "--excellon-units", "mm", "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2", pcb)
+    run("kicad-cli", "pcb", "export", "pos", "--output", fab / f"{name}-positions.csv", "--format", "csv", "--units", "mm",
+        "--side", "both", pcb)
+    return [artifact.relative_to(out) for artifact in sorted(fab.iterdir())]
+
+
 def write(source, out, render_size=RENDER_SIZE):
     """Read the PCB and schematics under source and write the exports under out."""
-    files, checksums = [], {}
+    files, fab = [], []
     width, height = map(str, render_size)
     (out / "docs/images").mkdir(parents=True, exist_ok=True)
     for name, copper in COPPER.items():
         board = Path("hardware") / name
         pcb = source / board / f"{name}.kicad_pcb"
         sch = source / board / f"{name}.kicad_sch"
-        fab = out / board / "fab"
-        fab.mkdir(parents=True, exist_ok=True)
-        run("kicad-cli", "pcb", "export", "gerbers", "--output", f"{fab}/", "--layers", f"{copper},{OTHER}", "--no-x2",
-            "--disable-aperture-macros", "--subtract-soldermask", pcb)
-        run("kicad-cli", "pcb", "export", "drill", "--output", f"{fab}/", "--format", "excellon", "--drill-origin", "absolute",
-            "--excellon-units", "mm", "--excellon-separate-th", "--generate-map", "--map-format", "gerberx2", pcb)
-        run("kicad-cli", "pcb", "export", "pos", "--output", fab / f"{name}-positions.csv", "--format", "csv", "--units", "mm",
-            "--side", "both", pcb)
-        for artifact in sorted(fab.iterdir()):
-            relative = artifact.relative_to(out)
-            checksums[relative.as_posix()] = hashlib.sha256(fabrication_content(artifact)).hexdigest()
-            files.append(relative)
+        fab += write_fab(source, out, board, name, copper)
         bom = board / "bom.csv"
         run("kicad-cli", "sch", "export", "bom", "--output", out / bom, "--fields",
             "Reference,Value,Tolerance,Footprint,MPN,QUANTITY,DNP",
@@ -70,8 +76,11 @@ def write(source, out, render_size=RENDER_SIZE):
             run("kicad-cli", "pcb", "render", "--output", out / png, "--side", side, "--quality", "high", "--width", width,
                 "--height", height, "--zoom", "1.0", "--background", "opaque", pcb)
             files.append(png)
+    for name in ADAPTERS:
+        fab += write_fab(source, out, Path("hardware/next-board/adapters") / name, name, "F.Cu,B.Cu")
+    checksums = {f.as_posix(): hashlib.sha256(fabrication_content(out / f)).hexdigest() for f in fab}
     (out / MANIFEST).write_text(json.dumps(checksums, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return files + [MANIFEST]
+    return fab + files + [MANIFEST]
 
 
 def missing_mpns(bom):
