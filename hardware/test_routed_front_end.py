@@ -1,10 +1,11 @@
 """End-to-end design regressions for the proposed isolated I/O board."""
 from dataclasses import replace
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 if __package__:
     from .sim import joined_pin, ports, routed_front_end as model, spice
@@ -69,42 +70,147 @@ quit
             self.assertFalse(model.routes_ok(model.WII + (model.Route("UIO5", cell, "drain"),), "Qwiic"))
         for pad, mode in (("UI0", "out"), ("UO0", "in"), ("UI1", "drain"), ("UIO8", "out")):
             self.assertFalse(model.routes_ok([model.Route(pad, "UIO0", mode)], "Header"))
-        for port, cells in ports.PORTS.items():
-            for cell, pad in product(cells, model.PADS):
-                if port == "Qwiic":
-                    continue
-                if not pad.startswith("UO"):
-                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "in")], port))
-                if pad.startswith("UO"):
-                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "out")], port))
-                if pad.startswith("UIO"):
-                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "out", idle=1)], port))
-                    self.assertFalse(model.routes_ok([model.Route(pad, cell, "out")], port))
         data = model.Route("UIO4", "UIO0", "turn", direction="UO2")
         self.assertTrue(model.routes_ok([data], "Header"))
         self.assertFalse(model.routes_ok([replace(data, direction="")], "Header"))
         self.assertFalse(model.routes_ok([data, model.Route("UO2", "UO0", "out")], "Header"))
         can = [model.Route("UO0", "UO0", "out"), model.Route("UI0", "UI0", "in")]
-        self.assertTrue(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "in"}))
-        self.assertFalse(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "out"}))
+        self.assertTrue(model.routes_ok(can, "M1", model.CAN))
+        self.assertFalse(model.routes_ok(can, "M1"))
+        self.assertFalse(model.routes_ok(can, "M1", (can[0], replace(can[1], mode="out"))))
+
+    def test_m1_profile_locks_every_pad_to_its_function(self):
+        for name in ("CAN", "MODBUS", "PS2", "IBM_AT", "IBM_XT", "GPIB"):
+            profile = getattr(model, name)
+            self.assertTrue(model.routes_ok(profile[::-1], "M1", profile), name)
+            self.assertFalse(model.routes_ok(profile[:-1], "M1", profile), name)
+            self.assertFalse(model.routes_ok(profile[:-1] + profile[:1], "M1", profile), name)
+            # Exchange pads, destinations or returns between every two routes.
+            for (i, a), (j, b) in combinations(enumerate(profile), 2):
+                for field in ("pad", "cell", "feedback"):
+                    swapped = list(profile)
+                    swapped[i] = replace(a, **{field: getattr(b, field)})
+                    swapped[j] = replace(b, **{field: getattr(a, field)})
+                    self.assertEqual(model.routes_ok(swapped, "M1", profile), swapped == list(profile),
+                                     (name, field, a, b))
+            for i, route in enumerate(profile):
+                for change in (dict(direction="UO7"), dict(pull=2200), dict(rail=3.3), dict(idle=1), dict(load_a=0)):
+                    bad = profile[:i] + (replace(route, **change),) + profile[i+1:]
+                    self.assertFalse(model.routes_ok(bad, "M1", profile), (name, change))
+
+        # The reported exchanges. Requesting only DAV would assert EOI.
+        swap = {"UIO0": "UIO1", "UIO1": "UIO0"}
+        bus = [replace(r, pad=swap.get(r.pad, r.pad)) for r in model.GPIB]
+        self.assertFalse(model.routes_ok(bus, "M1", model.GPIB))
+        self.assertEqual({r.cell: r.command(True, {}, {"UIO0"}) for r in bus if r.mode == "sink"},
+                         {"UIO0": None, "UIO1": 0})
+        # The Modbus idle word is D high, DE low. Exchanged pads enable the driver.
+        idle = {"UO0": 1, "UO1": 0}
+        swap = {"UO0": "UO1", "UO1": "UO0"}
+        pair = [replace(r, pad=swap.get(r.pad, r.pad)) for r in model.MODBUS]
+        self.assertFalse(model.routes_ok(pair, "M1", model.MODBUS))
+        for routes, levels in ((model.MODBUS, (1, 0)), (pair, (0, 1))):
+            sent = {r.cell: r.command(True, idle) for r in routes}
+            self.assertEqual((sent["UO0"], sent["UO1"]), levels)
+
+    def test_ibm_xt_reads_both_lines_and_never_sends(self):
+        both = {"UIO0", "UIO7"}
+        self.assertEqual([(r.pad, r.cell, r.feedback) for r in model.IBM_XT],
+                         [("UIO0", "UIO2", "UI2"), ("UIO7", "UIO3", "UI3")])
+        for low in ((), {"UIO0"}, {"UIO7"}, both):
+            self.assertEqual([r.command(True, {}, low) for r in model.IBM_XT], [None, None])
+        self.assertEqual([r.command(True, {}, both) for r in model.IBM_AT], [0, 0])
+        # The remap and the send permission each need their own profile.
+        maps = (model.PS2, model.IBM_AT, model.IBM_XT)
+        for routes, profile in product(maps, maps):
+            self.assertEqual(model.routes_ok(routes, "M1", profile), routes is profile)
+        half = (model.IBM_XT[0], model.IBM_AT[1])
+        self.assertFalse(model.routes_ok(half, "M1", model.IBM_XT))
+        for bad in (replace(model.IBM_XT[0], feedback=""), replace(model.IBM_XT[0], cell="UO2")):
+            self.assertFalse(model.routes_ok([bad], "M1", (bad,)))
+        self.assertFalse(model.routes_ok([model.Route("UIO2", "UIO2", "listen")], "Header"))
+
+    def test_contact_roles_apply_to_every_pad(self):
+        gpio = ("in", "out", "turn", "drain")
+        cases = {
+            "Header": [(model.PADS[16:], gpio), (("UI0", "UI1"), ("in",)), (("UO0", "UO1"), ("out",))],
+            "Pmod": [(model.PADS[16:], gpio)],
+            "Qwiic": [(("UIO2", "UIO3"), ("drain",))],
+            "Arm debug": [(("UIO1",), ("in",)), (("UIO0", "UIO2"), ("out",)), (("UIO3",), ("out", "drain"))],
+            "Terminals": [(("UO0",), ("out",)), (("UIO0", "UIO1", "UIO3"), ("in", "drain"))],
+        }
+        for port, contacts in cases.items():
+            for cells, allowed in contacts:
+                for cell, pad, mode in product(cells, model.PADS, (*gpio, "sink")):
+                    modes = ("out",) if pad.startswith("UO") else gpio if pad.startswith("UIO") else ("in",)
+                    r = model.Route(pad, cell, mode, direction="UO7" if mode == "turn" else "", load_a=0,
+                                    idle=1 if mode == "out" and pad.startswith("UIO") else None)
+                    self.assertEqual(model.levels_ok([r], port, 3.3, {cell}), mode in modes and mode in allowed,
+                                     (port, r))
+                    if r.idle:
+                        self.assertFalse(model.routes_ok([replace(r, idle=None)], port))
+
+    def test_arm_jtag_remap_and_swd_use_different_data_paths(self):
+        jtag = [model.Route("UIO0", "UIO3", "out", idle=1, load_a=0),  # TMS
+                model.Route("UIO1", "UIO0", "out", idle=0, load_a=0),  # TDI
+                model.Route("UIO2", "UIO1", "in"),                     # TDO
+                model.Route("UIO3", "UIO2", "out", idle=0, load_a=0)]  # TCK
+        self.assertTrue(model.levels_ok(jtag, "Arm debug", 3.3))
+        self.assertFalse(model.routes_ok([replace(r, cell=r.pad) for r in jtag], "Arm debug"))
+        swd = [model.Route("UIO2", "UIO2", "out", idle=0, load_a=0), model.Route("UIO3", "UIO3", "drain", pull=2200)]
+        self.assertTrue(model.levels_ok(swd, "Arm debug", 3.3))
+
+    def test_sdi12_reserves_enable_and_releases_the_send(self):
+        tx = replace(model.SDI12, load_a=0)
+        self.assertTrue(model.levels_ok([tx], "Terminals", 3.3))
+        self.assertFalse(model.levels_ok([replace(tx, load_a=0.030)], "Terminals", 3.3))
+        for bad in (replace(tx, mode="turn"), replace(tx, direction="UI1"), replace(tx, direction="UO0"),
+                    replace(tx, mode="drain", pad="UIO1", cell="UIO0")):
+            self.assertFalse(model.routes_ok([bad], "Terminals"))
+        self.assertFalse(model.routes_ok([tx, model.Route("UO1", "UO1", "out")], "Header"))
+        # UO1:0 at reset, break, mark, start, stop and final release in sdi12.
+        words = (0, 3, 2, 3, 2, 0)
+        states = [dict(UO0=w & 1, UO1=w >> 1) for w in words]
+        self.assertEqual([tx.command(True, x) for x in states], [None, 1, 0, 1, 0, None])
+        self.assertIsNone(tx.command(False, states[1]))
+        self.assertEqual(replace(tx, direction="").command(True, states[-1]), 0)
+
+    def test_gpib_talker_uses_send_only_detectors(self):
+        bus = [model.Route(f"UO{i}", f"UO{i}", "out") for i in range(8)]
+        bus.extend(model.Route(p, p, "in") for p in ("UI0", "UI1"))
+        dav, eoi = (model.Route(p, p, "sink") for p in ("UIO0", "UIO1"))
+        self.assertTrue(model.routes_ok(bus + [dav, eoi], "M1", model.GPIB))
+        self.assertFalse(model.routes_ok(bus + [dav], "M1", model.GPIB))
+        for bad in (replace(dav, mode="out", idle=1), replace(dav, mode="drain", feedback="UI2"),
+                    replace(dav, feedback="UI2"), replace(dav, idle=1), replace(dav, pad="UO0")):
+            self.assertFalse(model.routes_ok(bus + [bad, eoi], "M1", model.GPIB))
+        # A raw logic low alone is insufficient. Use the local low detector.
+        raw = {"UIO0": 0, "UIO1": 0}
+        for low, expected in (((), (None, None)), (("UIO0",), (0, None)), (("UIO1",), (None, 0)), (raw, (0, 0))):
+            self.assertEqual(tuple(r.command(True, raw, low) for r in (dav, eoi)), expected)
+            self.assertIsNone(dav.command(False, raw, low))
 
     def test_ps2_pairs_follow_the_pad_and_reserve_both_positions(self):
         clock = model.Route("UIO2", "UIO2", "drain", feedback="UI2")
         data = model.Route("UIO3", "UIO3", "drain", feedback="UI3")
-        for clk, dat in ((clock, data), (replace(clock, pad="UIO0"), replace(data, pad="UIO7"))):
-            self.assertTrue(model.routes_ok([clk, dat], "M1", model.PS2))
+        self.assertEqual((clock, data), model.PS2)
+        for clk, dat in (model.PS2, model.IBM_AT):
+            locked = (clk, dat)
+            self.assertTrue(model.routes_ok([clk, dat], "M1", locked))
             for bad in ("", "UI3", "UIO2", "UI8"):
-                self.assertFalse(model.routes_ok([replace(clk, feedback=bad)], "M1", model.PS2))
+                self.assertFalse(model.routes_ok([replace(clk, feedback=bad), dat], "M1", locked))
+            sink = replace(clk, mode="sink", feedback="")
+            self.assertFalse(model.routes_ok([sink, dat], "M1", locked))
             other = model.Route("UI1", "UI2", "in")
-            for routes in ([other, clk], [clk, other]):
-                self.assertFalse(model.routes_ok(routes, "M1", {**model.PS2, "UI2": "in"}))
-        self.assertFalse(model.routes_ok([replace(clock, feedback="")], "M1", {"UIO2": "drain"}))
-        alias = dict(model.PS2, UIO3=("drain", "UI2"))
-        self.assertFalse(model.routes_ok([clock, replace(data, feedback="UI2")], "M1", alias))
+            # A conflicting profile cannot authorize the same conflicting table.
+            for routes in ((other, clk, dat), (clk, other, dat)):
+                self.assertFalse(model.routes_ok(routes, "M1", routes))
+        for bad in ((replace(clock, feedback=""),), (clock, replace(data, feedback="UI2"))):
+            self.assertFalse(model.routes_ok(bad, "M1", bad))
         self.assertFalse(model.routes_ok([clock], "Header"))
 
     def test_user_choice_requires_live_reference(self):
-        route = model.Route("UO0", "UO0", "out", rail=3.3)
+        route = model.Route("UO0", "UO0", "out", rail=3.3, load_a=0)
         self.assertFalse(model.levels_ok([route], "Header", 1.8))
         self.assertTrue(model.levels_ok([route], "Header", 1.8, {"UO0"}))
         self.assertFalse(model.levels_ok([route], "Header", 1.8, {"UO0"}, sourcing=True))
@@ -147,20 +253,21 @@ quit
         self.assertFalse(allowed(1.22, pull=2200, load_a=0))
         self.assertFalse(allowed(1.22))
         # The sense error includes 26 mV even when both readings agree.
-        for reference, known, unknown in ((1.2, False, False), (1.232, True, False), (1.2675, True, False),
-                                          (1.2676, False, False), (1.5, False, False), (1.684, False, False),
-                                          (1.7009, False, False), (1.701, True, True)):
+        for reference, known, strong_pull in ((1.2, False, False), (1.232, True, False), (1.2675, True, False),
+                                              (1.2676, False, False), (1.5, False, False), (1.684, False, False),
+                                              (1.701, False, False), (1.702, False, False),
+                                              (1.703, True, False), (1.7089, True, False), (1.709, True, True)):
             with self.subTest(reference=reference):
                 self.assertEqual(allowed(reference, load_a=45e-6), known)
-                self.assertEqual(allowed(reference), unknown)
-                self.assertEqual(allowed(reference, pull=2200, load_a=0), unknown)
+                self.assertFalse(allowed(reference))
+                self.assertEqual(allowed(reference, pull=2200, load_a=0), strong_pull)
         # The pull draws from the top of the range, not from nominal 1.2 V.
         for reference, load, result in ((1.232, 17.8e-6, True), (1.232, 18e-6, False),
                                         (1.2675, 17.8e-6, False), (1.2675, 17e-6, True)):
             self.assertEqual(allowed(reference, pull=47000, load_a=load), result)
         # A locked window must fit one range from end to end.
         for window, result in (((1.232, 1.2675), True), ((1.232, 1.268), False), ((1.25, 1.8), False),
-                               ((1.7, 1.9), False), ((1.701, 1.9), True), ((1.9, 1.7), False),
+                               ((1.7, 1.9), False), ((1.701, 1.9), False), ((1.702, 1.9), True), ((1.9, 1.7), False),
                                ((1.7, float("nan")), False)):
             self.assertEqual(allowed(window, load_a=0), result)
         self.assertFalse(allowed((1.7, 1.9), rail=1.2))
@@ -181,10 +288,104 @@ quit
             warning = min(threshold - 0.001, 5.0485)
             self.assertFalse(model.levels_ok([route], "Header", warning))
             self.assertTrue(model.levels_ok([route], "Header", warning, {"UO0"}))
-        route = model.Route("UO0", "UO0", "out", rail=1.8)
+        route = model.Route("UO0", "UO0", "out", rail=1.8, load_a=0)
         for reference in (1.837, (1.837, 1.90)):
             self.assertFalse(model.levels_ok([route], "Header", reference))
             self.assertTrue(model.levels_ok([route], "Header", reference, {"UO0"}))
+
+    def test_consent_cannot_override_output_current(self):
+        # Whole µA left at the top of each board rail after internal loads,
+        # without a pull and with the strongest pull. The 5 V feed caps at 26 mA.
+        limits = ((1.8, 7933, 7098), (2.5, 11916, 10757), (3.3, 23897, 22367), (5, 25856, 23537))
+        for route in (model.Route("UO0", "UO0", "out"), model.Route("UIO0", "UIO0", "turn", direction="UO2")):
+            consent = {route.cell}
+            for rail, plain, pulled in limits:
+                for pull, limit in ((0, plain), (2200, pulled)):
+                    r = replace(route, rail=rail, pull=pull, load_a=limit / 1e6)
+                    self.assertFalse(model.levels_ok([r], "Header", 1.837))
+                    self.assertTrue(model.levels_ok([r], "Header", 1.837, consent))
+                    for load in (None, -1e-9, float("nan"), float("inf"), (limit + 1) / 1e6):
+                        bad = replace(r, load_a=load)
+                        self.assertFalse(model.levels_ok([bad], "Header", 1.837, consent), bad)
+                        self.assertFalse(model.levels_ok([bad], "Header", 5.0), bad)
+            overloaded = replace(route, rail=1.8, load_a=0.0081)
+            self.assertFalse(model.levels_ok([overloaded], "Header", 1.837, consent))
+            self.assertFalse(model.levels_ok([overloaded], "Header", 3.3))
+
+    def test_followed_output_uses_lowest_rating_and_highest_load(self):
+        route = model.Route("UO0", "UO0", "out")
+        for low, high, ma in ((2.4438, 2.4439, 9), (3.1911, 3.1912, 13), (4.8238, 4.8239, 25)):
+            r = replace(route, load_a=ma / 1000)
+            self.assertTrue(model.levels_ok([r], "Header", high))
+            self.assertFalse(model.levels_ok([r], "Header", (low, high), {"UO0"}))
+        for ma, allowed in ((5.5, True), (5.52, False)):
+            r = replace(route, pull=2200, load_a=ma / 1000)
+            self.assertTrue(model.levels_ok([r], "Header", 1.8))
+            self.assertEqual(model.levels_ok([r], "Header", (1.8, 5.0485)), allowed)
+
+    def selector_dc(self, source, load, selector=ports.SELECTOR):
+        """VL and contact voltage for a high output with worst-case internal loads."""
+        m = spice.run(f"""selector drop
+Vsource source 0 {source}
+Rselector source vl {selector}
+Rout vl out 1
+Rpark out 0 {47_000 * 0.99}
+Rseries out cell 229
+Rdivider cell 0 {522_000 * 0.99}
+Ileak cell 0 20u
+Rb cell middle 15
+Rbleed middle 0 990k
+Ra middle contact 15
+{load}
+.tran 1n 100n
+.control
+run
+meas tran vl find v(vl) at=50n
+meas tran contact find v(contact) at=50n
+quit
+.endc
+.end
+""")
+        return m["vl"], m["contact"]
+
+    def test_selector_drop_sets_the_shifter_rating(self):
+        route = model.Route("UO0", "UO0", "out")
+        # The reported grant, even with no drop upstream of the selector.
+        # The contact still passes 70% of the reference.
+        reference = model.reference_bounds(1.701, 1.701)[0]
+        vl, contact = self.selector_dc(reference, "Rload contact 0 640")
+        self.assertAlmostEqual(vl, 1.64969, delta=0.00002)
+        self.assertLess(vl, ports.VL_FULL)
+        self.assertGreater(contact, 0.7 * reference)
+        for load in (0, 0.0019, 0.0021):
+            self.assertFalse(model.levels_ok([replace(route, load_a=load)], "Header", 1.701, {"UO0"}))
+
+        proposal = (HERE.parent / "docs/front-end.md").read_text()
+        # Lowest followed reading at each VL limit, to 0.1 mV.
+        for minimum, load, reading in ((1.65, 0, 1.7016), (1.65, 0.0021, 1.7208), (1.65, 0.0079, 1.7738),
+                                       (2.3, 0.009, 2.4439), (3, 0.013, 3.1912), (4.5, 0.025, 4.8239)):
+            with self.subTest(minimum=minimum, load=load):
+                r = replace(route, load_a=load)
+                self.assertTrue(model.levels_ok([r], "Header", reading))
+                self.assertFalse(model.levels_ok([r], "Header", reading - 0.0001, {"UO0"}))
+                self.assertIn(f"| {minimum:g} V | {load * 1000:g} mA | {reading:.4f} V |", proposal)
+                bottom, top = model.supply_range(0, reading, reading)
+                bound = bottom - ports.SELECTOR * ports.output_current(top, 0, load)
+                vl, _ = self.selector_dc(bottom, f"Iload contact 0 {load}")
+                self.assertGreaterEqual(bound, minimum)
+                self.assertGreaterEqual(vl, bound - 1e-6)
+                self.assertLess(vl - bound, 0.001)
+        # Board rails keep their rating with the selector at the full allowed load.
+        for rail, limit, minimum in ((1.8, 7933, 1.65), (2.5, 11916, 2.3), (3.3, 23897, 3), (5, 25856, 4.5)):
+            with self.subTest(rail=rail):
+                bottom, top = model.supply_range(rail, 1.837, 1.837)
+                vl, _ = self.selector_dc(bottom, f"Iload contact 0 {limit}u")
+                self.assertGreaterEqual(vl, minimum)
+                self.assertGreaterEqual(vl, bottom - ports.SELECTOR * ports.output_current(top, 0, limit / 1e6) - 1e-6)
+                # A larger drop must lower the ceiling instead of keeping the rating.
+                self.assertTrue(ports.output_load_ok(bottom, top, 0, limit / 1e6))
+                with patch.object(ports, "SELECTOR", 1.01 * (bottom - minimum) / (limit / 1e6)):
+                    self.assertFalse(ports.output_load_ok(bottom, top, 0, limit / 1e6))
 
     def test_spi_pads_need_a_hold_through_handoff(self):
         for mode in range(4):
@@ -203,6 +404,40 @@ quit
         # The reported mode 2 failure: both low, then the clock rises before CS.
         self.assertIn([(0, 0), (0, 1), (1, 1)], list(model.spi_start(2)))
         self.assertFalse(model.routes_ok([model.Route("UO0", "UO0", "out", idle=1)], "Header"))
+
+    def test_header_tx_needs_a_qualified_pull_and_restarts_in_mark(self):
+        tx = replace(model.HEADER_TX, load_a=0)
+        self.assertTrue(model.levels_ok([tx], "Header", 1.8))
+        self.assertFalse(model.levels_ok([tx], "Header", 1.232))
+        self.assertFalse(model.levels_ok([tx], "Terminals", 3.3))
+        self.assertFalse(model.routes_ok([tx, model.Route("UI1", "UI1", "in")], "Header"))
+        for change in (dict(pull=0), dict(cell="UO1"), dict(pad="UO1")):
+            self.assertFalse(model.routes_ok([replace(tx, **change)], "Header"))
+        self.assertIn("RX only", next(ports.timing_rows()))
+
+        latch = model.HeaderTx()
+        for disabled_level in (0, 1):
+            self.assertIsNone(latch.step(False, disabled_level))
+            self.assertEqual([latch.step(True, b) for b in (0, 0, 1, 0, 1, 0)], [1, 1, 1, 0, 1, 0])
+
+    def test_header_tx_first_frame_across_clock_start_delays(self):
+        def receive(edges, bit_ns):
+            # Initially high. Trigger on the first falling edge and sample 8N1
+            # at each bit centre, including the start and stop bits.
+            start = next(t for t, level in edges if level == 0)
+            samples = [next(level for t, level in reversed(edges) if t <= start + (i + 0.5) * bit_ns)
+                       for i in range(10)]
+            self.assertEqual((samples[0], samples[-1]), (0, 1))
+            return start, sum(b << i for i, b in enumerate(samples[1:9]))
+
+        for image, first, bit_ns in (("uart_tx", 10_500, 2000), ("uart_tx_115200", 17_510, 8680),
+                                     ("uart_tx_9600", 208_430, 104_160)):
+            for pause in (0, 1, bit_ns // 2, 4000, 2 * bit_ns, 250_000):
+                trace = list(model.uart_start(image, pause))
+                self.assertEqual(receive([(t, tx) for t, _, tx in trace], bit_ns), (pause + first, 0x5A))
+        direct = [(t, raw) for t, raw, _ in model.uart_start("uart_tx", 4000)]
+        self.assertEqual(direct[:3], [(0, 0), (4100, 1), (14500, 0)])
+        self.assertEqual(receive(direct, 2000), (0, 0x3E))
 
     def test_confirmation_needs_idle_levels_and_a_fresh_edge(self):
         for port in (3, 5):  # Pmod and Header
@@ -301,13 +536,63 @@ quit
         arm = replace(live, signal_arm=True)
         gate.step(2020 if source else 50_000, arm)
         self.assertTrue(gate.armed)
-        return gate, replace(arm, contact_ok=True, off_checked=False)
+        return gate, replace(arm, contact_ok=True, banks=("on", "on"), off_checked=False)
+
+    def test_builtin_banks_must_follow_join_even_between_observations(self):
+        for source, observe, late, banks in product((True, False), (True, False), (True, False),
+                                                    (("off", "on"), ("on", "off"), ("off", "off"))):
+            with self.subTest(source=source, observe=observe, late=late, banks=banks):
+                gate, good = self.arm(source)
+                join = gate.armed_at + 15_000
+                waiting = replace(good, banks=banks, ack_ns=None)
+                gate.step(join + 1, waiting)
+                self.assertFalse(gate.fault)
+                if observe:
+                    gate.step(join + 2, waiting)
+                    self.assertTrue(gate.fault)
+                # No sample at expiry is needed. Even restoration of the
+                # acknowledgement cannot defer isolation or recover the grant.
+                restored = good if late else waiting
+                for offset in (101, 151, 201, 202):
+                    self.assertFalse(any(gate.step(join + offset, replace(restored, confirm=offset == 202))))
+                    self.assertTrue(gate.fault)
+                if source:
+                    self.assertEqual(gate.supply.isolate_at, 17_031.7)
+                    self.assertEqual(gate.supply.lockouts, ("NO_ACK",))
+
+    def test_builtin_bank_deadline_and_voltage_retries_are_independent(self):
+        for source in (True, False):
+            gate, good = self.arm(source)
+            join = gate.armed_at + 15_000
+            gate.step(join + 1, replace(good, banks=("off", "on")))
+            gate.step(join + 2, good)
+            self.assertEqual(gate.contact_since, join + 2)
+            gate.step(join + 51, replace(good, contact_ok=False))
+            self.assertFalse(gate.fault)
+            gate.step(join + 101, good)
+            self.assertEqual(gate.step(join + 151, good)[1:], ({gate.port}, set()))
+            self.assertEqual(gate.step(join + 202, replace(good, confirm=True))[2], {gate.port})
+
+    def test_builtin_bank_early_invalid_or_lost_is_a_latched_fault(self):
+        for offset, banks in ((-1, ("on", "off")), (1, ("on", "bad")), (1, ("on",)), (1.5, ("off", "off")),
+                              (3, ("off", "on")), (51, ("on", "off")), (60, ("off", "off")), (110, ("off", "on"))):
+            gate, good = self.arm(True)
+            if offset > 1:
+                gate.step(17_021, good)
+            if offset > 102:
+                self.assertEqual(gate.step(17_122, replace(good, confirm=True))[2], {1})
+            trip = 17_020 + offset
+            self.assertEqual(gate.step(trip, replace(good, banks=banks, ack_ns=None)), ({1}, set(), set()))
+            self.assertTrue(gate.fault)
+            self.assertEqual(gate.supply.isolate_at, trip + 9.7)
+            self.assertFalse(any(gate.step(trip + 10, replace(good, confirm=True))))
 
     def test_contact_needs_continuous_good_time_after_settling(self):
         for source in (False, True):
             gate, good = self.arm(source)
             start = gate.armed_at
-            for t in (1, 15_000, 15_001, 15_050):
+            gate.step(start + 1, replace(good, banks=("off", "off")))
+            for t in (15_000, 15_001, 15_050):
                 self.assertFalse(gate.step(start + t, good)[1])
             self.assertFalse(gate.step(start + 15_051, replace(good, contact_ok=False))[1])
             for t in (15_052, 15_101):
@@ -318,12 +603,77 @@ quit
         for source in (False, True):
             gate, good = self.arm(source)
             start = gate.armed_at
-            gate.step(start + 15_010, good)
+            gate.step(start + 15_001, good)
             self.assertEqual(gate.step(start + 15_060, good)[1:], ({gate.port}, set()))
             self.assertFalse(gate.step(start + 15_070, replace(good, contact_ok=False))[1])
             self.assertTrue(gate.fault)
             for t in (15_090, 15_100, 31_000):
                 self.assertFalse(any(gate.step(start + t, replace(good, confirm=t >= 15_100))))
+
+    def test_contact_latches_between_samples(self):
+        for source, observe in product((False, True), repeat=2):
+            gate, good = self.arm(source)
+            start = gate.armed_at + 15_001
+            for t in range(start, start + 159, 3):
+                if t == start + 51 and observe:
+                    self.assertEqual(gate.step(t - 1, good)[1], {gate.port})
+                gate.step(t, replace(good, contact_ok=t != start + 51))
+            self.assertTrue(gate.fault, (source, observe))
+            self.assertFalse(any(gate.step(start + 159, replace(good, confirm=True))))
+
+    def test_unobserved_settle_contact_and_idle_checks(self):
+        for source, observe in product((False, True), repeat=2):
+            gate, good = self.arm(source)
+            start = gate.armed_at
+            gate.step(start + 15_000, good)
+            if observe:
+                for offset in (15_001, 15_051, 15_101):
+                    gate.step(start + offset, good)
+            self.assertEqual(gate.step(start + 15_102, replace(good, confirm=True))[2], {gate.port})
+            self.assertEqual(gate.connected_at, start + 15_051)
+            self.assertEqual(gate.confirm_after, start + 15_101)
+
+    def test_deadlines_start_shutdown_without_observation_or_ack(self):
+        for failure, observe in product(("ps2", "usb-a", "contact", "rise"), (False, True)):
+            with self.subTest(failure=failure, observe=observe):
+                if failure == "contact":
+                    gate, x = self.arm(True)
+                    x = replace(x, contact_ok=False, ack_ns=None)
+                    gate.step(17_021, x)
+                    deadline = 27_020
+                else:
+                    card = failure if failure != "rise" else None
+                    port = 7 if card else 1
+                    gate = model.Gates(port, card=card)
+                    x = model.Inputs(code=port, complement=port ^ 7, ack_ns=None)
+                    gate.step(0, x)
+                    x = replace(x, power_arm=True)
+                    gate.step(10, x)
+                    if observe:
+                        gate.step(1010, x)
+                    if card:
+                        x = replace(x, volts=5, reference_ok=True, off_checked=False)
+                        gate.step(1020, x)
+                        if observe:
+                            gate.step(2020, x)
+                    deadline = 3020 if card else 41_010
+                powered = ({gate.port}, set(), set())
+                self.assertEqual(gate.step(deadline - 1, x), powered)
+                if observe:
+                    gate.step(deadline, x)
+                # Restored feedback at the next observation cannot change the
+                # missing acknowledgement at expiry or move the cut-off.
+                self.assertEqual(gate.step(deadline + 9, replace(x, ack_ns=70)), powered)
+                self.assertEqual(gate.supply.since, deadline)
+                self.assertEqual(gate.supply.isolate_at, deadline + 9.7)
+                self.assertEqual(gate.supply.lockouts, ("NO_ACK",))
+                self.assertFalse(any(gate.step(deadline + 10, x)))
+                self.assertEqual(gate.supply.phase, "ISOLATED")
+                # Skip past bleed and the local discharge deadline as well.
+                gate.step(deadline + 11, replace(x, local=1))
+                self.assertFalse(any(gate.step(deadline + 1100, x)))
+                self.assertEqual(gate.supply.phase, "OFF")
+                self.assertIn("DISCHARGE", gate.supply.lockouts)
 
     def test_contact_deadline_includes_the_full_check(self):
         for source, start in product((False, True), (24_950, 24_951, 30_000)):
@@ -362,13 +712,13 @@ quit
     def test_missing_feedback_does_not_delay_independent_release(self):
         self.assertEqual(model.release(True, True, None, 1), (660, 5900, 9900))
         self.assertEqual(model.release(False, False, 70, 0), (280, 500, 4500))
-        self.assertEqual(model.interlocks(), 14)
+        self.assertEqual(model.interlocks(), 16)
 
     def test_physical_cutoff_starts_on_the_fault_event(self):
         for veto, ack in product(("reference_ok", "contact_ok", "computer"), (70, 800, None)):
             with self.subTest(veto=veto, ack=ack):
                 gate, good = self.arm(True)
-                gate.step(17_030, good)
+                gate.step(17_021, good)
                 run = replace(good, confirm=True)
                 self.assertEqual(gate.step(17_080, good), ({1}, {1}, set()))
                 self.assertEqual(gate.step(17_130, good), ({1}, {1}, set()))
@@ -592,7 +942,6 @@ quit
         # Opposed in 1/3, 1/4 and 1/16 of the bits, at the fastest legal dwell.
         for rate, blank, delays, limit in ((6250, 140, (138, 138), 40_000), (4000, 200, (182, 182), 25_000),
                                            (250, 0, (481, 910), 5000), (230.4, 0, (481, 910), 5000)):
-            self.assertEqual(joined_pin.contention_limit(1e6 / rate, blank), limit)
             for bits, short in product(("001", "0001", "0" * 15 + "1"), (0, 1)):
                 pattern = bits if short == 0 else "".join("10"[int(b)] for b in bits)
                 with self.subTest(rate=rate, pattern=pattern):
@@ -600,6 +949,27 @@ quit
                     self.assertIsNotNone(trip)
                     self.assertLessEqual(conducting, limit + joined_pin.TICK)
                     self.assertIsNone(joined_pin.monitor(pattern, rate, delays, blank)[1])
+
+    def test_opposed_time_includes_partial_ticks_and_masked_intervals(self):
+        for period, blank, delay, worst, bound in ((165, 140, 138, 41_250, 42_510),
+                                                   (255, 200, 182, 25_500, 26_010)):
+            self.assertEqual(joined_pin.contention_limit(period, blank), bound)
+            for short, start, phase in product((0, 1), (0, 2.5, period - 9.75), range(10)):
+                with self.subTest(period=period, short=short, start=start, phase=phase):
+                    score, trip, on = joined_pin.monitor("01", 1e6/period, (delay, delay), blank,
+                                                         short=short, start=start, phase=phase)
+                    self.assertEqual(score, 5000)
+                    # One opposed bit per pair, plus the fraction in the last
+                    # pair. A short high also opposes the initial partial bit.
+                    pairs, tail = divmod(start + trip, 2 * period)
+                    partial = min(tail, period) - start if short else max(0, tail - period)
+                    self.assertEqual(on, pairs * period + partial)
+                    self.assertLessEqual(on, bound)
+                    if start == 0 and phase == 5 * short:
+                        self.assertEqual(on, worst)
+        # With only 5 ns visible per bit, an unguarded sampler can miss every one.
+        self.assertEqual(joined_pin.contention_limit(5, 0), float("inf"))
+        self.assertEqual(joined_pin.contention_limit(4000, 0), 5030)
 
     def test_score_clears_only_on_evidence_at_the_same_level(self):
         pin = joined_pin.Readback()

@@ -71,7 +71,8 @@ class CardDesigns(unittest.TestCase):
             "Sense loop out", "Sense loop return"])
         self.assertEqual([i for i in m1 if m1[i] == "OPEN"], [55, 56])
         self.assertEqual(list(m1.values()).count(G), 16)
-        self.assertEqual(routed_front_end.PS2, {m1[31]: ("drain", m1[7]), m1[32]: ("drain", m1[8])})
+        self.assertEqual([(r.cell, r.mode, r.feedback) for r in routed_front_end.PS2],
+                         [(m1[31], "drain", m1[7]), (m1[32], "drain", m1[8])])
         signals = {f"{bus}{i}" for bus in ("UI", "UO", "UIO") for i in range(8)}
         self.assertEqual({m1[i] for i in range(3, 39)} - {G}, signals)
         for code, circuit, used in ((1, self.can, {"UI0", "UO0"}),

@@ -4,6 +4,7 @@ Run with --check to exit 1 for a missed limit. Units are pF, ohms, ns, MHz and m
 unless noted. Component limits and the estimates used with them are in the proposal.
 """
 from dataclasses import dataclass
+from itertools import product
 import math
 import sys
 
@@ -22,23 +23,55 @@ CLAMP, VF = 3, 0.41
 PULL_PATH = 2222 + STAGES * R_ON
 LEAK, BLEED = 20e-6, 4e-6  # front-end.md's allowance, and 1 Mohm on the node between the stages
 LOAD_1V2 = 45e-6  # additional DC load, including pulls, after parking and leakage
-# Shifter supply ranges with a qualified DC limit. SCES934A p5 gives 0.1 mA from
-# 1.1 V and 8 mA from 1.65 V. Parking current is checked up to 1.3 V.
+# Minimum VL and recommended shifter current in A (SCES934A p5).
 VL_1V2, VL_FULL = (1.1, 1.3), 1.65
-BOARD_ERROR, FEED_DROP = 0.01, 0.01
+SHIFTER_DC = {VL_1V2[0]: 100e-6, VL_FULL: 8e-3, 2.3: 12e-3, 3.0: 24e-3, 4.5: 32e-3}
+FEED_LIMIT = 26e-3
+PARK, DIVIDER = 47_000, 522_000
+# FEED_DROP covers the supply upstream of each cell's TMUX1208 (9 ohm maximum, SCDS389C p6).
+BOARD_ERROR, FEED_DROP, SELECTOR = 0.01, 0.01, 9
 EXTERNAL = 35
+# Allowed electrical modes at each physical contact, independent of pad routing.
+GPIO = {f"UIO{i}": ("in", "out", "turn", "drain") for i in range(8)}
 PORTS = {
-    "Header": {f"UIO{i}" for i in range(8)} | {"UO0", "UO1", "UI0", "UI1"},
-    "Qwiic": {"UIO2", "UIO3"},
-    "Arm debug": {"UIO0", "UIO1", "UIO2", "UIO3"},
-    "Pmod": {f"UIO{i}" for i in range(8)},
-    "Terminals": {"UO0", "UIO0", "UIO1", "UIO3"},
+    "Header": {**GPIO, "UO0": ("out",), "UO1": ("out",), "UI0": ("in",), "UI1": ("in",)},
+    "Qwiic": {"UIO2": ("drain",), "UIO3": ("drain",)},
+    "Arm debug": {"UIO0": ("out",), "UIO1": ("in",), "UIO2": ("out",), "UIO3": ("drain", "out")},
+    "Pmod": GPIO,
+    "Terminals": {"UO0": ("out",), "UIO0": ("in", "drain"), "UIO1": ("in", "drain"), "UIO3": ("in", "drain")},
 }
 TCK = {"Arm debug": "UIO2", "Pmod": "UIO3"}
 I2S = {"LRCLK": "UIO0", "DATA": "UIO1", "BCLK": "UIO3"}  # Pmod contacts 1, 2 and 4, by routing
 ISO, ISO_SKEW, ISO_PWD = 18.5, 4.4, 5.9  # ISO776x, SLLSER1H p20
 LOGIC, FLIGHT, TARGET, CAPTURE, EMU = 10, 5, 20, 10, 2
-RETURN = 84
+# Emulator-side two-way network shared with pin_cell.py.
+PAD_SUPPLIES = (3.15, 3.45)
+PAD_PULL, PAD_RETURN, SWITCH_ON, PAD_PF = 2200, 430, 1, 46
+PAD_VIL, PAD_VIH = 0.8, 2.0
+PAD_DETECT = (0.30, 0.38)
+PAD_LEAK = 30e-6  # either polarity at every pad, including 10 uA into the isolator (SLLSER1H p15)
+
+
+def pad_delays(v3, pull, down, leak=0):
+    """ns to read high, read low, or release the local low detector.
+
+    Positive leakage sinks current from the pad.
+    """
+    high = v3 - leak * pull
+    low = high * down / (pull + down)
+    charge = pull * PAD_PF * 1e-3
+    parallel = charge * down / (pull + down)
+    rise = charge * math.log((high - low) / (high - PAD_VIH))
+    fall = parallel * math.log((high - low) / (PAD_VIL - low))
+    # Starting from zero with the weak sink still on bounds strong-low release.
+    detect = parallel * math.log(low / (low - max(PAD_DETECT)))
+    return rise, fall, detect
+
+
+# Round up only after checking resistor tolerances and leakage independently.
+PAD_DELAYS = [pad_delays(v, PAD_PULL * up, PAD_RETURN * down + SWITCH_ON, leak)
+              for v, up, down, leak in product(PAD_SUPPLIES, (0.99, 1.01), (0.99, 1.01), (-PAD_LEAK, PAD_LEAK))]
+RETURN = math.ceil(100 * max(map(max, PAD_DELAYS))) / 100
 
 
 def banks(code, portn, grant, enable):
@@ -145,13 +178,40 @@ def spi_bursts(mode):
     return SPIBurst(4, 1 if phase else 3, False), SPIBurst(10, 4 if phase else 6, True)
 
 
+def shifter_limit(vl):
+    return max((amps for minimum, amps in SHIFTER_DC.items() if vl >= minimum), default=0)
+
+
+def output_current(top, pull, load):
+    """Largest steady current through the selector for one push-pull output."""
+    # Reserve parking, the divider, switch leakage and the midpoint bleed even
+    # when a particular polarity would not draw all of them at once.
+    internal = top / (0.99 * PARK) + top / (0.99 * DIVIDER) + LEAK + max(BLEED, top / 990_000)
+    return load + internal + (top / (0.99 * pull) if pull else 0)
+
+
+def output_load_ok(bottom, top, pull, load):
+    """Necessary steady-current check for either polarity of a push-pull output.
+
+    bottom and top bound the selector input. Its drop sets the lowest VL.
+    """
+    if load is None or not math.isfinite(load) or load < 0:
+        return False
+    # Use the weakest drive over the window, but the largest possible loads.
+    current = output_current(top, pull, load)
+    lowest = bottom - SELECTOR * current
+    if not VL_1V2[0] <= lowest <= top <= 5.5 or (lowest < VL_FULL and top > VL_1V2[1]):
+        return False
+    if lowest < VL_FULL and load + (top / (0.99 * pull) if pull else 0) > LOAD_1V2:
+        return False
+    return current <= min(shifter_limit(lowest), FEED_LIMIT)
+
+
 def spi_select_ok(rail):
-    """CS must idle high before drive and tolerate the same pull when selected."""
+    """CS and Header TX must idle high and tolerate the same pull when low."""
     pull = 4700
     high = rail * (1 - FEED_DROP) - (LEAK + BLEED) * (1.01 * pull + STAGES * R_ON)
-    current = rail / (0.99 * pull)  # worst case at zero volts
-    limit = LOAD_1V2 if rail < VL_FULL else 8e-3  # smallest full-drive rating
-    return high >= 0.7 * rail and current <= limit
+    return high >= 0.7 * rail and output_load_ok(rail * (1 - FEED_DROP), rail, pull, 0)
 
 
 def can_loop(cable_contacts):
@@ -185,10 +245,12 @@ def timing_rows():
              and min(half, 1000/jclock) >= dwell, "clock or monitor")
         rates = (f"{150/core:.0f} | {core/first.cycles:.3f} / {send_spare:.0f} | "
                  f"{core/second.cycles:.3f} / {even:.0f}, {odd:.0f}")
+        uart_rate = f"{baud:g} / {spare:.0f}"
         if not spi_select_ok(rail):
             rates = "— | Refuse (CS) | Refuse (CS)"
+            uart_rate += " (RX only)"
         yield (f"| {rail:g} V | {spi:.0f} ns | {rates} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
-               f"{uart:.0f} ns | {baud:g} / {spare:.0f} |")
+               f"{uart:.0f} ns | {uart_rate} |")
 
     for rail in SHIFTER:
         pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=rail)
@@ -198,15 +260,18 @@ def timing_rows():
         hold = release + max(pull, 175) + TARGET
         read = send("UIO2", rail) + TARGET + SENSE + CROSS + RETURN + CAPTURE + FLIGHT + APART
         for image, setup, sample, bit, turn in (("Probe", 2, 2, 9, 1), ("Host", 1, 5, 16, 2)):
-            core = clock(max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC), 1)
+            minimum = max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC)
+            core = clock(minimum, 1)
             cycle = 1000 / core
             margins = (setup*cycle - hold, sample*cycle - read, turn*cycle - release, 3*cycle - read)
-            need(min(margins) >= 0, "SWD setup, ACK or turnaround")
+            need(0.95 * cycle >= minimum, f"SWD {image} {rail:g} V reserve")
             yield (f"| {rail:g} V | {image} | {hold:.0f} / {read:.0f} | {core:.3f} | {core/bit:.3f} | {core/4:.3f} | "
                    f"{margins[0]:.0f} / {margins[1]:.0f} / {min(margins[2:]):.0f} |")
 
 
 def timing():
+    rise, fall, detect = map(max, zip(*PAD_DELAYS))
+    print(f"SWD pad rise {rise:.3f} ns, fall {fall:.3f} ns, detector {detect:.3f} ns, allow {RETURN:.2f} ns")
     rows = list(timing_rows())
     need(len(rows) == 15, "missing rate")
     print(*rows, sep="\n")

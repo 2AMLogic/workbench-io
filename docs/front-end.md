@@ -103,6 +103,10 @@ byte containing the destination index or FF for unused. Direction and cell/card 
 pin word. Decode the table into one forward mux per endpoint and one inverse mux per returning pad.
 Any compatible pair can connect without moving a protocol into the FPGA.
 
+- Check [contact roles](ports.md#cells-and-ports) **after** remapping. The emulator pad and
+  the physical contact must both support the selected mode. For JTAG route pads UIO0/1/2/3
+  to Arm cells UIO3/0/1/2 respectively. TDO uses the receive lane from cell UIO1 to pad
+  UIO2. Never drive that cell on Arm, even from an output pad.
 - Reject a fixed `UIO` send without its [pad hold](#speed-of-each-protocol), duplicate pads or destinations, unexposed cells, inputs used as sources, outputs used as
   receivers, a split two-way route, a reserved direction or request bit used as data, a card direction
   outside its ID map, and a mix of ports. Validate inside the FPGA and independently in both RPs.
@@ -113,6 +117,20 @@ Any compatible pair can connect without moving a protocol into the FPGA.
   On the [PS/2 card](ports.md#socket-interlock) M1 UIO2 sends clock and M1 UI2 returns
   it to the same pad's weak sink. UIO3 and UI3 form the data pair. Moving the pad moves
   both directions together. Both M1 switches in each pair share the endpoint enable.
+- **Lock the map, not just its modes.** Each M1 image has one reviewed profile listing every emulator
+  pad, M1 position, mode, direction and return. The table must equal it entry for entry, and the
+  profile must pass the structural checks above. Two pads with the same capability still cannot trade
+  places. Exchanging UIO0 and UIO1 on GPIB would assert EOI for DAV. Exchanging UO0 and UO1 on
+  [Modbus](cards/rs485.md) would turn its idle word, D high and DE low, into an enabled low.
+  An intentional remap has its own profile. `ibm_at` and `ibm_xt` use the same pads but separate
+  profiles. The XT entries are `listen`, returns only, with both sends off even if a detector asserts.
+- A **send-only open drain** uses the card profile's from-emulator and OD masks with
+  no return. The [GPIB talker](cards/gpib.md) uses twelve identity routes. Send DIO
+  on UO0–7 and receive NRFD and NDAC on UI0/1. For DAV and EOI select the UIO0/1
+  **low detectors** with local 2.2 kΩ pulls. An asserted detector requests a gated
+  terminal sink. Otherwise release it. Disable the raw sends and the weak returns
+  on these two pads. The model calls this mode `sink` and reserves `drain` for two-way
+  paths. Reject either substitution and compare the entire map with the locked profile.
 - Hold outputs off, verify all-off feedback and discharge, load the complete table atomically,
   compare the image ID and version **2** against the main controller's allowlist and read the active
   selectors and actual slow latches back. With connectors open, walk a one and a zero in both directions
@@ -123,8 +141,14 @@ Any compatible pair can connect without moving a protocol into the FPGA.
   and reverse UIO0 lane to its weak low. Adding UIO2 → cell UIO3 conflicts even if both request
   open-drain. Deny the whole table. This image cannot wait for stretching. For CAN route UO0 → M1 UO0,
   M1 UI0 → UI0 and leave all UIO switches open.
-- **Direction is separate from remapping.** Direction A/B changes gate a fixed path. Disable the
-  previous driver immediately. Wait for off feedback and at least 100 ns before enabling its opposite,
+- **Direction is separate from remapping.** Direction A/B changes gate a fixed path.
+  A one-way output can use a direction bit as an active-high enable. For
+  [SDI-12](ports.md#terminals) lock UO0 to TX and reserve UO1 as its enable.
+  Pass UO0 only while both drive and UO1 are high. Otherwise open the output and
+  leave the receive path off. The program supplies the inverted data and drops
+  UO1 after the stop bit. Omitting the enable would keep driving low.
+  For a two-way push-pull turn, disable the previous driver immediately.
+  Wait for off feedback and at least 100 ns before enabling its opposite,
   restarting on another change. Use a separate hardware non-overlap gate as well as the FPGA counter.
   Reserve 50 ns for old gate removal (shifter B disable ≤49 ns at 1.2 V, TI SCES934A p13),
   34.4 ns for command transport and 78 ns for new data enable. Allow ≥250 ns for the change, with
@@ -147,7 +171,7 @@ Any compatible pair can connect without moving a protocol into the FPGA.
 | Receiver | comparator, or fast Schmitt input (5 V and below). Both follow the pin's supply | 1 |
 | Reference | `VTA` or `VTB`, the one that must be live for a board rail | 1 |
 | Destination | logic contact, or module connector | 1 |
-| Pad hold | none, low or high. Required for a fixed `UIO` send, otherwise none | 2 |
+| Startup | Low or high pad hold for fixed `UIO` sends, [mark latch](#header-uart-startup) for Header TX, none otherwise | 2 |
 | Spare | must be zero | 1 |
 
 That is 16 bits for each pin, 48 bytes for the board, sent in index order without index bytes. All zeros means off. **Four more
@@ -229,7 +253,10 @@ For readings from L to H volts, the actual reference can be as low as `(L − 0.
 or as high as `(H + 0.026)/0.995`. Require this entire interval inside the
 [port window](ports.md#voltage-references) and the user's limits. For a followed rail
 multiply only the lower bound by 0.99 for feed drop. For a board rail start with its own
-±1% tolerance instead, then apply the same drop.
+±1% tolerance instead, then apply the same drop. That 1% covers the supply **upstream** of
+the cell's [VL selector](#survey-and-user-selected-levels) at the whole run's current. Subtract the selector's drop
+separately, 9 Ω maximum ([TI SCDS389C p6](https://www.ti.com/lit/ds/symlink/tmux1208.pdf#page=6))
+times the external, internal and pull currents below. VL in the tables is the result.
 
 TI guarantees only 0.1 mA below 1.65 V (p5). The [grant check](../hardware/sim/routed_front_end.py)
 uses these limits for the entire locked window. The readings shown are for a self-powered
@@ -238,8 +265,42 @@ logic port other than Qwiic.
 | Possible VL | Followed reference readings | Outputs and turns |
 |---|---:|---|
 | 1.1–1.3 V throughout | 1.232–1.2675 V | Declared load plus pulls ≤45 µA |
-| Any part between 1.3 and 1.65 V, or spanning both | Any overlap with the open interval (1.2675, 1.701) V | Refuse. Inputs and open drain only |
-| 1.65 V and above throughout | 1.701–5.0485 V | Limits for the selected rail |
+| Any part between 1.3 and 1.65 V, or spanning both | Any overlap with the open interval (1.2675, 1.7016) V | Refuse. Inputs and open drain only |
+| 1.65 V and above throughout | 1.7016–5.0485 V with no external load or pull, higher [with load](#selector-drop) | Lowest shifter and feed limit over the window, less internal loads and pulls |
+
+Require a finite, nonnegative worst-case external current in either driven state for **every**
+push-pull output and turn. Missing load data blocks the grant even with voltage confirmation.
+Use the minimum VL to select the 8, 12, 24 or 32 mA shifter rating above. Cap it at the
+[26 mA feed limit](#foreign-voltage-and-shorts). At maximum VL reserve the currents through
+the 47 kΩ parking resistor, 522 kΩ divider and selected pull, all at −1%, plus 20 µA leakage
+and the greater of 4 µA or the current through the 1 MΩ midpoint bleed at −1%. Budget these
+together even if they peak in opposite states. Keep the 45 µA cap including pulls at low VL.
+
+<a id="selector-drop"></a>
+**The load sets the minimum reading.** Calculate VL with the declared load, then select the
+rating from that VL. At a 1.701 V reading the reference can be 1.66667 V. Even with no upstream
+drop, a 640 Ω load to ground leaves 1.6497 V at the shifter, where only 0.1 mA is
+guaranteed, although the contact still passes 70% at about 1.8 mA. Refuse it. With the
+upstream 1% included, the lowest followed readings without a pull, rounded up, are:
+
+| VL limit | External load | Minimum followed reading |
+|---:|---:|---:|
+| 1.65 V | 0 mA | 1.7016 V |
+| 1.65 V | 2.1 mA | 1.7208 V |
+| 1.65 V | 7.9 mA | 1.7738 V |
+| 2.3 V | 9 mA | 2.4439 V |
+| 3 V | 13 mA | 3.1912 V |
+| 4.5 V | 25 mA | 4.8239 V |
+
+The regression compares these calculated VL bounds with a DC ngspice circuit of the feed,
+selector, parking, divider, leakage and port switches. At their full allowed loads the
+1.8, 2.5, 3.3 and 5 V board rails stay above 1.65, 2.3, 3 and 4.5 V respectively.
+Switching current adds to this drop. Include it when qualifying transients.
+
+For example, the 1.8 V board rail can reach 1.818 V. Of 8 mA, reserve 66.6 µA internally,
+leaving at most 7,933 µA external, or 7,098 µA with a 2.2 kΩ pull, rounded down. Refuse
+8.1 mA regardless of consent. The [aggregate power check](#board-rails-and-the-dc-input),
+loaded logic levels and transient limits can reduce these ceilings further.
 
 A reading of 1.200 V cannot establish the 1.20 V minimum at the port. A reading of
 1.684 V can mean an actual 1.650 V, giving 1.6335 V after drop. With a 2,222 Ω pull
@@ -273,33 +334,40 @@ with outputs off, reset, recheck and new grant. Power loss may erase the bitmap 
   Use 57 ns shifter, 200 ns blank and ≥250 ns dwell at **all other** low rails. This assumes a
   compensated fast comparator path. Confirm that bound with the real divider. An independent
   edge timer sets the same latch on a shorter command interval, even during blanking. Count
-  transitions, so two equal bits extend the dwell. The model sees every edge and reports the
-  trip by the end of the detecting tick. Alternating every 100 ns trips at 110 ns with either
-  short polarity. Verify edge capture between ticks or constrain all command changes to the
-  monitor clock before using these bounds.
+  transitions, so two equal bits extend the dwell. The mask starts at the actual edge, even
+  between samples. Report the trip at the end of the detecting tick. With edges aligned to
+  the clock, alternating every 100 ns trips at 110 ns with either short polarity. Verify
+  edge capture between ticks before using these bounds.
 - Test constant 0 and 1, alternating, 0011, 00011101, 001, 0001 and the inverses of the last two,
   and a released line held low. For each
   short polarity use 16 offsets spanning two bits per pattern that opposes the short, 256 cases
-  per accepted row. The table gives maximum normal score, then worst detection time from short,
-  time to disconnect and energy in these cases. Add readback delay and two ticks to detection,
-  360 ns for physical isolation. Multiply actual opposed time plus those allowances by rail and
-  hard current ceiling (35 mA low, 100 mA high). The 1.2 V row exercises the slower monitor.
-  Apply its times at other slow settings and scale energy by voltage.
+  per accepted row. Detection and disconnect are maxima for those patterns and offsets.
+  Add readback delay and two ticks to detection, then 360 ns for physical isolation.
+  For energy use the phase-independent opposed time bound below plus those same allowances,
+  multiplied by maximum voltage and current. Use 5.313 V and 35 mA for Low, 1.212 V and
+  35 mA for the 1.2 V board rail and 25.45 V and 100 mA for High. Round energy up.
 
 | Monitor | kbit/s | Normal peak | Detection | Off by | Energy |
 |---|---:|---:|---:|---:|---:|
-| Low | 6250 | 0.00 ns | 160.158 µs | 160.518 µs | 7.53 µJ |
-| 1.2 V | 4000 | 0.00 ns | 100.202 µs | 100.562 µs | 1.08 µJ |
-| High | 230.4 | 910.00 ns | 31.980 µs | 32.340 µs | 16.01 µJ |
-| High | 250 | 910.00 ns | 29.930 µs | 30.290 µs | 16.01 µJ |
+| Low | 6250 | 0.00 ns | 160.158 µs | 160.518 µs | 8.01 µJ |
+| 1.2 V | 4000 | 0.00 ns | 100.202 µs | 100.562 µs | 1.13 µJ |
+| High | 230.4 | 910.00 ns | 31.980 µs | 32.340 µs | 16.09 µJ |
+| High | 250 | 910.00 ns | 29.930 µs | 30.290 µs | 16.09 µJ |
 | High | 500 | 5003.33 ns | 3 false trips, refuse | — | — |
 
-A persistent short to either level now trips after **5 µs of counted opposed drive**, however much
-agreement lies between. The blanked start of each bit is not counted, so total opposed drive before
-the latch is at most 40 µs at 160 ns dwell, 25 µs at 250 ns and 5 µs on the unblanked high stage.
-Tests down to 1/16 opposed bits confirm this. Wall time grows as the program drives the
-opposed level less often, but the energy before the trip does not. If it never drives that level
-there is no contention and no deadline.
+A persistent short trips within **500 unmasked opposed samples**. Integrate the actual opposed intervals
+from short onset through the detecting tick, including blanking. At 165 ns per alternating bit,
+250 opposed bits can conduct for **41.250 µs**. At 255 ns, 100 can conduct for **25.500 µs**.
+The tests shift the 10 ns sampling clock through both polarities and start shorts mid-bit.
+
+For minimum dwell D and blank B in ns, each full opposed interval supplies at least
+`n = floor((D − B)/10)` samples. Require n ≥ 1. Allow B plus one tick for phase per interval,
+including the last one, and one extra tick for a partial first interval if the short starts
+after blanking. Thus opposed time is bounded by `5000 + ceil(500/n) × (B + 10) + 10` ns.
+That gives **42.510 µs** at 160 ns minimum dwell, **26.010 µs** at 250 ns and **5.030 µs**
+on the unblanked high stage with ≥4,000 ns dwell. At other slow low-band settings allow up to
+**4.95 µJ** at 5.313 V. Tests include patterns down to 1/16 opposed bits. Wall time depends
+on how often the program drives that level. If it never does, there is no contention or deadline.
 
 This bounds a short to a fixed level only. Two driven contacts shorted together can agree at the
 same level often enough to clear a score. Require the [per-cell current trip](#foreign-voltage-and-shorts)
@@ -350,7 +418,7 @@ needs a stand-off above 25.5 V and a clamp voltage below the FET rating. Neither
 ## Supply for each pin
 
 **Following the target is the default.** A reference contact is an input only, behind reverse blocking and a current
-limit. Its feed switch stays open while the instrument is unpowered. Allow 1% drop under load. The cell design routes it to the
+limit. Its feed switch stays open while the instrument is unpowered. Allow 1% drop under load before the selector. The cell design routes it to the
 low selector from 1.14 to 5.26 V, and to the high selector from 10.9 to 25.2 V. Anything else is refused, including
 5.3–10.8 V. With ±1% trip error the edges are 1.129–1.151, 5.207–5.313, 10.79–11.01 and 24.95–25.45 V. Admit 1.20–5.10 V
 or 11.05–24.7 V at setup, after 50 ms stable, with the whole ADC uncertainty inside the band and the user's narrower
@@ -494,9 +562,11 @@ switched separately:
 1. **Supply.** Arming ramps the pin supplies. The sink, the series FET, all pull-ups, the `VH` drive and the module
    switches stay off. Keep the two port switches open until JOIN
    at 15 ms, when the supplies are stable. Only protected sensing may touch a contact before then. Neither trip can latch a fault.
-2. **Check.** Allow 1 µs after JOIN for the switches to settle. Start a hardware timer on the first
-   passing contact check after settling. Every contact in use must stay below its limit for 50 µs.
-   A failed check resets that timer. The original 25 ms deadline from signal arm stays fixed.
+2. **Check.** Allow 1 µs after JOIN for the switches to settle. Require both
+   [gate returns](ports.md#detecting-a-stuck-switch) on within 2 µs of JOIN.
+   Once settled with both returns on, require each contact voltage below its
+   limit for 50 µs continuously. A voltage failure restarts only this timer.
+   Neither the gate deadline nor the 25 ms deadline from signal arm moves.
 3. **Connect.** Only then does `connect` latch. Pull-ups and receivers turn on and the trips become active,
    even before final drive confirmation. A contact trip now ends the run. Recovery of the level cannot
    reconnect the pins. If the check has not passed by 25 ms, hardware trips and main reports the pin.
@@ -560,7 +630,7 @@ The emulator's output enable does not leave the chip, so the cell tells two kind
 
 - **The emulator pulls low.** Through an assumed 100 Ω, against 2.2 kΩ to `3V3_USB`, the pin falls to about 0.15 V. The
   detector, set at 0.34 V ±40 mV, turns on the contact's sink.
-- **The target pulls low.** The cell returns a weak low through 430 Ω, which puts 0.50–0.58 V on the emulator pin. The
+- **The target pulls low.** The cell returns a weak low through 430 Ω, which puts 0.50–0.59 V on the emulator pin. The
   emulator reads a low, below the FPGA's 0.8 V limit (ECP5 p57), but the detector does not see a drive. So the cell
   cannot hold itself low.
 
@@ -577,13 +647,13 @@ which uses `UIO2` for SCL and `UIO3` for SDA:
 3. For START the program drives SDA low. The pin falls below the detector and the sink pulls SDA low. SCL follows in the
    same way.
 4. **Stretching.** The program releases SCL while the target holds it low. The comparator still reads low, so the pin
-   rises only to 0.50–0.58 V. The sink turns off and the program keeps polling a low. When the target lets go, the
+   rises only to 0.50–0.59 V. The sink turns off and the program keeps polling a low. When the target lets go, the
    contact rises, the weak low opens and the program sees a high.
 5. **ACK.** The program releases SDA. The target pulls it low, the cell returns the weak low, and the program samples 0.
 
 [The two-way ngspice study](../hardware/sim/pin_cell.py) keeps all 112 original 100 pF cases and
 adds 288 Qwiic cases with 34.4 ns transport **in each direction**, 110 Ω sink path, 2,178 Ω pull with aiding leakage or
-2,252 Ω with opposing leakage and 1% feed drop, ±24 µA leakage, 80 Ω target path including switches and the [UIO3 load](ports.md#loading-and-timing).
+2,252 Ω with opposing leakage and 1% feed drop, ±24 µA contact leakage, ±30 µA at the emulator pad in the same slowing direction, 80 Ω target path including switches and the [UIO3 load](ports.md#loading-and-timing).
 Use 46 pF on the emulator, 3.15/3.45 V, opposite 1% resistor corners, 0.30/0.38 V detector and
 40/80 ns RC time constants on the ideal decisions. Count four forward sink transitions and six
 returns, including the entire intervals between samples. No oscillation or self-hold in the sweep.
@@ -596,15 +666,15 @@ detector and 0.8 V. This ideal model omits slew shaping, noise and divider settl
 
 | VTA | Total | Driven low | Returned low | Pad idle | Drive | Release | Pad release | Stretch ends | ACK |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 3 V | 147 pF | 0.148 V | 0.575 V | 3.150 V | 136 ns | 525 ns | 556 ns | 442 ns | 154 ns |
-| 3 V | 177 pF | 0.148 V | 0.575 V | 3.150 V | 140 ns | 607 ns | 606 ns | 496 ns | 156 ns |
-| 3 V | 342 pF | 0.148 V | 0.575 V | 3.150 V | 164 ns | 1063 ns | 890 ns | 784 ns | 164 ns |
-| 3.3 V | 147 pF | 0.163 V | 0.575 V | 3.150 V | 136 ns | 523 ns | 554 ns | 442 ns | 154 ns |
-| 3.3 V | 177 pF | 0.163 V | 0.575 V | 3.150 V | 140 ns | 606 ns | 606 ns | 494 ns | 156 ns |
-| 3.3 V | 342 pF | 0.163 V | 0.575 V | 3.150 V | 164 ns | 1060 ns | 888 ns | 782 ns | 164 ns |
-| 3.6 V | 147 pF | 0.177 V | 0.575 V | 3.150 V | 136 ns | 522 ns | 554 ns | 442 ns | 153 ns |
-| 3.6 V | 177 pF | 0.177 V | 0.575 V | 3.150 V | 140 ns | 604 ns | 606 ns | 494 ns | 156 ns |
-| 3.6 V | 342 pF | 0.177 V | 0.575 V | 3.150 V | 164 ns | 1057 ns | 888 ns | 780 ns | 164 ns |
+| 3 V | 147 pF | 0.148 V | 0.586 V | 3.083 V | 136 ns | 527 ns | 562 ns | 446 ns | 155 ns |
+| 3 V | 177 pF | 0.148 V | 0.586 V | 3.083 V | 140 ns | 609 ns | 612 ns | 500 ns | 157 ns |
+| 3 V | 342 pF | 0.148 V | 0.586 V | 3.083 V | 164 ns | 1065 ns | 896 ns | 788 ns | 165 ns |
+| 3.3 V | 147 pF | 0.163 V | 0.586 V | 3.083 V | 136 ns | 525 ns | 560 ns | 446 ns | 155 ns |
+| 3.3 V | 177 pF | 0.163 V | 0.586 V | 3.083 V | 140 ns | 608 ns | 612 ns | 498 ns | 157 ns |
+| 3.3 V | 342 pF | 0.163 V | 0.586 V | 3.083 V | 164 ns | 1062 ns | 894 ns | 786 ns | 165 ns |
+| 3.6 V | 147 pF | 0.177 V | 0.586 V | 3.083 V | 136 ns | 524 ns | 560 ns | 446 ns | 155 ns |
+| 3.6 V | 177 pF | 0.177 V | 0.586 V | 3.083 V | 140 ns | 606 ns | 612 ns | 498 ns | 157 ns |
+| 3.6 V | 342 pF | 0.177 V | 0.586 V | 3.083 V | 164 ns | 1059 ns | 894 ns | 784 ns | 165 ns |
 
 The local pull-up has reverse blocking to prevent a separately powered adapter feeding the host.
 Verify real low levels at 1.5 mA. On SWDIO a driven high on the emulator also releases the
@@ -646,7 +716,35 @@ must independently pass. Use the exact integer divider, rounding rates here only
   The 1 Mbaud proposal misses 100 ns even at 5 V. The lower ceiling assumes matched endpoint
   rates and an image clockable at that rate.
 
-**SPI on Pmod or Header.** The [pinned programs](../firmware/emulator.sha) execute both
+#### Header UART startup
+
+Use a fixed, one-way map per image. For receive connect pin 21 to UI1 and leave TX
+disconnected through all UO result writes. For transmit use UO0 → cell UO0 → pin 19 only.
+Require the mark setting in the locked image profile. A direct route is unsafe because
+the [core resets UO0 low](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/rtl/protocol_core.v#L618-L633).
+The [50-cycle transmitter](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/asm/uart_tx.asm#L52-L65)
+writes its first high on instruction two, 260 cycles before START.
+
+1. A peer listening before `connect` must provide its own idle bias. Count it in the load.
+   From `connect`, pull TX high through 4.7 kΩ and require the same 50 µs continuous idle
+   and load checks as SPI select. Require reset-low UO0 and TX high before confirmation.
+   **Refuse 1.2 V TX** for the same pull-current conflict as CS. Only RX qualifies there.
+2. At confirmation enable a high (mark) command in the router. Check TX still high, then
+   start the clock. Hold mark regardless of the pause or the initial low. Only a high UO0
+   observed with drive enabled can set the pass latch. Switch to UO0 while both are high.
+   Compare readback to the actual gated command. Keep this gate in the 10 ns logic budget.
+   If the high never comes, keep mark until stop or fault. Loss of drive opens the output
+   and clears the latch, including on reset or load.
+3. The [startup model](../hardware/sim/routed_front_end.py) replays the three pinned TX
+   images' logic levels through the first stop bit. At 25 MHz and 500 kbaud, with a 4 µs pause and
+   first clock edge half a cycle later, UO0 rises at 4.10 µs and START falls at 14.50 µs.
+   With direct UO0, a receiver triggered at confirmation samples **0x3E** with a valid
+   stop. With the mark latch its first falling edge is START and it gets **0x5A**.
+   These are ideal logic times. Verify glitch-free handoff and loaded levels on a fixture.
+
+#### SPI on Pmod or Header
+
+The [pinned programs](../firmware/emulator.sha) execute both
 bursts with the same core divider. Budget MOSI setup and hold against the shorter half
 period, two cycles for the first burst and five for the second. Count MISO time from
 the peripheral's launch edge to the emulator's IN instruction.
@@ -700,23 +798,40 @@ lines on a fixture from power-up to the first select. The route validator refuse
 without a hold. Refuse a program whose idle levels are unknown. A `UIO` direction strobe needs a low
 hold, which selects receive.
 
+#### Routed timing estimates
+
 SPI entries show **first MHz / setup spare ns**, then **second MHz / reply spare ns**
 for modes 0/2 and 1/3 respectively. JTAG gives **core MHz / setup, reply spare ns** and
 UART gives **Mbaud / spare ns**. Only the 3.3 V row uses the faster monitor.
 
 | Supply | SPI reply | Divider | SPI first | SPI second | JTAG | UART delay | UART |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
+| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 (RX only) |
 | 1.8 V | 218 ns | 21 | 1.786 / 152 | 0.714 / 622, 342 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
 | 5 V | 208 ns | 21 | 1.786 / 158 | 0.714 / 632, 352 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
 
 **SWD on Arm debug.** Use 2.2 kΩ, no external pull, the same switch/leakage model as I2C
-from **zero** and 177 pF on SWDIO. Assume detector or sense including conditioning ≤80 ns,
-pad release ≤84 ns. Allow `R = 84 + 80 + C + 5 + A` to release a low. Data setup costs R plus
+from **zero** and 177 pF on SWDIO. Assume detector or sense including conditioning ≤80 ns.
+
+On the emulator pad use the [two-way model](#two-way-pins-without-a-direction-signal).
+Sweep 3.15 and 3.45 V with independent ±1% corners on the 2.2 kΩ pull and 430 Ω return.
+The [30 µA pad allowance](#spi-on-pmod-or-header) covers every emulator pad, so apply it here
+in either direction. Sinking slows the rise. The pad then settles at
+`V = 3.15 − 30 µA × 2222 Ω = 3.0833 V`. The slowest rise starts at
+`V × 426.7 / (2222 + 426.7) = 0.4967 V`, including the
+1 Ω return switch. After it opens, the pad takes
+`2222 Ω × 46 pF × ln((V − 0.4967)/(V − 2))` to reach 2 V.
+For the fall to 0.8 V use the parallel resistance and the weak low as the
+final voltage. That same network bounds release of the local detector from zero to 0.38 V
+with the weak sink still on. Across all sixteen corners the maxima give the shared allowance
+below, rounded up to 0.01 ns.
+
+SWD pad rise 88.955 ns, fall 43.634 ns, detector 23.847 ns, allow 88.96 ns.
+Use `R = 88.96 + 80 + C + 5 + A` to release a low. Data setup costs R plus
 the slower of pull-up rise to 70% or 175 ns fall and 20 ns setup. ACK costs
-`2C + send + E(UIO2) + 20 + 80 + 84 + 10 + 5 + A`. Check all of these deadlines.
+`2C + send + E(UIO2) + 20 + 80 + 88.96 + 10 + 5 + A`. Check all of these deadlines.
 
 | Image | Data setup | Turn release to SWCLK | SWCLK to ACK sample | Return to reclaim | Request / reset cycles |
 |---|---:|---:|---:|---:|---:|
@@ -725,21 +840,23 @@ the slower of pull-up rise to 70% or 175 ns fall and 20 ns setup. ACK costs
 
 Require R before the turnaround rise and allow the entire ACK budget for target release before
 reclaim. Check the target's peak SWCLK against reset, including one-cycle highs. At 3.3 V the
-probe's 400 ns cycle misses the host parity deadline by 348 ns. Slowing the clock cannot fix
+probe's 400 ns cycle misses the host parity deadline by 353 ns. At 1.8 V the Host needs
+767.47 ns for setup. With 5% reserved, divider 121 gives only 766.333 ns, so use
+divider 122 (772.667 ns usable). Slowing the clock cannot fix
 the [strict-target connection failure](../firmware/README.md#known-limits).
 
 | Supply | Image | Setup / ACK ns | Core MHz | Request MHz | Reset MHz | Spare setup / ACK / worst turn ns |
 |---|---|---:|---:|---:|---:|---:|
-| 1.2 V | Probe | 780 / 395 | 2.419 | 0.269 | 0.605 | 47 / 432 / 192 |
-| 1.2 V | Host | 780 / 395 | 1.210 | 0.076 | 0.302 | 47 / 3739 / 1432 |
-| 1.8 V | Probe | 763 / 356 | 2.459 | 0.273 | 0.615 | 51 / 458 / 185 |
-| 1.8 V | Host | 763 / 356 | 1.240 | 0.077 | 0.310 | 44 / 3678 / 1392 |
-| 2.5 V | Probe | 753 / 352 | 2.500 | 0.278 | 0.625 | 47 / 448 / 178 |
-| 2.5 V | Host | 753 / 352 | 1.261 | 0.079 | 0.315 | 40 / 3615 / 1365 |
-| 3.3 V | Probe | 748 / 351 | 2.500 | 0.278 | 0.625 | 52 / 449 / 178 |
-| 3.3 V | Host | 748 / 351 | 1.261 | 0.079 | 0.315 | 46 / 3616 / 1365 |
-| 5 V | Probe | 742 / 350 | 2.542 | 0.282 | 0.636 | 45 / 437 / 172 |
-| 5 V | Host | 742 / 350 | 1.271 | 0.079 | 0.318 | 45 / 3584 / 1352 |
+| 1.2 V | Probe | 785 / 400 | 2.419 | 0.269 | 0.605 | 42 / 427 / 187 |
+| 1.2 V | Host | 785 / 400 | 1.210 | 0.076 | 0.302 | 42 / 3734 / 1427 |
+| 1.8 V | Probe | 767 / 361 | 2.459 | 0.273 | 0.615 | 46 / 453 / 180 |
+| 1.8 V | Host | 767 / 361 | 1.230 | 0.077 | 0.307 | 46 / 3706 / 1400 |
+| 2.5 V | Probe | 758 / 357 | 2.500 | 0.278 | 0.625 | 42 / 443 / 173 |
+| 2.5 V | Host | 758 / 357 | 1.250 | 0.078 | 0.312 | 42 / 3643 / 1373 |
+| 3.3 V | Probe | 753 / 356 | 2.500 | 0.278 | 0.625 | 47 / 444 / 173 |
+| 3.3 V | Host | 753 / 356 | 1.261 | 0.079 | 0.315 | 41 / 3611 / 1360 |
+| 5 V | Probe | 747 / 355 | 2.542 | 0.282 | 0.636 | 40 / 432 / 167 |
+| 5 V | Host | 747 / 355 | 1.271 | 0.079 | 0.318 | 40 / 3579 / 1347 |
 
 **I²S, CAN and Ethernet.** The [Pmod adapter](ports.md#3-wire-audio-adapter) at 3.3 V
 has 160 ns half-cycles. Subtract A, 10 ns logic, 13 ns send, 5 ns flight and the relevant edge.
@@ -776,7 +893,7 @@ lows.
 The user supplies bounds on each existing pull-up to the same rail, including tolerance, bus capacitance and device sink
 capability. Explicitly declare an absent pull-up as open. Refuse unknown loads or foreign pull-up rails. A high idle
 line alone gives no resistance estimate. For **auto**, test off, medium, then strong separately on each wire, taking the
-weakest passing choice that the user permits. Budget ±1% including switch resistance. Apply the same checks to a fixed
+weakest passing choice that the user permits. Budget ±1% including switch and VL selector resistance. Apply the same checks to a fixed
 choice. Never probe with an extra pull-up before permission.
 
 1. Combine the existing and selected resistances in parallel. At the lowest resistance require `Vmax / Rmin + 20 µA`
@@ -822,7 +939,7 @@ alone suggest 80 kHz. Two other checks fail.
 - **Repeated START.** From the [successful SCL read to the SDA command](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/templates/i2c_txn.asm#L165-L179)
   allow 34 cycles, or 3.4 µs. Model the first possible read at the SCL pad's 2 V crossing.
   Add SDA's delay to 70% falling and the signed difference between that read and
-  SCL's 70% rising crossing at the contact. Repeated START setup is **3291 to 3586 ns**,
+  SCL's 70% rising crossing at the contact. Repeated START setup is **3293 to 3583 ns**,
   below the 4700 ns Standard minimum. Even adding a full three-cycle polling interval
   leaves the best case about 0.81 µs short.
 
@@ -1089,7 +1206,8 @@ Cards use fixed runs only.
   answer until the next request or disarm. Hardware gates READY with actual drive permission. A program must stop on
   ERROR, loss of READY during a transfer or timeout.
 - **Unchanged programs** get no READY. The main RP checks the [held idle levels](#speed-of-each-protocol) and confirms the
-  start setting before it starts their clock, and stops the clock on any fault.
+  start setting before it starts their clock, and stops the clock on any fault. For
+  [Header TX](#header-uart-startup) confirmation enables mark until the first high.
 - **Main to I/O RP and back.** Use SPI mode 0 at 1 MHz. Each packet is `type run sequence length`, up to 128 data bytes,
   then CRC-16. INSTALL sends one mode: its number, 48 bytes of pin settings, the 4 run bytes,
   24 routes, four version and two port bytes, and one optional 16-byte
@@ -1135,6 +1253,7 @@ through an entire run. Unlock pin settings only with ARM low and verified isolat
 FAULT      = FPGA blank, reloading or unverified OR locked map or port mismatch OR
              power bad OR a controller unhealthy OR watchdog OR granted rail or reference out of range
              OR a second arm edge while the corresponding latch is set
+             OR built-in signal gate early, invalid, late or lost
              OR contact check timeout OR cell trip while connect is on OR overcurrent
              OR module presence, identity or required bias lost (module granted)
              OR MOD_OK out of sequence, timed out or lost after assertion (module granted)
@@ -1168,13 +1287,19 @@ flip-flops. A low preset or clear overrides the clock (TI SCES794G Table 8-1):
   any arm edge. Loss of HOST_OK clears them and the power request asynchronously.
 - **Final confirmation** clears on loss of `connect`. Start the idle timer at `connect`,
   independently of bank feedback. Require 50 µs continuously good, including held pads and any
-  SPI select. Restart on mismatch until confirmed. Accept a fresh rising edge from the main RP
+  SPI select or Header TX. Restart on mismatch until confirmed. Accept a fresh rising edge from the main RP
   only after both idle and `SETTLED` have qualified on an earlier event. Discard an early,
   simultaneous or held command. Once driving, normal traffic can leave idle.
 
-**Socket banks settle separately.** On the built-in ports both switches close at JOIN, and their returns must
-be valid throughout the 50 µs contact check. On an M2 card `connect` only **requests** the two socket banks, so
-that check says nothing about them. Require both returns off from grant until `connect`. Then, on
+**Built-in ports.** Require both signal gates off before JOIN. At JOIN request both
+and start the independent 2 µs gate timer. Either may turn on first. Trip if
+either gate is still off at expiry, reports an invalid level or drops out,
+even during voltage qualification. With JOIN at 17,020 µs and one gate still off,
+shutdown starts at 17,022 µs. Without acknowledgement the local power branch
+opens by 17,031.7 µs, even if no input changes until 17,121 µs.
+
+**Socket banks settle separately.** On an M2 card `connect` **requests** the two socket banks
+after the contact check. Require both returns off from grant until `connect`. Then, on
 the PS/2 and USB-A cards, require both on for 50 µs continuously, finishing within a proposed **1 ms** of the request.
 Keep drive blocked until then. One bank may change first. Require exactly two valid returns at every
 event. A missing or illegal level, a return that goes off again or a timeout trips the run.
@@ -1268,8 +1393,13 @@ or either stage stuck on, require ≤100 pA injection and ≤1 µV at the dead r
 **both** shorted the rail rises above 4 V. These bounds test topology only. Actual switch
 leakage is not that small. Require a leakage budget and a safe rail decay test per target.
 
-[Event checks](../hardware/sim/routed_front_end.py) supplement the 10 µs source integration. They include
-18 M2 cold starts, nine faults on each sourcing card, with `MOD_OK` or a socket bank missing, early, mixed or lost.
+[Event checks](../hardware/sim/routed_front_end.py) supplement the 10 µs source integration.
+Inputs hold between events. Process intervening timer expiries in order, including qualification,
+power isolation and discharge. A change exactly at a check participates in that check. Good
+contacts from 17,021 µs therefore latch at 17,071 µs even without a sample there. Loss at
+17,072 µs trips the run. A missing `MOD_OK` due at 3,020 µs starts shutdown then and isolates
+power by 3,029.7 µs even without acknowledgement. The checks include 18 M2 cold starts,
+nine faults on each sourcing card, with `MOD_OK` or a socket bank missing, early, mixed or lost.
 From a local trip allow 50 ns latch, 20 ns gates, 80 ns extra for a sourcing card and
 210 ns switch opening. Even with one stuck stage that is **280 ns main, 360 ns card**.
 A remote host loss adds up to 300 ns after input bias crosses 1.7 V (SLLSER1H p20),

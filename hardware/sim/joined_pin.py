@@ -14,8 +14,8 @@ else:
 
 
 # SCES934A pp5–7. Conservative source and sink limits in A at the tested rails.
-DC_LIMIT = {1.2: 100e-6, 1.8: 8e-3, 3.3: 24e-3, 5: 32e-3}
-PARK = 47_000
+DC_LIMIT = {rail: ports.shifter_limit(rail) for rail in ports.SHIFTER}
+PARK = ports.PARK
 
 
 def contact(rail, pf, corner, bias=True, park=PARK, pull=0):
@@ -56,7 +56,7 @@ Bsink cell 0 I=v(down)*min(max(v(cell)/{150 * corner + 1},0),{0.08 if corner > 1
 {f"Vpull rail 0 {rail}{chr(10)}Rpull rail cell {pull}" if pull else "* No pull selected"}
 Vprobe cell pad 0
 Cload pad 0 {pf}p
-Rinput pad 0 522k
+Rinput pad 0 {ports.DIVIDER}
 .tran 1n 9u 0 1n
 .control
 run
@@ -202,53 +202,68 @@ class Readback:
 
 
 def contention_limit(period, blank):
-    """Longest time at the opposed level before the latch, in ns.
+    """Bound opposed time (ns) for a minimum dwell, at any sampling phase."""
+    samples = math.floor((period - blank) / TICK)
+    if samples < 1:
+        return math.inf
+    # Each full interval loses its mask and less than one tick to phase.
+    # If the fault starts after the first mask, the partial first interval
+    # may give fewer samples. Its uncounted tail costs at most one extra tick.
+    intervals = math.ceil(LIMIT / (samples * TICK))
+    return LIMIT + intervals * (blank + TICK) + TICK
 
-    Each opposed interval counts all but its blanked start. Add one blank for
-    every interval needed to count LIMIT. Wall time depends on how often the
-    program commands that level and has no bound if it never does.
-    """
-    return LIMIT + blank * math.ceil(LIMIT / (period - blank))
+
+def opposed_time(bits, period, short, start, stop):
+    """Integrate the actual commands over [start, stop), including masked time."""
+    return math.fsum(min(stop, (i + 1) * period) - max(start, i * period)
+                     for i in range(math.floor(start / period), math.ceil(stop / period))
+                     if bits[i % len(bits)] != short)
 
 
-def monitor(bits, rate, delays, blank=0, short=None, start=0, released=False):
+def monitor(bits, rate, delays, blank=0, short=None, start=0, released=False, *, phase=0):
     """Cycle model. A released open drain has no expected logic level.
 
     The counter uses thirds of a tick. Saturate at zero, latch at 5 us.
-    Return peak score (ns), trip time from short (ns) and fault-on time.
+    Phase is the time of the first sample. Return peak score (ns), trip
+    time from short (ns) and actual opposed time through the detecting tick.
     """
     if not math.isfinite(rate) or rate <= 0:
         raise ValueError("rate must be finite and positive")
+    if not 0 <= phase < TICK:
+        raise ValueError("sample phase outside the clock period")
     period = 1e6 / rate  # kbit/s
     bits = tuple(map(int, bits))
     bit = bits[-1]
     changed = -math.inf
     counter = Readback(MIN_DWELL[blank])
     index = 0
-    peak = conducting = 0
+    peak = 0
     trip = None
     # Long enough to reach the contention limit with one opposed bit per pattern.
-    opposed = contention_limit(period, blank) * len(bits) if period > blank else 0
-    for now in range(0, math.ceil(start + max(200_000, 64 * period, opposed + 2 * len(bits) * period)), TICK):
+    bound = contention_limit(max(period, counter.dwell), blank)
+    span = (bound + 2 * period) * len(bits) if math.isfinite(bound) else 0
+    for tick in range(0, math.ceil(start + max(200_000, 64 * period, span)), TICK):
+        now = tick + phase
         # Check actual command intervals, including edges between sample ticks.
         while index * period <= now and not counter.latched:
             command = bits[index % len(bits)]
             if command != bit:
                 if not released:
                     counter.transition(index * period)
-                bit, changed = command, now
+                bit, changed = command, index * period
             index += 1
         elapsed = now - changed
         read = bit ^ (elapsed < delays[bit])
         if short is not None and now >= start:
             read = short
-            if not released and read != bit:
-                conducting += TICK
         counter.sample(None if released else bit, read, elapsed < blank)
         peak = max(peak, counter.score)
         if counter.latched:
             trip = now + TICK - start
             break
+    conducting = 0
+    if short is not None and not released and now + TICK > start:
+        conducting = opposed_time(bits, period, short, start, now + TICK)
     return peak * TICK / 3, trip, conducting
 
 
@@ -300,15 +315,15 @@ def study():
         faults = [monitor(bits, rate, delays, blank, short, round(i * 2e6 / rate / 16))
                   for bits, short, i in itertools.product(PATTERNS, (0, 1), range(16)) if str(1 - short) in bits]
         allowed = contention_limit(1e6 / rate, blank)
-        if len(faults) != 256 or any(t is None or t <= 0 or on > allowed + TICK for _, t, on in faults):
+        if len(faults) != 256 or any(t is None or t <= 0 or on > allowed for _, t, on in faults):
             raise ValueError(f"undetected short {name} {rate}")
         latest = max(t for _, t, _ in faults)
         # Add readback latency and two clock ticks, then independent gate turn-off.
         detection = latest + max(delays) + 2 * TICK
         cutoff = detection + 360
-        energy = vmax * imax * (max(on for _, _, on in faults) + max(delays) + 2*TICK + 360) / 1000
+        energy = vmax * imax * (allowed + max(delays) + 2*TICK + 360) / 1000
         yield (f"| {name} | {rate:g} | {peak:.2f} ns | {detection/1000:.3f} µs | "
-               f"{cutoff/1000:.3f} µs | {energy:.2f} µJ |")
+               f"{cutoff/1000:.3f} µs | {math.ceil(100*energy)/100:.2f} µJ |")
 
 
 if __name__ == "__main__":
