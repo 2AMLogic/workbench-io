@@ -7,9 +7,9 @@ import sys
 import unittest
 
 if __package__:
-    from .sim import ports
+    from .sim import ports, spice
 else:
-    from sim import ports
+    from sim import ports, spice
 
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -104,6 +104,54 @@ class Ports(unittest.TestCase):
     def test_jtag_clock_uses_physical_pad(self):
         self.assertEqual(ports.TCK, {"Arm debug": "UIO2", "Pmod": "UIO3"})
         self.assertGreater(ports.reply("UIO3"), ports.reply("UIO2"))
+
+    def test_swd_pad_corners(self):
+        # Measure from the switch thresholds. A second pad starts discharged
+        # with its weak return still on, bounding release of the low detector.
+        for v, up, down in itertools.product((3.15, 3.45), (2178, 2222), (425.7, 434.3)):
+            m = spice.run(f"""SWD weak return
+Vcc rail 0 {v}
+Rpull rail pad {up}
+Cpad pad 0 46p
+Rret pad mid {down}
+Venable en 0 PULSE(1 0 100n 0.01n 0.01n 1200n 2400n)
+Sret mid 0 en 0 sw
+.model sw SW(RON=1 ROFF=1e9 VT=0.5 VH=0.05)
+Rup rail det {up}
+Rdown det 0 {down + 1}
+Cdet det 0 46p
+.ic v(det)=0
+.tran 0.025n 1400n
+.control
+run
+meas tran low find v(pad) at=99n
+meas tran rise trig v(en) val=0.45 fall=1 targ v(pad) val=2 rise=1
+meas tran fall trig v(en) val=0.55 rise=1 targ v(pad) val=0.8 fall=1
+meas tran detect when v(det)=0.38 rise=1
+quit
+.endc
+.end
+""")
+            self.assertAlmostEqual(m["low"], v * (down + 1) / (up + down + 1), delta=1e-6)
+            calculated = ports.pad_delays(v, up, down + 1)
+            self.assertIn(calculated, ports.PAD_DELAYS)
+            for edge, delay in zip(("rise", "fall", "detect"), calculated):
+                self.assertAlmostEqual(m[edge] * 1e9, delay, delta=0.01)
+                self.assertLessEqual(m[edge] * 1e9, ports.RETURN)
+
+    def test_swd_host_divider_includes_weak_low_release(self):
+        rise = ports.pad_delays(3.15, 2222, 426.7)[0]
+        self.assertAlmostEqual(rise, 85.038263, places=6)
+        self.assertEqual(len(ports.PAD_DELAYS), 8)
+        self.assertEqual(max(map(max, ports.PAD_DELAYS)), rise)
+        self.assertEqual(ports.RETURN, 85.04)
+        pull = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=2.5)
+        setup = ports.RETURN + 80 + 34.4 + 5 + 18.4 + pull + 20
+        self.assertGreater(setup, 0.95 * 119 * 1000 / 150)
+        self.assertLessEqual(setup, 0.95 * 120 * 1000 / 150)
+        self.assertEqual(ports.clock(setup, 1), 150 / 120)
+        self.assertIn("| 2.5 V | Host | 754 / 353 | 1.250 | 0.078 | 0.312 | 46 / 3647 / 1377 |",
+                      list(ports.timing_rows()))
 
     def test_spi_select_must_pass_before_advertising_a_rate(self):
         self.assertFalse(ports.spi_select_ok(1.2))
@@ -202,6 +250,11 @@ class Ports(unittest.TestCase):
         rows = [r for r in got.stdout.splitlines() if r.startswith("|")]
         self.assertEqual(len(rows), 15)
         front = (HERE.parent / "docs/front-end.md").read_text(encoding="utf-8")
+        pad = next(line for line in got.stdout.splitlines() if line.startswith("SWD pad rise"))
+        self.assertIn(pad, " ".join(front.split()))
+        swd = next(row for row in rows if row.startswith("| 3.3 V | Probe"))
+        setup, ack = swd.split("|")[3].strip().split(" / ")
+        self.assertIn(f"Arm debug SWD at 3.3 V | {setup} ns setup, {ack} ns ACK.", text)
         for row in rows:
             self.assertIn(row, front)
             if "Probe" not in row and "Host" not in row:

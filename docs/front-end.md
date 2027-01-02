@@ -101,6 +101,10 @@ byte containing the destination index or FF for unused. Direction and cell/card 
 pin word. Decode the table into one forward mux per endpoint and one inverse mux per returning pad.
 Any compatible pair can connect without moving a protocol into the FPGA.
 
+- Check [contact roles](ports.md#cells-and-ports) **after** remapping. The emulator pad and
+  the physical contact must both support the selected mode. For JTAG route pads UIO0/1/2/3
+  to Arm cells UIO3/0/1/2 respectively. TDO uses the receive lane from cell UIO1 to pad
+  UIO2. Never drive that cell on Arm, even from an output pad.
 - Reject a fixed `UIO` send without its [pad hold](#speed-of-each-protocol), duplicate pads or destinations, unexposed cells, inputs used as sources, outputs used as
   receivers, a split two-way route, a reserved direction or request bit used as data, a card direction
   outside its ID map, and a mix of ports. Validate inside the FPGA and independently in both RPs.
@@ -111,6 +115,13 @@ Any compatible pair can connect without moving a protocol into the FPGA.
   On the [PS/2 card](ports.md#socket-interlock) M1 UIO2 sends clock and M1 UI2 returns
   it to the same pad's weak sink. UIO3 and UI3 form the data pair. Moving the pad moves
   both directions together. Both M1 switches in each pair share the endpoint enable.
+- A **send-only open drain** uses the card profile's from-emulator and OD masks with
+  no return. The [GPIB talker](cards/gpib.md) uses twelve identity routes. Send DIO
+  on UO0–7 and receive NRFD and NDAC on UI0/1. For DAV and EOI select the UIO0/1
+  **low detectors** with local 2.2 kΩ pulls. An asserted detector requests a gated
+  terminal sink. Otherwise release it. Disable the raw sends and the weak returns
+  on these two pads. The model calls this mode `sink` and reserves `drain` for two-way
+  paths. Reject either substitution and compare the entire map with the locked profile.
 - Hold outputs off, verify all-off feedback and discharge, load the complete table atomically,
   compare the image ID and version **2** against the main controller's allowlist and read the active
   selectors and actual slow latches back. With connectors open, walk a one and a zero in both directions
@@ -121,8 +132,14 @@ Any compatible pair can connect without moving a protocol into the FPGA.
   and reverse UIO0 lane to its weak low. Adding UIO2 → cell UIO3 conflicts even if both request
   open-drain. Deny the whole table. This image cannot wait for stretching. For CAN route UO0 → M1 UO0,
   M1 UI0 → UI0 and leave all UIO switches open.
-- **Direction is separate from remapping.** Direction A/B changes gate a fixed path. Disable the
-  previous driver immediately. Wait for off feedback and at least 100 ns before enabling its opposite,
+- **Direction is separate from remapping.** Direction A/B changes gate a fixed path.
+  A one-way output can use a direction bit as an active-high enable. For
+  [SDI-12](ports.md#terminals) lock UO0 to TX and reserve UO1 as its enable.
+  Pass UO0 only while both drive and UO1 are high. Otherwise open the output and
+  leave the receive path off. The program supplies the inverted data and drops
+  UO1 after the stop bit. Omitting the enable would keep driving low.
+  For a two-way push-pull turn, disable the previous driver immediately.
+  Wait for off feedback and at least 100 ns before enabling its opposite,
   restarting on another change. Use a separate hardware non-overlap gate as well as the FPGA counter.
   Reserve 50 ns for old gate removal (shifter B disable ≤49 ns at 1.2 V, TI SCES934A p13),
   34.4 ns for command transport and 78 ns for new data enable. Allow ≥250 ns for the change, with
@@ -512,9 +529,11 @@ switched separately:
 1. **Supply.** Arming ramps the pin supplies. The sink, the series FET, all pull-ups, the `VH` drive and the module
    switches stay off. Keep the two port switches open until JOIN
    at 15 ms, when the supplies are stable. Only protected sensing may touch a contact before then. Neither trip can latch a fault.
-2. **Check.** Allow 1 µs after JOIN for the switches to settle. Start a hardware timer on the first
-   passing contact check after settling. Every contact in use must stay below its limit for 50 µs.
-   A failed check resets that timer. The original 25 ms deadline from signal arm stays fixed.
+2. **Check.** Allow 1 µs after JOIN for the switches to settle. Require both
+   [gate returns](ports.md#detecting-a-stuck-switch) on within 2 µs of JOIN.
+   Once settled with both returns on, require each contact voltage below its
+   limit for 50 µs continuously. A voltage failure restarts only this timer.
+   Neither the gate deadline nor the 25 ms deadline from signal arm moves.
 3. **Connect.** Only then does `connect` latch. Pull-ups and receivers turn on and the trips become active,
    even before final drive confirmation. A contact trip now ends the run. Recovery of the level cannot
    reconnect the pins. If the check has not passed by 25 ms, hardware trips and main reports the pin.
@@ -761,10 +780,22 @@ UART gives **Mbaud / spare ns**. Only the 3.3 V row uses the faster monitor.
 | 5 V | 208 ns | 21 | 1.786 / 158 | 0.714 / 632, 352 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
 
 **SWD on Arm debug.** Use 2.2 kΩ, no external pull, the same switch/leakage model as I2C
-from **zero** and 177 pF on SWDIO. Assume detector or sense including conditioning ≤80 ns,
-pad release ≤84 ns. Allow `R = 84 + 80 + C + 5 + A` to release a low. Data setup costs R plus
+from **zero** and 177 pF on SWDIO. Assume detector or sense including conditioning ≤80 ns.
+
+On the emulator pad use the [two-way model](#two-way-pins-without-a-direction-signal).
+Sweep 3.15 and 3.45 V with independent ±1% corners on the 2.2 kΩ pull and 430 Ω return.
+The slowest rise starts at `3.15 × 426.7 / (2222 + 426.7) = 0.50746 V`, including the
+1 Ω return switch. After it opens, the pad takes
+`2222 Ω × 46 pF × ln((3.15 − 0.50746)/(3.15 − 2))` to reach 2 V.
+For the fall to 0.8 V use the parallel resistance and the weak low as the
+final voltage. That same network bounds release of the local detector from zero to 0.38 V
+with the weak sink still on. Across all eight corners the maxima give the shared allowance
+below, rounded up to 0.01 ns.
+
+SWD pad rise 85.038 ns, fall 42.495 ns, detector 22.750 ns, allow 85.04 ns.
+Use `R = 85.04 + 80 + C + 5 + A` to release a low. Data setup costs R plus
 the slower of pull-up rise to 70% or 175 ns fall and 20 ns setup. ACK costs
-`2C + send + E(UIO2) + 20 + 80 + 84 + 10 + 5 + A`. Check all of these deadlines.
+`2C + send + E(UIO2) + 20 + 80 + 85.04 + 10 + 5 + A`. Check all of these deadlines.
 
 | Image | Data setup | Turn release to SWCLK | SWCLK to ACK sample | Return to reclaim | Request / reset cycles |
 |---|---:|---:|---:|---:|---:|
@@ -773,21 +804,23 @@ the slower of pull-up rise to 70% or 175 ns fall and 20 ns setup. ACK costs
 
 Require R before the turnaround rise and allow the entire ACK budget for target release before
 reclaim. Check the target's peak SWCLK against reset, including one-cycle highs. At 3.3 V the
-probe's 400 ns cycle misses the host parity deadline by 348 ns. Slowing the clock cannot fix
+probe's 400 ns cycle misses the host parity deadline by 349 ns. At 2.5 V the Host needs
+754.336 ns for setup. With 5% reserved, divider 119 gives only 753.667 ns, so use
+divider 120 (760 ns usable). Slowing the clock cannot fix
 the [strict-target connection failure](../firmware/README.md#known-limits).
 
 | Supply | Image | Setup / ACK ns | Core MHz | Request MHz | Reset MHz | Spare setup / ACK / worst turn ns |
 |---|---|---:|---:|---:|---:|---:|
-| 1.2 V | Probe | 780 / 395 | 2.419 | 0.269 | 0.605 | 47 / 432 / 192 |
-| 1.2 V | Host | 780 / 395 | 1.210 | 0.076 | 0.302 | 47 / 3739 / 1432 |
-| 1.8 V | Probe | 763 / 356 | 2.459 | 0.273 | 0.615 | 51 / 458 / 185 |
-| 1.8 V | Host | 763 / 356 | 1.240 | 0.077 | 0.310 | 44 / 3678 / 1392 |
-| 2.5 V | Probe | 753 / 352 | 2.500 | 0.278 | 0.625 | 47 / 448 / 178 |
-| 2.5 V | Host | 753 / 352 | 1.261 | 0.079 | 0.315 | 40 / 3615 / 1365 |
-| 3.3 V | Probe | 748 / 351 | 2.500 | 0.278 | 0.625 | 52 / 449 / 178 |
-| 3.3 V | Host | 748 / 351 | 1.261 | 0.079 | 0.315 | 46 / 3616 / 1365 |
-| 5 V | Probe | 742 / 350 | 2.542 | 0.282 | 0.636 | 45 / 437 / 172 |
-| 5 V | Host | 742 / 350 | 1.271 | 0.079 | 0.318 | 45 / 3584 / 1352 |
+| 1.2 V | Probe | 781 / 396 | 2.419 | 0.269 | 0.605 | 46 / 431 / 190 |
+| 1.2 V | Host | 781 / 396 | 1.210 | 0.076 | 0.302 | 46 / 3738 / 1430 |
+| 1.8 V | Probe | 764 / 357 | 2.459 | 0.273 | 0.615 | 50 / 457 / 184 |
+| 1.8 V | Host | 764 / 357 | 1.240 | 0.077 | 0.310 | 43 / 3677 / 1390 |
+| 2.5 V | Probe | 754 / 353 | 2.500 | 0.278 | 0.625 | 46 / 447 / 177 |
+| 2.5 V | Host | 754 / 353 | 1.250 | 0.078 | 0.312 | 46 / 3647 / 1377 |
+| 3.3 V | Probe | 749 / 352 | 2.500 | 0.278 | 0.625 | 51 / 448 / 177 |
+| 3.3 V | Host | 749 / 352 | 1.261 | 0.079 | 0.315 | 45 / 3615 / 1364 |
+| 5 V | Probe | 743 / 351 | 2.542 | 0.282 | 0.636 | 44 / 436 / 170 |
+| 5 V | Host | 743 / 351 | 1.271 | 0.079 | 0.318 | 44 / 3583 / 1350 |
 
 **I²S, CAN and Ethernet.** The [Pmod adapter](ports.md#3-wire-audio-adapter) at 3.3 V
 has 160 ns half-cycles. Subtract A, 10 ns logic, 13 ns send, 5 ns flight and the relevant edge.
@@ -1184,6 +1217,7 @@ through an entire run. Unlock pin settings only with ARM low and verified isolat
 FAULT      = FPGA blank, reloading or unverified OR locked map or port mismatch OR
              power bad OR a controller unhealthy OR watchdog OR granted rail or reference out of range
              OR a second arm edge while the corresponding latch is set
+             OR built-in signal gate early, invalid, late or lost
              OR contact check timeout OR cell trip while connect is on OR overcurrent
              OR module presence, identity or required bias lost (module granted)
              OR MOD_OK out of sequence, timed out or lost after assertion (module granted)
@@ -1221,9 +1255,15 @@ flip-flops. A low preset or clear overrides the clock (TI SCES794G Table 8-1):
   only after both idle and `SETTLED` have qualified on an earlier event. Discard an early,
   simultaneous or held command. Once driving, normal traffic can leave idle.
 
-**Socket banks settle separately.** On the built-in ports both switches close at JOIN, and their returns must
-be valid throughout the 50 µs contact check. On an M2 card `connect` only **requests** the two socket banks, so
-that check says nothing about them. Require both returns off from grant until `connect`. Then, on
+**Built-in ports.** Require both signal gates off before JOIN. At JOIN request both
+and start the independent 2 µs gate timer. Either may turn on first. Trip if
+either gate is still off at expiry, reports an invalid level or drops out,
+even during voltage qualification. With JOIN at 17,020 µs and one gate still off,
+shutdown starts at 17,022 µs. Without acknowledgement the local power branch
+opens by 17,031.7 µs, even if no input changes until 17,121 µs.
+
+**Socket banks settle separately.** On an M2 card `connect` **requests** the two socket banks
+after the contact check. Require both returns off from grant until `connect`. Then, on
 the PS/2 and USB-A cards, require both on for 50 µs continuously, finishing within a proposed **1 ms** of the request.
 Keep drive blocked until then. One bank may change first. Require exactly two valid returns at every
 event. A missing or illegal level, a return that goes off again or a timeout trips the run.

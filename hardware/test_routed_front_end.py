@@ -69,17 +69,6 @@ quit
             self.assertFalse(model.routes_ok(model.WII + (model.Route("UIO5", cell, "drain"),), "Qwiic"))
         for pad, mode in (("UI0", "out"), ("UO0", "in"), ("UI1", "drain"), ("UIO8", "out")):
             self.assertFalse(model.routes_ok([model.Route(pad, "UIO0", mode)], "Header"))
-        for port, cells in ports.PORTS.items():
-            for cell, pad in product(cells, model.PADS):
-                if port == "Qwiic":
-                    continue
-                if not pad.startswith("UO"):
-                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "in")], port))
-                if pad.startswith("UO"):
-                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "out")], port))
-                if pad.startswith("UIO"):
-                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "out", idle=1)], port))
-                    self.assertFalse(model.routes_ok([model.Route(pad, cell, "out")], port))
         data = model.Route("UIO4", "UIO0", "turn", direction="UO2")
         self.assertTrue(model.routes_ok([data], "Header"))
         self.assertFalse(model.routes_ok([replace(data, direction="")], "Header"))
@@ -88,15 +77,77 @@ quit
         self.assertTrue(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "in"}))
         self.assertFalse(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "out"}))
 
+    def test_contact_roles_apply_to_every_pad(self):
+        gpio = ("in", "out", "turn", "drain")
+        cases = {
+            "Header": [(model.PADS[16:], gpio), (("UI0", "UI1"), ("in",)), (("UO0", "UO1"), ("out",))],
+            "Pmod": [(model.PADS[16:], gpio)],
+            "Qwiic": [(("UIO2", "UIO3"), ("drain",))],
+            "Arm debug": [(("UIO1",), ("in",)), (("UIO0", "UIO2"), ("out",)), (("UIO3",), ("out", "drain"))],
+            "Terminals": [(("UO0",), ("out",)), (("UIO0", "UIO1", "UIO3"), ("in", "drain"))],
+        }
+        for port, contacts in cases.items():
+            for cells, allowed in contacts:
+                for cell, pad, mode in product(cells, model.PADS, (*gpio, "sink")):
+                    modes = ("out",) if pad.startswith("UO") else gpio if pad.startswith("UIO") else ("in",)
+                    r = model.Route(pad, cell, mode, direction="UO7" if mode == "turn" else "", load_a=0,
+                                    idle=1 if mode == "out" and pad.startswith("UIO") else None)
+                    self.assertEqual(model.levels_ok([r], port, 3.3, {cell}), mode in modes and mode in allowed,
+                                     (port, r))
+                    if r.idle:
+                        self.assertFalse(model.routes_ok([replace(r, idle=None)], port))
+
+    def test_arm_jtag_remap_and_swd_use_different_data_paths(self):
+        jtag = [model.Route("UIO0", "UIO3", "out", idle=1, load_a=0),  # TMS
+                model.Route("UIO1", "UIO0", "out", idle=0, load_a=0),  # TDI
+                model.Route("UIO2", "UIO1", "in"),                     # TDO
+                model.Route("UIO3", "UIO2", "out", idle=0, load_a=0)]  # TCK
+        self.assertTrue(model.levels_ok(jtag, "Arm debug", 3.3))
+        self.assertFalse(model.routes_ok([replace(r, cell=r.pad) for r in jtag], "Arm debug"))
+        swd = [model.Route("UIO2", "UIO2", "out", idle=0, load_a=0), model.Route("UIO3", "UIO3", "drain", pull=2200)]
+        self.assertTrue(model.levels_ok(swd, "Arm debug", 3.3))
+
+    def test_sdi12_reserves_enable_and_releases_the_send(self):
+        tx = replace(model.SDI12, load_a=0)
+        self.assertTrue(model.levels_ok([tx], "Terminals", 3.3))
+        self.assertFalse(model.levels_ok([replace(tx, load_a=0.030)], "Terminals", 3.3))
+        for bad in (replace(tx, mode="turn"), replace(tx, direction="UI1"), replace(tx, direction="UO0"),
+                    replace(tx, mode="drain", pad="UIO1", cell="UIO0")):
+            self.assertFalse(model.routes_ok([bad], "Terminals"))
+        self.assertFalse(model.routes_ok([tx, model.Route("UO1", "UO1", "out")], "Header"))
+        # UO1:0 at reset, break, mark, start, stop and final release in sdi12.
+        words = (0, 3, 2, 3, 2, 0)
+        states = [dict(UO0=w & 1, UO1=w >> 1) for w in words]
+        self.assertEqual([tx.command(True, x) for x in states], [None, 1, 0, 1, 0, None])
+        self.assertIsNone(tx.command(False, states[1]))
+        self.assertEqual(replace(tx, direction="").command(True, states[-1]), 0)
+
+    def test_gpib_talker_uses_send_only_detectors(self):
+        bus = [model.Route(f"UO{i}", f"UO{i}", "out") for i in range(8)]
+        bus.extend(model.Route(p, p, "in") for p in ("UI0", "UI1"))
+        dav, eoi = (model.Route(p, p, "sink") for p in ("UIO0", "UIO1"))
+        self.assertTrue(model.routes_ok(bus + [dav, eoi], "M1", model.GPIB))
+        self.assertFalse(model.routes_ok(bus + [dav], "M1", model.GPIB))
+        for bad in (replace(dav, mode="out", idle=1), replace(dav, mode="drain", feedback="UI2"),
+                    replace(dav, feedback="UI2"), replace(dav, idle=1), replace(dav, pad="UO0")):
+            self.assertFalse(model.routes_ok(bus + [bad, eoi], "M1", model.GPIB))
+        # A raw logic low alone is insufficient. Use the local low detector.
+        raw = {"UIO0": 0, "UIO1": 0}
+        for low, expected in (((), (None, None)), (("UIO0",), (0, None)), (("UIO1",), (None, 0)), (raw, (0, 0))):
+            self.assertEqual(tuple(r.command(True, raw, low) for r in (dav, eoi)), expected)
+            self.assertIsNone(dav.command(False, raw, low))
+
     def test_ps2_pairs_follow_the_pad_and_reserve_both_positions(self):
         clock = model.Route("UIO2", "UIO2", "drain", feedback="UI2")
         data = model.Route("UIO3", "UIO3", "drain", feedback="UI3")
         for clk, dat in ((clock, data), (replace(clock, pad="UIO0"), replace(data, pad="UIO7"))):
             self.assertTrue(model.routes_ok([clk, dat], "M1", model.PS2))
             for bad in ("", "UI3", "UIO2", "UI8"):
-                self.assertFalse(model.routes_ok([replace(clk, feedback=bad)], "M1", model.PS2))
+                self.assertFalse(model.routes_ok([replace(clk, feedback=bad), dat], "M1", model.PS2))
+            sink = replace(clk, mode="sink", feedback="")
+            self.assertFalse(model.routes_ok([sink, dat], "M1", model.PS2))
             other = model.Route("UI1", "UI2", "in")
-            for routes in ([other, clk], [clk, other]):
+            for routes in ([other, clk, dat], [clk, other, dat]):
                 self.assertFalse(model.routes_ok(routes, "M1", {**model.PS2, "UI2": "in"}))
         self.assertFalse(model.routes_ok([replace(clock, feedback="")], "M1", {"UIO2": "drain"}))
         alias = dict(model.PS2, UIO3=("drain", "UI2"))
@@ -365,13 +416,63 @@ quit
         arm = replace(live, signal_arm=True)
         gate.step(2020 if source else 50_000, arm)
         self.assertTrue(gate.armed)
-        return gate, replace(arm, contact_ok=True, off_checked=False)
+        return gate, replace(arm, contact_ok=True, banks=("on", "on"), off_checked=False)
+
+    def test_builtin_banks_must_follow_join_even_between_observations(self):
+        for source, observe, late, banks in product((True, False), (True, False), (True, False),
+                                                    (("off", "on"), ("on", "off"), ("off", "off"))):
+            with self.subTest(source=source, observe=observe, late=late, banks=banks):
+                gate, good = self.arm(source)
+                join = gate.armed_at + 15_000
+                waiting = replace(good, banks=banks, ack_ns=None)
+                gate.step(join + 1, waiting)
+                self.assertFalse(gate.fault)
+                if observe:
+                    gate.step(join + 2, waiting)
+                    self.assertTrue(gate.fault)
+                # No sample at expiry is needed. Even restoration of the
+                # acknowledgement cannot defer isolation or recover the grant.
+                restored = good if late else waiting
+                for offset in (101, 151, 201, 202):
+                    self.assertFalse(any(gate.step(join + offset, replace(restored, confirm=offset == 202))))
+                    self.assertTrue(gate.fault)
+                if source:
+                    self.assertEqual(gate.supply.isolate_at, 17_031.7)
+                    self.assertEqual(gate.supply.lockouts, ("NO_ACK",))
+
+    def test_builtin_bank_deadline_and_voltage_retries_are_independent(self):
+        for source in (True, False):
+            gate, good = self.arm(source)
+            join = gate.armed_at + 15_000
+            gate.step(join + 1, replace(good, banks=("off", "on")))
+            gate.step(join + 2, good)
+            self.assertEqual(gate.contact_since, join + 2)
+            gate.step(join + 51, replace(good, contact_ok=False))
+            self.assertFalse(gate.fault)
+            gate.step(join + 101, good)
+            self.assertEqual(gate.step(join + 151, good)[1:], ({gate.port}, set()))
+            self.assertEqual(gate.step(join + 202, replace(good, confirm=True))[2], {gate.port})
+
+    def test_builtin_bank_early_invalid_or_lost_is_a_latched_fault(self):
+        for offset, banks in ((-1, ("on", "off")), (1, ("on", "bad")), (1, ("on",)), (1.5, ("off", "off")),
+                              (3, ("off", "on")), (51, ("on", "off")), (60, ("off", "off")), (110, ("off", "on"))):
+            gate, good = self.arm(True)
+            if offset > 1:
+                gate.step(17_021, good)
+            if offset > 102:
+                self.assertEqual(gate.step(17_122, replace(good, confirm=True))[2], {1})
+            trip = 17_020 + offset
+            self.assertEqual(gate.step(trip, replace(good, banks=banks, ack_ns=None)), ({1}, set(), set()))
+            self.assertTrue(gate.fault)
+            self.assertEqual(gate.supply.isolate_at, trip + 9.7)
+            self.assertFalse(any(gate.step(trip + 10, replace(good, confirm=True))))
 
     def test_contact_needs_continuous_good_time_after_settling(self):
         for source in (False, True):
             gate, good = self.arm(source)
             start = gate.armed_at
-            for t in (1, 15_000, 15_001, 15_050):
+            gate.step(start + 1, replace(good, banks=("off", "off")))
+            for t in (15_000, 15_001, 15_050):
                 self.assertFalse(gate.step(start + t, good)[1])
             self.assertFalse(gate.step(start + 15_051, replace(good, contact_ok=False))[1])
             for t in (15_052, 15_101):
@@ -382,7 +483,7 @@ quit
         for source in (False, True):
             gate, good = self.arm(source)
             start = gate.armed_at
-            gate.step(start + 15_010, good)
+            gate.step(start + 15_001, good)
             self.assertEqual(gate.step(start + 15_060, good)[1:], ({gate.port}, set()))
             self.assertFalse(gate.step(start + 15_070, replace(good, contact_ok=False))[1])
             self.assertTrue(gate.fault)
@@ -404,7 +505,7 @@ quit
         for source, observe in product((False, True), repeat=2):
             gate, good = self.arm(source)
             start = gate.armed_at
-            gate.step(start + 1, good)
+            gate.step(start + 15_000, good)
             if observe:
                 for offset in (15_001, 15_051, 15_101):
                     gate.step(start + offset, good)
@@ -418,6 +519,7 @@ quit
                 if failure == "contact":
                     gate, x = self.arm(True)
                     x = replace(x, contact_ok=False, ack_ns=None)
+                    gate.step(17_021, x)
                     deadline = 27_020
                 else:
                     card = failure if failure != "rise" else None
@@ -490,13 +592,13 @@ quit
     def test_missing_feedback_does_not_delay_independent_release(self):
         self.assertEqual(model.release(True, True, None, 1), (660, 5900, 9900))
         self.assertEqual(model.release(False, False, 70, 0), (280, 500, 4500))
-        self.assertEqual(model.interlocks(), 14)
+        self.assertEqual(model.interlocks(), 16)
 
     def test_physical_cutoff_starts_on_the_fault_event(self):
         for veto, ack in product(("reference_ok", "contact_ok", "computer"), (70, 800, None)):
             with self.subTest(veto=veto, ack=ack):
                 gate, good = self.arm(True)
-                gate.step(17_030, good)
+                gate.step(17_021, good)
                 run = replace(good, confirm=True)
                 self.assertEqual(gate.step(17_080, good), ({1}, {1}, set()))
                 self.assertEqual(gate.step(17_130, good), ({1}, {1}, set()))

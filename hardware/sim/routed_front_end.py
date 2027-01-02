@@ -29,21 +29,34 @@ class Route:
     mode: str
     rail: float = 0  # follow the live reference
     pull: int = 0
-    direction: str = ""
+    direction: str = ""  # active-high output enable, also selects receive on a turn
     feedback: str = ""  # physical return decoded from a split M1 endpoint
     load_a: float | None = None  # declared worst external steady load, either polarity
     idle: int | str | None = None  # UIO pad hold (0/1), or the Header TX mark latch
 
+    def command(self, drive, data, detected_low=()):
+        """Forward drive after startup and direction settling. None means released."""
+        if not drive or self.mode == "in" or (self.direction and data.get(self.direction) != 1):
+            return None
+        if self.mode in ("drain", "sink"):
+            return 0 if self.pad in detected_low else None
+        return data[self.pad]
+
 
 WII = (Route("UIO0", "UIO3", "drain", pull=2200), Route("UIO1", "UIO2", "drain", pull=2200))
 HEADER_TX = Route("UO0", "UO0", "out", pull=4700, idle="mark")
+SDI12 = Route("UO0", "UO0", "out", direction="UO1")
 # A single route byte selects the send position. The locked map supplies the return.
 PS2 = {"UIO2": ("drain", "UI2"), "UIO3": ("drain", "UI3")}
+# The GPIB talker selects the pad low detectors for DAV and EOI, with no return.
+GPIB = {**dict.fromkeys(PADS[8:16], "out"), "UI0": "in", "UI1": "in", "UIO0": "sink", "UIO1": "sink"}
 
 
 def routes_ok(routes, port, card_map=None):
-    """Each pad has one endpoint and vice versa. OD uses both lanes."""
+    """Check pad capability, physical contact mode and the locked M1 profile."""
     cells = ports.PORTS.get(port, {})
+    if port == "M1" and (not card_map or len(routes) != len(card_map)):
+        return False
     directions = {r.direction for r in routes if r.direction}
     if not directions.issubset(PADS[8:]) or len(directions) > 2:
         return False
@@ -51,31 +64,34 @@ def routes_ok(routes, port, card_map=None):
     for r in routes:
         if r.pad not in PADS or r.pad in seen or r.pad in directions:
             return False
-        if (r.mode == "turn") != bool(r.direction):
+        # A direction bit is mandatory for turns and optional for a cell send.
+        if r.mode == "turn" and not r.direction:
+            return False
+        if r.direction and r.mode != "turn" and (r.mode != "out" or port == "M1"):
             return False
         positions = {r.cell}
         if port == "M1":
-            if r.cell not in PADS or not card_map or r.rail or r.pull:
+            if r.cell not in PADS or r.rail or r.pull:
+                return False
+            if r.mode in ("drain", "sink") and r.cell not in PADS[16:]:
                 return False
             if r.mode == "drain":
-                if r.cell not in PADS[16:] or r.feedback not in PADS[:8]:
-                    return False
-                if card_map.get(r.cell) != (r.mode, r.feedback):
+                if r.feedback not in PADS[:8] or card_map.get(r.cell) != (r.mode, r.feedback):
                     return False
                 positions.add(r.feedback)
             elif r.feedback or card_map.get(r.cell) != r.mode:
                 return False
-        elif r.cell not in cells or r.feedback:
+        elif r.mode not in cells.get(r.cell, ()) or r.feedback:
             return False
         if positions & used:
             return False
-        if r.mode not in ("in", "out", "drain", "turn"):
+        if r.mode not in ("in", "out", "drain", "sink", "turn"):
             return False
         if (r.mode != "in" and r.pad in PADS[:8]) or (r.mode != "out" and r.pad in PADS[8:16]):
             return False
         if r.rail not in (0, 1.2, 1.8, 2.5, 3.3, 5) or r.pull not in (0, 2200, 4700, 47000):
             return False
-        if port == "Qwiic" and (r.mode != "drain" or r.rail):
+        if port == "Qwiic" and r.rail:
             return False
         # UIO pads are inputs until the program enables them. Without a hold a
         # fixed send would pass an undefined level to the target.
@@ -123,6 +139,22 @@ def levels_ok(routes, port, reference, confirmed=(), sourcing=False):
     return True
 
 
+def check_routes():
+    if not levels_ok(WII, "Qwiic", 3.3) or routes_ok(WII + (Route("UIO2", "UIO3", "drain"),), "Qwiic"):
+        raise ValueError("Qwiic route or collision")
+    for port, cell in (("Arm debug", "UIO1"), ("Terminals", "UIO0")):
+        if levels_ok([Route("UO1", cell, "out", load_a=0)], port, 3.3):
+            raise ValueError(f"push-pull allowed on {port} {cell}")
+    tx = replace(SDI12, load_a=0)
+    levels = [tx.command(True, {"UO0": word & 1, "UO1": word >> 1}) for word in (0, 3, 2, 0)]
+    if not levels_ok([tx], "Terminals", 3.3) or levels != [None, 1, 0, None]:
+        raise ValueError("SDI-12 enable or release")
+    talker = [Route(pad, pad, mode) for pad, mode in GPIB.items()]
+    detectors = {r.pad for r in talker if r.mode == "sink"}
+    if len(talker) != 12 or detectors != {"UIO0", "UIO1"} or not routes_ok(talker, "M1", GPIB):
+        raise ValueError("GPIB talker map")
+
+
 @dataclass(frozen=True)
 class Inputs:
     computer: bool = True
@@ -146,7 +178,8 @@ class Inputs:
     reverse: bool = False
     local: float = 0  # X, upstream of the selected branch
     reference_ok: bool = False  # both sense paths meet the locked signal profile
-    contact_ok: bool = False  # includes both bank returns on a built-in port
+    contact_ok: bool = False  # contact voltage only
+    banks: tuple = ("off", "off")  # built-in signal gate returns A and B
     socks: tuple = ("off", "off")  # M2.3 and M2.4 window comparators: off, on or bad
     idle_ok: bool = True  # held pads and CS or TX contacts read their granted idle levels
     present: bool = True
@@ -158,7 +191,9 @@ class Inputs:
 
 # All qualification times in microseconds.
 REFERENCE_STABLE = 50_000  # self-powered, before signal arm
-SETTLE = 15_000 + 1
+JOIN = 15_000
+SETTLE = JOIN + 1
+BANK_LIMIT = 2  # from JOIN, independent of the voltage check
 CONTACT_CHECK = 50
 CONNECT_LIMIT = 25_000
 IDLE_STABLE = 50  # after connect, before final confirmation
@@ -168,6 +203,12 @@ MOD_STABLE = 50_000
 SOCK_LIMIT = 1_000
 SOCK_SETTLE = 50
 PAD_LEAK = 30e-6  # allowance per emulator pad, including 10 uA into the isolator (SLLSER1H p15)
+
+
+def bank_transition_ok(previous, levels):
+    """While both gates are requested, either can lead but neither may drop."""
+    return (isinstance(levels, tuple) and len(levels) == 2
+            and all(new == "on" or old == new == "off" for old, new in zip(previous, levels)))
 
 
 class Gates:
@@ -235,22 +276,16 @@ class Gates:
             self.contact_since = t
         if self.contact_since is not None and self.contact_since + CONTACT_CHECK <= min(t, deadline):
             self.connected, self.connected_at = True, t
-            # Built-in port switches closed at JOIN. Their returns are part of
-            # every contact check. A card's socket banks are requested only now.
+            # A card's socket banks are requested only now.
             self.settled = self.card is None
         elif t >= deadline:
             self.fault = True
 
     def check_socks(self, t, socks):
         """Both socket returns must turn on, stay on and settle before any drive."""
-        if not isinstance(socks, tuple) or len(socks) != 2:
+        if not bank_transition_ok(self.previous.socks, socks):
             self.fault = True
             return
-        # The old off code may remain only until that bank has changed.
-        for old, level in zip(self.previous.socks, socks):
-            if level not in ("off", "on") or (old == "on" and level == "off"):
-                self.fault = True
-                return
         if self.settled:
             return
         deadline = self.connected_at + SOCK_LIMIT
@@ -270,11 +305,19 @@ class Gates:
         elif self.settled and self.confirm_after is None and t >= self.idle_since + IDLE_STABLE:
             self.confirm_after = t
 
-    def healthy(self, x, selected):
+    def banks_ok(self, t, banks):
+        """Built-in gates stay off until JOIN, then each must follow and hold."""
+        if self.card or not self.armed or t < self.armed_at + JOIN:
+            return banks == ("off", "off")
+        if t >= self.armed_at + JOIN + BANK_LIMIT:
+            return banks == ("on", "on")
+        return bank_transition_ok(self.previous.banks, banks)
+
+    def healthy(self, t, x, selected):
         if not (x.computer and x.secondary and x.configured and x.version == VERSION
                 and x.settings_ok and selected == {self.port}):
             return False
-        if x.reset or x.loading or x.fault or x.write:
+        if x.reset or x.loading or x.fault or x.write or not self.banks_ok(t, x.banks):
             return False
         if self.card:
             if not (x.present and x.identity_ok and x.bias_ok):
@@ -299,6 +342,8 @@ class Gates:
                 yield self.supply.since + MOD_ASSERT
         if self.armed and not self.connected:
             yield self.armed_at + SETTLE
+            if not self.card:
+                yield self.armed_at + JOIN + BANK_LIMIT
             yield self.armed_at + CONNECT_LIMIT
             if self.contact_since is not None:
                 yield self.contact_since + CONTACT_CHECK
@@ -328,7 +373,7 @@ class Gates:
         power_edge = x.power_arm and not self.previous.power_arm
         repeated = (power_edge and self.valid) or (signal_edge and self.armed)
         premature = self.supply and x.signal_arm and self.supply.phase not in ("VERIFY", "DRIVE")
-        if repeated or premature or (x.power_arm and not self.supply) or not self.healthy(x, a & b):
+        if repeated or premature or (x.power_arm and not self.supply) or not self.healthy(t, x, a & b):
             self.fault = True
 
         # The inner sequencer sees only an accepted, single-use edge. A denied
@@ -360,7 +405,7 @@ class Gates:
         if self.connected and self.card:
             self.check_socks(t, x.socks)
         if self.armed:
-            self.check_contacts(t, x.contact_ok)
+            self.check_contacts(t, x.contact_ok and (self.card is not None or x.banks == ("on", "on")))
         if self.connected and not self.drive:
             self.check_idle(t, x.idle_ok)
 
@@ -524,12 +569,12 @@ def interlocks():
     power = replace(grant, power_arm=True)
     rise = replace(power, volts=3.3)
     armed = replace(rise, signal_arm=True, reference_ok=True)
-    good = replace(armed, contact_ok=True)
+    good = replace(armed, contact_ok=True, banks=("on", "on"))
     run = replace(good, confirm=True)
     events = (dict(reset=True), dict(loading=True), dict(computer=False), dict(secondary=False),
               dict(fault=True), dict(write=True), dict(version=1), dict(configured=False), dict(valid=False),
               dict(reference_ok=False), dict(contact_ok=False), dict(code=3, complement=4),
-              dict(settings_ok=False), dict(reverse=True))
+              dict(settings_ok=False), dict(reverse=True), dict(banks=("off", "on")), dict(banks=("on", "off")))
     for event, ack in product(events, (70, None)):
         gate = Gates()
         for t, state in ((0, grant), (10, power), (1010, power), (1020, rise), (2020, armed),
@@ -546,6 +591,13 @@ def interlocks():
         for t in (18_110, 20_000, 21_000):
             if any(gate.step(t, run)) or gate.supply.power:
                 raise ValueError(f"late isolation or automatic restart {event}")
+    # No observation at the gate deadline. Late feedback cannot revive the run.
+    gate = Gates()
+    for t, state in ((0, grant), (10, power), (1020, rise), (2020, armed),
+                     (17_021, replace(good, banks=("on", "off"), ack_ns=None))):
+        gate.step(t, state)
+    if any(gate.step(17_121, good)) or not gate.fault or gate.supply.isolate_at != 17_031.7:
+        raise ValueError("missed built-in bank deadline")
     for card, host, ack, stuck in product((False, True), (False, True), (70, 800, None), (None, 0, 1)):
         signals, command, opened = release(card, host, ack, stuck)
         if not (signals + ports.DETECT <= 1000 and signals < command and opened + ports.DETECT <= 10000):
@@ -557,7 +609,7 @@ def interlocks():
         header = replace(grant, code=5, complement=2, reference_ok=True, volts=3.3)
         gate.step(0, header)
         gate.step(50_000, replace(header, signal_arm=True))
-        active = replace(header, signal_arm=True, confirm=True, contact_ok=True)
+        active = replace(header, signal_arm=True, confirm=True, contact_ok=True, banks=("on", "on"))
         good = replace(active, confirm=False)
         gate.step(65_001, good)
         for t in (65_051, 65_101):
@@ -615,6 +667,5 @@ if __name__ == "__main__":
     print(*rows, sep="\n")
     if len(rows) != 8 or set(bridge([1]*200 + [-1]*200)) != {-1, 0, 1}:
         sys.exit("missing results")
-    if "--check" in sys.argv and (not routes_ok(WII, "Qwiic") or not levels_ok(WII, "Qwiic", 3.3)
-                                  or routes_ok(WII + (Route("UIO2", "UIO3", "drain"),), "Qwiic")):
-        sys.exit("bad routes")
+    if "--check" in sys.argv:
+        check_routes()

@@ -19,7 +19,7 @@ RAILS = (1.2, 1.8, 2.5, 3.3, 5.0, 11.5, 23.0)
 OFFSET = 0.010                       # V, comparator error: 6 mV offset, about 2.5 mV from common mode, and bias current
 TOL = 0.001                          # resistor tolerance
 FEED = 0.99                          # the pin's rail can sit 1% below the target's own supply
-EMU_VIL, EMU_VIH = 0.8, 2.0          # V, the FPGA's 3.3 V input levels (ECP5 p57)
+EMU_VIL, EMU_VIH = ports.PAD_VIL, ports.PAD_VIH  # V, the FPGA's 3.3 V input levels (ECP5 p57)
 # Lower legs in ohms against 470k uppers: contact divider, reference, and the leg switched in while the input reads high
 RANGES = {"low": (470e3, 174e3, 732e3), "high": (52.3e3, 26.7e3, 150e3)}
 
@@ -43,8 +43,8 @@ V3 v3 0 {v3}
 Vp vp 0 {{vp*{feed}}}
 Vemu emu 0 PWL(0 0 1u 0 1.005u 1 3u 1 3.005u 0 5u 0 5.005u 1 7u 1 7.005u 0)
 Vtgt tgt 0 PWL(0 0 6u 0 6.005u 1 9u 1 9.005u 0 11u 0 11.005u 1 13u 1 13.005u 0)
-.model sw SW(RON=1 ROFF=1e9 VT=0.5 VH=0.05)
-Re v3 e {{2200*{rs}}}
+.model sw SW(RON={ron} ROFF=1e9 VT=0.5 VH=0.05)
+Re v3 e {{{pull}*{rs}}}
 Ce e 0 {ce}
 Remu e e1 {remu}
 Semu e1 0 emu 0 sw
@@ -111,22 +111,23 @@ def transitions(path):
         raise ValueError(f"unexpected sink/return transitions {changes}")
 
 
-def simulate(rret=430, delay=0, leak=0, feed=1, rtarget=50, **values):
+def simulate(rret=ports.PAD_RETURN, delay=0, leak=0, feed=1, rtarget=50, **values):
     rail = values["rail"]
     extra = ""
-    if rret == 430:
+    if rret == ports.PAD_RETURN:
         extra = f"""meas tran drive_t WHEN v(t)={0.3 * rail} FALL=1
 meas tran leave_high WHEN v(t)={0.7 * rail} FALL=1
 meas tran leave_low WHEN v(t)={0.3 * rail} RISE=1
-meas tran release_e WHEN v(e)=2 RISE=1
+meas tran release_e WHEN v(e)={EMU_VIH} RISE=1
 meas tran release_t WHEN v(t)={0.7 * rail} RISE=1
-meas tran stretch_e WHEN v(e)=2 RISE=2
-meas tran ack_e WHEN v(e)=0.8 FALL=3
+meas tran stretch_e WHEN v(e)={EMU_VIH} RISE=2
+meas tran ack_e WHEN v(e)={EMU_VIL} FALL=3
 meas tran stretch_contact max v(t) from=7.2u to=8.9u
 meas tran ack_contact max v(t) from=11.3u to=12.9u
 set wr_singlescale
 wrdata states v(sink) v(ret)"""
-    deck = DECK.format(rret=rret, leak=leak, feed=feed, rtarget=rtarget, extra=extra, forward=delay_line("sf", "sink", delay),
+    deck = DECK.format(rret=rret, pull=ports.PAD_PULL, ron=ports.SWITCH_ON, leak=leak, feed=feed,
+                       rtarget=rtarget, extra=extra, forward=delay_line("sf", "sink", delay),
                        reverse=delay_line("rf", "ret", delay), **values)
     return spice.run(deck, transitions if extra else None)
 
@@ -182,8 +183,8 @@ for rail, external in ([(v, None) for v in RAILS] + list(itertools.product((3.0,
     else:
         paths = [(2200 if rail <= 5.5 else 4700, 1, 0)]
     for v3, (rs, rt), vth, cd, (rp, feed, leak) in itertools.product(
-            (3.15, 3.45), ((0.99, 1.01), (1.01, 0.99)), (0.30, 0.38), ("40p", "80p"), paths):
-        corner = dict(rail=rail, v3=v3, rs=rs, rt=rt, vth=vth, cd=cd, lo=lo, hi=hi, ce="46p", remu=100,
+            ports.PAD_SUPPLIES, ((0.99, 1.01), (1.01, 0.99)), ports.PAD_DETECT, ("40p", "80p"), paths):
+        corner = dict(rail=rail, v3=v3, rs=rs, rt=rt, vth=vth, cd=cd, lo=lo, hi=hi, ce=f"{ports.PAD_PF}p", remu=100,
                       rsink=110 if routed else 80, rp=rp, rtarget=80 if routed else 50,
                       delay=delay, leak=leak, feed=feed)
         m = simulate(ct=f"{load}p", **corner)
@@ -221,7 +222,7 @@ print(f"i2c_txn: {len(paired)} paired corners, hold {min(t.hold for t in paired)
       f"{max(t.restart for t in paired):.0f} ns, refuse")
 for rail, delay, load in ((1.8, 0, 100), (3.3, ports.CROSS, ports.load("UIO3"))):
     lo, hi = trips(rail)
-    m = simulate(rret=150, rail=rail, v3=3.3, rs=1, rt=1, vth=0.34, cd="40p", lo=lo, hi=hi, ce="46p",
+    m = simulate(rret=150, rail=rail, v3=3.3, rs=1, rt=1, vth=0.34, cd="40p", lo=lo, hi=hi, ce=f"{ports.PAD_PF}p",
                  remu=100, rsink=110 if delay else 80, rp=ports.PULL_PATH if delay else 2200, ct=f"{load}p", delay=delay)
     locked = max(m["idle_t"], m["free_t"], m["end_t"]) < 0.3 * rail
     bad += not locked

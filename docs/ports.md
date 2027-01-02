@@ -46,6 +46,12 @@ emulator UO0, UIO0 ─ own isolator ══ 3.3→5 V translator, three-state dri
 - **Routing.** Require the logic chip for every run. Any compatible emulator signal can use any exposed cell.
   References below to operation without routing describe the physical pin map only. A blank or absent FPGA inhibits drive. The
   routing is written only while outputs are off, and is read back and compared with the grant before arming.
+- **Contact roles.** The grant checks the physical contact even when the pad changes.
+  Header UI0/1 receive only and UO0/1 send only. Header and Pmod UIO cells take
+  their mode from the grant. Qwiic requires two-way open drain. On Arm, contact 6
+  receives only, 4 and 8 send only, and 2 takes either the split SWDIO path or a
+  TMS output. Terminals 4–6 can receive or use a low-only sink with readback.
+  Reject push-pull on all three, including direction-controlled turns.
 - **Signal isolation.** Each contact, inputs included, has **two** normally open channels in series, in separate
   [TMUX7412F](https://www.ti.com/lit/ds/symlink/tmux7412f.pdf) packages. From the connector go through ground-return
   ESD protection, then S→D of B, then S→D of A, then the common cell node. The cell's 220 Ω or limited sink is on a
@@ -248,7 +254,7 @@ left, seen from outside the case, and the numbers are printed on the board and t
   K-line, IO-Link and 24 V sensors stay at logic levels or need an external transceiver because no high-voltage disconnect is fitted.
 - **Without the logic chip,** 1-Wire, Wiegand, DHT22, TEDS, iButton, MicroLAN and every single-wire send on `UO0` fit.
   `lin_sync` listens on `UIO0`, contact 4 ([conflict 5](#conflicts)). For `sdi12`, use `UO1` as the cell's
-  [direction signal](front-end.md#the-pin-cell) to release `UO0` on contact 3. Check polarity and line levels
+  [output enable](front-end.md#routing-a-run) to release `UO0` on contact 3. Check polarity and line levels
   before connecting a sensor.
 
 ## Header
@@ -589,8 +595,8 @@ connection. The table shows settled states. `SUPPLY` refers to the pin cells onl
 | 5a | **Self-powered** with the converter, `K`, all branches and the bleed off. Contact 2 must read 3.041 to 3.556 V for 50 ms continuously | 0 | 0 | 0 | 0 | 0 | 0 |
 | 5b | **Sourcing:** contact 2 must read below 150 mV on both paths at the power arm edge, or the result is `LIVE` and nothing closes. Then the branch rises at 25 mA. Require in-window voltage and under 10 mA within 40 ms. Change to the user's limit and hold 3.135 to 3.465 V for 1 ms | 0 | 0 | 0 | 0 | 0 | 0 |
 | 6 | One `ARM_CLK` pulse. Both Qwiic reference pairs close and the pin supplies ramp over 10 ms. Contacts are still isolated | 1 | 0 | 0 | 0 | 0 | 0 |
-| 7 | After 15 ms request both banks. Wait 1 µs for them to close before starting the 50 µs check. The cells put only their dividers on the contacts | 1 | 1 | 0 | 0 | 0 | **1** |
-| 8 | Both contacts stay below the too-high limit for 50 µs. Pull-ups and receivers turn on. If not done 25 ms after step 6, the run ends | 1 | 1 | 1 | 0 | 0 | 1 |
+| 7 | After 15 ms request both banks. Wait at least 1 µs and require both gate returns on. Trip if either misses 2 µs from JOIN or drops out | 1 | 1 | 0 | 0 | 0 | **1** |
+| 8 | Both contacts stay below the too-high limit for 50 µs with only dividers connected. Retry voltage checks until 25 ms after step 6. On success, latch the pull-ups and receivers on | 1 | 1 | 1 | 0 | 0 | 1 |
 | 9 | Both lines idle high for another 50 µs. The main controller confirms on a later edge, then starts the program | 1 | 1 | 1 | 1 | 0 | 1 |
 
 From the end of release in step 2 through step 6 all signal paths are open. No pull-up connects before
@@ -683,7 +689,7 @@ when low, exceeding the 45 µA allowance. The reply delay alone cannot qualify e
 | Port and use | Timing estimate | Result | External load per line |
 |---|---|---|---:|
 | Pmod or Header SPI | UIO3 clock, UIO2 reply | At 3.3 V send at 2.679 MHz, keep replies at 1.071 MHz. 5 MHz send fails the shortest dwell | 35 pF |
-| Arm debug SWD at 3.3 V | 748 ns setup, 351 ns ACK. [Both images and all voltages](front-end.md#speed-of-each-protocol) | Fixed probe 0.278 MHz request, 0.625 MHz reset. Host 0.079 and 0.315 MHz | 35 pF |
+| Arm debug SWD at 3.3 V | 749 ns setup, 352 ns ACK. [Both images and all voltages](front-end.md#speed-of-each-protocol) | Fixed probe 0.278 MHz request, 0.625 MHz reset. Host 0.079 and 0.315 MHz | 35 pF |
 | JTAG on Arm debug / Pmod | Arm UIO2 205 ns, Pmod UIO3 210 ns at 3.3 V. One-cycle high | Core clock above, not TCK rate | 35 pF |
 | Pmod, I²S to the adapter | 62 ns setup and 57 ns hold around BCLK, UIO0, UIO1 and UIO3 | BCLK **3.125 MHz** refused, 144.1 ns pulse below 160 ns | 35 pF |
 | Header, UART | Budget the slower direction. Require TX mark at startup | 1 Mbaud misses the 100 ns limit | 35 pF |

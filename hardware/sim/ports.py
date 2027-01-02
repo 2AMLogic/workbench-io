@@ -4,6 +4,7 @@ Run with --check to exit 1 for a missed limit. Units are pF, ohms, ns, MHz and m
 unless noted. Component limits and the estimates used with them are in the proposal.
 """
 from dataclasses import dataclass
+from itertools import product
 import math
 import sys
 
@@ -29,18 +30,42 @@ FEED_LIMIT = 26e-3
 PARK, DIVIDER = 47_000, 522_000
 BOARD_ERROR, FEED_DROP = 0.01, 0.01
 EXTERNAL = 35
+# Allowed electrical modes at each physical contact, independent of pad routing.
+GPIO = {f"UIO{i}": ("in", "out", "turn", "drain") for i in range(8)}
 PORTS = {
-    "Header": {f"UIO{i}" for i in range(8)} | {"UO0", "UO1", "UI0", "UI1"},
-    "Qwiic": {"UIO2", "UIO3"},
-    "Arm debug": {"UIO0", "UIO1", "UIO2", "UIO3"},
-    "Pmod": {f"UIO{i}" for i in range(8)},
-    "Terminals": {"UO0", "UIO0", "UIO1", "UIO3"},
+    "Header": {**GPIO, "UO0": ("out",), "UO1": ("out",), "UI0": ("in",), "UI1": ("in",)},
+    "Qwiic": {"UIO2": ("drain",), "UIO3": ("drain",)},
+    "Arm debug": {"UIO0": ("out",), "UIO1": ("in",), "UIO2": ("out",), "UIO3": ("drain", "out")},
+    "Pmod": GPIO,
+    "Terminals": {"UO0": ("out",), "UIO0": ("in", "drain"), "UIO1": ("in", "drain"), "UIO3": ("in", "drain")},
 }
 TCK = {"Arm debug": "UIO2", "Pmod": "UIO3"}
 I2S = {"LRCLK": "UIO0", "DATA": "UIO1", "BCLK": "UIO3"}  # Pmod contacts 1, 2 and 4, by routing
 ISO, ISO_SKEW, ISO_PWD = 18.5, 4.4, 5.9  # ISO776x, SLLSER1H p20
 LOGIC, FLIGHT, TARGET, CAPTURE, EMU = 10, 5, 20, 10, 2
-RETURN = 84
+# Emulator-side two-way network shared with pin_cell.py.
+PAD_SUPPLIES = (3.15, 3.45)
+PAD_PULL, PAD_RETURN, SWITCH_ON, PAD_PF = 2200, 430, 1, 46
+PAD_VIL, PAD_VIH = 0.8, 2.0
+PAD_DETECT = (0.30, 0.38)
+
+
+def pad_delays(v3, pull, down):
+    """ns to read high, read low, or release the local low detector."""
+    low = v3 * down / (pull + down)
+    charge = pull * PAD_PF * 1e-3
+    parallel = charge * down / (pull + down)
+    rise = charge * math.log((v3 - low) / (v3 - PAD_VIH))
+    fall = parallel * math.log((v3 - low) / (PAD_VIL - low))
+    # Starting from zero with the weak sink still on bounds strong-low release.
+    detect = parallel * math.log(low / (low - max(PAD_DETECT)))
+    return rise, fall, detect
+
+
+# Round up only after checking both resistor tolerances independently.
+PAD_DELAYS = [pad_delays(v, PAD_PULL * up, PAD_RETURN * down + SWITCH_ON)
+              for v, up, down in product(PAD_SUPPLIES, (0.99, 1.01), (0.99, 1.01))]
+RETURN = math.ceil(100 * max(map(max, PAD_DELAYS))) / 100
 
 
 def banks(code, portn, grant, enable):
@@ -220,15 +245,18 @@ def timing_rows():
         hold = release + max(pull, 175) + TARGET
         read = send("UIO2", rail) + TARGET + SENSE + CROSS + RETURN + CAPTURE + FLIGHT + APART
         for image, setup, sample, bit, turn in (("Probe", 2, 2, 9, 1), ("Host", 1, 5, 16, 2)):
-            core = clock(max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC), 1)
+            minimum = max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC)
+            core = clock(minimum, 1)
             cycle = 1000 / core
             margins = (setup*cycle - hold, sample*cycle - read, turn*cycle - release, 3*cycle - read)
-            need(min(margins) >= 0, "SWD setup, ACK or turnaround")
+            need(0.95 * cycle >= minimum, f"SWD {image} {rail:g} V reserve")
             yield (f"| {rail:g} V | {image} | {hold:.0f} / {read:.0f} | {core:.3f} | {core/bit:.3f} | {core/4:.3f} | "
                    f"{margins[0]:.0f} / {margins[1]:.0f} / {min(margins[2:]):.0f} |")
 
 
 def timing():
+    rise, fall, detect = map(max, zip(*PAD_DELAYS))
+    print(f"SWD pad rise {rise:.3f} ns, fall {fall:.3f} ns, detector {detect:.3f} ns, allow {RETURN:.2f} ns")
     rows = list(timing_rows())
     need(len(rows) == 15, "missing rate")
     print(*rows, sep="\n")
