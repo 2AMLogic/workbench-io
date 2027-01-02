@@ -83,8 +83,14 @@
     "slot": {
       "title": "Next-board generator, emulator slot and pad logic",
       "revision": "commit 8bc2708",
-      "where": "Groups host_ok, ui_gate and uio_return, lines 283-335",
-      "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/generate.py#L283-L335"
+      "where": "Groups host_ok, ui_gate, uio_hold, uio_detect, uio_return and the data isolators, lines 287-345",
+      "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/generate.py#L287-L345"
+    },
+    "router": {
+      "title": "Next-board routing logic",
+      "revision": "commit 8bc2708",
+      "where": "Open-drain drive from x_us and return on x_ur, lines 74-98",
+      "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/gateware/router.v#L74-L98"
     },
     "guard": {
       "title": "Next-board guard",
@@ -211,8 +217,8 @@
         "UO1": {"contact": 18, "direction": "out", "conversion": "Two gated 3.3 V line drivers, not chosen", "targets": {"J2.2": "+"}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference for the fast pins, 3.3 V"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Feeds a 3.3 V regulator for the line drivers. Not connected to VBUS", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference for the fast pins, 3.3 V"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Feeds a 3.3 V regulator for the line drivers. Not connected to VBUS", "supply": true, "internal": true},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO", "5V_SW"],
@@ -240,8 +246,8 @@
         "UO1": {"contact": 18, "direction": "out", "conversion": "Two gated 3.3 V line drivers, not chosen", "targets": {"J2.2": "+"}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference for the fast pins, 3.3 V"},
-        "5V_SW": {"header": [2, 50], "targets": ["J2.1"], "use": "Feeds a 3.3 V regulator for the line drivers, and VBUS through a limiter", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference for the fast pins, 3.3 V"},
+        "5V_SW": {"header": [2, 50], "targets": ["J2.1"], "use": "Feeds a 3.3 V regulator for the line drivers, and VBUS through a limiter", "supply": true, "internal": true},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO", "5V_SW"],
@@ -276,8 +282,8 @@
         "UI0": {"contact": 29, "direction": "in", "conversion": "U2 removes the carrier. OUT (pin 1) is low while it sees 38 kHz light", "targets": {"U2.light": "-"}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, and supply of U2 (2.0 to 5.5 V, p3)"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "LED current", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, and supply of U2 (2.0 to 5.5 V, p3)"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "LED current", "supply": true, "internal": true},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO", "5V_SW"],
@@ -308,8 +314,8 @@
         }
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference. Sets the height of the square wave before the divider"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Filter amplifiers", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference. Sets the height of the square wave before the divider"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Filter amplifiers", "supply": true, "internal": true},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO", "5V_SW"],
@@ -328,8 +334,8 @@
       "connectors": {},
       "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "None designed", "targets": {}}},
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true, "internal": false},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO"],
@@ -360,8 +366,8 @@
         }
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Driver supply", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Driver supply", "supply": true, "internal": true},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO", "5V_SW"],
@@ -379,8 +385,8 @@
       "connectors": {},
       "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "Optical transmitter module, not chosen", "targets": {}}},
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Module supply, 5 V in TI's Figure 14", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Module supply, 5 V in TI's Figure 14", "supply": true, "internal": true},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO", "5V_SW"],
@@ -408,8 +414,8 @@
         "UO1": {"contact": 18, "direction": "out", "conversion": "none, a wire", "targets": {"J5.1": "+"}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 2.5 to 5 V, set to the other device's logic level. Not on a contact"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, 2.5 to 5 V, set to the other device's logic level. Not on a contact"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true, "internal": false},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO"],
@@ -431,8 +437,8 @@
         "UO0": {"contact": 17, "direction": "out", "conversion": "Current driver, -14 to -18 mA into 50 Ohm, not designed", "targets": {}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Converter supply", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Converter supply", "supply": true, "internal": true},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO", "5V_SW"],
@@ -476,7 +482,7 @@
         "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire. Not isolated", "targets": {"J4.1": "+"}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 3.3 V. Not on a contact"},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, 3.3 V. Not on a contact"},
         "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
@@ -500,7 +506,7 @@
         "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire. Not isolated", "targets": {}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 3.3 V. Not on a contact"},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, 3.3 V. Not on a contact"},
         "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
@@ -538,7 +544,7 @@
         "UIO0": {"contact": 5, "direction": "both", "conversion": "none, a wire", "targets": {"J2.5": "+"}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, 3.3 V. Not on a contact: the gauge has its own battery"},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, 3.3 V. Not on a contact: the gauge has its own battery"},
         "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
@@ -549,9 +555,9 @@
       "pulls": {},
       "termination": "None",
       "reference": "VCC_IO at 3.3 V, the level of the REQ input in the manual's drawing (p89)",
-      "pull_ups": "The gauge has its own on REQ. What DATA and CK need is open: see prerequisites",
-      "release": "UIO0 only pulls low. Released, the gauge raises REQ",
-      "sources": ["idc"]
+      "pull_ups": "HOLD0 pulls emulator UIO0 up through 2.2 kOhm. Across the isolator the ID-C pulls REQ up to 3.3 V on J2.5 (p89). DATA and CK pulls still need checking",
+      "release": "When the comparator sees UIO0 rise, the router releases fast contact 5. The gauge must raise REQ before the last CK pulse ends (p91)",
+      "sources": ["idc", "slot", "router"]
     },
     "Digimatic, other gauges": {
       "adapter": "Measuring tools",
@@ -562,7 +568,7 @@
         "UIO0": {"contact": 5, "direction": "both", "conversion": "none, a wire", "targets": {}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference"},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference"},
         "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
@@ -572,9 +578,9 @@
       "pulls": {},
       "termination": "None",
       "reference": "VCC_IO",
-      "pull_ups": "Unknown",
-      "release": "UIO0 only pulls low",
-      "sources": ["idc"]
+      "pull_ups": "HOLD0 pulls emulator UIO0 up through 2.2 kOhm. The separate gauge-side pulls are unknown",
+      "release": "When the comparator sees UIO0 rise, the router releases fast contact 5. Check REQ rise time against the chosen gauge's timing",
+      "sources": ["idc", "slot", "router"]
     },
     "Caliper edge contacts": {
       "adapter": "Measuring tools",
@@ -590,7 +596,7 @@
         "UI1": {"contact": 30, "direction": "in", "conversion": "none, a wire", "targets": {"J2.2": "+"}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Must stay off. The caliper keeps its own 1.5 V cell"},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": false, "use": "Must stay off. The caliper keeps its own 1.5 V cell"},
         "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
         "VREF": {"header": [39], "targets": ["J2.4"], "use": "From the caliper's battery plus, 1.5 to 1.7 V"}
       },
@@ -623,8 +629,8 @@
         "UIO7": {"contact": 14, "direction": "in", "conversion": "Conditioning in the card reader, not specified", "targets": {}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, if the reader does not bring its own"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, if the reader does not bring its own"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true, "internal": false},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO"],
@@ -652,8 +658,8 @@
         "UIO7": {"contact": 14, "direction": "in", "conversion": "Conditioning in the tape reader, not specified", "targets": {}}
       },
       "rails": {
-        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "use": "Reference, if the reader does not bring its own"},
-        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true},
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, if the reader does not bring its own"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not needed", "supply": true, "internal": false},
         "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "grant": ["VCC_IO"],
@@ -900,7 +906,7 @@
         "drive": "open-drain",
         "pin": "UIO0",
         "polarity": "Low asks for a reading",
-        "release": "Released at the first falling edge of CK"
+        "release": "The emulator stops pulling low on detecting the first falling edge of CK. HOLD0 raises UIO0 so the router releases REQ to the gauge-side pull-up"
       }
     ],
     "caliper": [
@@ -1280,12 +1286,12 @@
         "electrical": "not established",
         "signals": "nim",
         "extent": "Gives one pulse of 180 ns when two pulses overlap. The overlap must last one 80 ns sample",
-        "equipment": "External converters between fast NIM and logic levels, or modules with positive NIM logic: at least 3 V is high, at most 1.5 V is low (p8), with VCC_IO at 5 V",
+        "equipment": "Fast NIM with external level converters, or positive NIM modules, with VCC_IO at 5 V. Positive NIM receiver thresholds are 3 V minimum for high and 1.5 V maximum for low. Module outputs must deliver at least 4 V high and at most 1 V low into 1 kOhm or more (section 5.9.1, p8)",
         "sources": ["table", "instruments", "bnc", "board", "nim"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
           "The shortest pulse that passes the protector, shifter, isolator and pad logic. Not simulated",
-          "A named converter with its delay and levels"
+          "Verify that module or converter outputs stay within the board's 0 to 5 V input range. For fast NIM, identify the converter and check its delay"
         ]
       },
       "alternatives": [
@@ -1703,10 +1709,12 @@
         "signals": "digimatic",
         "extent": "Asks for one d1 reading and reads 13 digits of 4 bits, then stops",
         "equipment": "A Mitutoyo ID-C indicator set to d1 output",
-        "sources": ["table", "instruments", "idc"],
+        "sources": ["table", "instruments", "idc", "slot", "router"],
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
-          "The load limit of DATA and CK. The manual's text gives a maximum of 200, and its unit was not readable with certainty. In uA the board's 10 kOhm pull-up is too strong: 0.33 mA at 3.3 V",
+          "Controller firmware must keep HOLD0 high to pull emulator UIO0 up through 2.2 kOhm and PPEN0_N high to disable the strong return throughout open-drain operation",
+          "Check that the ID-C pull-up raises REQ before the last CK pulse ends (p91)",
+          "Confirm the DATA and CK load limit with the maker. Page 89 labels IOL in mAh and the load limit in mA. Leave the board's 10 kOhm pull-ups off pending confirmation (0.33 mA at 3.3 V)",
           "Result capture from the emulator's own outputs. They go to no contact",
           "A cable or plug for the gauge's I/O connector, with its mating view"
         ]
@@ -1723,10 +1731,11 @@
           "signals": "digimatic",
           "extent": "Asks for one d1 reading and reads 13 digits of 4 bits, then stops",
           "equipment": "Another Mitutoyo gauge with Digimatic output",
-          "sources": ["table", "instruments", "idc"],
+          "sources": ["table", "instruments", "idc", "slot", "router"],
           "prerequisites": [
             "An adapter schematic, and a check of this map against it",
-            "The load limit of DATA and CK. The manual's text gives a maximum of 200, and its unit was not readable with certainty. In uA the board's 10 kOhm pull-up is too strong: 0.33 mA at 3.3 V",
+            "Controller firmware must keep HOLD0 high to pull emulator UIO0 up through 2.2 kOhm and PPEN0_N high to disable the strong return throughout open-drain operation",
+            "Identify the gauge-side REQ pull-up, release timing and DATA and CK load limits for this model",
             "Result capture from the emulator's own outputs. They go to no contact"
           ],
           "missing": "the plug and contact numbers of each gauge. They differ by model, and only the ID-C manual was read"

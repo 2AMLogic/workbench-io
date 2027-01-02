@@ -23,7 +23,8 @@ the RJ45 and the separate set of planned peripherals.
 | `nim` | Fast NIM is a negative current into 50 Ω. A fast pin gives 0 to 5 V | Use external converters, or positive NIM logic at 5 V |
 | Timing inputs and outputs | The four logic-level BNC jacks use [switched VCC_IO](next-board.md#power) as the reference and leave VREF disconnected | Match the equipment to VCC_IO at 2.5 to 5 V. Lower levels would need a separate reference from the equipment on VREF |
 | Timing outputs | 161 Ω in series. A 50 Ω input would see about a quarter of the level (calculated) | Inputs of 1 kΩ or more only |
-| `digimatic` | The load limit of the gauge's outputs is not certain: the unit in the manual's text was not readable | Do not use the board's 10 kΩ pull-ups before this is settled |
+| `digimatic` | REQ needs [a pull-up on each side of the isolator](#digimatic-request-release) | Keep `HOLD0` and `PPEN0_N` high during open-drain operation |
+| `digimatic` | The ID-C manual gives inconsistent units for the DATA and CK output current | Leave the board's 10 kΩ input pull-ups off until the maker confirms the load limit |
 | `caliper` | Its data and clock contacts are also button inputs, and it runs from a 1.5 V cell | Pull-ups and VCC_IO stay off. The cell is the reference, on VREF |
 | `camera` | The focus and shutter contacts of the 2.5 mm jack come from a hobby drawing | Confirm on the camera or with the maker |
 | `spdif` | Half-bits are 8.14 clock cycles long, so edges move by up to 10 ns (calculated) | Check against the standard, which was not read |
@@ -110,6 +111,20 @@ emulator UIO0, and the BNC jack IN A is on board UI0, contact 29.
 | `morse`, `american_morse`, `ita2`, `rotary` | A simulator with an isolated supply of 48 V DC or less. No telephone line, historic loop or transmitter |
 | `usb_ls_tx.asm` | A passive packet analyzer. The program never listens, resets or enumerates |
 
+### Digimatic request release
+
+Both Digimatic paths need the same controller settings. Keep `HOLD0` high to pull emulator UIO0 up through 2.2 kΩ
+and `PPEN0_N` high to disable the strong return throughout open-drain operation.
+The [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/instruments.py#L68-L84)
+stops pulling UIO0 low when it detects the first falling edge of CK. Without the local pull-up the
+[slot comparator](../hardware/next-board/generate.py#L315-L345) can still report a low and the
+[router](../hardware/next-board/gateware/router.v#L74-L98) can keep driving REQ low on fast contact 5.
+The [routing test](../hardware/next-board/routes.py#L138-L169) supplies the comparator output directly.
+
+Once the router releases the line, the ID-C's own pull-up raises REQ on J2.5. It cannot raise the emulator pad across the isolator.
+REQ must rise before the last clock pulse ends ([ID-C manual, pp. 89–91](https://manual.mitutoyo.co.jp/download/pdf?id=169578&type=web#page=101)).
+For other gauges the pull-up and timing still need confirmation.
+
 ## Card and tape readers: data on UI7
 
 `card` needs 13 inputs: row lines on UI0 to UI7 and UIO0 to UIO3, and the column strobe on UIO7. `paper` needs nine: data on UI0 to UI7 and the sprocket on UIO7.
@@ -148,9 +163,13 @@ Paths, signals and sources follow the [contact map format](contact-maps.md#forma
 |---|---|
 | `connectors` | Name, mating `view` and a role for each contact number in `contacts`. `optical` marks a light path, which needs no return. Empty if nothing is settled |
 | `channels` | For each board pin: header `contact`, `direction`, `conversion` and `targets`. `+` follows the board pin, `-` is the inverse. For a relay contact, `+` is closed while the pin is high |
-| `grant` | Supplies the user must ask for. The adapter list must allow them |
+| `grant` | The switched supplies needed internally or at target contacts. The adapter list must allow them |
 | `rails`, `returns`, `commons`, `open` | Supplies, board ground, returns apart from board ground, and unused contacts |
 | `pulls`, `termination`, `reference`, `pull_ups`, `release` | Proposed resistors, and how the pins get their level and let go |
+
+For each rail that `adapters.csv` allows the board to supply (`supply: true`), set `internal` to true if the variant
+uses it for a reference or local circuitry and false otherwise. Both USB variants need `VCC_IO` for the reference and
+`5V_SW` for the line drivers, even with VBUS open. A reference supplied by the target on `VREF` needs no grant.
 
 Each wired signal connector needs its own `GND` in `returns` or isolated `common` in `commons`. A grounded `shield` also
 belongs in `returns`, but cannot carry the signal return by itself. Use the rail name for a supply or reference contact and
@@ -172,6 +191,7 @@ It stops with exit status 1 if:
 - the folder has no map files or an adapter group appears in more than one file
 - a program of these adapters is missing, there twice (with or without `.asm`) or from another adapter
 - a length, direction, header contact, supply permission or loader result differs from its source
+- a grant omits a required supply or includes an unused one
 - a path lacks a field, or a proposed path lacks a target contact or a return
 - a connector contact is used twice, has no entry, or its return, supply, reference or open role disagrees with the mating view
 - the routing logic would need other settings, or the simulation reports a failure or ends without a `PASS` line

@@ -86,7 +86,13 @@ def check_variant(batch, name):
         need(r.get("use"), f"{rail}: use is missing")
         need(sorted(r.get("header") or []) == rails.get(rail), f"{rail}: header contacts must be {rails.get(rail)}")
         need(r.get("supply", False) is (rail in allowed), f"{rail}: supply permission differs from adapters.csv")
-        need(not r.get("targets") or rail == "VREF" or rail in v["grant"], f"{rail} reaches the target but is not in grant")
+        if rail in allowed:
+            need(isinstance(r.get("internal"), bool), f"{rail}: internal must say whether the variant uses this supply locally")
+        # A local reference or driver can need power even with no supply contact on the target.
+        if r.get("internal") or (r.get("targets") and rail != "VREF"):
+            need(rail in v["grant"], f"{rail} is not in grant")
+        else:
+            need(rail not in v["grant"], f"{rail} is unused but in grant")
         check_contacts(rail, r.get("targets", []), rail)
         used += r.get("targets", [])
     used += [*v["returns"], *v["commons"], *v.get("open", [])]

@@ -91,6 +91,36 @@ class Batch(unittest.TestCase):
             self.assertEqual({(r["signal"], r["name"], r["target_contacts"]) for r in rows if r["path"] == path},
                              {("UO0", "D+", "J2.3+"), ("UO1", "D-", "J2.2+")})
 
+    def test_internal_supply_grants(self):
+        # Even with VBUS open, the reference and line drivers both need power.
+        usb = "USB-A, VBUS open"
+        for rail in ("VCC_IO", "5V_SW"):
+            with self.subTest(rail=rail):
+                self.refused(lambda m: m["variants"][usb]["grant"].remove(rail), f"{rail} is not in grant")
+        self.refused(lambda m: m["variants"][usb]["rails"]["5V_SW"].pop("internal"), "5V_SW: internal")
+        self.refused(lambda m: m["variants"]["Caliper edge contacts"]["grant"].append("VCC_IO"), "VCC_IO is unused")
+
+    def test_digimatic_release(self):
+        # The handoff must include the pad settings even for the unnumbered alternative.
+        req = [r for r in pm.rows(GOOD) if r["program"] == "digimatic" and r["name"] == "REQ"]
+        self.assertEqual([r["path"] for r in req], ["primary", "alternative"])
+        for row in req:
+            with self.subTest(path=row["path"]):
+                self.assertEqual((row["signal"], row["drive"], row["header_contact"]), ("UIO0", "open-drain", "fast 5"))
+                self.assertIn("first falling edge of CK", row["release"])
+                self.assertIn("HOLD0 high", row["prerequisites"])
+                self.assertIn("PPEN0_N high", row["prerequisites"])
+        for _, path in pm.paths(GOOD["programs"]["digimatic"]):
+            self.assertIn("slot", path["sources"])
+
+    @unittest.skipUnless(shutil.which("kicad-cli"), "needs kicad-cli")
+    def test_digimatic_slot(self):
+        parts = check.export()
+        self.assertTrue(any(value == "2.2k" and set(p.values()) == {"HOLD0", "UIO0"} for value, p in parts.values()))
+        self.assertTrue(any(value == "74LVC125PW" and (p.get("1"), p.get("2"), p.get("3")) == ("PPEN0_N", "H_UR0", "STRONG0")
+                            for value, p in parts.values()))
+        self.assertTrue(check.Net(parts).pull("STRONG0", "UIO0"))
+
     def test_return_and_supply_contacts(self):
         def shield_only(m):
             v = m["variants"]["USB-A, VBUS open"]
@@ -200,7 +230,10 @@ class Batch(unittest.TestCase):
         def no_rail(m): del m["variants"][bnc]["rails"]["VREF"]
         def not_allowed(m): m["variants"]["Caliper edge contacts"]["grant"] = ["5V_SW"]
         def permission(m): m["variants"]["Caliper edge contacts"]["rails"]["5V_SW"]["supply"] = True
-        def not_granted(m): v = m["variants"][usb]; v["rails"]["VCC_IO"]["targets"] = v["open"]; v["open"] = []; v["grant"] = ["5V_SW"]
+        def not_granted(m):
+            v = m["variants"]["USB-A, VBUS powered"]
+            v["rails"]["5V_SW"]["internal"] = False  # The VBUS contact alone still needs a grant.
+            v["grant"] = ["VCC_IO"]
         for fault, message in ((header, "header contact 30 carries UI1"), (key_contact, "header contact 16 carries KEY"), (no_such_contact, "contacts that no connector has"), (both_on_one, "contacts used twice"),
                                (unused, "contacts without an entry"), (no_target, "needs a numbered target contact"), (no_return, "needs a return contact"), (backwards, "the board pin cannot be out"),
                                (rail, "VCC_IO: header contacts must be [1, 49]"), (no_rail, "rails must cover"), (not_allowed, "adapters.csv allows"), (permission, "supply permission differs"), (not_granted, "is not in grant")):
