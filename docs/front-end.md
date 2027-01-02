@@ -402,8 +402,8 @@ estimate. The whole probe's capacitance includes more than a single I2C pin.
 ## Module connector
 
 M1 carries **all 24 emulator signals**, so a wide interface such as GPIB is not ruled out. Its signals are 3.3 V logic
-only. A module's bus voltages stay on the module and its own target contacts. **The pinout is not fixed.** The [adapter
-cards](https://github.com/2AMLogic/workbench-io/issues/69) still have to confirm it. The [48-position
+only. A module's bus voltages stay on the module and its own target contacts. The [adapter cards](cards/README.md#mating-faces) now number these
+positions and add the M2 companion for interlocks and target power. The [48-position
 estimate](protocols.md#module-connector) in the program table was a first sizing. This version has 60, mainly for the
 5 V and 24 V supplies, more ground returns and a separate setup link.
 
@@ -438,8 +438,8 @@ its cell off, or the reverse. The lock-out opens all of them.
   must follow the [target power rules](#power-for-the-target).
 - **No live insertion.** Loss of `PRESENT` is a fault.
 - **Signals used inside a transfer stay direct,** including a data bus's direction. Slow ones, such as interface clear,
-  may be module settings, changed only while disarmed. A GPIB module needs 16 bus lines plus its direction controls,
-  which fits in 24 signals. Its drivers need `5V_M`, so it needs the DC input.
+  may be module settings, changed only while disarmed. The [GPIB card](cards/gpib.md) uses 12 of 24
+  signals for the addressed talker. It needs DC for relay coils on `5V_M` and local 5 V from `24V_M` for drivers.
 
 ### Who owns each signal
 
@@ -463,6 +463,9 @@ The lock-out therefore takes "loading" from the main controller's side of the in
 carry results while a module uses them, so the grant turns result capture off for such a run.
 
 ## The first module: Classic CAN
+
+The [updated CAN sheet](cards/can.md) supersedes the single bank and 3 V coil example
+below with two independent signal banks, a termination relay and switched 5 V coils.
 
 The shipped
 [`can_2a.asm`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/asm/can_2a.asm)

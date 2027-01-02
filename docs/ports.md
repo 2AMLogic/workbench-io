@@ -110,14 +110,14 @@ in a row mean no port here can carry it; the row says why.
 | `Pmod` | Main | 8 | 1.2 to 5 V, following the supply pins | Yes, 3.3 V at 50, 100 or 250 mA | ESD array, two switches, 220 Ω in the cell | None | `spi_mode*`, `jtag_probe`, `i2s_tx` by routing and an adapter |
 | `Terminals` | Main | 4 | 1.2 to 5 V, following contact 2 | Yes, 3.3 or 5 V at 50 to 500 mA on a separate keyed plug | TVS, ESD array, two switches, 220 Ω in the cell | None in this proposal | `onewire_master`, `wiegand*`, `lin_sync`, `dht22`, `teds`, `ibutton` |
 | `Header` | Main | 12 | 1.2 to 5 V, following pin 1 | No. Pin 1 is sense only | ESD array, two switches, 220 Ω in the cell | None | `uart_*`, the `Logic` and `Drain` rows |
-| `CAN card` | Card | 2 bus wires | CANH and CANL from the transceiver | No. The target powers the transceiver | Relay on both wires, ESD diodes | TCAN1042H transceiver | `can_2a` |
+| `CAN card` | Card | 2 bus wires | CANH and CANL from the transceiver | No. The target powers the transceiver | Two relay banks on both wires, TVS | TCAN1042H transceiver | `can_2a` |
 | `RS-485 card` | Card | 1 or 2 differential pairs | RS-485 levels | No | TVS, current-limited drivers, optional termination | One THVD1450 per pair | `modbus_rtu`, `dmx512_*`, `ssi`, `biss_c`, `endat`, `nmea0183`, `bacnet` |
 | `PS/2 card` | Card | 2 | 5 V | Yes, 5 V at 50 or 100 mA | ESD array, series resistors, two switches and a diode in the supply | Open-drain 3.3 to 5 V | `ps2_device`, `ibm_xt`, `ibm_at` |
 | `USB card` | Card | 2 | 3.3 V data, 5 V VBUS | Yes, 5 V at 50 or 100 mA. Bench load only | ESD array, two switches and a diode in VBUS | Low-speed line interface | `usb_ls_tx` |
 | `MIDI card` | Card | 1 current loop | 5 mA loop | No | Current-limited loop | Current-loop output | `midi_tx` |
 | `Audio card` | Card | 1 | Up to about 1 V (estimate) | No | Series resistor and capacitor, ESD array | Filter and level setting | `bell103`, `bell202`, `kansas`, `bbc_tape`, `spectrum`, `datasette`, `ltc` |
 | `RS-232 card` | Card | TX, RX | RS-232 levels | No | The transceiver's bus pins, ESD array | TRS3232E transceiver | `uart_*` at RS-232 levels |
-| `Two-wire bus card` | Card | 2 bus wires | DALI 10 to 22.5 V. M-Bus and KNX later | No. Isolated and separately supplied | Isolation, bus current limit | Driver to choose (#69) | `dali_master`, `mbus`, `knx`, `ft12` |
+| `Two-wire bus card` | Card | 2 bus wires | DALI 10 to 22.5 V. M-Bus and KNX later | No. Isolated and separately supplied | Isolation, bus current limit | Separate [field circuits](cards/two-wire.md) | `dali_master`, `mbus`, `knx`, `ft12` |
 | `GPIB card` | Card | 16 of 24 | 5 V bus levels | No | Bus transceivers, termination on the card | SN75160B and SN75161B | `gpib` |
 | `Blank card` | Card | Any of 24 | The user's circuit, within `M1` limits | No | The `M1` switches and the user's own limits | The user's | `epp`, `hub75` as a wide port |
 <!-- ports:end -->
@@ -272,6 +272,10 @@ word `GPIO`.
 
 ## Cards
 
+Use the [unbuilt design sheets](cards/README.md), [mating views](cards/README.md#mating-faces),
+[plug sweeps](cards/fit.md) and [rail limits](cards/power.md) with these assignments.
+The [program index](protocols.md#card-designs) records loader and mode refusals.
+
 One [`M1` slot](front-end.md#module-connector) of 60 contacts. Its 24 signals are 3.3 V logic, and each passes through one
 channel of an [SN74CBTLV3125](https://www.ti.com/lit/ds/symlink/sn74cbtlv3125.pdf) (TI SCDS037K):
 
@@ -306,7 +310,7 @@ SOCK_B  = B[7] AND VALID AND connect       independent gate to second bank
 ```
 
 Add a **keyed 24-way companion M2** beside M1. Looking into the board socket, 1 and 2 are at the keyed end,
-odd pins in the upper row. This is a proposed assignment for #69. The last twelve contacts are absent from
+odd pins in the upper row. The [numbered views](cards/README.md#mating-faces) use this assignment. The last twelve contacts are absent from
 non-sourcing cards. An open feedback line denies permission.
 
 | M2 | Purpose |
@@ -345,7 +349,7 @@ Use the independent power latch for 15/16, with the two decoders locked to this 
   `UI2/3`. In this fixed run take the latter to the pads' weak return gates instead of emulator UI inputs.
   Swap both routes together for the IBM images.
 - **Other cards.** Use normally open, non-latching relay contacts in both banks. Each coil needs its own
-  bank permit. Check contact ratings, insulation and driver disable timing per bus in #69 before granting.
+  bank permit. Check contact ratings, insulation and driver disable timing against each sheet before granting.
   Allow 10 ms per relay change including bounce as in [the CAN proposal](front-end.md#the-first-module-classic-can).
   [Omron G6K-2F](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf) K106-E1-11 p3 gives 3 ms maximum
   operate and release under test conditions. Use the switched 5 V module feed for relay coils and budget each
@@ -389,7 +393,7 @@ Coax needs a 75 Ω source giving 0.5 V peak to peak ±20% into 75 Ω, and optica
 ([Cirrus CS4265, DS658F5 §10.1 p51](https://statics.cirrus.com/pubs/proDatasheet/CS4265_F5.pdf#page=51)). No card here has
 either.
 
-**Terminal build.** Fit one [THVD1450](https://www.ti.com/lit/ds/symlink/thvd1450.pdf) per pair (TI SLLSEY3E
+**Terminal build.** Keep /RE low on used pairs during a transfer and gate the return separately. Fit one [THVD1450](https://www.ti.com/lit/ds/symlink/thvd1450.pdf) per pair (TI SLLSEY3E
 pp4–5, active-high DE, active-low receiver enable, A positive, B negative). AND each DE separately with the
 hardware drive permit. Disable unused receivers and drivers. With fixed wiring use these locked modes.
 
@@ -1034,8 +1038,8 @@ front ┤38                                                      ├─ 48  righ
 
 ## Gaps
 
-1. IEEE Std 802.3 was not read. The connector examples establish contact assignments only. Bus compliance
-   and the electrical and mechanical qualification of each card are open in #69.
+1. IEEE Std 802.3 was not read. The [card designs](cards/README.md) remain unbuilt. Bus compliance
+   and electrical and mechanical qualification still require hardware tests.
 2. The enable circuits, power supervisors, clock selection, keyed collars and card deck are proposals.
    The release, hold-up and loading budgets require measurements before enabling a grant.
 3. Switch capacitance has no guaranteed maximum. A latent internal short can escape enable monitoring. Plugging a
