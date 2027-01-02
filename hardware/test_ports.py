@@ -108,11 +108,13 @@ class Ports(unittest.TestCase):
     def test_swd_pad_corners(self):
         # Measure from the switch thresholds. A second pad starts discharged
         # with its weak return still on, bounding release of the low detector.
-        for v, up, down in itertools.product((3.15, 3.45), (2178, 2222), (425.7, 434.3)):
+        # Apply the 30 uA pad allowance in both directions.
+        for v, up, down, leak in itertools.product((3.15, 3.45), (2178, 2222), (425.7, 434.3), (-30e-6, 30e-6)):
             m = spice.run(f"""SWD weak return
 Vcc rail 0 {v}
 Rpull rail pad {up}
 Cpad pad 0 46p
+Ipad pad 0 {leak}
 Rret pad mid {down}
 Venable en 0 PULSE(1 0 100n 0.01n 0.01n 1200n 2400n)
 Sret mid 0 en 0 sw
@@ -120,6 +122,7 @@ Sret mid 0 en 0 sw
 Rup rail det {up}
 Rdown det 0 {down + 1}
 Cdet det 0 46p
+Idet det 0 {leak}
 .ic v(det)=0
 .tran 0.025n 1400n
 .control
@@ -132,25 +135,28 @@ quit
 .endc
 .end
 """)
-            self.assertAlmostEqual(m["low"], v * (down + 1) / (up + down + 1), delta=1e-6)
-            calculated = ports.pad_delays(v, up, down + 1)
+            self.assertAlmostEqual(m["low"], (v - leak * up) * (down + 1) / (up + down + 1), delta=1e-6)
+            self.assertTrue(0.38 < m["low"] < 0.8)
+            calculated = ports.pad_delays(v, up, down + 1, leak)
             self.assertIn(calculated, ports.PAD_DELAYS)
             for edge, delay in zip(("rise", "fall", "detect"), calculated):
                 self.assertAlmostEqual(m[edge] * 1e9, delay, delta=0.01)
                 self.assertLessEqual(m[edge] * 1e9, ports.RETURN)
 
     def test_swd_host_divider_includes_weak_low_release(self):
-        rise = ports.pad_delays(3.15, 2222, 426.7)[0]
-        self.assertAlmostEqual(rise, 85.038263, places=6)
-        self.assertEqual(len(ports.PAD_DELAYS), 8)
+        rise = ports.pad_delays(3.15, 2222, 426.7, 30e-6)[0]
+        self.assertAlmostEqual(ports.pad_delays(3.15, 2222, 426.7)[0], 85.038263, places=6)
+        self.assertAlmostEqual(rise, 88.955, places=3)
+        self.assertEqual(len(ports.PAD_DELAYS), 16)
         self.assertEqual(max(map(max, ports.PAD_DELAYS)), rise)
-        self.assertEqual(ports.RETURN, 85.04)
-        pull = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=2.5)
+        self.assertEqual(ports.RETURN, 88.96)
+        pull = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=1.8)
         setup = ports.RETURN + 80 + 34.4 + 5 + 18.4 + pull + 20
-        self.assertGreater(setup, 0.95 * 119 * 1000 / 150)
-        self.assertLessEqual(setup, 0.95 * 120 * 1000 / 150)
-        self.assertEqual(ports.clock(setup, 1), 150 / 120)
-        self.assertIn("| 2.5 V | Host | 754 / 353 | 1.250 | 0.078 | 0.312 | 46 / 3647 / 1377 |",
+        self.assertAlmostEqual(setup, 767.47, delta=0.01)
+        self.assertGreater(setup, 0.95 * 121 * 1000 / 150)
+        self.assertLessEqual(setup, 0.95 * 122 * 1000 / 150)
+        self.assertEqual(ports.clock(setup, 1), 150 / 122)
+        self.assertIn("| 1.8 V | Host | 767 / 361 | 1.230 | 0.077 | 0.307 | 46 / 3706 / 1400 |",
                       list(ports.timing_rows()))
 
     def test_spi_select_must_pass_before_advertising_a_rate(self):

@@ -46,6 +46,7 @@ Vtgt tgt 0 PWL(0 0 6u 0 6.005u 1 9u 1 9.005u 0 11u 0 11.005u 1 13u 1 13.005u 0)
 .model sw SW(RON={ron} ROFF=1e9 VT=0.5 VH=0.05)
 Re v3 e {{{pull}*{rs}}}
 Ce e 0 {ce}
+Ipad e 0 {pad_leak}
 Remu e e1 {remu}
 Semu e1 0 emu 0 sw
 Rret e e2 {{{rret}*{rt}}}
@@ -111,7 +112,7 @@ def transitions(path):
         raise ValueError(f"unexpected sink/return transitions {changes}")
 
 
-def simulate(rret=ports.PAD_RETURN, delay=0, leak=0, feed=1, rtarget=50, **values):
+def simulate(rret=ports.PAD_RETURN, delay=0, leak=0, pad_leak=0, feed=1, rtarget=50, **values):
     rail = values["rail"]
     extra = ""
     if rret == ports.PAD_RETURN:
@@ -126,8 +127,8 @@ meas tran stretch_contact max v(t) from=7.2u to=8.9u
 meas tran ack_contact max v(t) from=11.3u to=12.9u
 set wr_singlescale
 wrdata states v(sink) v(ret)"""
-    deck = DECK.format(rret=rret, pull=ports.PAD_PULL, ron=ports.SWITCH_ON, leak=leak, feed=feed,
-                       rtarget=rtarget, extra=extra, forward=delay_line("sf", "sink", delay),
+    deck = DECK.format(rret=rret, pull=ports.PAD_PULL, ron=ports.SWITCH_ON, leak=leak, pad_leak=pad_leak,
+                       feed=feed, rtarget=rtarget, extra=extra, forward=delay_line("sf", "sink", delay),
                        reverse=delay_line("rf", "ret", delay), **values)
     return spice.run(deck, transitions if extra else None)
 
@@ -179,14 +180,15 @@ for rail, external in ([(v, None) for v in RAILS] + list(itertools.product((3.0,
     sweep = []
     if routed:
         leak = ports.LEAK + ports.BLEED
-        paths = [(ports.PULL_PATH, FEED, leak), (2178, 1, -leak)]
+        # Sinking leakage slows both releases. Sourcing leakage slows both falls.
+        paths = [(ports.PULL_PATH, FEED, leak, ports.PAD_LEAK), (2178, 1, -leak, -ports.PAD_LEAK)]
     else:
-        paths = [(2200 if rail <= 5.5 else 4700, 1, 0)]
-    for v3, (rs, rt), vth, cd, (rp, feed, leak) in itertools.product(
+        paths = [(2200 if rail <= 5.5 else 4700, 1, 0, 0)]
+    for v3, (rs, rt), vth, cd, (rp, feed, leak, pad_leak) in itertools.product(
             ports.PAD_SUPPLIES, ((0.99, 1.01), (1.01, 0.99)), ports.PAD_DETECT, ("40p", "80p"), paths):
         corner = dict(rail=rail, v3=v3, rs=rs, rt=rt, vth=vth, cd=cd, lo=lo, hi=hi, ce=f"{ports.PAD_PF}p", remu=100,
                       rsink=110 if routed else 80, rp=rp, rtarget=80 if routed else 50,
-                      delay=delay, leak=leak, feed=feed)
+                      delay=delay, leak=leak, pad_leak=pad_leak, feed=feed)
         m = simulate(ct=f"{load}p", **corner)
         if not line_ok(m, rail, vth, routed):
             print(f"OUTSIDE LIMIT at {load} pF, {corner}: {m}")

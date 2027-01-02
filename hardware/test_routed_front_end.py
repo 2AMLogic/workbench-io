@@ -1,10 +1,11 @@
 """End-to-end design regressions for the proposed isolated I/O board."""
 from dataclasses import replace
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 if __package__:
     from .sim import joined_pin, ports, routed_front_end as model, spice
@@ -74,8 +75,60 @@ quit
         self.assertFalse(model.routes_ok([replace(data, direction="")], "Header"))
         self.assertFalse(model.routes_ok([data, model.Route("UO2", "UO0", "out")], "Header"))
         can = [model.Route("UO0", "UO0", "out"), model.Route("UI0", "UI0", "in")]
-        self.assertTrue(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "in"}))
-        self.assertFalse(model.routes_ok(can, "M1", {"UO0": "out", "UI0": "out"}))
+        self.assertTrue(model.routes_ok(can, "M1", model.CAN))
+        self.assertFalse(model.routes_ok(can, "M1"))
+        self.assertFalse(model.routes_ok(can, "M1", (can[0], replace(can[1], mode="out"))))
+
+    def test_m1_profile_locks_every_pad_to_its_function(self):
+        for name in ("CAN", "MODBUS", "PS2", "IBM_AT", "IBM_XT", "GPIB"):
+            profile = getattr(model, name)
+            self.assertTrue(model.routes_ok(profile[::-1], "M1", profile), name)
+            self.assertFalse(model.routes_ok(profile[:-1], "M1", profile), name)
+            self.assertFalse(model.routes_ok(profile[:-1] + profile[:1], "M1", profile), name)
+            # Exchange pads, destinations or returns between every two routes.
+            for (i, a), (j, b) in combinations(enumerate(profile), 2):
+                for field in ("pad", "cell", "feedback"):
+                    swapped = list(profile)
+                    swapped[i] = replace(a, **{field: getattr(b, field)})
+                    swapped[j] = replace(b, **{field: getattr(a, field)})
+                    self.assertEqual(model.routes_ok(swapped, "M1", profile), swapped == list(profile),
+                                     (name, field, a, b))
+            for i, route in enumerate(profile):
+                for change in (dict(direction="UO7"), dict(pull=2200), dict(rail=3.3), dict(idle=1), dict(load_a=0)):
+                    bad = profile[:i] + (replace(route, **change),) + profile[i+1:]
+                    self.assertFalse(model.routes_ok(bad, "M1", profile), (name, change))
+
+        # The reported exchanges. Requesting only DAV would assert EOI.
+        swap = {"UIO0": "UIO1", "UIO1": "UIO0"}
+        bus = [replace(r, pad=swap.get(r.pad, r.pad)) for r in model.GPIB]
+        self.assertFalse(model.routes_ok(bus, "M1", model.GPIB))
+        self.assertEqual({r.cell: r.command(True, {}, {"UIO0"}) for r in bus if r.mode == "sink"},
+                         {"UIO0": None, "UIO1": 0})
+        # The Modbus idle word is D high, DE low. Exchanged pads enable the driver.
+        idle = {"UO0": 1, "UO1": 0}
+        swap = {"UO0": "UO1", "UO1": "UO0"}
+        pair = [replace(r, pad=swap.get(r.pad, r.pad)) for r in model.MODBUS]
+        self.assertFalse(model.routes_ok(pair, "M1", model.MODBUS))
+        for routes, levels in ((model.MODBUS, (1, 0)), (pair, (0, 1))):
+            sent = {r.cell: r.command(True, idle) for r in routes}
+            self.assertEqual((sent["UO0"], sent["UO1"]), levels)
+
+    def test_ibm_xt_reads_both_lines_and_never_sends(self):
+        both = {"UIO0", "UIO7"}
+        self.assertEqual([(r.pad, r.cell, r.feedback) for r in model.IBM_XT],
+                         [("UIO0", "UIO2", "UI2"), ("UIO7", "UIO3", "UI3")])
+        for low in ((), {"UIO0"}, {"UIO7"}, both):
+            self.assertEqual([r.command(True, {}, low) for r in model.IBM_XT], [None, None])
+        self.assertEqual([r.command(True, {}, both) for r in model.IBM_AT], [0, 0])
+        # The remap and the send permission each need their own profile.
+        maps = (model.PS2, model.IBM_AT, model.IBM_XT)
+        for routes, profile in product(maps, maps):
+            self.assertEqual(model.routes_ok(routes, "M1", profile), routes is profile)
+        half = (model.IBM_XT[0], model.IBM_AT[1])
+        self.assertFalse(model.routes_ok(half, "M1", model.IBM_XT))
+        for bad in (replace(model.IBM_XT[0], feedback=""), replace(model.IBM_XT[0], cell="UO2")):
+            self.assertFalse(model.routes_ok([bad], "M1", (bad,)))
+        self.assertFalse(model.routes_ok([model.Route("UIO2", "UIO2", "listen")], "Header"))
 
     def test_contact_roles_apply_to_every_pad(self):
         gpio = ("in", "out", "turn", "drain")
@@ -140,18 +193,20 @@ quit
     def test_ps2_pairs_follow_the_pad_and_reserve_both_positions(self):
         clock = model.Route("UIO2", "UIO2", "drain", feedback="UI2")
         data = model.Route("UIO3", "UIO3", "drain", feedback="UI3")
-        for clk, dat in ((clock, data), (replace(clock, pad="UIO0"), replace(data, pad="UIO7"))):
-            self.assertTrue(model.routes_ok([clk, dat], "M1", model.PS2))
+        self.assertEqual((clock, data), model.PS2)
+        for clk, dat in (model.PS2, model.IBM_AT):
+            locked = (clk, dat)
+            self.assertTrue(model.routes_ok([clk, dat], "M1", locked))
             for bad in ("", "UI3", "UIO2", "UI8"):
-                self.assertFalse(model.routes_ok([replace(clk, feedback=bad), dat], "M1", model.PS2))
+                self.assertFalse(model.routes_ok([replace(clk, feedback=bad), dat], "M1", locked))
             sink = replace(clk, mode="sink", feedback="")
-            self.assertFalse(model.routes_ok([sink, dat], "M1", model.PS2))
+            self.assertFalse(model.routes_ok([sink, dat], "M1", locked))
             other = model.Route("UI1", "UI2", "in")
-            for routes in ([other, clk, dat], [clk, other, dat]):
-                self.assertFalse(model.routes_ok(routes, "M1", {**model.PS2, "UI2": "in"}))
-        self.assertFalse(model.routes_ok([replace(clock, feedback="")], "M1", {"UIO2": "drain"}))
-        alias = dict(model.PS2, UIO3=("drain", "UI2"))
-        self.assertFalse(model.routes_ok([clock, replace(data, feedback="UI2")], "M1", alias))
+            # A conflicting profile cannot authorize the same conflicting table.
+            for routes in ((other, clk, dat), (clk, other, dat)):
+                self.assertFalse(model.routes_ok(routes, "M1", routes))
+        for bad in ((replace(clock, feedback=""),), (clock, replace(data, feedback="UI2"))):
+            self.assertFalse(model.routes_ok(bad, "M1", bad))
         self.assertFalse(model.routes_ok([clock], "Header"))
 
     def test_user_choice_requires_live_reference(self):
@@ -200,7 +255,8 @@ quit
         # The sense error includes 26 mV even when both readings agree.
         for reference, known, strong_pull in ((1.2, False, False), (1.232, True, False), (1.2675, True, False),
                                               (1.2676, False, False), (1.5, False, False), (1.684, False, False),
-                                              (1.7009, False, False), (1.701, True, True)):
+                                              (1.701, False, False), (1.702, False, False),
+                                              (1.703, True, False), (1.7089, True, False), (1.709, True, True)):
             with self.subTest(reference=reference):
                 self.assertEqual(allowed(reference, load_a=45e-6), known)
                 self.assertFalse(allowed(reference))
@@ -211,7 +267,7 @@ quit
             self.assertEqual(allowed(reference, pull=47000, load_a=load), result)
         # A locked window must fit one range from end to end.
         for window, result in (((1.232, 1.2675), True), ((1.232, 1.268), False), ((1.25, 1.8), False),
-                               ((1.7, 1.9), False), ((1.701, 1.9), True), ((1.9, 1.7), False),
+                               ((1.7, 1.9), False), ((1.701, 1.9), False), ((1.702, 1.9), True), ((1.9, 1.7), False),
                                ((1.7, float("nan")), False)):
             self.assertEqual(allowed(window, load_a=0), result)
         self.assertFalse(allowed((1.7, 1.9), rail=1.2))
@@ -258,14 +314,78 @@ quit
 
     def test_followed_output_uses_lowest_rating_and_highest_load(self):
         route = model.Route("UO0", "UO0", "out")
-        for low, high, ma in ((2.360, 2.361, 9), (3.071, 3.072, 13), (4.594, 4.595, 25)):
+        for low, high, ma in ((2.4438, 2.4439, 9), (3.1911, 3.1912, 13), (4.8238, 4.8239, 25)):
             r = replace(route, load_a=ma / 1000)
             self.assertTrue(model.levels_ok([r], "Header", high))
             self.assertFalse(model.levels_ok([r], "Header", (low, high), {"UO0"}))
         for ma, allowed in ((5.5, True), (5.52, False)):
             r = replace(route, pull=2200, load_a=ma / 1000)
-            self.assertTrue(model.levels_ok([r], "Header", 1.701))
-            self.assertEqual(model.levels_ok([r], "Header", (1.701, 5.0485)), allowed)
+            self.assertTrue(model.levels_ok([r], "Header", 1.8))
+            self.assertEqual(model.levels_ok([r], "Header", (1.8, 5.0485)), allowed)
+
+    def selector_dc(self, source, load, selector=ports.SELECTOR):
+        """VL and contact voltage for a high output with worst-case internal loads."""
+        m = spice.run(f"""selector drop
+Vsource source 0 {source}
+Rselector source vl {selector}
+Rout vl out 1
+Rpark out 0 {47_000 * 0.99}
+Rseries out cell 229
+Rdivider cell 0 {522_000 * 0.99}
+Ileak cell 0 20u
+Rb cell middle 15
+Rbleed middle 0 990k
+Ra middle contact 15
+{load}
+.tran 1n 100n
+.control
+run
+meas tran vl find v(vl) at=50n
+meas tran contact find v(contact) at=50n
+quit
+.endc
+.end
+""")
+        return m["vl"], m["contact"]
+
+    def test_selector_drop_sets_the_shifter_rating(self):
+        route = model.Route("UO0", "UO0", "out")
+        # The reported grant, even with no drop upstream of the selector.
+        # The contact still passes 70% of the reference.
+        reference = model.reference_bounds(1.701, 1.701)[0]
+        vl, contact = self.selector_dc(reference, "Rload contact 0 640")
+        self.assertAlmostEqual(vl, 1.64969, delta=0.00002)
+        self.assertLess(vl, ports.VL_FULL)
+        self.assertGreater(contact, 0.7 * reference)
+        for load in (0, 0.0019, 0.0021):
+            self.assertFalse(model.levels_ok([replace(route, load_a=load)], "Header", 1.701, {"UO0"}))
+
+        proposal = (HERE.parent / "docs/front-end.md").read_text()
+        # Lowest followed reading at each VL limit, to 0.1 mV.
+        for minimum, load, reading in ((1.65, 0, 1.7016), (1.65, 0.0021, 1.7208), (1.65, 0.0079, 1.7738),
+                                       (2.3, 0.009, 2.4439), (3, 0.013, 3.1912), (4.5, 0.025, 4.8239)):
+            with self.subTest(minimum=minimum, load=load):
+                r = replace(route, load_a=load)
+                self.assertTrue(model.levels_ok([r], "Header", reading))
+                self.assertFalse(model.levels_ok([r], "Header", reading - 0.0001, {"UO0"}))
+                self.assertIn(f"| {minimum:g} V | {load * 1000:g} mA | {reading:.4f} V |", proposal)
+                bottom, top = model.supply_range(0, reading, reading)
+                bound = bottom - ports.SELECTOR * ports.output_current(top, 0, load)
+                vl, _ = self.selector_dc(bottom, f"Iload contact 0 {load}")
+                self.assertGreaterEqual(bound, minimum)
+                self.assertGreaterEqual(vl, bound - 1e-6)
+                self.assertLess(vl - bound, 0.001)
+        # Board rails keep their rating with the selector at the full allowed load.
+        for rail, limit, minimum in ((1.8, 7933, 1.65), (2.5, 11916, 2.3), (3.3, 23897, 3), (5, 25856, 4.5)):
+            with self.subTest(rail=rail):
+                bottom, top = model.supply_range(rail, 1.837, 1.837)
+                vl, _ = self.selector_dc(bottom, f"Iload contact 0 {limit}u")
+                self.assertGreaterEqual(vl, minimum)
+                self.assertGreaterEqual(vl, bottom - ports.SELECTOR * ports.output_current(top, 0, limit / 1e6) - 1e-6)
+                # A larger drop must lower the ceiling instead of keeping the rating.
+                self.assertTrue(ports.output_load_ok(bottom, top, 0, limit / 1e6))
+                with patch.object(ports, "SELECTOR", 1.01 * (bottom - minimum) / (limit / 1e6)):
+                    self.assertFalse(ports.output_load_ok(bottom, top, 0, limit / 1e6))
 
     def test_spi_pads_need_a_hold_through_handoff(self):
         for mode in range(4):

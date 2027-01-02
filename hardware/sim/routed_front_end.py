@@ -6,7 +6,7 @@ shared with target_power.py. Run with --check to enforce the design limits.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from itertools import product
+from itertools import combinations, product
 import math
 import sys
 
@@ -36,7 +36,7 @@ class Route:
 
     def command(self, drive, data, detected_low=()):
         """Forward drive after startup and direction settling. None means released."""
-        if not drive or self.mode == "in" or (self.direction and data.get(self.direction) != 1):
+        if not drive or self.mode in ("in", "listen") or (self.direction and data.get(self.direction) != 1):
             return None
         if self.mode in ("drain", "sink"):
             return 0 if self.pad in detected_low else None
@@ -46,16 +46,29 @@ class Route:
 WII = (Route("UIO0", "UIO3", "drain", pull=2200), Route("UIO1", "UIO2", "drain", pull=2200))
 HEADER_TX = Route("UO0", "UO0", "out", pull=4700, idle="mark")
 SDI12 = Route("UO0", "UO0", "out", direction="UO1")
-# A single route byte selects the send position. The locked map supplies the return.
-PS2 = {"UIO2": ("drain", "UI2"), "UIO3": ("drain", "UI3")}
+# Locked M1 profiles, one per image map. A single route byte selects the send
+# position and the locked entry supplies the return. "listen" keeps that return
+# but locks the send off.
+PS2 = tuple(Route(f"UIO{i}", f"UIO{i}", "drain", feedback=f"UI{i}") for i in (2, 3))
+IBM_AT = tuple(replace(r, pad=pad) for r, pad in zip(PS2, ("UIO0", "UIO7")))
+IBM_XT = tuple(replace(r, mode="listen") for r in IBM_AT)
+CAN = (Route("UO0", "UO0", "out"), Route("UI0", "UI0", "in"))
+MODBUS = (Route("UO0", "UO0", "out"), Route("UO1", "UO1", "out"), Route("UI1", "UI1", "in"))
 # The GPIB talker selects the pad low detectors for DAV and EOI, with no return.
-GPIB = {**dict.fromkeys(PADS[8:16], "out"), "UI0": "in", "UI1": "in", "UIO0": "sink", "UIO1": "sink"}
+GPIB = tuple(Route(p, p, mode) for mode, group in (("out", PADS[8:16]), ("in", PADS[:2]), ("sink", PADS[16:18]))
+             for p in group)
 
 
-def routes_ok(routes, port, card_map=None):
-    """Check pad capability, physical contact mode and the locked M1 profile."""
+def routes_ok(routes, port, profile=None):
+    """Check pad capability, physical contact mode and the locked profile.
+
+    M1 always needs a profile. Every pad, destination, mode, direction and
+    return must equal its entry, so functions cannot trade places.
+    """
     cells = ports.PORTS.get(port, {})
-    if port == "M1" and (not card_map or len(routes) != len(card_map)):
+    if port == "M1" and not profile:
+        return False
+    if profile and (len(routes) != len(profile) or set(routes) != set(profile)):
         return False
     directions = {r.direction for r in routes if r.direction}
     if not directions.issubset(PADS[8:]) or len(directions) > 2:
@@ -73,19 +86,19 @@ def routes_ok(routes, port, card_map=None):
         if port == "M1":
             if r.cell not in PADS or r.rail or r.pull:
                 return False
-            if r.mode in ("drain", "sink") and r.cell not in PADS[16:]:
+            if r.mode in ("drain", "listen", "sink") and r.cell not in PADS[16:]:
                 return False
-            if r.mode == "drain":
-                if r.feedback not in PADS[:8] or card_map.get(r.cell) != (r.mode, r.feedback):
+            if r.mode in ("drain", "listen"):
+                if r.feedback not in PADS[:8]:
                     return False
                 positions.add(r.feedback)
-            elif r.feedback or card_map.get(r.cell) != r.mode:
+            elif r.feedback:
                 return False
         elif r.mode not in cells.get(r.cell, ()) or r.feedback:
             return False
         if positions & used:
             return False
-        if r.mode not in ("in", "out", "drain", "sink", "turn"):
+        if r.mode not in ("in", "out", "drain", "listen", "sink", "turn"):
             return False
         if (r.mode != "in" and r.pad in PADS[:8]) or (r.mode != "out" and r.pad in PADS[8:16]):
             return False
@@ -113,7 +126,7 @@ def reference_bounds(low, high):
 
 
 def supply_range(rail, low, high):
-    """Shifter supply limits over a window of readings, including feed drop."""
+    """Selector input limits over a window of readings, including upstream feed drop."""
     if rail:
         bottom, top = rail * (1 - ports.BOARD_ERROR), rail * (1 + ports.BOARD_ERROR)
     else:
@@ -149,10 +162,16 @@ def check_routes():
     levels = [tx.command(True, {"UO0": word & 1, "UO1": word >> 1}) for word in (0, 3, 2, 0)]
     if not levels_ok([tx], "Terminals", 3.3) or levels != [None, 1, 0, None]:
         raise ValueError("SDI-12 enable or release")
-    talker = [Route(pad, pad, mode) for pad, mode in GPIB.items()]
-    detectors = {r.pad for r in talker if r.mode == "sink"}
-    if len(talker) != 12 or detectors != {"UIO0", "UIO1"} or not routes_ok(talker, "M1", GPIB):
-        raise ValueError("GPIB talker map")
+    for profile in (CAN, MODBUS, PS2, IBM_AT, IBM_XT, GPIB):
+        if not routes_ok(profile, "M1", profile):
+            raise ValueError("M1 profile")
+        # Exchange the pads of every two routes under the same profile.
+        for a, b in combinations(profile, 2):
+            swap = {a: replace(a, pad=b.pad), b: replace(b, pad=a.pad)}
+            if routes_ok([swap.get(r, r) for r in profile], "M1", profile):
+                raise ValueError(f"exchanged M1 pads {a.pad} and {b.pad}")
+    if any(r.command(True, {}, PADS) is not None for r in IBM_XT):
+        raise ValueError("IBM XT send not inhibited")
 
 
 @dataclass(frozen=True)
@@ -202,7 +221,6 @@ MOD_STABLE = 50_000
 # Microseconds from the socket bank request on a sourcing card.
 SOCK_LIMIT = 1_000
 SOCK_SETTLE = 50
-PAD_LEAK = 30e-6  # allowance per emulator pad, including 10 uA into the isolator (SLLSER1H p15)
 
 
 def bank_transition_ok(previous, levels):
@@ -513,8 +531,8 @@ def spi_starts():
         raise ValueError("missing SPI startup clock control")
     # 2.2 kohm up or 10 kohm down, 1%, against 30 uA of pad and input leakage.
     # Logic levels at the isolator are 0.7 and 0.3 VCC, SLLSER1H p7.
-    high = 1 - 2222 * PAD_LEAK / 3.15
-    low = 10_100 * PAD_LEAK / 3.15
+    high = 1 - 2222 * ports.PAD_LEAK / 3.15
+    low = 10_100 * ports.PAD_LEAK / 3.15
     if high < 0.7 or low > 0.3:
         raise ValueError("pad hold level")
     return f"SPI pad holds: high {high:.2f}, low {low:.2f} of supply"

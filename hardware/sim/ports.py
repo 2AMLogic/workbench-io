@@ -28,7 +28,8 @@ VL_1V2, VL_FULL = (1.1, 1.3), 1.65
 SHIFTER_DC = {VL_1V2[0]: 100e-6, VL_FULL: 8e-3, 2.3: 12e-3, 3.0: 24e-3, 4.5: 32e-3}
 FEED_LIMIT = 26e-3
 PARK, DIVIDER = 47_000, 522_000
-BOARD_ERROR, FEED_DROP = 0.01, 0.01
+# FEED_DROP covers the supply upstream of each cell's TMUX1208 (9 ohm maximum, SCDS389C p6).
+BOARD_ERROR, FEED_DROP, SELECTOR = 0.01, 0.01, 9
 EXTERNAL = 35
 # Allowed electrical modes at each physical contact, independent of pad routing.
 GPIO = {f"UIO{i}": ("in", "out", "turn", "drain") for i in range(8)}
@@ -48,23 +49,28 @@ PAD_SUPPLIES = (3.15, 3.45)
 PAD_PULL, PAD_RETURN, SWITCH_ON, PAD_PF = 2200, 430, 1, 46
 PAD_VIL, PAD_VIH = 0.8, 2.0
 PAD_DETECT = (0.30, 0.38)
+PAD_LEAK = 30e-6  # either polarity at every pad, including 10 uA into the isolator (SLLSER1H p15)
 
 
-def pad_delays(v3, pull, down):
-    """ns to read high, read low, or release the local low detector."""
-    low = v3 * down / (pull + down)
+def pad_delays(v3, pull, down, leak=0):
+    """ns to read high, read low, or release the local low detector.
+
+    Positive leakage sinks current from the pad.
+    """
+    high = v3 - leak * pull
+    low = high * down / (pull + down)
     charge = pull * PAD_PF * 1e-3
     parallel = charge * down / (pull + down)
-    rise = charge * math.log((v3 - low) / (v3 - PAD_VIH))
-    fall = parallel * math.log((v3 - low) / (PAD_VIL - low))
+    rise = charge * math.log((high - low) / (high - PAD_VIH))
+    fall = parallel * math.log((high - low) / (PAD_VIL - low))
     # Starting from zero with the weak sink still on bounds strong-low release.
     detect = parallel * math.log(low / (low - max(PAD_DETECT)))
     return rise, fall, detect
 
 
-# Round up only after checking both resistor tolerances independently.
-PAD_DELAYS = [pad_delays(v, PAD_PULL * up, PAD_RETURN * down + SWITCH_ON)
-              for v, up, down in product(PAD_SUPPLIES, (0.99, 1.01), (0.99, 1.01))]
+# Round up only after checking resistor tolerances and leakage independently.
+PAD_DELAYS = [pad_delays(v, PAD_PULL * up, PAD_RETURN * down + SWITCH_ON, leak)
+              for v, up, down, leak in product(PAD_SUPPLIES, (0.99, 1.01), (0.99, 1.01), (-PAD_LEAK, PAD_LEAK))]
 RETURN = math.ceil(100 * max(map(max, PAD_DELAYS))) / 100
 
 
@@ -176,20 +182,29 @@ def shifter_limit(vl):
     return max((amps for minimum, amps in SHIFTER_DC.items() if vl >= minimum), default=0)
 
 
-def output_load_ok(bottom, top, pull, load):
-    """Necessary steady-current check for either polarity of a push-pull output."""
-    if load is None or not math.isfinite(load) or load < 0:
-        return False
-    if not VL_1V2[0] <= bottom <= top <= 5.5 or (bottom < VL_FULL and top > VL_1V2[1]):
-        return False
-    # Use the weakest drive over the window, but the largest possible loads.
+def output_current(top, pull, load):
+    """Largest steady current through the selector for one push-pull output."""
     # Reserve parking, the divider, switch leakage and the midpoint bleed even
     # when a particular polarity would not draw all of them at once.
     internal = top / (0.99 * PARK) + top / (0.99 * DIVIDER) + LEAK + max(BLEED, top / 990_000)
-    budget = min(shifter_limit(bottom), FEED_LIMIT) - internal
-    if bottom < VL_FULL:
-        budget = min(budget, LOAD_1V2)
-    return load <= budget - (top / (0.99 * pull) if pull else 0)
+    return load + internal + (top / (0.99 * pull) if pull else 0)
+
+
+def output_load_ok(bottom, top, pull, load):
+    """Necessary steady-current check for either polarity of a push-pull output.
+
+    bottom and top bound the selector input. Its drop sets the lowest VL.
+    """
+    if load is None or not math.isfinite(load) or load < 0:
+        return False
+    # Use the weakest drive over the window, but the largest possible loads.
+    current = output_current(top, pull, load)
+    lowest = bottom - SELECTOR * current
+    if not VL_1V2[0] <= lowest <= top <= 5.5 or (lowest < VL_FULL and top > VL_1V2[1]):
+        return False
+    if lowest < VL_FULL and load + (top / (0.99 * pull) if pull else 0) > LOAD_1V2:
+        return False
+    return current <= min(shifter_limit(lowest), FEED_LIMIT)
 
 
 def spi_select_ok(rail):

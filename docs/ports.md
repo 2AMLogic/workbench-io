@@ -74,7 +74,7 @@ pad ← 430 Ω sink   ← isolator ║ ← inverse route ← contact comparator 
 
 Use the [front-end assumptions](front-end.md#two-way-pins-without-a-direction-signal) on this local supply. An
 emulator low of about 0.15 V trips the 0.34 ±0.04 V detector. When a target holds SCL low, the returned weak low
-(0.50–0.58 V) still reads low at the emulator but, on release by the emulator, lets the detector turn the forward
+(0.50–0.59 V) still reads low at the emulator but, on release by the emulator, lets the detector turn the forward
 sink off. Stretch ends when the contact comparator releases the return. The isolator never has to distinguish two
 logic lows. Freeze both routes together, disable the raw push-pull path in this mode and gate both sinks off on
 loss of either bias or permit. SWDIO and a PS/2 card need the same split. The [routed simulations](front-end.md#two-way-pins-without-a-direction-signal)
@@ -364,7 +364,9 @@ signals. Self-powered PS/2 skips the power branch.
   The [locked pairs](front-end.md#routing-a-run) take clock and data from emulator pads
   `UIO2` and `UIO3` for `ps2_device`. For the IBM mapping use pad `UIO0` ↔ M1
   (`UIO2`, `UI2`) for clock and pad `UIO7` ↔ M1 (`UIO3`, `UI3`) for data. Reserve
-  all four positions. Keep sends inhibited for receive-only XT. This wiring does
+  all four positions. Authorize AT and XT with separate
+  [locked profiles](front-end.md#routing-a-run). Keep both sends inhibited for receive-only XT, even if
+  a low detector asserts. This wiring does
   not remove the [program size and setup limits](protocols.md).
 - **Other cards.** Use normally open, non-latching relay contacts in both banks. Each coil needs its own
   bank permit. Check contact ratings, insulation and driver disable timing against each sheet before granting.
@@ -689,7 +691,7 @@ when low, exceeding the 45 µA allowance. The reply delay alone cannot qualify e
 | Port and use | Timing estimate | Result | External load per line |
 |---|---|---|---:|
 | Pmod or Header SPI | UIO3 clock, UIO2 reply | At 3.3 V send at 2.679 MHz, keep replies at 1.071 MHz. 5 MHz send fails the shortest dwell | 35 pF |
-| Arm debug SWD at 3.3 V | 749 ns setup, 352 ns ACK. [Both images and all voltages](front-end.md#speed-of-each-protocol) | Fixed probe 0.278 MHz request, 0.625 MHz reset. Host 0.079 and 0.315 MHz | 35 pF |
+| Arm debug SWD at 3.3 V | 753 ns setup, 356 ns ACK. [Both images and all voltages](front-end.md#speed-of-each-protocol) | Fixed probe 0.278 MHz request, 0.625 MHz reset. Host 0.079 and 0.315 MHz | 35 pF |
 | JTAG on Arm debug / Pmod | Arm UIO2 205 ns, Pmod UIO3 210 ns at 3.3 V. One-cycle high | Core clock above, not TCK rate | 35 pF |
 | Pmod, I²S to the adapter | 62 ns setup and 57 ns hold around BCLK, UIO0, UIO1 and UIO3 | BCLK **3.125 MHz** refused, 144.1 ns pulse below 160 ns | 35 pF |
 | Header, UART | Budget the slower direction. Require TX mark at startup | 1 Mbaud misses the 100 ns limit | 35 pF |

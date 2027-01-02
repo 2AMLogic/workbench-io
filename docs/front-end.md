@@ -115,6 +115,13 @@ Any compatible pair can connect without moving a protocol into the FPGA.
   On the [PS/2 card](ports.md#socket-interlock) M1 UIO2 sends clock and M1 UI2 returns
   it to the same pad's weak sink. UIO3 and UI3 form the data pair. Moving the pad moves
   both directions together. Both M1 switches in each pair share the endpoint enable.
+- **Lock the map, not just its modes.** Each M1 image has one reviewed profile listing every emulator
+  pad, M1 position, mode, direction and return. The table must equal it entry for entry, and the
+  profile must pass the structural checks above. Two pads with the same capability still cannot trade
+  places. Exchanging UIO0 and UIO1 on GPIB would assert EOI for DAV. Exchanging UO0 and UO1 on
+  [Modbus](cards/rs485.md) would turn its idle word, D high and DE low, into an enabled low.
+  An intentional remap has its own profile. `ibm_at` and `ibm_xt` use the same pads but separate
+  profiles. The XT entries are `listen`, returns only, with both sends off even if a detector asserts.
 - A **send-only open drain** uses the card profile's from-emulator and OD masks with
   no return. The [GPIB talker](cards/gpib.md) uses twelve identity routes. Send DIO
   on UO0–7 and receive NRFD and NDAC on UI0/1. For DAV and EOI select the UIO0/1
@@ -244,7 +251,10 @@ For readings from L to H volts, the actual reference can be as low as `(L − 0.
 or as high as `(H + 0.026)/0.995`. Require this entire interval inside the
 [port window](ports.md#voltage-references) and the user's limits. For a followed rail
 multiply only the lower bound by 0.99 for feed drop. For a board rail start with its own
-±1% tolerance instead, then apply the same drop.
+±1% tolerance instead, then apply the same drop. That 1% covers the supply **upstream** of
+the cell's [VL selector](#survey-and-user-selected-levels) at the whole run's current. Subtract the selector's drop
+separately, 9 Ω maximum ([TI SCDS389C p6](https://www.ti.com/lit/ds/symlink/tmux1208.pdf#page=6))
+times the external, internal and pull currents below. VL in the tables is the result.
 
 TI guarantees only 0.1 mA below 1.65 V (p5). The [grant check](../hardware/sim/routed_front_end.py)
 uses these limits for the entire locked window. The readings shown are for a self-powered
@@ -253,8 +263,8 @@ logic port other than Qwiic.
 | Possible VL | Followed reference readings | Outputs and turns |
 |---|---:|---|
 | 1.1–1.3 V throughout | 1.232–1.2675 V | Declared load plus pulls ≤45 µA |
-| Any part between 1.3 and 1.65 V, or spanning both | Any overlap with the open interval (1.2675, 1.701) V | Refuse. Inputs and open drain only |
-| 1.65 V and above throughout | 1.701–5.0485 V | Lowest shifter and feed limit over the window, less internal loads and pulls |
+| Any part between 1.3 and 1.65 V, or spanning both | Any overlap with the open interval (1.2675, 1.7016) V | Refuse. Inputs and open drain only |
+| 1.65 V and above throughout | 1.7016–5.0485 V with no external load or pull, higher [with load](#selector-drop) | Lowest shifter and feed limit over the window, less internal loads and pulls |
 
 Require a finite, nonnegative worst-case external current in either driven state for **every**
 push-pull output and turn. Missing load data blocks the grant even with voltage confirmation.
@@ -263,6 +273,27 @@ Use the minimum VL to select the 8, 12, 24 or 32 mA shifter rating above. Cap it
 the 47 kΩ parking resistor, 522 kΩ divider and selected pull, all at −1%, plus 20 µA leakage
 and the greater of 4 µA or the current through the 1 MΩ midpoint bleed at −1%. Budget these
 together even if they peak in opposite states. Keep the 45 µA cap including pulls at low VL.
+
+<a id="selector-drop"></a>
+**The load sets the minimum reading.** Calculate VL with the declared load, then select the
+rating from that VL. At a 1.701 V reading the reference can be 1.66667 V. Even with no upstream
+drop, a 640 Ω load to ground leaves 1.6497 V at the shifter, where only 0.1 mA is
+guaranteed, although the contact still passes 70% at about 1.8 mA. Refuse it. With the
+upstream 1% included, the lowest followed readings without a pull, rounded up, are:
+
+| VL limit | External load | Minimum followed reading |
+|---:|---:|---:|
+| 1.65 V | 0 mA | 1.7016 V |
+| 1.65 V | 2.1 mA | 1.7208 V |
+| 1.65 V | 7.9 mA | 1.7738 V |
+| 2.3 V | 9 mA | 2.4439 V |
+| 3 V | 13 mA | 3.1912 V |
+| 4.5 V | 25 mA | 4.8239 V |
+
+The regression compares these calculated VL bounds with a DC ngspice circuit of the feed,
+selector, parking, divider, leakage and port switches. At their full allowed loads the
+1.8, 2.5, 3.3 and 5 V board rails stay above 1.65, 2.3, 3 and 4.5 V respectively.
+Switching current adds to this drop. Include it when qualifying transients.
 
 For example, the 1.8 V board rail can reach 1.818 V. Of 8 mA, reserve 66.6 µA internally,
 leaving at most 7,933 µA external, or 7,098 µA with a 2.2 kΩ pull, rounded down. Refuse
@@ -385,7 +416,7 @@ needs a stand-off above 25.5 V and a clamp voltage below the FET rating. Neither
 ## Supply for each pin
 
 **Following the target is the default.** A reference contact is an input only, behind reverse blocking and a current
-limit. Its feed switch stays open while the instrument is unpowered. Allow 1% drop under load. The cell design routes it to the
+limit. Its feed switch stays open while the instrument is unpowered. Allow 1% drop under load before the selector. The cell design routes it to the
 low selector from 1.14 to 5.26 V, and to the high selector from 10.9 to 25.2 V. Anything else is refused, including
 5.3–10.8 V. With ±1% trip error the edges are 1.129–1.151, 5.207–5.313, 10.79–11.01 and 24.95–25.45 V. Admit 1.20–5.10 V
 or 11.05–24.7 V at setup, after 50 ms stable, with the whole ADC uncertainty inside the band and the user's narrower
@@ -597,7 +628,7 @@ The emulator's output enable does not leave the chip, so the cell tells two kind
 
 - **The emulator pulls low.** Through an assumed 100 Ω, against 2.2 kΩ to `3V3_USB`, the pin falls to about 0.15 V. The
   detector, set at 0.34 V ±40 mV, turns on the contact's sink.
-- **The target pulls low.** The cell returns a weak low through 430 Ω, which puts 0.50–0.58 V on the emulator pin. The
+- **The target pulls low.** The cell returns a weak low through 430 Ω, which puts 0.50–0.59 V on the emulator pin. The
   emulator reads a low, below the FPGA's 0.8 V limit (ECP5 p57), but the detector does not see a drive. So the cell
   cannot hold itself low.
 
@@ -614,13 +645,13 @@ which uses `UIO2` for SCL and `UIO3` for SDA:
 3. For START the program drives SDA low. The pin falls below the detector and the sink pulls SDA low. SCL follows in the
    same way.
 4. **Stretching.** The program releases SCL while the target holds it low. The comparator still reads low, so the pin
-   rises only to 0.50–0.58 V. The sink turns off and the program keeps polling a low. When the target lets go, the
+   rises only to 0.50–0.59 V. The sink turns off and the program keeps polling a low. When the target lets go, the
    contact rises, the weak low opens and the program sees a high.
 5. **ACK.** The program releases SDA. The target pulls it low, the cell returns the weak low, and the program samples 0.
 
 [The two-way ngspice study](../hardware/sim/pin_cell.py) keeps all 112 original 100 pF cases and
 adds 288 Qwiic cases with 34.4 ns transport **in each direction**, 110 Ω sink path, 2,178 Ω pull with aiding leakage or
-2,252 Ω with opposing leakage and 1% feed drop, ±24 µA leakage, 80 Ω target path including switches and the [UIO3 load](ports.md#loading-and-timing).
+2,252 Ω with opposing leakage and 1% feed drop, ±24 µA contact leakage, ±30 µA at the emulator pad in the same slowing direction, 80 Ω target path including switches and the [UIO3 load](ports.md#loading-and-timing).
 Use 46 pF on the emulator, 3.15/3.45 V, opposite 1% resistor corners, 0.30/0.38 V detector and
 40/80 ns RC time constants on the ideal decisions. Count four forward sink transitions and six
 returns, including the entire intervals between samples. No oscillation or self-hold in the sweep.
@@ -633,15 +664,15 @@ detector and 0.8 V. This ideal model omits slew shaping, noise and divider settl
 
 | VTA | Total | Driven low | Returned low | Pad idle | Drive | Release | Pad release | Stretch ends | ACK |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 3 V | 147 pF | 0.148 V | 0.575 V | 3.150 V | 136 ns | 525 ns | 556 ns | 442 ns | 154 ns |
-| 3 V | 177 pF | 0.148 V | 0.575 V | 3.150 V | 140 ns | 607 ns | 606 ns | 496 ns | 156 ns |
-| 3 V | 342 pF | 0.148 V | 0.575 V | 3.150 V | 164 ns | 1063 ns | 890 ns | 784 ns | 164 ns |
-| 3.3 V | 147 pF | 0.163 V | 0.575 V | 3.150 V | 136 ns | 523 ns | 554 ns | 442 ns | 154 ns |
-| 3.3 V | 177 pF | 0.163 V | 0.575 V | 3.150 V | 140 ns | 606 ns | 606 ns | 494 ns | 156 ns |
-| 3.3 V | 342 pF | 0.163 V | 0.575 V | 3.150 V | 164 ns | 1060 ns | 888 ns | 782 ns | 164 ns |
-| 3.6 V | 147 pF | 0.177 V | 0.575 V | 3.150 V | 136 ns | 522 ns | 554 ns | 442 ns | 153 ns |
-| 3.6 V | 177 pF | 0.177 V | 0.575 V | 3.150 V | 140 ns | 604 ns | 606 ns | 494 ns | 156 ns |
-| 3.6 V | 342 pF | 0.177 V | 0.575 V | 3.150 V | 164 ns | 1057 ns | 888 ns | 780 ns | 164 ns |
+| 3 V | 147 pF | 0.148 V | 0.586 V | 3.083 V | 136 ns | 527 ns | 562 ns | 446 ns | 155 ns |
+| 3 V | 177 pF | 0.148 V | 0.586 V | 3.083 V | 140 ns | 609 ns | 612 ns | 500 ns | 157 ns |
+| 3 V | 342 pF | 0.148 V | 0.586 V | 3.083 V | 164 ns | 1065 ns | 896 ns | 788 ns | 165 ns |
+| 3.3 V | 147 pF | 0.163 V | 0.586 V | 3.083 V | 136 ns | 525 ns | 560 ns | 446 ns | 155 ns |
+| 3.3 V | 177 pF | 0.163 V | 0.586 V | 3.083 V | 140 ns | 608 ns | 612 ns | 498 ns | 157 ns |
+| 3.3 V | 342 pF | 0.163 V | 0.586 V | 3.083 V | 164 ns | 1062 ns | 894 ns | 786 ns | 165 ns |
+| 3.6 V | 147 pF | 0.177 V | 0.586 V | 3.083 V | 136 ns | 524 ns | 560 ns | 446 ns | 155 ns |
+| 3.6 V | 177 pF | 0.177 V | 0.586 V | 3.083 V | 140 ns | 606 ns | 612 ns | 498 ns | 157 ns |
+| 3.6 V | 342 pF | 0.177 V | 0.586 V | 3.083 V | 164 ns | 1059 ns | 894 ns | 784 ns | 165 ns |
 
 The local pull-up has reverse blocking to prevent a separately powered adapter feeding the host.
 Verify real low levels at 1.5 mA. On SWDIO a driven high on the emulator also releases the
@@ -784,18 +815,21 @@ from **zero** and 177 pF on SWDIO. Assume detector or sense including conditioni
 
 On the emulator pad use the [two-way model](#two-way-pins-without-a-direction-signal).
 Sweep 3.15 and 3.45 V with independent ±1% corners on the 2.2 kΩ pull and 430 Ω return.
-The slowest rise starts at `3.15 × 426.7 / (2222 + 426.7) = 0.50746 V`, including the
+The [30 µA pad allowance](#spi-on-pmod-or-header) covers every emulator pad, so apply it here
+in either direction. Sinking slows the rise. The pad then settles at
+`V = 3.15 − 30 µA × 2222 Ω = 3.0833 V`. The slowest rise starts at
+`V × 426.7 / (2222 + 426.7) = 0.4967 V`, including the
 1 Ω return switch. After it opens, the pad takes
-`2222 Ω × 46 pF × ln((3.15 − 0.50746)/(3.15 − 2))` to reach 2 V.
+`2222 Ω × 46 pF × ln((V − 0.4967)/(V − 2))` to reach 2 V.
 For the fall to 0.8 V use the parallel resistance and the weak low as the
 final voltage. That same network bounds release of the local detector from zero to 0.38 V
-with the weak sink still on. Across all eight corners the maxima give the shared allowance
+with the weak sink still on. Across all sixteen corners the maxima give the shared allowance
 below, rounded up to 0.01 ns.
 
-SWD pad rise 85.038 ns, fall 42.495 ns, detector 22.750 ns, allow 85.04 ns.
-Use `R = 85.04 + 80 + C + 5 + A` to release a low. Data setup costs R plus
+SWD pad rise 88.955 ns, fall 43.634 ns, detector 23.847 ns, allow 88.96 ns.
+Use `R = 88.96 + 80 + C + 5 + A` to release a low. Data setup costs R plus
 the slower of pull-up rise to 70% or 175 ns fall and 20 ns setup. ACK costs
-`2C + send + E(UIO2) + 20 + 80 + 85.04 + 10 + 5 + A`. Check all of these deadlines.
+`2C + send + E(UIO2) + 20 + 80 + 88.96 + 10 + 5 + A`. Check all of these deadlines.
 
 | Image | Data setup | Turn release to SWCLK | SWCLK to ACK sample | Return to reclaim | Request / reset cycles |
 |---|---:|---:|---:|---:|---:|
@@ -804,23 +838,23 @@ the slower of pull-up rise to 70% or 175 ns fall and 20 ns setup. ACK costs
 
 Require R before the turnaround rise and allow the entire ACK budget for target release before
 reclaim. Check the target's peak SWCLK against reset, including one-cycle highs. At 3.3 V the
-probe's 400 ns cycle misses the host parity deadline by 349 ns. At 2.5 V the Host needs
-754.336 ns for setup. With 5% reserved, divider 119 gives only 753.667 ns, so use
-divider 120 (760 ns usable). Slowing the clock cannot fix
+probe's 400 ns cycle misses the host parity deadline by 353 ns. At 1.8 V the Host needs
+767.47 ns for setup. With 5% reserved, divider 121 gives only 766.333 ns, so use
+divider 122 (772.667 ns usable). Slowing the clock cannot fix
 the [strict-target connection failure](../firmware/README.md#known-limits).
 
 | Supply | Image | Setup / ACK ns | Core MHz | Request MHz | Reset MHz | Spare setup / ACK / worst turn ns |
 |---|---|---:|---:|---:|---:|---:|
-| 1.2 V | Probe | 781 / 396 | 2.419 | 0.269 | 0.605 | 46 / 431 / 190 |
-| 1.2 V | Host | 781 / 396 | 1.210 | 0.076 | 0.302 | 46 / 3738 / 1430 |
-| 1.8 V | Probe | 764 / 357 | 2.459 | 0.273 | 0.615 | 50 / 457 / 184 |
-| 1.8 V | Host | 764 / 357 | 1.240 | 0.077 | 0.310 | 43 / 3677 / 1390 |
-| 2.5 V | Probe | 754 / 353 | 2.500 | 0.278 | 0.625 | 46 / 447 / 177 |
-| 2.5 V | Host | 754 / 353 | 1.250 | 0.078 | 0.312 | 46 / 3647 / 1377 |
-| 3.3 V | Probe | 749 / 352 | 2.500 | 0.278 | 0.625 | 51 / 448 / 177 |
-| 3.3 V | Host | 749 / 352 | 1.261 | 0.079 | 0.315 | 45 / 3615 / 1364 |
-| 5 V | Probe | 743 / 351 | 2.542 | 0.282 | 0.636 | 44 / 436 / 170 |
-| 5 V | Host | 743 / 351 | 1.271 | 0.079 | 0.318 | 44 / 3583 / 1350 |
+| 1.2 V | Probe | 785 / 400 | 2.419 | 0.269 | 0.605 | 42 / 427 / 187 |
+| 1.2 V | Host | 785 / 400 | 1.210 | 0.076 | 0.302 | 42 / 3734 / 1427 |
+| 1.8 V | Probe | 767 / 361 | 2.459 | 0.273 | 0.615 | 46 / 453 / 180 |
+| 1.8 V | Host | 767 / 361 | 1.230 | 0.077 | 0.307 | 46 / 3706 / 1400 |
+| 2.5 V | Probe | 758 / 357 | 2.500 | 0.278 | 0.625 | 42 / 443 / 173 |
+| 2.5 V | Host | 758 / 357 | 1.250 | 0.078 | 0.312 | 42 / 3643 / 1373 |
+| 3.3 V | Probe | 753 / 356 | 2.500 | 0.278 | 0.625 | 47 / 444 / 173 |
+| 3.3 V | Host | 753 / 356 | 1.261 | 0.079 | 0.315 | 41 / 3611 / 1360 |
+| 5 V | Probe | 747 / 355 | 2.542 | 0.282 | 0.636 | 40 / 432 / 167 |
+| 5 V | Host | 747 / 355 | 1.271 | 0.079 | 0.318 | 40 / 3579 / 1347 |
 
 **I²S, CAN and Ethernet.** The [Pmod adapter](ports.md#3-wire-audio-adapter) at 3.3 V
 has 160 ns half-cycles. Subtract A, 10 ns logic, 13 ns send, 5 ns flight and the relevant edge.
@@ -857,7 +891,7 @@ lows.
 The user supplies bounds on each existing pull-up to the same rail, including tolerance, bus capacitance and device sink
 capability. Explicitly declare an absent pull-up as open. Refuse unknown loads or foreign pull-up rails. A high idle
 line alone gives no resistance estimate. For **auto**, test off, medium, then strong separately on each wire, taking the
-weakest passing choice that the user permits. Budget ±1% including switch resistance. Apply the same checks to a fixed
+weakest passing choice that the user permits. Budget ±1% including switch and VL selector resistance. Apply the same checks to a fixed
 choice. Never probe with an extra pull-up before permission.
 
 1. Combine the existing and selected resistances in parallel. At the lowest resistance require `Vmax / Rmin + 20 µA`
@@ -903,7 +937,7 @@ alone suggest 80 kHz. Two other checks fail.
 - **Repeated START.** From the [successful SCL read to the SDA command](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/templates/i2c_txn.asm#L165-L179)
   allow 34 cycles, or 3.4 µs. Model the first possible read at the SCL pad's 2 V crossing.
   Add SDA's delay to 70% falling and the signed difference between that read and
-  SCL's 70% rising crossing at the contact. Repeated START setup is **3291 to 3586 ns**,
+  SCL's 70% rising crossing at the contact. Repeated START setup is **3293 to 3583 ns**,
   below the 4700 ns Standard minimum. Even adding a full three-cycle polling interval
   leaves the best case about 0.81 µs short.
 
