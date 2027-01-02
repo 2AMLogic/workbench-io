@@ -3,7 +3,7 @@
 **Design only. Nothing has been built or tested.** A contact map follows one emulator program from its signals, through the
 [next board](next-board.md), to numbered contacts on the connector that a target plugs into. There are maps for the eight drawn
 adapters and the RJ45: 52 programs, and six more paths for the UART programs on RS-232. The other 102 programs wait for an
-adapter drawing.
+adapter drawing. For 20 of them there are [contact proposals](planned-field.md), which do not count as maps.
 
 [The maps](../hardware/next-board/contact-maps.json) (written by hand) · [One row per signal](../hardware/next-board/contact-maps.csv) (generated) ·
 [Check](../hardware/next-board/contact_maps.py) · [Its tests](../hardware/test_contact_maps.py)
