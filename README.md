@@ -24,8 +24,8 @@ The [next board](docs/next-board.md#adapters) lists the adapter or port for each
 
 - [docs/concept.md](docs/concept.md): what it does, how it is built, open questions and build order
 - [docs/next-board.md](docs/next-board.md): the next board: pins, headers, adapters, power, safety and what is not settled
-- [docs/contact-maps.md](docs/contact-maps.md): which contact each signal of the drawn adapters reaches, and what is missing
-- [docs/planned-maps.md](docs/planned-maps.md): proposed contacts for eight adapters that are not drawn yet
+- [Contact maps](docs/contact-maps.md) trace the drawn adapters and list proposed peripheral contacts and missing prerequisites
+- [USB, audio, timing and sensor maps](docs/planned-maps.md) cover eight more planned adapters
 - [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
 - [firmware/](firmware/README.md): the main board's controller code, tested in simulation only
 - [software/mockup/](software/mockup/README.md): clickable mockup of the control software

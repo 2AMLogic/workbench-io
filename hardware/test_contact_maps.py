@@ -1,5 +1,5 @@
 """Tests of the contact maps: the saved map passes, and the check exits with 1 for each fault that is put in."""
-import contextlib, copy, io, json, shutil, subprocess, sys, tempfile, unittest
+import contextlib, copy, csv, io, json, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -9,6 +9,16 @@ import contact_maps as cm   # noqa: E402
 
 CLI = [sys.executable, str(NB / "contact_maps.py"), "--check"]
 GOOD = cm.load(cm.MAPS.read_text(encoding="utf-8"))
+GROUPS = {
+    "PC keyboard and mouse": "ps2_device ibm_xt ibm_at",
+    "Nintendo": "nes snes n64_joybus gamecube wii_nunchuk",
+    "9-pin controllers and mice": "atari_joystick atari_paddles genesis3 genesis6 amiga_mouse atari_st_mouse",
+    "Other consoles": "saturn dreamcast_maple playstation pc_engine neo_geo three_do",
+    "PC game port": "pc_gameport",
+    "Link cables": "gameboy gameboy_color ti_link",
+    "Vintage keyboards": "adb sun_type4 lk201 amiga_keyboard mac_m0110",
+    "Commodore": "commodore_iec datasette",
+}
 
 
 def primary(m, name):
@@ -23,12 +33,51 @@ class Reading(unittest.TestCase):
     def test_scope(self):
         drawn, planned = cm.scope()
         self.assertEqual([len(drawn), len(planned), len(cm.inventory()[1])], [52, 102, 154])
-        self.assertEqual({cm.norm(k) for k in GOOD["programs"]}, set(drawn))
-        self.assertEqual(sum(len(e.get("alternatives", [])) for e in GOOD["programs"].values()), 6)
+        batch = {k: group for group, keys in GROUPS.items() for k in keys.split()}
+        self.assertEqual({k: a["adapter"] for k, a in cm.batch().items()}, batch)
+        self.assertEqual(len(planned.keys() - batch.keys()), 71)
+        given = {cm.norm(k): e for k, e in GOOD["programs"].items()}
+        self.assertEqual(set(given), drawn.keys() | batch.keys())
+        self.assertEqual(sum(len(given[k].get("alternatives", [])) for k in drawn), 6)
+        self.assertEqual({k: [p["variant"] for p in given[k]["alternatives"]] for k in batch if "alternatives" in given[k]},
+                         {"pc_engine": ["TurboGrafx-16"], "amiga_keyboard": ["Amiga A4000"]})
+        self.assertIn("| Total | 31 | 27 | 4 | 28 | 3 |", cm.batch_report(GOOD))
 
     def test_refusals_are_kept(self):
         refused = {k: p["words"] for k, e in GOOD["programs"].items() if (p := e["primary"])["disposition"] == "refused"}
-        self.assertEqual(refused, {"wiegand26": 453, "wiegand34": 598, "biss_c": 399, "nmea0183": 991, "ax25": 919, "track2": 522, "bacnet": 299, "ft12": 616})
+        self.assertEqual(refused, {"wiegand26": 453, "wiegand34": 598, "biss_c": 399, "nmea0183": 991, "ax25": 919, "track2": 522, "bacnet": 299, "ft12": 616,
+                                   "ibm_at": 425, "dreamcast_maple": 302, "playstation": 603, "datasette": 374})
+
+    def test_pending_routes_are_unique_and_empty(self):
+        with (NB / "routes.csv").open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        ps2 = next(r for r in rows if r["program"] == "ps2_device")
+        ps2["program"] += ".asm"
+        args = cm.batch(), cm.inventory()[1], cm.routes.signals()
+        self.assertEqual(cm.check_batch_routes(*args, rows), [])
+        self.assertIn("ps2_device", cm.check_batch_routes(*args, rows + [ps2])[0])
+        ps2["route"] = "UIO2→UIO2"
+        self.assertIn("ps2_device", cm.check_batch_routes(*args, rows)[0])
+
+    def test_lamp_mask_and_serial_driver_are_separate(self):
+        rows = [r for r in cm.rows(GOOD) if r["program"] == "lk201"]
+        self.assertEqual({(r["signal"], r["direction"], r["header_contact"], r["target_contacts"]) for r in rows},
+                         {(f"UI{i}", "in", f"fast {29 + i}", f"J3.{i + 1}+") for i in range(4)} | {("UO0", "out", "fast 17", "J2.1-")})
+        self.assertTrue(all(r["contacts"] == "unavailable" and "RS-423" in r["reason"] for r in rows))
+
+    @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), "needs Icarus Verilog")
+    def test_proposed_settings_in_router(self):
+        # Exercise the pin logic in the route bench only. These have no deployed settings in routes.csv.
+        modes, cases = cm.routes.programs(), []
+        for key, entry in GOOD["programs"].items():
+            for path in (entry["primary"], *entry.get("alternatives", [])):
+                if path["contacts"] == "proposed" and path["disposition"] == "available":
+                    _, pads = modes[cm.norm(key)]
+                    table, flows = cm.routes.settings(pads, cm.where(cm.signals(GOOD, path)))
+                    cases.append(({"program": key, "adapter": path["variant"], "status": "routed"}, table, flows))
+        self.assertEqual(len(cases), 28)
+        result = cm.routes.simulate(cases)
+        self.assertTrue(result.startswith("PASS"), result)
 
     def test_timing_sources_point_to_the_program(self):
         for key, entry in GOOD["programs"].items():
@@ -71,7 +120,8 @@ class Maps(unittest.TestCase):
     def test_saved_map_passes(self):
         r = subprocess.run(CLI, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("52 programs, 58 paths: 50 available, 8 refused", r.stdout)
+        self.assertIn("83 programs, 91 paths: 79 fit the loader, 12 refused", r.stdout)
+        self.assertIn("56 traced, 2 partial, 30 proposed, 3 unavailable", r.stdout)
 
     def test_suffix_is_optional(self):
         m = copy.deepcopy(GOOD)
@@ -118,6 +168,45 @@ class Maps(unittest.TestCase):
                                 (swapped, "the primary adapter is RS-232")):
             with self.subTest(change.__name__):
                 self.refused(change, message)
+
+    def test_planned_coverage(self):
+        def missing(m): del m["programs"]["nes"]
+        def twice(m): m["programs"]["ps2_device"] = m["programs"]["ps2_device.asm"]
+        def undeclared(m): m["programs"]["nes"]["alternatives"] = [primary(m, "snes")]
+        def dropped(m): del m["programs"]["pc_engine"]["alternatives"]
+        def other(m): primary(m, "nes")["variant"] = "SNES pad"
+        for change, message in ((missing, "missing key nes"), (twice, "duplicate key ps2_device"), (undeclared, "nes: undeclared alternative"),
+                                (dropped, "missing alternative TurboGrafx-16"), (other, "variant SNES pad is for snes")):
+            with self.subTest(change.__name__):
+                self.refused(change, message)
+
+    def test_proposed_contacts(self):
+        def channel(m): return m["variants"]["NES pad"]["channels"]["UO0"]
+        def wrong_contact(m): channel(m)["contact"] = 16
+        def reversed(m): m["bindings"]["shift_pad"][0].update(direction="in", drive="input")
+        def bidirectional(m): m["variants"]["XT Type 2"]["channels"]["UIO0"]["direction"] = "both"
+        def wrong_target(m): channel(m)["targets"] = {"J2.3": "+"}
+        def no_evidence(m): del m["variants"]["NES pad"]["connectors"]["J2"]["source"]
+        def wrong_id(m): m["variants"]["NES pad"]["grounded"] = [41]
+        def missing_group(m): del primary(m, "nes")["adapter"]
+        def wrong_bank(m): m["variants"]["LK201 lamps"]["header"] = "wide"
+        def supply(m): m["variants"]["NES pad"]["rails"]["VCC_IO"]["targets"] = ["J2.7"]
+        def status(m): primary(m, "nes")["contacts"] = "traced"
+        def no_blocker(m): del primary(m, "lk201")["missing"]
+        def no_input(m): del m["bindings"]["lk201"][1]
+        for change, message in ((wrong_contact, "invalid fast header contact 16"), (reversed, "docs/protocols.md has out"),
+                                (bidirectional, "direction in, and channel UIO0 is both"), (wrong_target, "J2.3 is not CLK"),
+                                (no_evidence, "needs connector evidence"), (wrong_id, "grounded ID"),
+                                (supply, "describe use and mating contacts"), (status, "proposed or unavailable"),
+                                (missing_group, "adapter is missing"), (wrong_bank, "expected a fast-only allocation"),
+                                (no_blocker, "lists what is missing"), (no_input, "signal UI1 is not in the map")):
+            with self.subTest(change.__name__):
+                self.refused(change, message)
+
+        old = cm.TABLE.read_text(encoding="utf-8").replace("NES pad", "SNES pad", 1)
+        status, out = self.run_main(GOOD, table=old)
+        self.assertEqual(status, 1)
+        self.assertIn("contact-maps.csv is out of date", out)
 
     def test_missing_fields(self):
         for field in ("extent", "equipment", "sources", "contacts", "electrical", "disposition"):

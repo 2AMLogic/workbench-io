@@ -1,6 +1,7 @@
 """Tests of the planned contact maps: the saved batch passes, and the check exits with 1 for each fault that is put in."""
 import contextlib, copy, csv, io, json, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 NB = HERE / "next-board"
@@ -37,10 +38,19 @@ class Batch(unittest.TestCase):
         self.assertIn(message, out)
 
     def test_saved_batch_passes(self):
-        for program in ("planned_maps.py", "contact_maps.py")[:2 if shutil.which("kicad-cli") else 1]:
+        for program in ("planned_maps.py", "contact_maps.py"):
+            if program == "contact_maps.py" and not shutil.which("kicad-cli"):
+                continue
             r = subprocess.run([sys.executable, str(NB / program), "--check"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("38 programs (35 proposed, 3 unavailable) and 5 alternatives (0 proposed, 5 unavailable). Loader: 32 waiting, 6 refused", r.stdout)
+            if program == "contact_maps.py":
+                self.assertIn("contact-maps.json: 83 programs, 91 paths", r.stdout)
+
+    def test_empty_folder_fails(self):
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(pm.main(["--check", "--folder", t]), 1)
+            self.assertIn("no planned maps", out.getvalue())
 
     def test_keys_and_counts(self):
         want = {p for a in pm.groups().values() if a["adapter"] in COUNTS for p in a["programs"].split()}
@@ -57,6 +67,26 @@ class Batch(unittest.TestCase):
         self.assertEqual({r["program"] for r in rows if r["status"] == "refused"}, set(REFUSED))
         self.assertEqual({r["status"] for r in rows}, {"waiting", "refused"})
         self.assertFalse(set(COUNTS) & set(cm.load(cm.MAPS.read_text(encoding="utf-8"))["adapters"]))
+
+    def test_saved_route_is_checked(self):
+        with (NB / "routes.csv").open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        next(r for r in rows if r["program"] == "geiger")["route"] = "UIO0←UI0"
+        with tempfile.TemporaryDirectory() as t, patch.object(pm, "HERE", Path(t)):
+            with (pm.HERE / "routes.csv").open("w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(f, rows[0].keys())
+                writer.writeheader()
+                writer.writerows(rows)
+            status, out = self.run_main(GOOD)
+        self.assertEqual(status, 1, out)
+        self.assertIn("geiger: expected 13 words and one waiting row in routes.csv with no route", out)
+
+    def test_usb_mating_contacts(self):
+        # Keep D+ and D- on the USB 2.0 Table 6-1 contacts even if the tables are regenerated.
+        rows = [r for r in pm.rows(GOOD) if r["program"] == "usb_ls_tx.asm"]
+        for path in ("primary", "alternative"):
+            self.assertEqual({(r["signal"], r["name"], r["target_contacts"]) for r in rows if r["path"] == path},
+                             {("UO0", "D+", "J2.3+"), ("UO1", "D-", "J2.2+")})
 
     def test_suffix_is_optional(self):
         m = copy.deepcopy(GOOD)
@@ -81,6 +111,7 @@ class Batch(unittest.TestCase):
 
     def test_bad_groups(self):
         self.refused(lambda m: m["groups"].append("CAN"), "groups must be planned adapters")
+        self.refused(lambda m: m["groups"].append("Nintendo"), "outside contact-maps.json")
         self.refused(lambda m: m["groups"].append("Audio"), "groups must be planned adapters")
         self.refused(lambda m: m["groups"].remove("Measuring tools"), "digimatic: out of scope")
         with tempfile.TemporaryDirectory() as t:

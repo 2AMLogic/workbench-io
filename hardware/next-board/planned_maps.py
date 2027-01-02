@@ -25,8 +25,8 @@ paths = lambda entry: [("primary", entry.get("primary") or {})] + [("alternative
 
 
 def groups():
-    """{planned adapter: its row of adapters.csv}"""
-    return {a["adapter"]: a for a in d.adapters() if not a["set"]}
+    """Planned adapters outside contact-maps.json, keyed by name."""
+    return {a["adapter"]: a for a in d.adapters() if not a["set"] and a["adapter"] not in cm.PERIPHERALS}
 
 
 def check_variant(batch, name):
@@ -101,7 +101,7 @@ def check_path(batch, name, label, path, listed, row):
         need(s in batch["sources"], f"unknown source {s!r}")
     sigs = cm.signals(batch, path)
     channels = v.get("channels") or {}
-    cm.check_signals(sigs, path.get("variant"), channels, listed, None, path.get("contacts") == "unavailable", need)
+    cm.check_signals(sigs, row["adapter"], channels, listed, None, need, allow_missing_enable=path.get("contacts") == "unavailable")
     if path.get("contacts") == "proposed":
         for pin in {s.get("pin") for s in sigs} & set(channels):
             need(channels[pin].get("targets") or channels[pin].get("controls"), f"{pin}: a proposed path needs a numbered target contact")
@@ -114,17 +114,25 @@ def check_batch(batch):
     bad = [f"the map has no {k}" for k in ("inventory", "groups", "methods", "sources", "variants", "bindings", "programs") if not batch.get(k)]
     if bad:
         return bad
-    (commit, known), planned, rows = cm.inventory(), groups(), {r["program"]: r for r, _, _ in routes.routes() if (r["program"], r["adapter"]) not in {(p, a) for p, a, _ in routes.ALSO}}
+    (commit, known), planned, listed = cm.inventory(), groups(), routes.signals()
     if batch["inventory"] != commit:
         bad.append(f"the map is for emulator {batch['inventory']}, and docs/protocols.txt has {commit}")
     wrong = [g for g in batch["groups"] if g not in planned]
     if wrong or len(set(batch["groups"])) != len(batch["groups"]):
-        return bad + [f"groups must be planned adapters of adapters.csv, once each: {wrong or batch['groups']}"]
-    mine = {p for g in batch["groups"] for p in planned[g]["programs"].split()}
+        return bad + [f"groups must be planned adapters outside contact-maps.json, once each: {wrong or batch['groups']}"]
+    mine = {cm.norm(p): planned[g] for g in batch["groups"] for p in planned[g]["programs"].split()}
+    if mine.keys() - known.keys() or mine.keys() - listed.keys():
+        return bad + ["required program missing from protocols.txt or protocols.md"]
+    with (HERE / "routes.csv").open(encoding="utf-8", newline="") as f:
+        saved = list(csv.DictReader(f))
+    bad += cm.check_batch_routes(mine, known, listed, saved)
+    if bad:
+        return bad
+    rows = {cm.norm(r["program"]): r for r in saved if cm.norm(r["program"]) in mine}
     bad += cm.check_sources(batch)
     for name in batch["variants"]:
         bad += check_variant(batch, name)
-    found, listed = {}, routes.signals()
+    found = {}
     for key, entry in batch["programs"].items():
         name = cm.norm(key)
         if name in found:
@@ -132,7 +140,7 @@ def check_batch(batch):
         elif name not in known:
             bad.append(f"unknown key {key}")
         elif name not in mine:
-            bad.append(f"{key}: out of scope, its adapter {rows[name]['adapter']} is not in this batch")
+            bad.append(f"{key}: out of scope, its adapter is not in this batch")
         found[name] = entry
     bad += [f"missing key {known[n][0]}" for n in known if n in mine and n not in found]
     for name in (n for n in found if n in mine):
@@ -228,7 +236,10 @@ def document(text, stem, batch):
 def run(check, folder=FOLDER, doc=DOC):
     """(problems, lines to print). Writes the tables unless check is set."""
     bad, lines, taken = [], [], {}
-    for f in sorted(folder.glob("*.json")):
+    files = sorted(folder.glob("*.json"))
+    if not files:
+        return [f"no planned maps in {folder}"], []
+    for f in files:
         try:
             batch = cm.load(f.read_text(encoding="utf-8"))
             now = check_batch(batch)
@@ -249,9 +260,12 @@ def run(check, folder=FOLDER, doc=DOC):
                     made.write_text(table(batch), encoding="utf-8")
                     doc.write_text(fresh, encoding="utf-8")
                 lines.append(f"planned/{f.stem}: {counts(batch)[1]}")
-        except cm.Bad as e:
+        except (cm.Bad, OSError) as e:
             now = [str(e)]
         bad += [f"planned/{f.name}: {x}" for x in now]
+    if not bad:
+        remaining = sum(len(row["programs"].split()) for g, row in groups().items() if g not in taken)
+        lines.append(f"{remaining} planned programs outside contact-maps.json and {folder.name}/")
     return bad, lines
 
 

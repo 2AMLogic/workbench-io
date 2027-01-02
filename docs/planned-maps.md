@@ -2,7 +2,8 @@
 
 **Design proposals only. None of these adapters is drawn, built or tested.** A planned map says how one emulator program could reach
 its target through an adapter that the [next board](next-board.md#adapters) lists but that has no schematic. It gives board contacts,
-target contacts where a document supports them, and what is still missing. Maps of drawn adapters are in [contact-maps.md](contact-maps.md).
+target contacts where a document supports them, and what is still missing. The [contact map guide](contact-maps.md) covers the drawn adapters,
+the RJ45 and the separate set of planned peripherals.
 
 [The maps](../hardware/next-board/planned/usb-audio-timing.json) (written by hand) · [One row per signal](../hardware/next-board/planned/usb-audio-timing.csv) (generated) ·
 [Check](../hardware/next-board/planned_maps.py) · [Its tests](../hardware/test_planned_maps.py)
@@ -130,12 +131,13 @@ That covers loading. Three things are open, for both readers:
 
 ## Format
 
-Each file in `hardware/next-board/planned/` covers whole adapters from [adapters.csv](../hardware/next-board/adapters.csv), named in `groups`. An adapter can be in one file only.
-Paths, signals and sources are written as in the [drawn maps](contact-maps.md#format), with these differences:
+Each file in `hardware/next-board/planned/` covers whole adapters from [adapters.csv](../hardware/next-board/adapters.csv), named in `groups`.
+An adapter can be in one file only. The [planned peripherals](contact-maps.md#planned-peripherals) already have entries in `contact-maps.json`.
+Paths, signals and sources follow the [contact map format](contact-maps.md#format) with these differences:
 
 | Field of a path | Meaning |
 |---|---|
-| `variant` | One way to build the adapter, from `variants` |
+| `variant` | One way to build the adapter, from `variants`. Several programs can use the same variant |
 | `disposition` | `waiting` or `refused`, as in routes.csv |
 | `contacts`, `missing` | `proposed`: every signal has a numbered target contact. `unavailable`: `missing` says what is lacking. Never `traced` |
 | `prerequisites` | What has to exist before the path can be used |
@@ -154,20 +156,22 @@ To add a batch: write its file, add a `<!-- planned name -->` marker pair here, 
 ## Check
 
 ```sh
-python3 hardware/next-board/planned_maps.py --check   # planned maps only, no KiCad
+python3 hardware/next-board/planned_maps.py --check   # only the batches in planned/, no KiCad
 python3 hardware/next-board/contact_maps.py --check   # drawn and planned maps, needs KiCad 10
 python3 hardware/test_planned_maps.py                 # the same, with faults put in on purpose
 ```
 
 It stops with exit status 1 if:
 
+- the folder has no map files or an adapter group appears in more than one file
 - a program of these adapters is missing, there twice (with or without `.asm`) or from another adapter
 - a length, direction, header contact, supply permission or loader result differs from its source
 - a path lacks a field, or a proposed path lacks a target contact or a return
 - a connector contact is used twice or not explained
 - the routing logic would need other settings, or does not pass a signal in simulation
 
-It cannot tell whether a target contact is right. That rests on the cited document until there is a schematic.
+The USB test checks D+ and D− against the contact numbers in USB 2.0 Table 6-1. The checker cannot verify the
+transcriptions against the original documents or a physical connector.
 
 ## Evidence
 
