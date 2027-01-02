@@ -125,6 +125,22 @@ one normally open contact (p. 1). Wiring J2 and J3 in parallel would tie J2.R to
 the loop could then apply its full voltage across the camera's focus input. The 48 V DC limit comes from the relay's
 recommended operating conditions (p. 2). The adapter still needs electrical qualification.
 
+#### Controller timing for J3
+
+K1 is open while disarmed. The [emulator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/rtl/protocol_core.v#L119-L120)
+holds its last output at `HALT`. The [guard](../hardware/next-board/gateware/guard.v#L130-L150) does not see `HALT`,
+so the controller must explicitly disarm to drop `OUT_EN` and open the loop.
+
+- **`rotary`** starts with a [break](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/telegraph.py#L180-L181)
+  on [edge 3](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/engine.py#L96-L101), only 60 ns into a 50 MHz run.
+  After loading, leave reset released and the emulator clock stopped. Arm with emulator UO0 low so the
+  [inverted route](../hardware/next-board/gateware/router.v#L74-L98) drives K1 on. Once `OUT_EN` rises, allow time for K1 to close
+  and for the simulator to recognize the closed idle loop. Starting the clock sooner can cause the simulator to miss the first of three breaks.
+  After the last break, UO0 stays low. Keep K1 closed until the simulator registers the digit, then disarm.
+- **`ita2`** needs a simulator that accepts space (an open loop) before the first mark and after disarm.
+  The [program](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/telegraph.py#L23-L25)
+  returns to mark after the next start bit. UO0 stays high through `HALT`, driving K1 closed. Let the simulator recognize that final mark before disarming.
+
 ### Digimatic request release
 
 Both Digimatic paths need the same controller settings. Keep `HOLD0` high to pull emulator UIO0 up through 2.2 kΩ
@@ -176,7 +192,7 @@ Paths, signals and sources follow the [contact map format](contact-maps.md#forma
 
 | Field of a variant | Meaning |
 |---|---|
-| `connectors` | Name, mating `view` and a role for each contact number in `contacts`. `optical` marks a light path, which needs no return. Empty if nothing is settled |
+| `connectors` | Name, mating `view` and a role for each contact number in `contacts`. The optional `optical` flag must be a JSON boolean. Only `true` exempts a light path from the return requirement. Empty if nothing is settled |
 | `channels` | For each board pin: header `contact`, `direction`, `conversion` and `targets`. `+` follows the board pin, `-` is the inverse. For a relay contact, `+` is closed while the pin is high |
 | `grant` | The switched supplies needed internally or at target contacts. The adapter list must allow them |
 | `rails`, `returns`, `commons`, `open` | Supplies, board ground, returns apart from board ground, and unused contacts |
@@ -224,6 +240,6 @@ transcriptions against the original documents or a physical connector.
 |---|---|---|
 | Which board contact? | Comparison with [design.py](../hardware/next-board/design.py) | Checked for all paths |
 | Which target contact? | Documents in `sources`. For the caliper and the camera jack these are hobby pages, and their pictures were read by text recognition. RCA, BNC, caliper and terminal numbers are our own | Read, not confirmed on hardware |
-| Does the routing logic pass each signal? | Logic simulation of the gateware with each proposal's settings. The programs themselves were not run | Passes for all paths, refused ones included |
+| Does the routing logic pass each signal? | Logic simulation of the gateware with each proposal's settings. The routing test supplies the signal levels directly | Passes for all paths, refused ones included |
 | Do levels, edges and timing work? | Arithmetic where marked. No electrical simulation of any adapter | Not established |
 | Does it work? | No measurement | Nothing has been built |

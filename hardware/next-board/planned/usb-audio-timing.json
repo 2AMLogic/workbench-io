@@ -71,8 +71,14 @@
     "wave": {
       "title": "Emulator waveform generator engine.py",
       "revision": "commit c018ba5",
-      "where": "Function wave, lines 96-101 and 127-139. HALT holds the last output level",
+      "where": "Function wave, lines 96-101 and 127-139. First output at edge 3, last level held at HALT",
       "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/engine.py#L96-L139"
+    },
+    "core": {
+      "title": "Emulator core protocol_core.v",
+      "revision": "commit c018ba5",
+      "where": "Pin registers hold at HALT (lines 119-120) and clear on reset (lines 290-293)",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/rtl/protocol_core.v#L119-L120"
     },
     "heritage": {
       "title": "Emulator generator heritage.py",
@@ -89,19 +95,19 @@
     "slot": {
       "title": "Next-board generator, emulator slot and pad logic",
       "revision": "commit 8bc2708",
-      "where": "Groups host_ok, ui_gate, uio_hold, uio_detect, uio_return and the data isolators, lines 287-345",
+      "where": "Groups host_ok, slot (C_CLK to CLK), ui_gate, uio_hold, uio_detect, uio_return and the data isolators, lines 287-345",
       "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/generate.py#L287-L345"
     },
     "router": {
       "title": "Next-board routing logic",
       "revision": "commit 8bc2708",
-      "where": "Open-drain drive from x_us and return on x_ur, lines 74-98",
+      "where": "Output inversion, OUT_EN gating, open-drain drive from x_us and return on x_ur, lines 74-98",
       "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/gateware/router.v#L74-L98"
     },
     "guard": {
       "title": "Next-board guard",
       "revision": "commit 8bc2708",
-      "where": "Port list, faults and outputs: no UI signal among them",
+      "where": "Port list, faults and outputs. No UI or HALT input. Output enable and disarm on lines 130-150",
       "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/hardware/next-board/gateware/guard.v"
     },
     "board": {
@@ -526,7 +532,7 @@
       "pulls": {"UO0": ["10k", "GND"]},
       "reference": "VCC_IO for the board pin. The simulator supplies the loop",
       "pull_ups": "None",
-      "release": "UO0 floats, the LED goes dark and K1 opens. Opening takes up to 0.5 ms and closing up to 2 ms (p1). The external supply can still put the loop voltage across J3",
+      "release": "UO0 floats, the LED goes dark and K1 opens. Opening takes up to 0.5 ms and closing up to 2 ms under the test conditions on p1. The external supply can still put the loop voltage across J3",
       "termination": "None",
       "sources": ["g3vm"]
     },
@@ -1703,15 +1709,16 @@
         "contacts": "proposed",
         "electrical": "not established",
         "signals": "key",
-        "extent": "Sends one five-bit character at 45.45 baud and the start bit of the next",
+        "extent": "Sends one five-bit character at 45.45 baud, 1.5 stop bits and the start bit of the next character, then returns to mark",
         "equipment": "A teleprinter loop simulator, mark is current on. An isolated bench supply of 48 V DC or less (p2) feeds its loop. Not a loop with more than that",
-        "sources": ["table", "telegraph", "g3vm"],
+        "sources": ["table", "telegraph", "wave", "core", "router", "guard", "g3vm"],
         "prerequisites": [
           "Never connect a camera and an externally powered loop together. Fit the loop terminals J3 and omit J2. Verify the terminal ratings for the loop voltage and current",
           "An adapter schematic, and a check of this map against it",
           "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
           "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
-          "A simulator that accepts an open loop, which is space, before the program starts and after it is stopped"
+          "The simulator must accept an open loop (space) before the first mark and after disarm",
+          "After the next start bit, HALT holds emulator UO0 high (mark). K1 closes and stays closed while OUT_EN is high. The controller must let the simulator recognize the final mark, then explicitly disarm to drop OUT_EN and open the loop at J3"
         ]
       }
     },
@@ -1726,13 +1733,15 @@
         "signals": "dial",
         "extent": "Dials 3 once with three 60 ms breaks and 40 ms closures between them. After the last break the program halts with emulator UO0 low",
         "equipment": "A dialing simulator. An isolated bench supply of 48 V DC or less (p2) feeds its loop. No telephone line",
-        "sources": ["table", "telegraph", "wave", "g3vm"],
+        "sources": ["table", "telegraph", "wave", "core", "slot", "router", "guard", "g3vm"],
         "prerequisites": [
           "Never connect a camera and an externally powered loop together. Fit the loop terminals J3 and omit J2. Verify the terminal ratings for the loop voltage and current",
           "An adapter schematic, and a check of this map against it",
           "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
           "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
-          "A simulator that accepts an open loop while disarmed and a controller that disarms after dialing. The inverted output holds K1 closed after the last break until disarm"
+          "The simulator must accept an open loop while disarmed",
+          "With reset released and loading complete, the controller must arm with emulator UO0 low and the emulator clock stopped. After OUT_EN rises, wait for K1 to close and the simulator to recognize the closed idle loop before clocking the first break",
+          "After the last break, HALT holds emulator UO0 low. The inverted output holds K1 closed until disarm. Wait for the simulator to register the digit, then disarm to open the loop at J3"
         ]
       }
     },

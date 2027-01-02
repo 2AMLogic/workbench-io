@@ -44,6 +44,7 @@ def check_variant(batch, name):
     roles = {}
     for ref, c in v["connectors"].items():
         need(c.get("name") and c.get("view"), f"{ref} needs a name and a mating view")
+        need(isinstance(c.get("optical", False), bool), f"{ref}: optical must be a boolean")
         declared = mating_roles(ref, c)
         need(declared, f"{ref}: expected a role for each numbered contact")
         roles.update(declared)
@@ -133,7 +134,7 @@ def check_path(batch, name, label, path, listed, row):
             c = (v.get("connectors") or {}).get(ref, {})
             # A grounded shield cannot replace the signal return on this connector.
             signal_returns = {t for t, role in mating_roles(ref, c).items() if role in ("GND", "common")}
-            need(c.get("optical") or signal_returns & returns, f"{ref}: a proposed path needs a return contact")
+            need(c.get("optical") is True or signal_returns & returns, f"{ref}: a proposed path needs a return contact")
     return bad
 
 

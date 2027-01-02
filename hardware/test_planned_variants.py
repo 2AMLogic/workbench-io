@@ -153,6 +153,16 @@ class Batch(unittest.TestCase):
                     self.assertIn("Never connect a camera and an externally powered loop together", r["prerequisites"])
                     self.assertIn("omit J3" if camera else "omit J2", r["prerequisites"])
 
+    def test_simulator_relay_sequence(self):
+        rows = {r["program"]: r for r in variants.rows(GOOD) if r["path"] == "primary" and r["target_contacts"] == "J3.1+"}
+        rotary, ita2 = rows["rotary"], rows["ita2"]
+        self.assertEqual(rotary["inverted"], "yes")
+        self.assertIn("emulator clock stopped", rotary["prerequisites"])
+        self.assertIn("recognize the closed idle loop before clocking the first break", rotary["prerequisites"])
+        self.assertEqual(ita2["inverted"], "")
+        self.assertIn("HALT holds emulator UO0 high (mark)", ita2["prerequisites"])
+        self.assertIn("disarm to drop OUT_EN and open the loop at J3", ita2["prerequisites"])
+
     def test_digimatic_release(self):
         # The handoff must include the pad settings even for the unnumbered alternative.
         req = [r for r in variants.rows(GOOD) if r["program"] == "digimatic" and r["name"] == "REQ"]
@@ -185,19 +195,35 @@ class Batch(unittest.TestCase):
             v["returns"] = ["J2.1", "J2.SH"]
             v["rails"]["5V_SW"]["targets"] = ["J2.4"]
 
-        def missing_shell(m):
-            v = m["variants"]["Four BNC jacks, logic levels"]
-            v["connectors"]["J2"]["contacts"]["2"] = "open"
-            v["returns"].remove("J2.2")
-            v["open"] = ["J2.2"]
-
         def shield_instead_of_ground(m):
             m["variants"]["USB-A, VBUS open"]["connectors"]["J2"]["contacts"]["4"] = "shield"
 
         for fault, message in ((shield_only, "J2.4"), (swapped_power, "5V_SW: contacts differ"),
-                               (missing_shell, "J2: a proposed path needs a return"), (shield_instead_of_ground, "J2: a proposed path needs a return")):
+                               (shield_instead_of_ground, "J2: a proposed path needs a return")):
             with self.subTest(fault.__name__):
                 self.refused(fault, message)
+
+    def test_optical_flag_and_wired_return(self):
+        m = copy.deepcopy(GOOD)
+        v = m["variants"]["Four BNC jacks, logic levels"]
+        c = v["connectors"]["J2"]
+        with patch.dict(c, optical=False):
+            self.assertEqual(self.run_main(m)[0], 0)
+        for flag in ("false", 1, None):
+            with self.subTest(optical=flag), patch.dict(c, optical=flag):
+                status, out = self.run_main(m)
+                self.assertEqual(status, 1, out)
+                self.assertIn("J2: optical must be a boolean", out)
+
+        # Keep the mating view and return list consistent while removing the shell.
+        c["contacts"]["2"] = "open"
+        v["returns"].remove("J2.2")
+        v["open"] = ["J2.2"]
+        for flags in ({}, {"optical": False}, {"optical": "false"}, {"optical": 1}):
+            with self.subTest(flags=flags), patch.dict(c, flags):
+                status, out = self.run_main(m)
+                self.assertEqual(status, 1, out)
+                self.assertIn("J2: a proposed path needs a return contact", out)
 
     def test_bnc_reference(self):
         variant = "Four BNC jacks, logic levels"
