@@ -22,6 +22,10 @@ CLAMP, VF = 3, 0.41
 PULL_PATH = 2222 + STAGES * R_ON
 LEAK, BLEED = 20e-6, 4e-6  # front-end.md's allowance, and 1 Mohm on the node between the stages
 LOAD_1V2 = 45e-6  # additional DC load, including pulls, after parking and leakage
+# Shifter supply ranges with a qualified DC limit. SCES934A p5 gives 0.1 mA from
+# 1.1 V and 8 mA from 1.65 V. Parking current is checked up to 1.3 V.
+VL_1V2, VL_FULL = (1.1, 1.3), 1.65
+REF_ERROR, FEED_DROP = 0.01, 0.01
 EXTERNAL = 35
 PORTS = {
     "Header": {f"UIO{i}" for i in range(8)} | {"UO0", "UO1", "UI0", "UI1"},

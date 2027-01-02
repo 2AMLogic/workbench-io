@@ -179,9 +179,12 @@ both drawings. Use hardwired comparisons and dominant asynchronous clear outside
    B separately qualify SOCK_A/B with connect and validity. Both selections are necessary for EN
    and SEL[M1]. Each coil gate needs its own bank permit and that path's locked use bit.
    X1 waits for both actual banks and a full settling interval before raising SETTLED.
+   For types 5 and 6 that is 50 µs with both returns on, within 1 ms of `connect`. Relay
+   builds allow 10 ms of motion. Both are proposed limits to qualify.
    `NORMAL = EN & SETTLED` admits receivers and only the requested termination. Allow another
    settling interval for termination. No output until both feedback channels confirm the profile.
-4. **Run.** A separate final arm edge allows DRIVE. `GO = NORMAL & DRIVE` is the last hardware
+4. **Run.** A separate final arm edge, later than SETTLED, allows DRIVE. Discard an earlier or
+   simultaneous edge, and one held from before. `GO = NORMAL & DRIVE` is the last hardware
    qualification on every output, including fixed sends, OD, loop and pull sources. Require idle
    direction and driver readback before starting the clock. Gate transmitters with invalid reset
    data to their idle state until the first valid symbol. If the board cannot separate reset

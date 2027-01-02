@@ -120,6 +120,8 @@ sum at the shunt. Prove short limits including local capacitors. Sequence in har
    a proposed timeout to verify on both builds. Early assertion, timeout or any subsequent
    loss trips the power latch. Require **50 ms** continuously high with good references
    before signal arm. Keep EN, DRIVE and both signal banks off throughout this wait.
+   Both bank returns must read off until `connect` requests them, then pass the
+   [settling check](../front-end.md#hardware-interlock) before drive can be confirmed.
    Presence, locked identity, required bias, sense and power faults remain active from
    the grant onward, independent of MOD_OK.
 

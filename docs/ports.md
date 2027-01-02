@@ -306,7 +306,7 @@ bias and the card's hardware checks, drive the pins as follows. Pull all permits
 
 ```text
 EN      = A[7] AND B[7] AND VALID AND connect
-DRIVE   = EN AND drive
+DRIVE   = EN AND drive                     drive needs both bank returns settled
 SEL[M1] = A[7] AND B[7] AND VALID AND JOIN
 SOCK_A  = A[7] AND VALID AND connect       independent gate to first bank
 SOCK_B  = B[7] AND VALID AND connect       independent gate to second bank
@@ -344,7 +344,8 @@ signals. Self-powered PS/2 skips the power branch.
   lacks a disable input. Never rely on floating M1 inputs. Return actual bank states on M2 pins 3/4,
   including the last gate in each path. Use distinct feedback levels for all-off, all-on and mismatch.
   Treat a mixed bank, open feedback wire or local driver or termination mismatch as invalid. Compare on
-  the board against the original requests. An unqualified card, including a bare user breakout, stays off.
+  the board against the original requests. `connect` only requests these banks. Accept final confirmation as a
+  [fresh edge after both have settled](front-end.md#hardware-interlock), never on the same event. An unqualified card, including a bare user breakout, stays off.
 - **PS/2 and USB.** Use the [main board's two TMUX stages](#cells-and-ports) with the same
   [blocked feeds and clamps](#losing-the-switch-bias). Derive held-up 12 V switch
   bias locally from `24V_M`, so these builds require DC. Power contact-side electronics from the checked
@@ -518,7 +519,7 @@ their rail is off. Check target supply gates separately, since they can be on wh
 | State | Hardware check | Failure |
 |---|---|---|
 | Disarmed, after release | `ANY_ON` low, cell nodes below 0.5 V, target supply off checks pass | Inhibit loading and grants, latch `STUCK` or `DISCHARGE` |
-| Armed | Each gate agrees with its stage request within 2 µs. Use the longer relay settling interval for mechanical motion only | Trip and latch `FAULT_SEEN` |
+| Armed | Each gate agrees with its stage request within 2 µs. With drive blocked, allow the [socket deadline](front-end.md#hardware-interlock) for encoded M2 returns turning on, and the longer relay settling interval for mechanical motion only | Trip and latch `FAULT_SEEN` |
 
 **Single fault during a Qwiic run.** Trace Pmod 4 → B₃ → A₃ → shared `UIO3` → A₁ → B₁ → Qwiic 3.
 If B₃ shorts internally or its enable sticks high, A₃ is still open, even when Pmod drives low and passes

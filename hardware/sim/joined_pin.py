@@ -18,7 +18,8 @@ DC_LIMIT = {1.2: 100e-6, 1.8: 8e-3, 3.3: 24e-3, 5: 32e-3}
 PARK = 47_000
 
 
-def contact(rail, pf, corner, bias=True, park=PARK):
+def contact(rail, pf, corner, bias=True, park=PARK, pull=0):
+    """One joined contact. pull adds a resistor from the steady rail to the cell."""
     high = rail > 5.5
     # First command at 1 us, reverse at 5 us. High stage blanks both
     # transistors for 100 ns. A 0 V ammeter sees either drive path.
@@ -52,6 +53,7 @@ Rhigh drain anode {470 * corner + 10}
 Dout anode cell sch
 * High-band discharge, 150 ohm sink and 80 to 100 mA active limit.
 Bsink cell 0 I=v(down)*min(max(v(cell)/{150 * corner + 1},0),{0.08 if corner > 1 else 0.1})
+{f"Vpull rail 0 {rail}{chr(10)}Rpull rail cell {pull}" if pull else "* No pull selected"}
 Vprobe cell pad 0
 Cload pad 0 {pf}p
 Rinput pad 0 522k
@@ -117,13 +119,19 @@ def protections():
     if old <= DC_LIMIT[1.2]:
         raise ValueError("missed 10 kohm shifter overload")
     print(f"10 kohm control: {old*1e6:.1f} uA exceeds 100 uA at 1.2 V")
-    # Include +1% supply, minimum parking resistance and a separate
-    # allowance for leakage through the rest of the routed path.
-    internal = steady_load(contact(1.212, 50, 0.99, park=PARK * 0.99))
+    # Qualify at the top of the whole 1.2 V range, with minimum parking
+    # resistance and a separate allowance for leakage through the routed path.
+    top = ports.VL_1V2[1]
+    internal = steady_load(contact(top, 50, 0.99, park=PARK * 0.99))
     spare = DC_LIMIT[1.2] - internal - ports.LEAK - ports.BLEED
     if spare < ports.LOAD_1V2:
         raise ValueError("insufficient 1.2 V DC margin")
-    print(f"1.212 V: {internal*1e6:.1f} uA internal, {spare*1e6:.1f} uA left after leakage")
+    print(f"{top:g} V: {internal*1e6:.1f} uA internal, {spare*1e6:.1f} uA left after leakage")
+    # A 1.22 V reference less the 1% feed drop, with a strong pull selected.
+    followed = steady_load(contact(1.2078, 50, 1.01, pull=2222))
+    if followed <= DC_LIMIT[1.2]:
+        raise ValueError("missed followed-reference pull overload")
+    print(f"2222 ohm pull on a followed 1.22 V reference: {followed*1e6:.1f} uA, refuse")
     for reverse in (False, True):
         for stuck in ((), ("A",), ("B",), ("A", "B")):
             result = off_path(stuck, reverse)
@@ -151,17 +159,26 @@ TICK = 10
 LIMIT = 5000
 # Locked monitor settings, in ns. The unmasked high stage has no low-band rate guard.
 MIN_DWELL = {0: 0, 140: 160, 200: 250}
-PATTERNS = ("0", "1", "01", "0011", "00011101")
+PATTERNS = ("0", "1", "01", "0011", "00011101", "001", "110", "0001", "1110")
 
 
 class Readback:
-    """One saturating score and set-dominant latch per pin."""
+    """Two saturating scores, one per commanded level, and a set-dominant latch.
+
+    Agreement only clears a score while driving the same level that raised it.
+    A contact stuck low always agrees with a low, which proves nothing about
+    the next high. With one shared score that agreement hid sparse contention.
+    """
 
     def __init__(self, dwell=0):
         self.dwell = dwell
         self.last_edge = -math.inf
-        self.score = 0
+        self.scores = [0, 0]
         self.latched = False
+
+    @property
+    def score(self):
+        return max(self.scores)
 
     def transition(self, now):
         # The command edge detector runs even while mismatch sampling is blanked.
@@ -170,17 +187,28 @@ class Readback:
         self.last_edge = now
 
     def sample(self, command, read, masked=False):
-        if self.latched or masked:
+        # A released line has no expected level and says nothing about a drive.
+        if self.latched or masked or command is None:
             return
-        wrong = command is not None and command != read
-        self.score = max(0, self.score + (3 if wrong else -1))
-        self.latched = self.score * TICK >= 3 * LIMIT
+        change = 3 if command != read else -1
+        self.scores[command] = max(0, self.scores[command] + change)
+        self.latched = self.scores[command] * TICK >= 3 * LIMIT
 
     def recover(self, *, user, off):
         if user and off:
             self.last_edge = -math.inf
-            self.score = 0
+            self.scores = [0, 0]
             self.latched = False
+
+
+def contention_limit(period, blank):
+    """Longest time at the opposed level before the latch, in ns.
+
+    Each opposed interval counts all but its blanked start. Add one blank for
+    every interval needed to count LIMIT. Wall time depends on how often the
+    program commands that level and has no bound if it never does.
+    """
+    return LIMIT + blank * math.ceil(LIMIT / (period - blank))
 
 
 def monitor(bits, rate, delays, blank=0, short=None, start=0, released=False):
@@ -199,7 +227,9 @@ def monitor(bits, rate, delays, blank=0, short=None, start=0, released=False):
     index = 0
     peak = conducting = 0
     trip = None
-    for now in range(0, math.ceil(start + max(200_000, 64 * period)), TICK):
+    # Long enough to reach the contention limit with one opposed bit per pattern.
+    opposed = contention_limit(period, blank) * len(bits) if period > blank else 0
+    for now in range(0, math.ceil(start + max(200_000, 64 * period, opposed + 2 * len(bits) * period)), TICK):
         # Check actual command intervals, including edges between sample ticks.
         while index * period <= now and not counter.latched:
             command = bits[index % len(bits)]
@@ -265,11 +295,12 @@ def study():
         if trips:
             yield f"| {name} | {rate:g} | {peak:.2f} ns | {trips} false trips, refuse | — | — |"
             continue
-        # Both polarities and 16 offsets over two bits, including the
-        # adversarial alternating pattern. A same-level short draws no current.
+        # Both polarities and 16 offsets over two bits, including contention in
+        # only 1/3 and 1/4 of the bits. A same-level short draws no current.
         faults = [monitor(bits, rate, delays, blank, short, round(i * 2e6 / rate / 16))
                   for bits, short, i in itertools.product(PATTERNS, (0, 1), range(16)) if str(1 - short) in bits]
-        if len(faults) != 128 or any(t is None or t <= 0 or t > 180_000 for _, t, _ in faults):
+        allowed = contention_limit(1e6 / rate, blank)
+        if len(faults) != 256 or any(t is None or t <= 0 or on > allowed + TICK for _, t, on in faults):
             raise ValueError(f"undetected short {name} {rate}")
         latest = max(t for _, t, _ in faults)
         # Add readback latency and two clock ticks, then independent gate turn-off.

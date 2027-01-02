@@ -54,6 +54,10 @@ quit
             run = joined_pin.contact(1.212, 50, factor, park=47_000 * 0.99)
             self.assertAlmostEqual(joined_pin.steady_load(run) * 1e6, 28.3, delta=0.1)
             self.assertLess(joined_pin.steady_load(run) + 24e-6 + 45e-6, 100e-6)
+        top = joined_pin.contact(ports.VL_1V2[1], 50, 0.99, park=47_000 * 0.99)
+        self.assertLess(joined_pin.steady_load(top) + 24e-6 + 45e-6, 100e-6)
+        followed = joined_pin.contact(1.2078, 50, 1.01, pull=2222)
+        self.assertAlmostEqual(followed["dc_low"] * 1e6, 492.1, delta=0.1)
         self.assertEqual(joined_pin.steady_load({"dc_high": -30e-6, "dc_low": 110e-6}), 110e-6)
 
     def test_one_to_one_routing(self):
@@ -64,9 +68,15 @@ quit
             self.assertFalse(model.routes_ok([model.Route(pad, "UIO0", mode)], "Header"))
         for port, cells in ports.PORTS.items():
             for cell, pad in product(cells, model.PADS):
-                mode = "in" if pad.startswith("UI") else "out"
-                if port != "Qwiic":
-                    self.assertTrue(model.routes_ok([model.Route(pad, cell, mode)], port))
+                if port == "Qwiic":
+                    continue
+                if not pad.startswith("UO"):
+                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "in")], port))
+                if pad.startswith("UO"):
+                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "out")], port))
+                if pad.startswith("UIO"):
+                    self.assertTrue(model.routes_ok([model.Route(pad, cell, "out", idle=1)], port))
+                    self.assertFalse(model.routes_ok([model.Route(pad, cell, "out")], port))
         data = model.Route("UIO4", "UIO0", "turn", direction="UO2")
         self.assertTrue(model.routes_ok([data], "Header"))
         self.assertFalse(model.routes_ok([replace(data, direction="")], "Header"))
@@ -109,6 +119,72 @@ quit
                                         (19e-6, 47000, False)):
                 signal = replace(route, pull=pull, load_a=load)
                 self.assertEqual(model.levels_ok([signal], "Header", 1.2, {route.cell}), allowed)
+
+    def test_low_supply_limit_covers_the_whole_followed_range(self):
+        def allowed(reference, rail=0, **kwargs):
+            outputs = (model.Route("UO0", "UO0", "out", rail=rail, **kwargs),
+                       model.Route("UIO0", "UIO0", "turn", direction="UO2", rail=rail, **kwargs))
+            results = {model.levels_ok([r], "Header", reference, {r.cell}) for r in outputs}
+            self.assertEqual(len(results), 1)
+            return results.pop()
+
+        # The reported bypass, then an unknown load just above 1.212 V.
+        self.assertFalse(allowed(1.22, pull=2200, load_a=0))
+        self.assertFalse(allowed(1.22))
+        # 1.3 V / 1.01 and 1.65 V / 0.99² bound the unqualified gap.
+        for reference, known, unknown in ((1.2, True, False), (1.287, True, False), (1.288, False, False),
+                                          (1.5, False, False), (1.683, False, False), (1.684, True, True)):
+            with self.subTest(reference=reference):
+                self.assertEqual(allowed(reference, load_a=45e-6), known)
+                self.assertEqual(allowed(reference), unknown)
+                self.assertEqual(allowed(reference, pull=2200, load_a=0), unknown)
+        # The pull draws from the top of the range, not from nominal 1.2 V.
+        for reference, load, result in ((1.2, 18.9e-6, True), (1.287, 18.9e-6, False), (1.287, 17e-6, True)):
+            self.assertEqual(allowed(reference, pull=47000, load_a=load), result)
+        # A locked window must fit one range from end to end.
+        for window, result in (((1.2, 1.28), True), ((1.2, 1.3), False), ((1.25, 1.8), False),
+                               ((1.7, 1.9), True), ((1.9, 1.7), False), ((1.7, float("nan")), False)):
+            self.assertEqual(allowed(window, load_a=0), result)
+        self.assertFalse(allowed((1.7, 1.9), rail=1.2))
+        self.assertTrue(allowed((1.7, 1.9), rail=1.2, load_a=45e-6))
+        # A receiver or an open drain never loads the shifter output.
+        for route in (model.Route("UI0", "UI0", "in"), model.Route("UIO0", "UIO0", "drain", pull=2200)):
+            self.assertTrue(model.levels_ok([route], "Header", 1.22))
+
+    def test_override_compares_both_error_bounds(self):
+        route = model.Route("UO0", "UO0", "out", rail=3.3)
+        for reference, allowed in ((3.3, False), (3.366, False), (3.367, True), ((3.3, 3.5), False)):
+            self.assertEqual(model.levels_ok([route], "Header", reference), allowed)
+            self.assertTrue(model.levels_ok([route], "Header", reference, {"UO0"}))
+
+    def test_spi_pads_need_a_hold_through_handoff(self):
+        for mode in range(4):
+            polarity = mode >> 1
+            spi = [model.Route("UIO0", "UIO0", "out", idle=1), model.Route("UIO1", "UIO1", "out", idle=0),
+                   model.Route("UIO2", "UIO2", "in"), model.Route("UIO3", "UIO3", "out", idle=polarity)]
+            self.assertTrue(model.routes_ok(spi, "Pmod"))
+            for i, idle in ((0, None), (1, None), (2, 1), (3, None), (3, 2)):
+                self.assertFalse(model.routes_ok(spi[:i] + [replace(spi[i], idle=idle)] + spi[i+1:], "Pmod"))
+            traces = list(model.spi_start(mode, select=1, clock=polarity))
+            self.assertEqual(len(traces), 8)
+            self.assertEqual({state for trace in traces for state in trace}, {(1, polarity)})
+            self.assertFalse(model.quiet_start(mode))
+            self.assertFalse(model.quiet_start(mode, select=1, clock=1 - polarity))
+            self.assertFalse(model.quiet_start(mode, select=0, clock=polarity))
+        # The reported mode 2 failure: both low, then the clock rises before CS.
+        self.assertIn([(0, 0), (0, 1), (1, 1)], list(model.spi_start(2)))
+        self.assertFalse(model.routes_ok([model.Route("UO0", "UO0", "out", idle=1)], "Header"))
+
+    def test_confirmation_needs_idle_levels_and_a_fresh_edge(self):
+        gate, good = self.arm(False)
+        gate.step(17_021, good)
+        self.assertEqual(gate.step(17_071, good)[1:], ({5}, set()))
+        bad = replace(good, confirm=True, idle_ok=False)
+        self.assertEqual(gate.step(17_072, bad)[2], set())
+        held = replace(good, confirm=True)
+        self.assertEqual(gate.step(17_073, held)[2], set())
+        gate.step(17_074, good)
+        self.assertEqual(gate.step(17_075, held)[2], {5})
 
     def test_denied_grant_never_sends_power_or_drive(self):
         for veto in (dict(computer=False), dict(secondary=False), dict(reset=True), dict(loading=True),
@@ -213,6 +289,11 @@ quit
         held = replace(arm, confirm=True)
         self.assertFalse(any(gate.step(15_051, held)))
         self.assertEqual(gate.step(15_052, held), (set(), {5}, set()))
+        # An edge on the qualifying event itself is also too early.
+        other, good = self.arm(False)
+        other.step(17_021, good)
+        for t in (17_071, 17_072, 30_000):
+            self.assertEqual(other.step(t, replace(good, confirm=True))[1:], ({5}, set()))
         gate.step(15_053, arm)
         self.assertEqual(gate.step(15_054, held), (set(), {5}, {5}))
         self.assertFalse(any(gate.step(15_055, replace(held, volts=0))))
@@ -231,7 +312,8 @@ quit
                 gate, good = self.arm(True)
                 gate.step(17_030, good)
                 run = replace(good, confirm=True)
-                self.assertEqual(gate.step(17_080, run), ({1}, {1}, {1}))
+                self.assertEqual(gate.step(17_080, good), ({1}, {1}, set()))
+                self.assertEqual(gate.step(17_090, run), ({1}, {1}, {1}))
                 trip = replace(run, **{veto: False}, ack_ns=ack)
                 self.assertEqual(gate.step(17_200, trip), ({1}, set(), set()))
                 self.assertEqual(gate.supply.phase, "OPEN")
@@ -251,7 +333,8 @@ quit
                 gate, good = self.arm(source)
                 gate.step(17_021, good)
                 run = replace(good, confirm=True)
-                self.assertEqual(gate.step(17_071, run)[2], {gate.port})
+                self.assertEqual(gate.step(17_071, good)[2], set())
+                self.assertEqual(gate.step(17_072, run)[2], {gate.port})
                 # Returning the pulse low leaves the edge latch set.
                 low = replace(run, confirm=False, **{pulse: False})
                 self.assertEqual(gate.step(17_072, low)[2], {gate.port})
@@ -281,17 +364,95 @@ quit
             gate, live = self.verified_card(card)
             good = replace(live, mod_ok=True)
             arm = replace(good, signal_arm=True, contact_ok=True)
-            run = replace(arm, confirm=True)
+            on = replace(arm, socks=("on", "on"))
+            run = replace(on, confirm=True)
             for t, x in ((3019, live), (3020, good), (53_019, good), (53_020, arm), (68_021, arm)):
                 self.assertEqual(gate.step(t, x), ({7}, set(), set()))
                 self.assertFalse(gate.fault)
-            self.assertEqual(gate.step(68_071, arm), ({7}, {7}, set()))
-            self.assertEqual(gate.step(68_081, run), ({7}, {7}, {7}))
-            self.assertEqual(gate.step(68_090, replace(run, mod_ok=False, ack_ns=None)), ({7}, set(), set()))
+            for t, x in ((68_071, arm), (68_072, on), (68_122, on)):
+                self.assertEqual(gate.step(t, x), ({7}, {7}, set()))
+            self.assertEqual(gate.step(68_123, run), ({7}, {7}, {7}))
+            self.assertEqual(gate.step(68_130, replace(run, mod_ok=False, ack_ns=None)), ({7}, set(), set()))
             self.assertTrue(gate.fault)
-            self.assertFalse(any(gate.step(68_100, run)))
+            self.assertFalse(any(gate.step(68_140, run)))
             self.assertFalse(gate.supply.power)
             self.assertFalse(any(gate.step(120_000, run)))
+
+    def connected_card(self, card):
+        """Contacts pass at 67,080 µs, which first requests both socket banks."""
+        gate, live = self.verified_card(card)
+        good = replace(live, mod_ok=True)
+        arm = replace(good, signal_arm=True, contact_ok=True)
+        for t, x in ((2030, good), (52_030, arm), (67_031, arm)):
+            self.assertEqual(gate.step(t, x), ({7}, set(), set()))
+        self.assertEqual(gate.step(67_081, arm), ({7}, {7}, set()))
+        return gate, arm
+
+    def test_card_confirmation_waits_for_both_socket_banks(self):
+        """Walk the whole cold start in 1 µs steps, as in the reported trace."""
+        for card in ("ps2", "usb-a"):
+            gate = model.Gates(port=7, card=card)
+            for t in range(68_200):
+                x = model.Inputs(code=7, complement=0, power_arm=t == 10, off_checked=t <= 1010,
+                                 volts=5 if t >= 1011 else 0, reference_ok=t >= 1011, mod_ok=t >= 2030,
+                                 signal_arm=t >= 52_030, contact_ok=True, confirm=t == 67_081)
+                power, signals, drive = gate.step(t, x)
+                self.assertFalse(drive, t)
+                # Nothing ever reported either bank on, so the request times out.
+                self.assertEqual(signals, {7} if 67_081 <= t < 68_081 else set())
+            self.assertTrue(gate.fault)
+            self.assertFalse(power)
+
+    def test_socket_settling_rejects_early_confirmation(self):
+        gate, arm = self.connected_card("ps2")
+        on = replace(arm, socks=("on", "on"))
+        # One bank may lead the other. Neither alone starts the settling time.
+        gate.step(67_082, replace(arm, socks=("on", "off")))
+        gate.step(67_200, replace(arm, socks=("on", "off"), confirm=True))
+        gate.step(67_210, on)
+        for t, confirm in ((67_220, True), (67_259, False), (67_260, True), (67_300, True)):
+            self.assertEqual(gate.step(t, replace(on, confirm=confirm)), ({7}, {7}, set()), t)
+        gate.step(67_301, on)
+        self.assertEqual(gate.step(67_302, replace(on, confirm=True)), ({7}, {7}, {7}))
+
+    def test_socket_bank_deadline(self):
+        for since, passes in ((68_031, True), (68_032, False)):
+            gate, arm = self.connected_card("usb-a")
+            on = replace(arm, socks=("on", "on"))
+            gate.step(67_082, arm)
+            gate.step(since, on)
+            self.assertEqual(gate.step(68_081, on)[1], {7} if passes else set())
+            self.assertEqual(gate.fault, not passes)
+
+    def test_missing_mixed_and_lost_socket_feedback_through_shutdown(self):
+        states = [pair for pair in product(("on", "off", "bad"), repeat=2) if pair != ("on", "on")]
+        for card, when, socks, host in product(("ps2", "usb-a"), ("before", "settling", "driving"),
+                                               states, (True, False)):
+            if when == "before":
+                if socks == ("off", "off"):
+                    continue
+                gate, live = self.verified_card(card)
+                last, trip = replace(live, mod_ok=True), 2030
+            else:
+                gate, arm = self.connected_card(card)
+                last, trip = replace(arm, socks=("on", "on")), 67_100
+                gate.step(67_090, last)
+                if when == "driving":
+                    gate.step(67_140, last)
+                    last, trip = replace(last, confirm=True), 67_200
+                    self.assertEqual(gate.step(67_150, last), ({7}, {7}, {7}))
+            with self.subTest(card=card, when=when, socks=socks, host=host):
+                bad = replace(last, socks=socks, computer=host, ack_ns=None)
+                self.assertEqual(gate.step(trip, bad), ({7}, set(), set()))
+                self.assertTrue(gate.fault)
+                self.assertEqual(gate.supply.phase, "OPEN")
+                self.assertEqual(gate.supply.lockouts, ("NO_ACK",))
+                opened = trip + (9.7 if host else 10)
+                self.assertEqual(gate.step(opened - 0.001, bad), ({7}, set(), set()))
+                for t, x in ((opened, bad), (trip + 20, last), (trip + 60_000, replace(last, confirm=False)),
+                             (trip + 60_001, replace(last, confirm=True))):
+                    self.assertFalse(any(gate.step(t, x)))
+                    self.assertFalse(gate.supply.power)
 
     def test_card_timeout_loss_during_qualification_and_early_arm(self):
         for card, fault in product(("ps2", "usb-a"), ("timeout", "lost", "early")):
@@ -345,6 +506,33 @@ quit
             self.assertEqual([i for i, c in enumerate(cells) if c.latched], [7])
         cells[7].recover(user=True, off=True)
         self.assertFalse(any(c.latched or c.score for c in cells))
+
+    def test_sparse_contention_cannot_hide_behind_agreement(self):
+        # Opposed in 1/3, 1/4 and 1/16 of the bits, at the fastest legal dwell.
+        for rate, blank, delays, limit in ((6250, 140, (138, 138), 40_000), (4000, 200, (182, 182), 25_000),
+                                           (250, 0, (481, 910), 5000), (230.4, 0, (481, 910), 5000)):
+            self.assertEqual(joined_pin.contention_limit(1e6 / rate, blank), limit)
+            for bits, short in product(("001", "0001", "0" * 15 + "1"), (0, 1)):
+                pattern = bits if short == 0 else "".join("10"[int(b)] for b in bits)
+                with self.subTest(rate=rate, pattern=pattern):
+                    _, trip, conducting = joined_pin.monitor(pattern, rate, delays, blank, short=short)
+                    self.assertIsNotNone(trip)
+                    self.assertLessEqual(conducting, limit + joined_pin.TICK)
+                    self.assertIsNone(joined_pin.monitor(pattern, rate, delays, blank)[1])
+
+    def test_score_clears_only_on_evidence_at_the_same_level(self):
+        pin = joined_pin.Readback()
+        for _ in range(100):
+            pin.sample(1, 0)
+        for _ in range(10_000):
+            pin.sample(0, 0)
+            pin.sample(None, 1)
+        self.assertEqual(pin.scores, [0, 300])
+        for _ in range(299):
+            pin.sample(1, 1)
+        self.assertEqual(pin.score, 1)
+        pin.sample(1, 1)
+        self.assertEqual(pin.score, 0)
 
     def test_short_score_freezes_on_trip(self):
         for bit in ("0", "1"):
