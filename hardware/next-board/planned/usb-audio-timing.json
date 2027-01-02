@@ -68,6 +68,12 @@
       "where": "Functions fsk, spectrum, morse, ita2, reader and examples",
       "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/telegraph.py"
     },
+    "wave": {
+      "title": "Emulator waveform generator engine.py",
+      "revision": "commit c018ba5",
+      "where": "Function wave, lines 96-101 and 127-139. HALT holds the last output level",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/engine.py#L96-L139"
+    },
     "heritage": {
       "title": "Emulator generator heritage.py",
       "revision": "commit c018ba5",
@@ -168,7 +174,7 @@
     "g3vm": {
       "title": "Omron G3VM-61A1/D1",
       "revision": "K143-E1-01",
-      "where": "p1 ratings and timing, p2 operating conditions",
+      "where": "p1 internal connections, contact form, ratings and timing, p2 operating conditions",
       "url": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-g3vm_61a1_d1.pdf"
     },
     "canon_jack": {
@@ -451,7 +457,7 @@
       "release": "The driver must go to 0 mA when UO0 floats",
       "sources": ["nim"]
     },
-    "Relay contacts on jack and terminals": {
+    "Camera relays on a 2.5 mm jack": {
       "adapter": "Isolated switch",
       "connectors": {
         "J2": {
@@ -459,7 +465,6 @@
           "view": "Contacts of a fitted plug from its end: T tip, R ring, S sleeve",
           "contacts": {"T": "shutter", "R": "focus", "S": "common"}
         },
-        "J3": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: K1, common, K2", "contacts": {"1": "K1", "2": "common", "3": "K2"}},
         "J4": {
           "name": "3 screw terminals, board side",
           "view": "Wires enter from the front. From the left: trigger, GND, not used",
@@ -471,13 +476,13 @@
           "contact": 17,
           "direction": "out",
           "conversion": "K1: Omron G3VM-61A1 contact, closed while the pin is high. LED in series with 150 Ohm",
-          "targets": {"J2.R": "+", "J3.1": "+"}
+          "targets": {"J2.R": "+"}
         },
         "UO1": {
           "contact": 18,
           "direction": "out",
           "conversion": "K2: Omron G3VM-61A1 contact, closed while the pin is high. LED in series with 150 Ohm",
-          "targets": {"J2.T": "+", "J3.3": "+"}
+          "targets": {"J2.T": "+"}
         },
         "UI0": {"contact": 29, "direction": "in", "conversion": "none, a wire. Not isolated", "targets": {"J4.1": "+"}}
       },
@@ -488,7 +493,7 @@
       },
       "grant": ["VCC_IO"],
       "returns": ["J4.2"],
-      "commons": {"J2.S": "Common of K1 and K2, apart from board ground", "J3.2": "The same common"},
+      "commons": {"J2.S": "Common of K1 and K2, apart from board ground"},
       "open": ["J4.3"],
       "pulls": {"J4.1": ["100k", "GND"], "UO0": ["10k", "GND"], "UO1": ["10k", "GND"]},
       "reference": "VCC_IO for the board pins. The contacts have no reference of their own",
@@ -496,6 +501,34 @@
       "release": "UO0 and UO1 float, the relay LEDs go dark and both contacts open. Opening takes up to 0.5 ms and closing up to 2 ms (p1)",
       "termination": "None",
       "sources": ["g3vm", "canon_jack"]
+    },
+    "Simulator relay on screw terminals": {
+      "adapter": "Isolated switch",
+      "connectors": {
+        "J3": {"name": "2 screw terminals", "view": "Wires enter from the front. From the left: K1, common", "contacts": {"1": "K1", "2": "common"}}
+      },
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "conversion": "K1: Omron G3VM-61A1 contact, closed while the pin is high. LED in series with 150 Ohm",
+          "targets": {"J3.1": "+"}
+        }
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "targets": [], "supply": true, "internal": true, "use": "Reference, 3.3 V. Not on a contact"},
+        "5V_SW": {"header": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
+        "VREF": {"header": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
+      },
+      "grant": ["VCC_IO"],
+      "returns": [],
+      "commons": {"J3.2": "Return for K1 in the simulator loop, apart from board ground"},
+      "pulls": {"UO0": ["10k", "GND"]},
+      "reference": "VCC_IO for the board pin. The simulator supplies the loop",
+      "pull_ups": "None",
+      "release": "UO0 floats, the LED goes dark and K1 opens. Opening takes up to 0.5 ms and closing up to 2 ms (p1). The external supply can still put the loop voltage across J3",
+      "termination": "None",
+      "sources": ["g3vm"]
     },
     "Relay contacts on a Canon N3 plug": {
       "adapter": "Isolated switch",
@@ -1101,7 +1134,7 @@
         "contacts": "unavailable",
         "electrical": "not established",
         "signals": "keyer",
-        "extent": "Sends one five-bit character at 100 baud as on and off levels. It makes no tones",
+        "extent": "Sends one five-bit character at 100 baud, least significant bit first, then 1.5 stop bits and the start bit of the next character. It sends logic levels without tones",
         "equipment": "An external keyer or decoder with a logic input",
         "sources": ["table", "telegraph"],
         "prerequisites": ["An adapter schematic, and a check of this map against it", "A named keyer or decoder with its input level, polarity and connector"],
@@ -1579,7 +1612,7 @@
     "camera": {
       "primary": {
         "adapter": "Isolated switch",
-        "variant": "Relay contacts on jack and terminals",
+        "variant": "Camera relays on a 2.5 mm jack",
         "words": 43,
         "disposition": "waiting",
         "contacts": "proposed",
@@ -1589,6 +1622,7 @@
         "equipment": "A camera with a Canon-type 2.5 mm remote jack, and a logic trigger on J4",
         "sources": ["table", "instruments", "g3vm", "canon_jack"],
         "prerequisites": [
+          "Never connect a camera and an externally powered loop together. Fit the camera jack J2 and trigger J4, and omit J3",
           "An adapter schematic, and a check of this map against it",
           "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
           "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
@@ -1622,7 +1656,7 @@
     "morse": {
       "primary": {
         "adapter": "Isolated switch",
-        "variant": "Relay contacts on jack and terminals",
+        "variant": "Simulator relay on screw terminals",
         "words": 216,
         "disposition": "waiting",
         "contacts": "proposed",
@@ -1632,6 +1666,7 @@
         "equipment": "A keying simulator or practice oscillator. An isolated bench supply of 48 V DC or less (p2) feeds its loop. No transmitter",
         "sources": ["table", "telegraph", "g3vm"],
         "prerequisites": [
+          "Never connect a camera and an externally powered loop together. Fit the loop terminals J3 and omit J2. Verify the terminal ratings for the loop voltage and current",
           "An adapter schematic, and a check of this map against it",
           "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
           "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
@@ -1642,7 +1677,7 @@
     "american_morse": {
       "primary": {
         "adapter": "Isolated switch",
-        "variant": "Relay contacts on jack and terminals",
+        "variant": "Simulator relay on screw terminals",
         "words": 41,
         "disposition": "waiting",
         "contacts": "proposed",
@@ -1652,6 +1687,7 @@
         "equipment": "A telegraph sounder simulator. An isolated bench supply of 48 V DC or less (p2) feeds its loop. Not a historic line",
         "sources": ["table", "telegraph", "g3vm"],
         "prerequisites": [
+          "Never connect a camera and an externally powered loop together. Fit the loop terminals J3 and omit J2. Verify the terminal ratings for the loop voltage and current",
           "An adapter schematic, and a check of this map against it",
           "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
           "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it"
@@ -1661,7 +1697,7 @@
     "ita2": {
       "primary": {
         "adapter": "Isolated switch",
-        "variant": "Relay contacts on jack and terminals",
+        "variant": "Simulator relay on screw terminals",
         "words": 77,
         "disposition": "waiting",
         "contacts": "proposed",
@@ -1671,6 +1707,7 @@
         "equipment": "A teleprinter loop simulator, mark is current on. An isolated bench supply of 48 V DC or less (p2) feeds its loop. Not a loop with more than that",
         "sources": ["table", "telegraph", "g3vm"],
         "prerequisites": [
+          "Never connect a camera and an externally powered loop together. Fit the loop terminals J3 and omit J2. Verify the terminal ratings for the loop voltage and current",
           "An adapter schematic, and a check of this map against it",
           "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
           "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
@@ -1681,20 +1718,21 @@
     "rotary": {
       "primary": {
         "adapter": "Isolated switch",
-        "variant": "Relay contacts on jack and terminals",
+        "variant": "Simulator relay on screw terminals",
         "words": 63,
         "disposition": "waiting",
         "contacts": "proposed",
         "electrical": "not established",
         "signals": "dial",
-        "extent": "Dials the digit 3 once: three breaks of 60 ms and closures of 40 ms",
+        "extent": "Dials 3 once with three 60 ms breaks and 40 ms closures between them. After the last break the program halts with emulator UO0 low",
         "equipment": "A dialing simulator. An isolated bench supply of 48 V DC or less (p2) feeds its loop. No telephone line",
-        "sources": ["table", "telegraph", "g3vm"],
+        "sources": ["table", "telegraph", "wave", "g3vm"],
         "prerequisites": [
+          "Never connect a camera and an externally powered loop together. Fit the loop terminals J3 and omit J2. Verify the terminal ratings for the loop voltage and current",
           "An adapter schematic, and a check of this map against it",
           "The relay LED current over the whole VCC_IO range. At 3.3 V it is about 7 mA with 1.15 V across the LED (calculated), and 5 mA is the recommended minimum (p2)",
           "Spacing between contacts and board ground on the adapter. The relay's own rating says nothing about it",
-          "A rule for when the loop closes. K1 is open until the outputs are armed, and closed from then on"
+          "A simulator that accepts an open loop while disarmed and a controller that disarms after dialing. The inverted output holds K1 closed after the last break until disarm"
         ]
       }
     },
@@ -1757,6 +1795,7 @@
         "prerequisites": [
           "An adapter schematic, and a check of this map against it",
           "A plug or contact board for the caliper's slot",
+          "Use the caliper cell on J2.4 as VREF on fast contact 39. Keep switched supplies and pull-ups off",
           "The fast input's threshold at 1.5 V and below, as the cell runs down",
           "A way to start the program in the pause between words",
           "A filter for the short glitches seen on the data line",

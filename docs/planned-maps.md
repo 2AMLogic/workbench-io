@@ -25,7 +25,8 @@ the RJ45 and the separate set of planned peripherals.
 | Timing outputs | 161 Ω in series. A 50 Ω input would see about a quarter of the level (calculated) | Inputs of 1 kΩ or more only |
 | `digimatic` | REQ needs [a pull-up on each side of the isolator](#digimatic-request-release) | Keep `HOLD0` and `PPEN0_N` high during open-drain operation |
 | `digimatic` | The ID-C manual gives inconsistent units for the DATA and CK output current | Leave the board's 10 kΩ input pull-ups off until the maker confirms the load limit |
-| `caliper` | Its data and clock contacts are also button inputs, and it runs from a 1.5 V cell | Pull-ups and VCC_IO stay off. The cell is the reference, on VREF |
+| `caliper` | Its data and clock contacts are also button inputs, and it runs from a 1.5 V cell | Pull-ups and switched supplies stay off. Battery positive on J2.4 supplies VREF on fast contact 39 |
+| Isolated switch | A loop wired in parallel with the camera jack could put the loop voltage on the camera even with the board disarmed | [Fit either the camera jack or the loop terminals](#camera-and-simulator-connections) |
 | `camera` | The focus and shutter contacts of the 2.5 mm jack come from a hobby drawing | Confirm on the camera or with the maker |
 | `spdif` | Half-bits are 8.14 clock cycles long, so edges move by up to 10 ns (calculated) | Check against the standard, which was not read |
 
@@ -62,7 +63,7 @@ Results that a program shows on its other emulator outputs go to no contact, so 
 | `caliper` | Caliper edge contacts | UI0 clock ← 29 ← J2.3<br>UI1 data ← 30 ← J2.2 | UI 2 | proposed | fits |
 | `nim` | Four BNC jacks, logic levels | UI0 pulse A ← 29 ← J2.1<br>UI1 pulse B ← 30 ← J3.1<br>UO0 gate → 17 → J4.1 | UI 2, UO 1 | proposed | fits |
 | `nim` | BNC jacks, fast NIM levels (alternative) | UI0 pulse A ← 29 ← none yet<br>UI1 pulse B ← 30 ← none yet<br>UO0 gate → 17 → none yet | UI 2, UO 1 | unavailable | fits |
-| `camera` | Relay contacts on jack and terminals | UI0 trigger ← 29 ← J4.1<br>UO0 focus → 17 → J2.R, J3.1<br>UO1 shutter → 18 → J2.T, J3.3 | UI 1, UO 2 | proposed | fits |
+| `camera` | Camera relays on a 2.5 mm jack | UI0 trigger ← 29 ← J4.1<br>UO0 focus → 17 → J2.R<br>UO1 shutter → 18 → J2.T | UI 1, UO 2 | proposed | fits |
 | `camera` | Relay contacts on a Canon N3 plug (alternative) | UI0 trigger ← 29 ← none yet<br>UO0 focus → 17 → none yet<br>UO1 shutter → 18 → none yet | UI 1, UO 2 | unavailable | fits |
 | `irig_b` | Four BNC jacks, logic levels | UI0 time code ← 29 ← J2.1 | UI 1 | proposed | fits |
 | `irig_a` | Four BNC jacks, logic levels | UI0 time code ← 29 ← J2.1 | UI 1 | proposed | fits |
@@ -80,9 +81,9 @@ Results that a program shows on its other emulator outputs go to no contact, so 
 | `manchester` | Four BNC jacks, logic levels | UIO0 signal ← 29 ← J2.1 | UI 1 | proposed | fits |
 | `divider` | Four BNC jacks, logic levels | UIO0 clock ← 29 ← J2.1<br>UO0 divided clock → 17 → J4.1 | UI 1, UO 1 | proposed | fits |
 | `hp_ir` | Infrared LED and receiver | UO0 carrier → 17 → D1.light | UO 1 | proposed | refused, 886 words |
-| `morse` | Relay contacts on jack and terminals | UO0 key → 17 → J2.R, J3.1 | UO 1 | proposed | fits |
-| `american_morse` | Relay contacts on jack and terminals | UO0 key → 17 → J2.R, J3.1 | UO 1 | proposed | fits |
-| `ita2` | Relay contacts on jack and terminals | UO0 key → 17 → J2.R, J3.1 | UO 1 | proposed | fits |
+| `morse` | Simulator relay on screw terminals | UO0 key → 17 → J3.1 | UO 1 | proposed | fits |
+| `american_morse` | Simulator relay on screw terminals | UO0 key → 17 → J3.1 | UO 1 | proposed | fits |
+| `ita2` | Simulator relay on screw terminals | UO0 key → 17 → J3.1 | UO 1 | proposed | fits |
 | `rtty` | Logic output for a keyer | UO0 keying → 17 → none yet | UO 1 | unavailable | fits |
 | `bell103` | 3.5 mm jack, filtered audio | UO0 square wave → 17 → J2.T | UO 1 | proposed | refused, 273 words |
 | `bell202` | 3.5 mm jack, filtered audio | UO0 square wave → 17 → J2.T | UO 1 | proposed | fits |
@@ -90,7 +91,7 @@ Results that a program shows on its other emulator outputs go to no contact, so 
 | `kansas` | 3.5 mm jack, filtered audio | UO0 square wave → 17 → J2.T | UO 1 | proposed | refused, 302 words |
 | `bbc_tape` | 3.5 mm jack, filtered audio | UO0 square wave → 17 → J2.T | UO 1 | proposed | fits |
 | `spectrum` | 3.5 mm jack, filtered audio | UO0 square wave → 17 → J2.T | UO 1 | proposed | fits |
-| `rotary` | Relay contacts on jack and terminals | UO0 break inverted → 17 → J2.R, J3.1 | UO 1 | proposed | fits |
+| `rotary` | Simulator relay on screw terminals | UO0 break inverted → 17 → J3.1 | UO 1 | proposed | fits |
 | `card` | Card reader | UI0 row line 1 ← 29 ← none yet<br>UI1 row line 2 ← 30 ← none yet<br>UI2 row line 3 ← 31 ← none yet<br>UI3 row line 4 ← 32 ← none yet<br>UI4 row line 5 ← 35 ← none yet<br>UI5 row line 6 ← 36 ← none yet<br>UI6 row line 7 ← 37 ← none yet<br>UI7 row line 8 ← 38 ← none yet<br>UIO0 row line 9 ← 5 ← none yet<br>UIO1 row line 10 ← 6 ← none yet<br>UIO2 row line 11 ← 7 ← none yet<br>UIO3 row line 12 ← 8 ← none yet<br>UIO7 column strobe ← 14 ← none yet | UI 8, UIO 5 | unavailable | fits |
 | `paper` | Paper tape reader | UI0 data 1 ← 29 ← none yet<br>UI1 data 2 ← 30 ← none yet<br>UI2 data 3 ← 31 ← none yet<br>UI3 data 4 ← 32 ← none yet<br>UI4 data 5 ← 35 ← none yet<br>UI5 data 6 ← 36 ← none yet<br>UI6 data 7 ← 37 ← none yet<br>UI7 data 8 ← 38 ← none yet<br>UIO7 sprocket ← 14 ← none yet | UI 8, UIO 1 | unavailable | fits |
 <!-- end -->
@@ -108,8 +109,21 @@ emulator UIO0, and the BNC jack IN A is on board UI0, contact 29.
 | `geiger` | A detector with its own high-voltage supply and an isolated logic output, active high, matching VCC_IO at 2.5 to 5 V. Only that output goes to IN A and on to emulator UIO0. No high voltage on this board |
 | `laser_sync` | A simulated trigger on IN A (emulator UIO0) and a simulated gate on IN B (UIO1). Sync comes out on OUT A (UO0). It is not an interlock |
 | `caller_id` | A Bell 202 receiver on the bench as modem simulator. The program sends the 12-bit channel seizure prefix and nothing more. No telephone line |
-| `morse`, `american_morse`, `ita2`, `rotary` | A simulator with an isolated supply of 48 V DC or less. No telephone line, historic loop or transmitter |
+| `morse`, `american_morse`, `ita2`, `rotary` | A simulator with an isolated supply of 48 V DC or less on the [J3 build](#camera-and-simulator-connections). No telephone line, historic loop or transmitter |
 | `usb_ls_tx.asm` | A passive packet analyzer. The program never listens, resets or enumerates |
+
+### Camera and simulator connections
+
+**Never connect a camera and an externally powered loop together.** The five primary paths use two separate builds of the isolated switch.
+
+- For `camera`, fit J2 and the board-side trigger J4. Omit J3. K1 closes focus (ring) and K2 closes shutter (tip) to the common sleeve.
+- For `morse`, `american_morse`, `ita2` and `rotary`, fit only J3. K1 switches the loop between J3.1 and J3.2. Omit the camera jack J2.
+  Check the terminal ratings for the loop voltage and current.
+
+Each [G3VM-61A1 relay](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g3vm_61a1_d1.pdf) isolates its control input from
+one normally open contact (p. 1). Wiring J2 and J3 in parallel would tie J2.R to J3.1 and J2.S to J3.2. Even with K1 open,
+the loop could then apply its full voltage across the camera's focus input. The 48 V DC limit comes from the relay's
+recommended operating conditions (p. 2). The adapter still needs electrical qualification.
 
 ### Digimatic request release
 
@@ -194,6 +208,7 @@ It stops with exit status 1 if:
 - a program of these adapters is missing, there twice (with or without `.asm`) or from another adapter
 - a length, direction, header contact, supply permission or loader result differs from its source
 - a grant omits a required supply or includes an unused one
+- a proposed path gives the [reference selector](../hardware/next-board/generate.py#L479-L481) no source (a VREF contact, switched VCC_IO or divided VCC_HV)
 - a path lacks a field, or a proposed path lacks a target contact or a return
 - a connector contact is used twice, has no entry, or its return, supply, reference or open role disagrees with the mating view
 - the routing logic would need other settings, or the simulation reports a failure or ends without a `PASS` line

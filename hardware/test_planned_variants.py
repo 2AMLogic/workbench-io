@@ -115,6 +115,44 @@ class Batch(unittest.TestCase):
         self.refused(lambda m: m["variants"][usb]["rails"]["5V_SW"].pop("internal"), "5V_SW: internal")
         self.refused(lambda m: m["variants"]["Caliper edge contacts"]["grant"].append("VCC_IO"), "VCC_IO is unused")
 
+        def drivers_only(m):
+            v = m["variants"][usb]
+            v["grant"] = ["5V_SW"]
+            v["rails"]["VCC_IO"]["internal"] = False
+
+        self.refused(drivers_only, "the guard needs a reference")
+
+    def test_caliper_reference(self):
+        name = primary(GOOD, "caliper")["variant"]
+        v = GOOD["variants"][name]
+        self.assertEqual(v["grant"], [])
+        self.assertEqual(v["rails"]["VREF"]["header"], [39])
+        self.assertEqual(v["rails"]["VREF"]["targets"], ["J2.4"])
+
+        def no_reference(m):
+            # Keep the mating view and rail list in agreement while losing the only reference.
+            v = m["variants"][name]
+            v["connectors"]["J2"]["contacts"]["4"] = "open"
+            v["open"] = v["rails"]["VREF"]["targets"]
+            v["rails"]["VREF"]["targets"] = []
+
+        self.refused(no_reference, "caliper, primary: the guard needs a reference")
+
+    def test_relay_connector_populations(self):
+        rows = [r for r in variants.rows(GOOD) if r["adapter"] == "Isolated switch" and r["path"] == "primary"]
+        for key in ("camera", "morse", "american_morse", "ita2", "rotary"):
+            with self.subTest(program=key):
+                camera = key == "camera"
+                v = GOOD["variants"][primary(GOOD, key)["variant"]]
+                self.assertEqual(set(v["connectors"]), {"J2", "J4"} if camera else {"J3"})
+                self.assertEqual(set(v["commons"]), {"J2.S"} if camera else {"J3.2"})
+                signals = [r for r in rows if r["program"] == key]
+                self.assertEqual({r["signal"]: r["target_contacts"] for r in signals},
+                                 {"UI0": "J4.1+", "UO0": "J2.R+", "UO1": "J2.T+"} if camera else {"UO0": "J3.1+"})
+                for r in signals:
+                    self.assertIn("Never connect a camera and an externally powered loop together", r["prerequisites"])
+                    self.assertIn("omit J3" if camera else "omit J2", r["prerequisites"])
+
     def test_digimatic_release(self):
         # The handoff must include the pad settings even for the unnumbered alternative.
         req = [r for r in variants.rows(GOOD) if r["program"] == "digimatic" and r["name"] == "REQ"]

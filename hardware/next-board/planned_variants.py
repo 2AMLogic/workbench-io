@@ -119,6 +119,10 @@ def check_path(batch, name, label, path, listed, row):
     channels = v.get("channels") or {}
     cm.check_signals(sigs, row["adapter"], channels, listed, None, need, allow_missing_enable=path.get("contacts") == "unavailable")
     if path.get("contacts") == "proposed":
+        # The reference selector can sense VCC_IO or divided VCC_HV, but not 5V_SW.
+        external = (v.get("rails") or {}).get("VREF", {}).get("targets")
+        need(external or set(v.get("grant") or []) & {"VCC_IO", "VCC_HV"},
+             "the guard needs a reference from a VREF contact or a grant for VCC_IO or VCC_HV")
         refs = set()
         for pin in {s.get("pin") for s in sigs} & set(channels):
             need(channels[pin].get("targets") or channels[pin].get("controls"), f"{pin}: a proposed path needs a numbered target contact")
