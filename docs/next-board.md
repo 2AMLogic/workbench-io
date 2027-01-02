@@ -108,7 +108,13 @@ An adapter tells the board what it is by grounding some of seven contacts. The b
 single bad contact can turn one adapter into another, and no grounds at all means that no adapter is fitted. An adapter's code only
 limits what the user may switch on. It never turns anything on.
 
-The first five ship with the board. The rest are planned as separate products.
+The first five ship with the board and are drawn and routed. The rest are planned as separate products.
+
+![The five adapters that ship with the board](images/next-board-adapters.png)
+
+The routing logic can send any emulator signal to any pin, so each adapter keeps one fixed set of pins whichever program runs. RS-485 and 1-Wire need the pin
+supply set to 3.3 or 5 V. CAN needs the switched 5 V too. RS-485 has two pairs, and its drivers stay off until a program
+turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
 
 <!-- adapters -->
 | Adapter | Connector | Header | Grounded ID contacts | Supplies it may use | Programs |
@@ -261,7 +267,7 @@ Supply paths, calculated from the routed copper. "Good for" is the continuous cu
 **Nothing has been printed or fitted.** The case is 205.8 × 109.8 × 27.1 mm: a base, a lid and a cover over the emulator. The front is
 open so that adapters and ribbon plugs can go in with the lid on. Files are in [`hardware/housing/next`](../hardware/housing/next).
 
-Against the 3D model of the board, the nearest part is 0.45 mm from the case. The limit we set is 0.4 mm. Both adapters fit at the same time,
+Against the 3D model of the board, the nearest part is 0.45 mm from the case. The limit we set is 0.4 mm. The breakout and the RS-232 adapter fit at the same time,
 and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelled.
 
 ## Not settled
@@ -273,4 +279,5 @@ and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelle
 - Nothing has been measured. The first things to test are the 24 V fault on a fast pin, the 0.34 V detector, and heat in the supplies.
 - The pin simulation uses simple models, not the makers' models.
 - Firmware for both controllers and the computer's software is not written for this board.
-- Only the labelled breakout and the RS-232 adapter have been drawn. The others are a list of connectors and circuits to design.
+- Five adapters are drawn. The others are a list of connectors and circuits to design.
+- The five adapters have rule checks only. Their circuits have not been simulated.

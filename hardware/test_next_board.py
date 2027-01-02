@@ -76,7 +76,7 @@ class Netlist(unittest.TestCase):
 @unittest.skipUnless(shutil.which("ngspice"), "needs ngspice")
 class Layout(unittest.TestCase):
     def test_saved_reports_are_clean(self):
-        for name in ("next-board", "adapters/breakout/breakout", "adapters/rs232/rs232"):
+        for name in ("next-board", *(f"adapters/{n}/{n}" for n in ("breakout", "rs232", "rs485", "can", "onewire"))):
             r = json.loads((NB / f"{name}-drc.json").read_text())
             self.assertEqual([r["unconnected_items"], r["violations"], r["schematic_parity"]], [[], [], []], name)
 

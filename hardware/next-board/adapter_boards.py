@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the labelled breakout and the RS-232 adapter for the next board. Runs on KiCad's Python (pcbnew).
+"""Draw the five adapters that ship with the next board. Runs on KiCad's Python (pcbnew).
 
   adapter_boards.py --dsn FOLDER   write the unrouted boards for Freerouting
   adapter_boards.py                write adapters/<name>/ with the routing saved there, and check it
@@ -46,6 +46,47 @@ def rs232(b):
     b.conn("Connector:DE9_Pins_MountingHoles", {**{k: DB9.get(k) for k in range(1, 10)}, "SH": "GND"}, "RS-232, wired as a computer", DE9, "DE-9 plug, right angle, board locks")
 
 
+def terminals(b, names, title):
+    n = len(names)
+    b.conn(f"{G}Conn_01x{n:02d}", {k + 1: x for k, x in enumerate(names)}, title, f"TerminalBlock_Phoenix:TerminalBlock_Phoenix_PT-1,5-{n}-3.5-H_1x{n:02d}_P3.50mm_Horizontal", {3: "1984620", 6: "1984659"}[n])
+
+
+def jumper(b, one, two, title):
+    b.conn(f"{G}Conn_01x02", {1: one, 2: two}, title, PINS.format("1x02"), "TSW-102-07-G-S")
+
+
+def rs485(b):
+    """Drawn with the MAX3485 symbol, which has the same pins. Two transceivers on the pin supply, so their logic levels match the board's at 3.3 or 5 V. Drivers are off until asked."""
+    header(b, d.FAST_HEADER, {2})
+    for k, (data, enable, heard) in enumerate((("UO0", "UO1", "UI0"), ("UO2", "UO3", "UI1")), 1):
+        b.conn("Interface_UART:MAX3485", {1: heard, 2: "GND", 3: enable, 4: data, 5: "GND", 6: f"A{k}", 7: f"B{k}", 8: "VCC_IO"}, "THVD1450D", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "THVD1450DR", prefix="U")
+        b.c("VCC_IO", "100nF")
+        b.r(enable, "GND", "10k", gen.R0603)
+        b.r(f"A{k}", f"TERM{k}", "120", gen.R1206)
+        jumper(b, f"TERM{k}", f"B{k}", f"End of cable, pair {k}")
+    b.c("VCC_IO", "4.7uF")
+    terminals(b, ["A1", "B1", "GND", "A2", "B2", "GND"], "RS-485 and RS-422")
+
+
+def can(b):
+    """One transceiver: 5 V for the bus, and the pin supply for its logic side."""
+    header(b, d.FAST_HEADER, {3})
+    b.conn("Connector:DE9_Pins_MountingHoles", {**{k: {2: "CANL", 3: "GND", 7: "CANH"}.get(k) for k in range(1, 10)}, "SH": "GND"}, "CAN", DE9, "DE-9 plug, right angle, board locks")
+    b.conn("Interface_CAN_LIN:TJA1051T-3", {1: "UO0", 2: "GND", 3: "5V_SW", 4: "UI0", 5: "VCC_IO", 6: "CANL", 7: "CANH", 8: "GND"}, "TCAN1044VD", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "TCAN1044VDR", prefix="U")
+    b.c("5V_SW", "100nF"); b.c("5V_SW", "4.7uF"); b.c("VCC_IO", "100nF")
+    b.r("UO0", "VCC_IO", "10k", gen.R0603)
+    b.r("CANH", "TERM", "120", gen.R1206)
+    jumper(b, "TERM", "CANL", "End of cable")
+    terminals(b, ["CANH", "GND", "CANL"], "CAN")
+
+
+def onewire(b):
+    header(b, d.FAST_HEADER, {4})
+    b.conn(f"{G}Conn_01x06", {1: None, 2: "GND", 3: "UIO0", 4: "GND", 5: None, 6: None}, "1-Wire socket", "Connector_RJ:RJ12_Amphenol_54601-x06_Horizontal", "54601-906WPLF")
+    b.r("UIO0", "VCC_IO", "4.7k", gen.R0603)
+    terminals(b, ["VCC_IO", "UIO0", "GND"], "1-Wire")
+
+
 def lay_breakout(b):
     w, h = 75.5, 44.0                                           # leaves room for a wide-pin adapter beside it
     b.outline(w, h, 2.0)
@@ -77,18 +118,77 @@ def lay_rs232(b):
     return 9.5, 8.0
 
 
-ADAPTERS = {"breakout": (breakout, lay_breakout, d.FAST_HEADER), "rs232": (rs232, lay_rs232, d.WIDE_HEADER)}
+def marks(b, w, h, number, name, *lines):
+    b.text(name, w - 3.0 - 0.53 * 1.9 * len(name), 13.5, size=1.9, thickness=0.28)
+    for k, t in enumerate(lines):
+        b.text(t, w - 2.5 - 0.46 * 0.85 * len(t), 16.2 + 1.5 * k, size=0.85, thickness=0.12)
+    b.text(f"workbench-io, adapter {number}", 16.0, h - 2.8, size=0.8, thickness=0.12); b.text("Design only, not tested", 16.0, h - 1.5, size=0.8, thickness=0.12)
+
+
+def lay_rs485(b):
+    w, h = 75.5, 38.0
+    b.outline(w, h, 2.0)
+    for k, x in enumerate((12.0, 33.0)):
+        b.place(f"U{k + 1}", x, 17.0, 0, hide_ref=True)
+        b.place(f"C{k + 1}", x + 1.5, 12.6, 0, hide_ref=True)
+        b.place(f"R{2 * k + 1}", x - 6.0, 17.0, 90, hide_ref=True)
+        b.place(f"R{2 * k + 2}", x + 7.5, 17.0, 90, hide_ref=True)
+        b.place(f"J{k + 2}", x + 11.0, 15.8, 0, hide_ref=True)
+        b.text(f"120 R, pair {k + 1}", x + 9.5, 21.2, size=0.8, thickness=0.12)
+    b.place("C3", 8.0, 24.0, 0, hide_ref=True)
+    b.place("J4", 29.0, h - 6.5, 0, hide_ref=True)
+    for k, n in enumerate(("A1+", "B1-", "GND", "A2+", "B2-", "GND")):
+        b.text(n, 29.0 + 3.5 * k, h - 11.0, size=0.85, thickness=0.12)
+    marks(b, w, h, 2, "RS-485/422", "set VCC_IO to 3.3 or 5 V", "1: UO0 data, UO1 on, UI0 in", "2: UO2 data, UO3 on, UI1 in")
+    b.text("fit a jumper only at", 62.0, 27.0, size=0.85, thickness=0.12); b.text("the end of the cable", 62.0, 28.5, size=0.85, thickness=0.12)
+    return 7.5, 8.0
+
+
+def lay_can(b):
+    w, h = 75.5, 42.0
+    b.outline(w, h, 2.0)
+    b.place("J2", 17.0, h - 10.54, 0, hide_ref=True)
+    b.place("U1", 31.0, 17.0, 0, hide_ref=True)
+    b.place("C1", 25.5, 16.0, 90, hide_ref=True); b.place("C2", 23.0, 16.0, 90, hide_ref=True); b.place("C3", 31.0, 12.6, 0, hide_ref=True)
+    b.place("R1", 20.5, 16.0, 90, hide_ref=True)
+    b.place("R2", 43.0, 21.5, 90, hide_ref=True); b.place("J3", 46.5, 20.3, 0, hide_ref=True)
+    b.text("120 R", 50.5, 21.0, size=0.85, thickness=0.12); b.text("end of cable", 53.8, 22.5, size=0.85, thickness=0.12)
+    b.place("J4", 52.0, h - 6.5, 0, hide_ref=True)
+    for k, n in enumerate(("H", "GND", "L")):
+        b.text(n, 52.0 + 3.5 * k, h - 11.0, size=1.0)
+    b.text("2 L   3 GND   7 H", 10.0, 24.0, size=0.85, thickness=0.12)
+    b.text("CAN", w - 7.0, 13.5, size=1.9, thickness=0.28)
+    b.text("UO0 to the bus, UI0 from it", w - 13.5, 16.2, size=0.85, thickness=0.12); b.text("needs 5V_SW and VCC_IO", w - 12.5, 17.7, size=0.85, thickness=0.12)
+    b.text("workbench-io, adapter 3", 64.0, 27.0, size=0.8, thickness=0.12); b.text("Design only, not tested", 64.0, 28.4, size=0.8, thickness=0.12)
+    return 7.5, 8.0
+
+
+def lay_onewire(b):
+    w, h = 75.5, 36.0
+    b.outline(w, h, 2.0)
+    b.place("J2", 30.0, h - 17.0, 0, hide_ref=True)
+    b.place("R1", 46.0, 20.0, 90, hide_ref=True)
+    b.place("J3", 49.0, h - 6.5, 0, hide_ref=True)
+    for k, n in enumerate(("VCC", "DATA", "GND")):
+        b.text(n, 49.0 + 3.5 * k, h - 11.0, size=0.85, thickness=0.12)
+    marks(b, w, h, 4, "1-Wire", "data on UIO0, 4.7 k pull-up", "socket: 3 data, 2 and 4 GND", "set VCC_IO to 3.3 or 5 V")
+    return 7.5, 8.0
+
+
+ADAPTERS = {"breakout": (breakout, lay_breakout, d.FAST_HEADER), "rs232": (rs232, lay_rs232, d.WIDE_HEADER),
+            "rs485": (rs485, lay_rs485, d.FAST_HEADER), "can": (can, lay_can, d.FAST_HEADER), "onewire": (onewire, lay_onewire, d.FAST_HEADER)}
 
 
 def board(name, out):
     draw, lay, names = ADAPTERS[name]
     b = gen.Board(gen.library(HERE))
     b.name = name
-    s = b.sheet(name, {"breakout": "Labelled breakout adapter", "rs232": "RS-232 adapter"}[name], "workbench-io next board. Design only, not built or tested", (297, 210))
+    s = b.sheet(name, {"breakout": "Labelled breakout adapter", "rs232": "RS-232 adapter", "rs485": "RS-485 and RS-422 adapter", "can": "CAN adapter", "onewire": "1-Wire adapter"}[name], "workbench-io next board. Design only, not built or tested", (297, 210))
     b.group(name)
     draw(b)
     s.heading("Power marker for the rule check")
-    s.flag("GND")
+    for net in {"rs485": ("GND", "VCC_IO"), "can": ("GND", "VCC_IO", "5V_SW")}.get(name, ("GND",)):
+        s.flag(net)
     sch = out / f"{name}.kicad_sch"
     s.write(str(sch), (), date="2027-01-02")
     net = out / f"{name}.net"

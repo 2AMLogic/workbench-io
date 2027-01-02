@@ -36,6 +36,8 @@ circuit was designed from, and the PDF page with its absolute maximum ratings.
 | TPS631000DRL | SLVSFH3C, August 2026 | 4 |
 | TPS63700DRC | SLVS530D, October 2015 | 4 |
 | TPS7A4901DGN | SBVS121E, May 2015 | 5 |
+| THVD1450D, RS-485 adapter | SLLSEY3E, May 2019 | 8 |
+| TCAN1044VD, CAN adapter | SLLSFG2, December 2019 | 4 |
 | AO4407A | Rev. 11.1, March 2024 | 1 |
 | AP2112K | DS39724 Rev. 2, June 2017 | 3 |
 | AP7361C | DS37274 Rev. 5, October 2020 | 4 |
