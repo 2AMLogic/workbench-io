@@ -103,6 +103,8 @@ byte containing the destination index or FF for unused. Direction and cell/card 
 pin word. Decode the table into one forward mux per endpoint and one inverse mux per returning pad.
 Any compatible pair can connect without moving a protocol into the FPGA.
 
+- On M1 the connector fixes [direction](cards/README.md) too. UI positions only return to the emulator and UO positions only
+  go to the card. Refuse any other mode there, even when the locked profile agrees with the table.
 - Check [contact roles](ports.md#cells-and-ports) **after** remapping. The emulator pad and
   the physical contact must both support the selected mode. For JTAG route pads UIO0/1/2/3
   to Arm cells UIO3/0/1/2 respectively. TDO uses the receive lane from cell UIO1 to pad
@@ -811,6 +813,11 @@ UART gives **Mbaud / spare ns**. Only the 3.3 V row uses the faster monitor.
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
 | 5 V | 208 ns | 21 | 1.786 / 158 | 0.714 / 632, 352 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
+| 1.2 V board | 279 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 109, 841 | 159 ns | 0.5 / 41 (RX only) |
+| 1.8 V board | 221 ns | 21 | 1.786 / 149 | 0.714 / 619, 339 | 3.571 / 149, 899 | 119 ns | 0.5 / 81 |
+| 2.5 V board | 214 ns | 21 | 1.786 / 153 | 0.714 / 626, 346 | 3.571 / 153, 906 | 115 ns | 0.5 / 85 |
+| 3.3 V board | 212 ns | 14 | 2.679 / 61 | 1.071 / 348, 161 | 5.357 / 61, 534 | 114 ns | 0.5 / 86 |
+| 5 V board | 210 ns | 21 | 1.786 / 156 | 0.714 / 630, 350 | 3.571 / 156, 910 | 113 ns | 0.5 / 87 |
 
 **SWD on Arm debug.** Use 2.2 kΩ, no external pull, the same switch/leakage model as I2C
 from **zero** and 177 pF on SWDIO. Assume detector or sense including conditioning ≤80 ns.
@@ -857,6 +864,23 @@ the [strict-target connection failure](../firmware/README.md#known-limits).
 | 3.3 V | Host | 753 / 356 | 1.261 | 0.079 | 0.315 | 41 / 3611 / 1360 |
 | 5 V | Probe | 747 / 355 | 2.542 | 0.282 | 0.636 | 40 / 432 / 167 |
 | 5 V | Host | 747 / 355 | 1.271 | 0.079 | 0.318 | 40 / 3579 / 1347 |
+| 1.2 V board | Probe | 830 / 403 | 2.273 | 0.253 | 0.568 | 50 / 477 / 213 |
+| 1.2 V board | Host | 830 / 403 | 1.136 | 0.071 | 0.284 | 50 / 3997 / 1533 |
+| 1.8 V board | Probe | 801 / 364 | 2.344 | 0.260 | 0.586 | 52 / 490 / 200 |
+| 1.8 V board | Host | 801 / 364 | 1.181 | 0.074 | 0.295 | 45 / 3870 / 1467 |
+| 2.5 V board | Probe | 786 / 359 | 2.381 | 0.265 | 0.595 | 54 / 481 / 193 |
+| 2.5 V board | Host | 786 / 359 | 1.200 | 0.075 | 0.300 | 47 / 3807 / 1440 |
+| 3.3 V board | Probe | 777 / 358 | 2.419 | 0.269 | 0.605 | 49 / 469 / 187 |
+| 3.3 V board | Host | 777 / 358 | 1.220 | 0.076 | 0.305 | 43 / 3742 / 1413 |
+| 5 V board | Probe | 768 / 357 | 2.459 | 0.273 | 0.615 | 45 / 457 / 180 |
+| 5 V board | Host | 768 / 357 | 1.230 | 0.077 | 0.307 | 45 / 3710 / 1400 |
+
+**Followed or board supply.** A row with a plain voltage is for a followed reference, which loses only
+the 1% feed drop. A "board" row is for the independent board rail. That rail can be 1% low before the feed drop, while
+the target sits at the highest voltage that still reads as nominal, `(V + 0.026)/0.995`.
+Logic highs must reach 70% of that target voltage. At 3.3 V this leaves `3.3 × 0.99 × 0.99 = 3.234 V`
+against a 3.343 V target. Use the row for the supply in the grant. If the supply is not known, use the board row.
+The I²C and I²S figures in this document are for a followed reference only. Refuse them on a board rail until calculated.
 
 **I²S, CAN and Ethernet.** The [Pmod adapter](ports.md#3-wire-audio-adapter) at 3.3 V
 has 160 ns half-cycles. Subtract A, 10 ns logic, 13 ns send, 5 ns flight and the relevant edge.

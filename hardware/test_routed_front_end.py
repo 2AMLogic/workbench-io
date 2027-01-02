@@ -113,6 +113,19 @@ quit
             sent = {r.cell: r.command(True, idle) for r in routes}
             self.assertEqual((sent["UO0"], sent["UO1"]), levels)
 
+    def test_m1_direction_is_fixed_even_when_the_profile_is_wrong(self):
+        swapped = (model.Route("UO0", "UI0", "out"), model.Route("UI0", "UO0", "in"))
+        self.assertFalse(model.routes_ok(swapped, "M1", model.CAN))
+        self.assertFalse(model.routes_ok(swapped, "M1", swapped))
+        for cell in model.PADS:
+            for pad, mode in product(model.PADS, ("in", "out", "turn", "drain", "listen", "sink")):
+                r = model.Route(pad, cell, mode, direction="UO7" if mode == "turn" else "", idle=1 if mode == "out" and pad.startswith("UIO") else None,
+                                feedback="UI7" if mode in ("drain", "listen") else "")
+                capable = {"UI": ("in",), "UO": ("out",)}.get(pad[:-1], ("in", "out", "turn", "drain", "listen", "sink"))
+                fixed = {"UI": ("in",), "UO": ("out",)}.get(cell[:-1], ("in", "out", "turn", "drain", "listen", "sink"))
+                good = mode in capable and mode in fixed and pad != r.direction
+                self.assertEqual(model.routes_ok([r], "M1", [r]), good, r)
+
     def test_ibm_xt_reads_both_lines_and_never_sends(self):
         both = {"UIO0", "UIO7"}
         self.assertEqual([(r.pad, r.cell, r.feedback) for r in model.IBM_XT],

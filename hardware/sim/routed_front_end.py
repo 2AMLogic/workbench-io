@@ -88,6 +88,10 @@ def routes_ok(routes, port, profile=None):
                 return False
             if r.mode in ("drain", "listen", "sink") and r.cell not in PADS[16:]:
                 return False
+            # The connector fixes UI as card outputs and UO as card inputs
+            # (cards/README.md). Check it even if the profile says otherwise.
+            if r.cell in PADS[:8] and r.mode != "in" or r.cell in PADS[8:16] and r.mode != "out":
+                return False
             if r.mode in ("drain", "listen"):
                 if r.feedback not in PADS[:8]:
                     return False
