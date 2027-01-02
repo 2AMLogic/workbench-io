@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "generate_py") (uuid "594e0835-80e2-57ac-b1f6-df3999460bcc") (paper "User" 594 420)
+(kicad_sch (version 20250114) (generator "generate_py") (uuid "594e0835-80e2-57ac-b1f6-df3999460bcc") (paper "User" 700 420)
 (title_block (title "Guard and output lock-out") (date "2027-01-02") (rev "1") (company "workbench-io") (comment 1 "Design only. Nothing has been built or tested.") (comment 2 "The guard alone can turn on a target supply or an output. Logic: gateware/guard.v"))
 (lib_symbols
 (symbol "Analog_Switch:TMUX1108PW"

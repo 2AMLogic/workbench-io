@@ -297,7 +297,7 @@ def build(lib):
         b.pull(n)
     b.pull("OE_UI_N", "+3V3_H")
 
-    s = b.sheet("slot", "Computer side: emulator slot and pad logic", "", (760, 420))
+    s = b.sheet("slot", "Computer side: emulator slot and pad logic", "", (820, 420))
     b.group("slot")
     s.heading("Emulator daughterboard")
     nets = {c["contact"]: None if c["signal"] == "KEY" else {"3V3": "+3V3_H", "GND": "GND_H"}.get(c["signal"], c["signal"]) for c in CONTACTS}
@@ -392,7 +392,7 @@ def build(lib):
     for n in ("VPLL0", "VPLL1", "GPLL0", "GPLL1"):
         s.flag(n)
 
-    s = b.sheet("io_controller", "I/O controller, settings and identity", "", (594, 420))
+    s = b.sheet("io_controller", "I/O controller, settings and identity", "", (800, 420))
     b.group("mcu")
     s.heading("STM32G0B1")
     b.u("MCU_ST_STM32G0:STM32G0B1RETx", d.IO_MCU, "STM32G0B1RET6", margin=25.4)
@@ -429,7 +429,7 @@ def build(lib):
     for x in ids:
         b.r(x, f"{x}_R", "1k")
 
-    s = b.sheet("lockout", "Guard and output lock-out", "The guard alone can turn on a target supply or an output. Logic: gateware/guard.v", (594, 420))
+    s = b.sheet("lockout", "Guard and output lock-out", "The guard alone can turn on a target supply or an output. Logic: gateware/guard.v", (700, 420))
     b.group("lockout")
     s.heading("PWR_OK: computer side healthy and I/O controller alive")
     b.r("+3V3", "PWR_OK", "4.7k")
@@ -578,7 +578,7 @@ def build(lib):
         s.column()
 
     # --- supplies
-    s = b.sheet("supplies", "Target-side supplies", "", (760, 420))
+    s = b.sheet("supplies", "Target-side supplies", "", (860, 420))
     b.group("pd")
     s.heading("USB-C power input. 9 to 15 V at up to 3 A, or nothing", 90)
     nets = {"A5": "PD_CC1", "B5": "PD_CC2", "A6": None, "B6": None, "A7": None, "B7": None, "A8": None, "B8": None, "SH": "GND", **{p: "PD_VBUS" for p in ("A4", "A9", "B4", "B9")},

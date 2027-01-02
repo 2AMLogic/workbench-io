@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "generate_py") (uuid "4dae9759-9556-5595-8911-a59a162b5aa5") (paper "User" 760 420)
+(kicad_sch (version 20250114) (generator "generate_py") (uuid "4dae9759-9556-5595-8911-a59a162b5aa5") (paper "User" 860 420)
 (title_block (title "Target-side supplies") (date "2027-01-02") (rev "1") (company "workbench-io") (comment 1 "Design only. Nothing has been built or tested."))
 (lib_symbols
 (symbol "Analog_Switch:TMUX1108PW"

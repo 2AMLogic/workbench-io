@@ -410,7 +410,7 @@ def labels(b, nl):
             taken += [[x0, y0, x0 + 5.5, y1], [x1 - 5.5, y0, x1, y1]]
 
     def put(text, x, y, size=1.0, angle=0, move=9.0, bold=1.0):
-        w, h = 0.93 * size * len(text) * (0.95 if len(text) > 3 else 1.05), 1.25 * size
+        w, h = (1.05 if text.startswith("POWER") else 0.93) * size * len(text) * (0.95 if len(text) > 3 else 1.05), 1.25 * size
         if angle:
             w, h = h, w
         best = None
@@ -446,11 +446,11 @@ def labels(b, nl):
     put("design only, not built or tested", 30, H + 1.2, 1.1, move=14)
     put("FAST PINS", 62.5, H + 0.9, 1.1, bold=1.3, move=3); put("1.2 to 5 V", 62.5, H + 2.7, 1.0, move=3)
     put("WIDE PINS", 189, H - 4.5, 1.2, bold=1.3); put("-12 to +24 V", 189, H - 2.5, 1.1); put("odd left, even right", 188, H + 2.6, 0.7, move=5)
-    for value, text, dx, dy in (("Computer", "COMPUTER", 6.5, 7), ("10BASE-T TX", "10BASE-T TX only", -4, 9), ("Power", "POWER 9-15 V", 15, 9),
+    for value, text, dx, dy in (("Computer", "COMPUTER", 6.5, 7), ("10BASE-T TX", "10BASE-T TX", -4, 9), ("Power", "POWER 9-15 V", 15, 9),
                                 ("Controller debug", "CTRL SWD", 2.5, 3), ("I/O controller debug", "I/O SWD", 4, 3), ("Guard program", "GUARD", 3, 3),
                                 ("HOLD", "HOLD", 0, 2), ("HIGH POWER", "PD", 0, 2.2), ("OUTPUTS ON", "ON", 0, 2.2), ("FAULT", "FAULT", 0, 2.2)):
         x, y = place_of(value)
-        put(text, x + dx, y + dy, move=16, size=0.85 if value in ("HIGH POWER", "OUTPUTS ON", "FAULT", "HOLD", "BOOT", "RESET") else 1.0)
+        put(text, x + dx, y + dy, move=16, size=0.85 if value in ("HIGH POWER", "OUTPUTS ON", "FAULT", "HOLD", "10BASE-T TX") else 1.0)
     for value, dx in (("BOOT", -2.6), ("RESET", 2.8)):           # beside the buttons: below them is the USB-C connector
         x, y = place_of(value)
         put(value, x + dx, y, 0.85, angle=90, move=2)
@@ -577,8 +577,9 @@ WIDEN = {**{n: w for n, w in POWER.items() if n not in PLANES}, "VCC_IO": 1.2, "
 
 
 # Corrections to the routed session: (net, layer, x, y, dx, dy) moves the track ends at that point
-NUDGES = [("D_UI7", "In3.Cu", 105.895, 42.845, -0.07, 0.0), ("D_UI7", "In3.Cu", 104.976, 41.926, -0.07, 0.0)]
-BYPASS = {"VPD": (1.0,), "5V_SW": (0.5, 0.4, 0.3)}              # supplies that get a second, wider path: widths to try
+NUDGES = [("B_UIO1", "In2.Cu", x, y, dx, dy) for x, y, dx, dy in
+          ((74.266, 54.646, 0, 0.04), (74.297, 54.678, 0, 0.04), (74.5495, 54.931, -0.02, 0.02))]
+BYPASS = {"VPD": (1.0,), "5V_SW": (0.5, 0.4, 0.3), "VL": (0.5, 0.4, 0.3), "VCC_IO": (0.5, 0.4, 0.3)}              # supplies that get a second, wider path: widths to try
 
 
 def nudge(b):
@@ -591,6 +592,17 @@ def nudge(b):
                         put(pcbnew.VECTOR2I_MM(x + dx, y + dy)); moved += 1
         if not moved:
             raise SystemExit(f"no {net} track ends at ({x}, {y}) on {layer}")
+    # Leftovers: tracks that a correction shrank to a point, and vias that the router left with at most one layer in use
+    tracks = [t for t in b.pcb.GetTracks() if t.Type() != pcbnew.PCB_VIA_T]
+    for t in [t for t in tracks if t.GetStart() == t.GetEnd()]:
+        b.pcb.Remove(t); tracks.remove(t)
+    pads = [p for fp in b.pcb.GetFootprints() for p in fp.Pads()]
+    for v in [t for t in b.pcb.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() not in PLANES and t.GetNetname() in WIDEN]:
+        at, net = v.GetPosition(), v.GetNetname()
+        used = {t.GetLayer() for t in tracks if t.GetNetname() == net and t.HitTest(at)} | {p.GetLayer() for p in pads if p.GetNetname() == net and p.HitTest(at)}
+        if len(used) < 2:
+            print("  unused via removed from", net, [round(pcbnew.ToMM(k), 2) for k in (at.x, at.y)])
+            b.pcb.Remove(v)
 
 
 def widen(b, nl):
@@ -729,7 +741,9 @@ def widen(b, nl):
         mine = [t for t in b.pcb.GetTracks() if t.GetNetname() == net]
         for via in [t for t in mine if t.Type() == pcbnew.PCB_VIA_T]:
             at, extra = via.GetPosition(), 0
-            on = {t.GetLayer() for t in mine if t.Type() != pcbnew.PCB_VIA_T and at in (t.GetStart(), t.GetEnd())}
+            on = {t.GetLayer() for t in mine if t.Type() != pcbnew.PCB_VIA_T and t.HitTest(at)}          # track ends can be some nanometres off
+            if not on:
+                continue
             for k in range(112):
                 if extra == 2:
                     break

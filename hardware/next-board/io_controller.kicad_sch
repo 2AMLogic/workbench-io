@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "generate_py") (uuid "2dab76c0-b63a-5462-8ebf-fb93b43f331e") (paper "User" 594 420)
+(kicad_sch (version 20250114) (generator "generate_py") (uuid "2dab76c0-b63a-5462-8ebf-fb93b43f331e") (paper "User" 800 420)
 (title_block (title "I/O controller, settings and identity") (date "2027-01-02") (rev "1") (company "workbench-io") (comment 1 "Design only. Nothing has been built or tested."))
 (lib_symbols
 (symbol "74xx:74HC165"

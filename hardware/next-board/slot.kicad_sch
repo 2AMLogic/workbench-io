@@ -1,4 +1,4 @@
-(kicad_sch (version 20250114) (generator "generate_py") (uuid "ce49d595-ab2b-5fa2-8e87-70a80483c515") (paper "User" 760 420)
+(kicad_sch (version 20250114) (generator "generate_py") (uuid "ce49d595-ab2b-5fa2-8e87-70a80483c515") (paper "User" 820 420)
 (title_block (title "Computer side: emulator slot and pad logic") (date "2027-01-02") (rev "1") (company "workbench-io") (comment 1 "Design only. Nothing has been built or tested."))
 (lib_symbols
 (symbol "74xx:74HC244"

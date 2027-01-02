@@ -73,7 +73,7 @@ In the [simulation](../hardware/sim/next_pins.py):
 **SPI reads are slow.** A reply crosses the isolators twice, 174 to 192 ns in the worst case. Reads work up to about **2.6 MHz**.
 Writes keep the emulator's full speed.
 
-**Wide pins are slow.** A pin that disagrees with its command uses up a heat budget, and agreement refills it at a third of that rate. A short therefore
+**Wide pins are slow.** Time during which a pin disagrees with its command uses up a heat budget. Agreement refills it at a third of that rate. A short therefore
 trips within 20 µs, and one that comes and goes still trips once it lasts for more than a quarter of the time. Edges count too, which limits a wide pin to about
 160 kbit/s. The fastest IO-Link speed, 230.4 kbit/s, will not work.
 
@@ -84,7 +84,7 @@ The guard enforces this order. Firmware and the computer can stop it but cannot 
 1. At power-up, reset and while a program loads, every driver, pull-up and supply is off. Inputs are disconnected from the emulator.
 2. The I/O controller reads every pin while it floats. The computer shows the levels and suggests settings. The user chooses.
 3. The user may ask for target supplies. The request names the adapter. The guard allows it only if that adapter is fitted and may have those supplies,
-   each supply contact is unpowered, and the chargers and protector supplies are in range. With no adapter it allows no supply.
+   each supply contact is unpowered, and the charger and protector supplies are in range. With no adapter it allows no supply.
 4. The reference voltage must lie between about 1.1 and 5.5 V. For RS-232, a steady negative level from the other device can stand in for it. It must last 256 µs,
    and is lost after 40 ms without it. Data at 300 baud or more does not disturb it.
 5. The routing logic must report a complete settings table, by checksum. The user then arms the outputs. From that moment the routing and the pin settings cannot change.
@@ -262,7 +262,7 @@ some other chips.
 <!-- layout -->
 Checked with KiCad 10.0.9 by `hardware/next-board/layout.py`, with zones refilled and the board compared to the schematic:
 0 unconnected items, 0 rule findings and 0 differences from the schematic.
-The 200 x 104 mm board has 6 copper layers, 765 parts, all on the top side, 9706 tracks and 1858 vias. Full report: [next-board-drc.json](../hardware/next-board/next-board-drc.json).
+The 200 x 104 mm board has 6 copper layers, 799 parts, all on the top side, 9774 tracks and 1894 vias. Full report: [next-board-drc.json](../hardware/next-board/next-board-drc.json).
 
 Computer-side and target-side copper must stay 3.5 mm apart. This is a design choice to break ground loops, not a safety rating.
 
@@ -271,28 +271,28 @@ Computer-side and target-side copper must stay 3.5 mm apart. This is a design ch
 | F.Cu | 3.50 mm | 55, 1 |
 | B.Cu | 3.50 mm | 55, 1 |
 | In1.GND | 3.50 mm | 55, 1 |
-| In2.Cu | 4.18 mm | 55, 44 |
-| In3.Cu | 5.64 mm | 55, 76 |
+| In2.Cu | 4.12 mm | 55, 45 |
+| In3.Cu | 4.70 mm | 55, 52 |
 | In4.PWR | 3.50 mm | 55, 1 |
 
 Supply paths, calculated from the routed copper. "Good for" is the continuous current that warms the weakest section by 20 °C (IPC-2221, 35 µm copper on every layer, 25 µm via plating). The drop is along the single best route. Current returns through the inner ground plane and the ground pours.
 
 | Supply | From, to | Current | Drop | Weakest section | Good for |
 |---|---|---|---|---|---|
-| PD_VBUS | J5.A4, Q9.1 | 1.4 A | 13 mV | 1.00 mm inner | 1.6 A |
-| VPD | Q9.5, U94.2 | 1.4 A | 7 mV | 0.80 mm outer | 2.8 A |
-| BUCK_SW | U94.8, L2.1 | 2 A | 4 mV | 1.00 mm outer | 3.2 A |
-| 5V_PD | L2.2, D58.2 | 2 A | 11 mV | 1.00 mm outer | 3.2 A |
-| 5V_IO | D58.1, U100.4 | 0.7 A | 3 mV | 0.50 mm outer | 2.0 A |
-| 5V_IO | D58.1, U102.1 | 0.5 A | 29 mV | 1 via | 0.9 A |
-| 5V_IO | D58.1, L6.1 | 0.7 A | 10 mV | 0.80 mm inner | 1.4 A |
-| 5V_IO | D58.1, U95.1 | 0.15 A | 17 mV | 1 via | 0.9 A |
-| 5V_IO | D1.1, U95.1 | 0.3 A | 2 mV | 0.50 mm outer | 2.0 A |
-| VL | U100.1, U101.2 | 0.6 A | 24 mV | 0.40 mm inner | 0.8 A |
-| VCC_IO | U101.5, J6.1 | 0.5 A | 68 mV | 1 via | 0.9 A |
-| 5V_SW | U102.6, J6.2 | 0.5 A | 37 mV | 0.40 mm outer | 1.7 A |
-| VCC_HV | U104.15, J7.1 | 0.15 A | 12 mV | 0.40 mm inner | 0.8 A |
-| VBUS_ISO | U3.5, U4.3 | 0.5 A | 5 mV | 0.50 mm outer | 2.0 A |
+| PD_VBUS | J6.A4, Q9.1 | 1.4 A | 10 mV | 1.00 mm inner | 1.6 A |
+| VPD | Q9.5, U95.2 | 1.4 A | 10 mV | 0.55 mm outer | 2.1 A |
+| BUCK_SW | U95.8, L2.1 | 2 A | 5 mV | 1.00 mm outer | 3.2 A |
+| 5V_PD | L2.2, D58.2 | 2 A | 5 mV | 1.00 mm outer | 3.2 A |
+| 5V_IO | D58.1, U101.4 | 0.7 A | 8 mV | 0.70 mm outer | 2.5 A |
+| 5V_IO | D58.1, U103.1 | 0.5 A | 25 mV | 1 via | 0.9 A |
+| 5V_IO | D58.1, L6.1 | 0.7 A | 6 mV | 0.80 mm inner | 1.4 A |
+| 5V_IO | D58.1, U96.1 | 0.15 A | 4 mV | 0.75 mm inner | 1.3 A |
+| 5V_IO | D1.1, U96.1 | 0.3 A | 0 mV | 1.00 mm outer | 3.2 A |
+| VL | U101.1, U102.2 | 0.6 A | 35 mV | 0.40 mm outer | 1.7 A |
+| VCC_IO | U102.5, J7.1 | 0.5 A | 27 mV | 0.40 mm outer | 1.7 A |
+| 5V_SW | U103.6, J7.2 | 0.5 A | 25 mV | 0.60 mm inner | 1.1 A |
+| VCC_HV | U105.15, J8.1 | 0.15 A | 10 mV | 0.40 mm inner | 0.8 A |
+| VBUS_ISO | U3.5, U4.3 | 0.5 A | 4 mV | 0.50 mm outer | 2.0 A |
 <!-- end -->
 
 ## Case
