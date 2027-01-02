@@ -90,19 +90,19 @@ The guard enforces this order. Firmware and the computer can stop it but cannot 
 
 1. At power-up, reset and while a program loads, every driver, pull-up and supply is off. Inputs are disconnected from the emulator.
 2. The I/O controller reads every pin while it floats. The computer shows the levels and suggests settings. The user chooses.
-3. The user may ask for target supplies. The request names the adapter. The guard allows it only if that adapter is fitted and may have those supplies,
-   each supply contact is unpowered, and the charger and protector supplies are in range. It refuses
-   a code that no adapter has, also when no supply is asked for. So an adapter with one bad contact gets no outputs, unless that was its only one.
-   With nothing fitted it allows outputs for loose wires, but no supply, and **the 3.3 V limit does not apply**: nothing tells the guard what is connected.
+3. The user asks for a [grant](grants.md). The request names one adapter and one program, the supplies, the level and the load. The guard allows it only if that adapter is fitted and alone, the
+   program has a traced route, everything asked for is within its limits, each supply contact is unpowered, and the charger and protector supplies are in range. It refuses
+   a code that no drawn adapter has, also when no supply is asked for. So an adapter with one bad contact gets no outputs, unless that was its only one.
+   With nothing fitted it allows outputs for loose wires when the request says so, but no supply, and **the 3.3 V limit does not apply**: nothing tells the guard what is connected.
 4. The reference voltage must lie between about 1.1 and 5.5 V. For RS-232, a steady negative level from the other device can stand in for it. It must last 256 µs,
    and is lost after 40 ms without it. Data at 300 baud or more does not disturb it.
-5. The routing logic must report a complete settings table, by checksum. The user then arms the outputs. From that moment the routing and the pin settings cannot change.
+5. The routing logic must report a complete settings table, by checksum, that is exactly the route of one grant. The user then arms the outputs, and the guard compares that grant with its own. From that moment the routing and the pin settings cannot change.
 
-**A fault turns the outputs off first and the supplies 2 µs later.** Both stay off until a new request. Faults are: another adapter or none, a supply
+**A fault turns the outputs off first and the supplies 2 µs later.** Both stay off until a new request. Faults are: another adapter or none, an unsteady ID, the route of another grant, a supply
 missing or overloaded, a protector that opens, a lost charger, a stopped controller or an unplugged computer. Losing the reference, or a wide pin that does not follow
 its command, turns only the outputs off. They need a new arm.
 
-**What the guard does not check:** the level voltage, the wide pins' high level and the reading threshold. The I/O controller's firmware sets those, also while outputs are on.
+**What the guard does not check:** the program in the emulator, the real load, the level voltage, the wide pins' high level and the reading threshold. The I/O controller's firmware sets those, also while outputs are on.
 The guard only refuses more than 3.6 V for an adapter marked 3.3 V. An adapter that grounds only one contact is never marked 3.3 V, since losing that contact would look like no adapter. Its comparators have tolerances, which `check.py` works out.
 
 ## Headers
@@ -136,7 +136,7 @@ blocked contact stops every one. The two headers share no supply.
 
 An adapter tells the board what it is by grounding some of seven contacts. The board has the pull-ups. An adapter always grounds an odd number, so no
 single bad contact can turn one adapter into another, and no grounds at all means that no adapter is fitted. An adapter's code only
-limits what the user may switch on. It never turns anything on.
+limits what the user may switch on. It never turns anything on. [Grants](grants.md) lists what each adapter may have with each program.
 
 The first eight ship with the board and are drawn and routed. The rest are planned as separate products.
 
@@ -230,7 +230,8 @@ Power input: 11.2 W of the 18 W that a 9 V, 2 A charger gives.
 
 - **Without the power input** everything up to 5 V works, and so does RS-232. Target supply is limited to what is left over.
   The computer's socket must offer more than the basic 500 mA. The controller reads the USB-C current advertisement before it switches the target side on.
-- **With a 9 to 15 V USB-C charger** the board can supply a target with up to 500 mA at 2.5 to 5 V, 500 mA at 5 V, and 12 or 24 V at about 100 mA.
+- **With a 9 to 15 V USB-C charger** the supplies are designed for up to 500 mA at 2.5 to 5 V, 500 mA at 5 V, and 12 or 24 V at about 100 mA.
+  A [grant](grants.md#supply-limits) allows less: 380 mA, 475 mA, and 500 mA for both together. It does not allow 12 or 24 V yet.
 - If the charger cannot give 9 V, or is unplugged, the 12 and 24 V supply stays off and the board falls back to USB.
 - **The pin supply is never given to a target below 2.5 V.** The supply switch is not rated for less. A 1.2 or 1.8 V target must power itself.
 - Every target supply limits its current, blocks current flowing back, and needs the user's request.
@@ -249,6 +250,7 @@ Pmod, Qwiic and Arm debug are adapters, not sockets on the board. Sockets that s
 python3 hardware/next-board/generate.py --check   # files match the generator
 python3 hardware/next-board/check.py              # safety rules on the netlist, power budget
 python3 hardware/next-board/routes.py --check     # every program's route, through the gateware simulation
+python3 hardware/next-board/grants.py --check     # what each grant may switch on
 python3 hardware/next-board/contact_maps.py --check  # drawn contacts and planned peripheral maps
 python3 hardware/next-board/planned_maps.py --check  # field bus and external equipment proposals
 python3 hardware/sim/next_pins.py --check         # pin simulation against datasheet limits

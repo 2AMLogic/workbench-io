@@ -7,6 +7,7 @@ NB = HERE / "next-board"
 sys.path[:0] = [str(NB), str(HERE / "sim")]
 import check                # noqa: E402
 import design as d          # noqa: E402
+import grants               # noqa: E402
 import routes               # noqa: E402
 
 PROGRAMS = {w[1].removesuffix(".asm") for w in (x.split() for x in (HERE.parent / "docs/protocols.txt").read_text(encoding="utf-8").splitlines()) if len(w) == 3}
@@ -168,16 +169,25 @@ class Simulation(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("iverilog"), "needs Icarus Verilog")
 class Gateware(unittest.TestCase):
-    def run_bench(self, source, guard=None):
+    # Two tables for the benches only. No real entry may have VCC_HV, but the guard's order and faults for it still have to work.
+    # And the routing logic alone is tried with settings that no program uses
+    HV = {"entry": 0x7e, "program": "bench only", "adapter": "Vehicle buses", "words": 1, "fast": 0, "wide": 0x20, "modes": {"vcc_hv": (0, 0)}, "supplies": {"VCC_HV"}, "needs": set(), "feeds": set(),
+          "low": False, "load": (0, 0), "table": {16: 0x42}}
+    ANY = "localparam [7:0] POLICY = 8'h00;\nfunction route_ok(input [7:0] who, input [5:0] at, input [7:0] value); route_ok = 1; endfunction\n"
+
+    def run_bench(self, source, guard=None, routes_vh=None):
         """The routing logic alone, or the guard with the routing logic beside it."""
         with tempfile.TemporaryDirectory() as t:
             files = [Path(t) / "router.v"]
             files[0].write_text(source, encoding="utf-8")
+            table = grants.entries() + [self.HV]
+            (Path(t) / "grants.vh").write_text(grants.guard_vh(table), encoding="utf-8")
+            (Path(t) / "routes.vh").write_text(routes_vh or (grants.router_vh(table) if guard else self.ANY), encoding="utf-8")
             if guard:
                 files.append(Path(t) / "guard.v")
                 files[1].write_text(guard, encoding="utf-8")
             bench = NB / f"gateware/test_{'guard' if guard else 'router'}.v"
-            subprocess.run(["iverilog", "-g2012", "-I", str(NB / "gateware"), "-o", f"{t}/a", *map(str, files), str(bench)], check=True, capture_output=True)
+            subprocess.run(["iverilog", "-g2012", "-I", t, "-o", f"{t}/a", *map(str, files), str(bench)], check=True, capture_output=True)
             return subprocess.run(["vvp", f"{t}/a"], capture_output=True, text=True).stdout
 
     def test_router(self):
@@ -191,11 +201,23 @@ class Gateware(unittest.TestCase):
     def test_guard(self):
         r, g = ((NB / f"gateware/{n}.v").read_text(encoding="utf-8") for n in ("router", "guard"))
         self.assertTrue(self.run_bench(r, g).startswith("PASS"))
-        for old, new in ((") != 0 ? CONTACT : NONE;", ") != 0 ? NONE : NONE;"), ("if (timer == HOLD)", "if (1)"), ("(fid != want_f || wid != want_w) ? IDENT", "0 ? IDENT"), ("stranger = !may_f[4] || !may_w[4]", "stranger = !may_w[4]"), ("stranger = !may_f[4] || !may_w[4]", "stranger = !may_f[4]"), ("!prot_n ? PROTECT : (state", "(state"),
+        for old, new in ((") != 0 ? CONTACT : NONE;", ") != 0 ? NONE : NONE;"), ("if (timer == HOLD)", "if (1)"), ("(fid != want_f || wid != want_w || moved) ? IDENT", "0 ? IDENT"), ("r_serial != next ? STALE :", ""), ("r_s == 3'b100", "r_s[2]"), ("wrong <= name != {POLICY, who};", "wrong <= 0;"), ("reading <= 0; wait_ <= 0; wrong <= 1; end", "reading <= 0; end"), ("!prot_n ? PROTECT : (state", "(state"),
                          ("(want & ~live) != 0) ? ABSENT", "0) ? ABSENT"), ("out_en = drive && pwr_ok && window_ok", "out_en = drive"), ("rclk_sig_g <= rclk && !lock", "rclk_sig_g <= rclk"),
                          ("word[14:8] == 7'h5A", "1"), ("(charger && !pd) ? CHARGER", "0 ? CHARGER"), ("(started && !flt_n) ? SUPPLY", "0 ? SUPPLY")):
             self.assertEqual(g.count(old), 1, old)
             self.assertIn("FAIL", self.run_bench(r, g.replace(old, new)), old)
+
+    def test_the_route_must_match_the_grant(self):
+        """The same bench fails when the routing logic does not check its table, or names another entry or another build's table."""
+        r, g = ((NB / f"gateware/{n}.v").read_text(encoding="utf-8") for n in ("router", "guard"))
+        for old, new in (("(s1 | s2) != 0 && fits", "(s1 | s2) != 0"), ("fits <= fits && route_ok(set[23], at, set[at])", "fits <= fits && route_ok(set[23], at, set[at]) | (at == 8)"),
+                         ("name <= {POLICY, set[23]}", "name <= {POLICY, 8'h01}"), ("&& !low &&", "&&")):
+            self.assertEqual(r.count(old), 1, old)
+            self.assertIn("FAIL", self.run_bench(r.replace(old, new), g), old)
+        vh = grants.router_vh(grants.entries() + [self.HV])
+        old = f"POLICY = 8'h{grants.digest(grants.entries() + [self.HV]):02x}"
+        self.assertIn(old, vh)
+        self.assertIn("FAIL", self.run_bench(r, g, vh.replace(old, f"POLICY = 8'h{grants.digest(grants.entries() + [self.HV]) ^ 1:02x}")))
 
 
 if __name__ == "__main__":

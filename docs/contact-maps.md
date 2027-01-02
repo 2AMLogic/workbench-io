@@ -146,8 +146,8 @@ J7.40 carries the common return. The `grounded` list gives actual contact number
 Vintage keyboards grounds 42, 44 and 46 (fast ID 0x2A). The wide header stays empty (ID 0x00). The group's `both`
 assignment permits a choice of header in the current ID table. It establishes no pairing.
 
-These maps **grant no drive or power**. The [grant policy](https://github.com/2AMLogic/workbench-io/issues/98) must
-distinguish plug and program, check directions, supply, reference, adapter and target loads, and require a fresh grant.
+These maps **grant no drive or power**. The [grant table](grants.md) has no entry for them.
+Before one gets an entry, it must distinguish plug and program, and state its directions, supply, reference, and adapter and target loads.
 Group ID alone cannot distinguish even the 3.3 V and 5 V Nintendo plugs. Keep ambiguous variants disabled. Any later
 two-header solution needs a distinguishable pair before use.
 
@@ -267,7 +267,7 @@ The jack's drawing takes TD+ on pad 1 to cable contact 1, and TD− on pad 2 to 
 `eth_10bt_p.asm` and `eth_10bt_n.asm` each fit the loader. They must run together on two engines at 60 MHz.
 Board firmware does not yet set that clock. There is no receiver and there are no link pulses.
 
-**The jack alone cannot enable transmission.** J9 has no VREF. With both adapter IDs zero the [guard](../hardware/next-board/gateware/adapters.vh)
+**The jack alone cannot enable transmission.** J9 has no VREF. With both adapter IDs zero the [guard](grants.md)
 allows no target supplies, so neither VCC_IO nor the divided VCC_HV is available. The Ethernet settings leave the router's ALT_REF off.
 That leaves the external input of the [reference selector](../hardware/next-board/generate.py#L478-L485).
 

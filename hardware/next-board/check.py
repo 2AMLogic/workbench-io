@@ -248,16 +248,26 @@ EFF = {"iso": 0.74, "vp": 0.75, "vn": 0.7, "vl": 0.88, "hv": 0.8, "buck": 0.9}
 RS232 = 4 * 12.5 / 3.3                                      # four drivers into 3 kilohms, mA from VWH, or from VN when low
 
 
+def own_loads():
+    """What the board itself takes from 5V_IO, mA. The last one only flows while the RS-232 drivers run."""
+    fixed = sum(IO_3V3.values())                            # a linear regulator: the same current from 5V_IO
+    vp, vn = sum(VP_LOAD.values()), sum(VN_LOAD.values())
+    return {"Logic and barrier": fixed, "Pin supplies, idle": (26 * vp / EFF["vp"] + 14.4 * vn / EFF["vn"]) / 5,
+            "RS-232, four drivers": max(26 * RS232 / EFF["vp"], 14.4 * RS232 / EFF["vn"]) / 5}
+
+
+def headroom(rs232):
+    """5V_IO current left for a target on USB alone, mA."""
+    usb = own_loads()
+    return 400 * 0.9 - sum(usb.values()) + (0 if rs232 else usb["RS-232, four drivers"])
+
+
 def budget():
     """(text lines, problems)."""
     out, bad = [], []
-    fixed = sum(IO_3V3.values())                            # a linear regulator: the same current from 5V_IO
-    vp, vn = sum(VP_LOAD.values()), sum(VN_LOAD.values())
-    rails = (26 * vp / EFF["vp"] + 14.4 * vn / EFF["vn"]) / 5
-    rs232 = max(26 * RS232 / EFF["vp"], 14.4 * RS232 / EFF["vn"]) / 5
+    usb, left = own_loads(), headroom(rs232=True)
+    rs232 = usb["RS-232, four drivers"]
     out += ["| Load on 5V_IO | USB alone | With the power input |", "|---|---:|---:|"]
-    usb = {"Logic and barrier": fixed, "Pin supplies, idle": rails, "RS-232, four drivers": rs232}
-    left = 400 * 0.9 - sum(usb.values())
     for k, v in usb.items():
         out.append(f"| {k} | {v:.0f} mA | {v:.0f} mA |")
     target = {"VCC_IO 5 V at 500 mA": 5 * 500 / EFF["vl"] / 5, "5V_SW at 500 mA": 500, "VCC_HV 24 V at 100 mA": 24 * 100 / EFF["hv"] / 5}

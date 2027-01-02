@@ -729,7 +729,6 @@ def generate(out):
     (out / f"{NAME}.kicad_pro").write_text(project(NAME), encoding="utf-8")
     (out / "gateware/pins.pcf").write_text(d.pcf(), encoding="utf-8")
     (out / "gateware/guard.pcf").write_text(d.guard_pcf(), encoding="utf-8")
-    (out / "gateware/adapters.vh").write_text(d.permits(), encoding="utf-8")
     return b
 
 

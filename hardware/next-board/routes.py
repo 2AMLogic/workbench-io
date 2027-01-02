@@ -175,7 +175,7 @@ def simulate(rows):
     with tempfile.TemporaryDirectory() as t:
         f = Path(t) / "b.v"
         f.write_text(bench(rows), encoding="utf-8")
-        subprocess.run(["iverilog", "-g2012", "-o", f"{t}/a", str(HERE / "gateware/router.v"), str(f)], check=True)
+        subprocess.run(["iverilog", "-g2012", "-I", str(HERE / "gateware"), "-o", f"{t}/a", str(HERE / "gateware/router.v"), str(f)], check=True)
         return subprocess.run(["vvp", f"{t}/a"], capture_output=True, text=True, check=True).stdout
 
 
