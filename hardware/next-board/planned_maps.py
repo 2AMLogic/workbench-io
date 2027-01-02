@@ -1,317 +1,497 @@
 #!/usr/bin/env python3
-"""Check the contact maps of planned adapters, and write the tables made from them. Needs no KiCad.
+"""Check the contact proposals for planned adapters, and write the tables made from them. Needs no KiCad.
 
-  planned_maps.py           write planned/*.csv and the tables in docs/planned-maps.md
-  planned_maps.py --check   exit 1 if a map is wrong or missing, or if a written file is out of date
+  planned_maps.py           write planned/<batch>.csv and the tables in the batch's document
+  planned_maps.py --check   exit 1 if a proposal is wrong or missing, or if a written file is out of date
 
-Each file planned/<batch>.json is written by hand and covers whole adapters of adapters.csv that are not drawn yet. Format:
-docs/planned-maps.md. contact_maps.py runs this too. Names, lengths, directions, header contacts, supply permissions and the settings of
-the routing logic are compared with the same sources as the drawn maps. There is no schematic, so target contacts are only checked against
-the connector that the map itself declares. A planned path is never "traced", and its program stays waiting or refused in routes.csv.
+planned/<batch>.json is written by hand. Formats: docs/planned-field.md and docs/planned-maps.md. The check compares it with adapters.csv, docs/protocols.txt,
+docs/protocols.md, design.py, routes.py and routes.csv. There is no schematic to compare with, so nothing here counts as a traced contact or a
+routed program. contact_maps.py runs this check separately from the drawn maps. routes.py keeps these programs waiting or refused.
 """
-import argparse, csv, io, re, shutil, sys
+import argparse, collections, csv, io, re, shutil, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import contact_maps as cm, design as d, routes                  # noqa: E402
+import contact_maps as cm, design as d, planned_variants as variants, routes  # noqa: E402
 
-FOLDER, DOC = HERE / "planned", cm.ROOT / "docs/planned-maps.md"
-HEADERS = {"fast": d.FAST_HEADER, "wide": d.WIDE_HEADER}
-DIFFERS = ("connector", "physical layer", "permission")
-COLUMNS = ["program", "path", "differs", "adapter", "variant", "words", "disposition", "contacts", "electrical", "signal", "name", "direction", "drive", "inverted", "while",
-           "polarity", "board_pin", "header_contact", "conversion", "target_contacts", "release", "reason", "missing", "prerequisites"]
-paths = lambda entry: [("primary", entry.get("primary") or {})] + [("alternative", p) for p in entry.get("alternatives", [])]
-
-
-def groups():
-    """Planned adapters outside contact-maps.json, keyed by name."""
-    return {a["adapter"]: a for a in d.adapters() if not a["set"] and a["adapter"] not in cm.PERIPHERALS}
-
-
-def mating_roles(ref, connector):
-    """Contact roles from the mating view, keyed like the wiring lists (e.g. J2.4)."""
-    contacts = connector.get("contacts")
-    if not isinstance(contacts, dict) or not all(isinstance(role, str) and role for role in contacts.values()):
-        return {}
-    return {f"{ref}.{n}": role for n, role in contacts.items()}
+ROOT = HERE.parents[1]
+# Field builds have fixed assignments. Other batches list their adapter groups in the map.
+BATCHES = {"field": ("Vehicle buses", "DMX lighting", "MIDI", "Building buses", "IO-Link", "HP-IL", "SpaceWire", "Outside equipment")}
+WIDE_US = 6.25                                                  # shortest pulse of a wide pin: 160 kbit/s, docs/next-board.md
+TOP = ("format", "about", "inventory", "batch", "methods", "sources", "builds", "programs")
+BUILD = ("adapter", "headers", "ground", "grounded", "connectors", "parts", "channels", "rails", "returns", "open", "pulls", "termination", "isolation", "release", "sources")
+OWN = "our choice"                                              # connector source for screw terminals, which no standard numbers
+PATH = ("adapter", "words", "disposition", "contacts", "electrical", "signals", "shortest_us", "extent", "equipment", "missing", "sources")
+COLUMNS = ["program", "path", "adapter", "build", "words", "disposition", "contacts", "electrical", "signal", "name", "direction", "drive", "inverted", "polarity", "board_pin",
+           "header_contact", "conversion", "target_contacts", "release", "supplies", "returns", "header_ground", "id_contacts", "shortest_us", "reason", "missing"]
+paths = cm.program_paths
+numbers = lambda header, net: [i for i, n in enumerate(cm.HEADERS[header][1], 1) if n == net]
 
 
-def check_variant(batch, name):
-    """One way to build an adapter: its connectors, and what each contact is."""
-    v, bad = batch["variants"][name], []
-    need = lambda ok, text: None if ok else bad.append(f"variant {name}: {text}")
-    for k in ("adapter", "connectors", "channels", "rails", "grant", "returns", "commons", "pulls", "termination", "reference", "pull_ups", "release", "sources"):
-        need(v.get(k) is not None and v.get(k) != "", f"{k} is missing")
+def files(batch, folder=None):
+    folder = folder or HERE / "planned"
+    doc = ROOT / f"docs/planned-{batch}.md" if batch in BATCHES else variants.DOC
+    return folder / f"{batch}.json", folder / f"{batch}.csv", doc
+
+
+def keys(what, have, want, may=()):
+    return [f"{what}: {k} is missing" for k in want if k not in have] + [f"{what}: unknown field {k}" for k in have if k not in (*want, *may)]
+
+
+def members(batch):
+    """Keep every assignment of a batch program, even one on another adapter or a board port."""
+    owners = collections.defaultdict(list)
+    for a in d.adapters():
+        for key in a["programs"].split():
+            owners[cm.norm(key)].append(a["adapter"])
+    for port, programs in d.PORTS.items():
+        for key in programs.split():
+            owners[cm.norm(key)].append(port)
+    return {p: names for p, names in owners.items() if any(a in BATCHES[batch] for a in names)}
+
+
+def allocation(adapter):
+    return next(a for a in d.adapters() if a["adapter"] == adapter)
+
+
+def beyond(build):
+    """Exactly what the build uses that adapters.csv does not allow its adapter, in the form of a path's permission."""
+    row = allocation(build["adapter"])
+    return {"headers": [h for h in build["headers"] if row["header"] not in (h, "both")],
+            "supplies": [r for r, v in build["rails"].items() if v.get("supply") and r not in row["supplies"].split()]}
+
+
+def spoken(permission):
+    """A permission in words."""
+    return ", ".join([f"{h} header" for h in permission["headers"]] + permission["supplies"]) or "nothing"
+
+
+def board_contacts(build):
+    """(ground contacts, grounded ID contacts) on each header. The ID is open where adapters.csv does not give the adapter that header."""
+    row = allocation(build["adapter"])
+    ids = lambda h: [numbers(h, "ID" + n)[0] for n in row["grounded"].split()] if row["header"] in (h, "both") else "undecided"
+    return {h: numbers(h, "GND") for h in build["headers"]}, {h: ids(h) for h in build["headers"]}
+
+
+def labels():
+    """{program: {emulator signal: name}}, from the same column of docs/protocols.md as routes.signals()."""
+    text = routes.DOC.read_text(encoding="utf-8")
+    text = text[text.index("## README programs"):text.index("## Voltage references")]
+    return {cm.norm(name): dict(re.findall(r"[→←↔]((?:UIO|UO|UI)\d) ([^,|]+?)\s*(?=,|$)", lines)) for name, lines in re.findall(r"^\| `([\w.]+)` \|[^|]*\|[^|]*\| ([^|]*) \|", text, re.M)}
+
+
+def check_build(maps, name):
+    b, at = maps["builds"][name], f"build {name}"
+    bad = keys(at, b, BUILD, ("feeds", "switched", "shared", "terminated"))
     if bad:
         return bad
-    row = groups().get(v["adapter"])
-    if row is None or v["adapter"] not in batch["groups"]:
-        return [f"variant {name}: {v['adapter']} is not an adapter of this batch"]
-    for s in v["sources"]:
-        need(s in batch["sources"], f"unknown source {s!r}")
-    headers = [HEADERS[h] for h in (("fast", "wide") if row["header"] == "both" else (row["header"],))]
-    roles = {}
-    for ref, c in v["connectors"].items():
-        need(c.get("name") and c.get("view"), f"{ref} needs a name and a mating view")
-        declared = mating_roles(ref, c)
-        need(declared, f"{ref}: expected a role for each numbered contact")
-        roles.update(declared)
-    known = set(roles)
-
-    def check_contacts(field, actual, *expected):
-        declared = {t for t, role in roles.items() if role in expected}
-        different = set(actual) ^ declared
-        need(not different, f"{field}: contacts differ from the mating view at {sorted(different)}")
-
-    check_contacts("returns", v["returns"], "GND", "shield")
-    check_contacts("commons", v["commons"], "common")
-    check_contacts("open", v.get("open", []), "open")
-    used = []
-    for pin, c in v["channels"].items():
-        for k in ("contact", "direction", "conversion"):
-            need(c.get(k), f"channel {pin}: {k} is missing")
-        need("targets" in c, f"channel {pin}: targets are missing")
-        at = [h[c["contact"] - 1] for h in headers if isinstance(c.get("contact"), int) and 1 <= c["contact"] <= len(h)]
-        need(pin in d.FAST + d.WIDE and pin in at, f"channel {pin}: header contact {c.get('contact')} carries {' or '.join(at) or 'nothing'}")
-        way = cm.WAY.get(pin.rstrip("0123456789"))
-        need(way == "both" and c.get("direction") in ("in", "out", "both") or c.get("direction") == way, f"channel {pin}: the board pin cannot be {c.get('direction')}")
-        need(all(sense in ("+", "-") for sense in (c.get("targets") or {}).values()), f"channel {pin}: a target is + or -")
-        used += c.get("targets") or {}
-    allowed = set(row["supplies"].split())
-    rails = {x: [i for i, n in enumerate(h, 1) if n == x] for h in headers for x in set(h) & cm.RAILS - {"GND"}}
-    need(set(v["rails"]) == set(rails), f"rails must cover {sorted(rails)}")
-    need(set(v["grant"]) <= allowed, f"grant {sorted(v['grant'])}, and adapters.csv allows {sorted(allowed)}")
-    for rail, r in v["rails"].items():
-        need(r.get("use"), f"{rail}: use is missing")
-        need(sorted(r.get("header") or []) == rails.get(rail), f"{rail}: header contacts must be {rails.get(rail)}")
-        need(r.get("supply", False) is (rail in allowed), f"{rail}: supply permission differs from adapters.csv")
-        if rail in allowed:
-            need(isinstance(r.get("internal"), bool), f"{rail}: internal must say whether the variant uses this supply locally")
-        # A local reference or driver can need power even with no supply contact on the target.
-        if r.get("internal") or (r.get("targets") and rail != "VREF"):
-            need(rail in v["grant"], f"{rail} is not in grant")
-        else:
-            need(rail not in v["grant"], f"{rail} is unused but in grant")
-        check_contacts(rail, r.get("targets", []), rail)
-        used += r.get("targets", [])
-    used += [*v["returns"], *v["commons"], *v.get("open", [])]
-    need(len(used) == len(set(used)), f"contacts used twice: {sorted({x for x in used if used.count(x) > 1})}")
-    need(set(used) <= known, f"contacts that no connector has: {sorted(set(used) - known)}")
-    need(known <= set(used), f"contacts without an entry: {sorted(known - set(used))}")
-    need(set(v["pulls"]) <= known | set(v["channels"]), f"pulls on unknown contacts: {sorted(set(v['pulls']) - known - set(v['channels']))}")
-    return bad
-
-
-def check_path(batch, name, label, path, listed, row):
-    """Problems of one path. row: the program's baseline row of routes.csv."""
-    exact, words = cm.inventory()[1][name]
-    at, bad = f"{exact}, {label}", []
     need = lambda ok, text: None if ok else bad.append(f"{at}: {text}")
-    for k in ("adapter", "variant", "words", "disposition", "contacts", "electrical", "signals", "extent", "equipment", "sources", "prerequisites"):
-        need(path.get(k), f"{k} is missing")
-    v = batch["variants"].get(path.get("variant"))
-    if v is None:
-        return bad + [f"{at}: no variant {path.get('variant')!r} in the map"]
-    need(path.get("adapter") == row["adapter"] == v.get("adapter"), f"adapter {path.get('adapter')!r} with variant of {v.get('adapter')!r}, and adapters.csv has {row['adapter']!r}")
-    # The loader decides the disposition, and nothing in the map may change it
-    need(path.get("words") == words, f"{path.get('words')} words, and the inventory has {words}")
-    need(path.get("disposition") == row["status"] and not row["route"], f"disposition {path.get('disposition')!r}, and routes.csv has {row['status']!r}")
-    need(row["status"] != "refused" or f"{words} words" in path.get("reason", ""), "a refused path needs its word count as the reason")
-    need(path.get("electrical") in ("not established", "blocked"), "electrical must be 'not established' or 'blocked'")
-    need(path.get("electrical") != "blocked" or path.get("reason"), "a blocked path needs a reason")
-    need(path.get("contacts") in ("proposed", "unavailable"), f"contacts {path.get('contacts')!r}: a planned path is proposed or unavailable")
-    need((path.get("contacts") == "unavailable") == bool(path.get("missing")), "an unavailable path, and only that, says what is missing")
-    need((label == "alternative") == bool(path.get("differs")) and path.get("differs") in (None, *DIFFERS), f"an alternative, and only that, differs in one of {', '.join(DIFFERS)}")
-    for s in path.get("sources") or []:
-        need(s in batch["sources"], f"unknown source {s!r}")
-    sigs = cm.signals(batch, path)
-    channels = v.get("channels") or {}
-    cm.check_signals(sigs, row["adapter"], channels, listed, None, need, allow_missing_enable=path.get("contacts") == "unavailable")
-    if path.get("contacts") == "proposed":
-        refs = set()
-        for pin in {s.get("pin") for s in sigs} & set(channels):
-            need(channels[pin].get("targets") or channels[pin].get("controls"), f"{pin}: a proposed path needs a numbered target contact")
-            refs.update(t.partition(".")[0] for t in channels[pin].get("targets") or {})
-        need(refs, "a proposed path needs a target connector")
-        returns = set(v.get("returns") or []) | set(v.get("commons") or {})
-        for ref in sorted(refs):
-            c = (v.get("connectors") or {}).get(ref, {})
-            # A grounded shield cannot replace the signal return on this connector.
-            signal_returns = {t for t, role in mating_roles(ref, c).items() if role in ("GND", "common")}
-            need(c.get("optical") or signal_returns & returns, f"{ref}: a proposed path needs a return contact")
+    need(b["adapter"] in BATCHES[maps["batch"]], f"adapter {b['adapter']} is not in this batch")
+    need(b["headers"] and set(b["headers"]) <= set(cm.HEADERS), f"unknown header in {b['headers']}")
+    if bad:
+        return bad
+    for k in ("pulls", "termination", "isolation", "release", "sources"):
+        need(b[k], f"{k} is empty")
+    bad += [f"{at}: unknown source {s!r}" for s in b["sources"] if s not in maps["sources"]]
+    ground, ids = board_contacts(b)
+    need(b["ground"] == ground, f"the header ground contacts are {ground}")
+    need(b["grounded"] == ids, f"the grounded ID contacts are {ids}")
+    for ref, c in b["connectors"].items():
+        bad += keys(f"{at}, {ref}", c, ("name", "view", "source", "contacts"))
+        need(isinstance(c.get("contacts"), list) and c["contacts"] and all(isinstance(r, str) and r for r in c["contacts"]), f"{ref}: contacts must list the role of each contact in order")
+        need(c.get("source") in b["sources"] or (c.get("source") == OWN and "screw terminals" in c.get("name", "")), f"{ref}: no connector evidence {c.get('source')!r}")
+    if bad:
+        return bad
+    # The mating view says what each contact is. Everything below must agree with it.
+    mating = cm.mating_roles(b)
+    every, fixed = set(mating), {"GND", "return", "open", "external", *cm.RAILS}
+    def expect(target, *names):
+        if target in mating:                                    # a contact that does not exist is reported below
+            need(mating[target] in names, f"{target} is {mating[target]} in the mating view, not {' or '.join(names)}")
+    need(every, "no connector")
+    roles = collections.defaultdict(list)
+    controls = {}
+    order = {n for h in b["headers"] for n in cm.HEADERS[h][1]}
+    for pin, c in b["channels"].items():
+        what = f"{at}, channel {pin}"
+        bad += keys(what, c, ("contact", "direction", "names", "conversion"), ("line", "inverts", "targets", "controls", "enable"))
+        need(any(numbers(h, pin) == [c.get("contact")] for h in b["headers"]), f"channel {pin}: header contact {c.get('contact')} does not carry it")
+        way = cm.WAY.get(pin.rstrip("0123456789"))
+        need(c.get("direction") in ("in", "out", "both") and way in (c.get("direction"), "both"), f"channel {pin}: direction {c.get('direction')}, and the board has {way}")
+        need(bool(c.get("targets")) != bool(c.get("controls")), f"channel {pin}: needs either target contacts or a control")
+        need(bool(c.get("targets")) == bool(c.get("line")) and c.get("line") not in fixed, f"channel {pin}: a channel with target contacts, and only that, names its line")
+        need(c.get("names") and set(c.get("inverts", [])) <= set(c["names"]), f"channel {pin}: names no signal, or inverts another one")
+        need(all(s in ("+", "-") for s in c.get("targets", {}).values()), f"channel {pin}: a target needs + or -")
+        for target, sense in c.get("targets", {}).items():
+            roles[target].append(c.get("direction"))
+            expect(target, f"{c.get('line')}{sense if len(c['targets']) > 1 else ''}")
+        for contact in c.get("controls", {}):
+            need(contact.split(".")[0] in b["parts"], f"channel {pin}: controls an unknown part")
+            need(c.get("direction") == "out", f"channel {pin}: a control must be an output")
+            need(contact not in controls, f"channel {pin}: {contact} already controlled by {controls.get(contact)}")
+            controls[contact] = pin
+    for pin, c in b["channels"].items():
+        if "enable" in c:
+            need(c["enable"] in controls.values(), f"channel {pin}: no control output {c['enable']}")
+    given = [n for c in b["channels"].values() for n in c.get("names", [])]
+    need(len(given) == len(set(given)), "two channels carry the same signal name")
+    idle = set(controls.values()) - {c.get("enable") for c in (*b["channels"].values(), *b.get("switched", {}).values())}
+    need(not idle, f"no channel or switched supply names the control outputs {sorted(idle)}")
+    for target, feed in b.get("switched", {}).items():
+        bad += keys(f"{at}, {target}", feed, ("line", "from", "enable", "control"))
+        need(feed.get("line") not in fixed, f"{target}: a switched supply needs a line of its own")
+        expect(target, feed.get("line"))
+        need(feed.get("from") in b.get("feeds", {}), f"{target}: no feed {feed.get('from')}")
+        pin = controls.get(feed.get("control"))
+        need(pin and pin == feed.get("enable"), f"{target}: no control output {feed.get('enable')} for {feed.get('control')}")
+    rails = order & cm.RAILS - {"GND"}
+    need(set(b["rails"]) == rails, f"rails must cover {sorted(rails)}")
+    for rail, r in b["rails"].items():
+        bad += keys(f"{at}, {rail}", r, ("contacts", "targets", "use"), ("supply",))
+        need(any(r.get("contacts") == numbers(h, rail) for h in b["headers"]), f"{rail}: wrong header contacts {r.get('contacts')}")
+        need(r.get("supply") or not r.get("targets"), f"{rail}: reaches a target contact without the supply permission")
+        for target in r.get("targets", []):
+            roles[target].append(rail)
+            expect(target, rail)
+    need(any(b["rails"].get(r, {}).get("supply") for r in ("VCC_IO", "VCC_HV")), "the guard has no reference")
+    for role, names in (("returns", ("GND", "return")), ("open", ("open",)), ("feeds", ("external",)), ("switched", ())):
+        for target in b.get(role, []):
+            roles[target].append(role)
+            if names:
+                expect(target, *names)
+    for pair in b.get("terminated", []):
+        if not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(t, str) for t in pair):
+            bad.append(f"{at}: terminated contacts must be pairs")
+            continue
+        for target in pair:
+            roles[target].append("terminated")
+        ends = [mating.get(target, "") for target in pair]
+        need([e[-1:] for e in ends] == ["+", "-"] and ends[0][:-1] == ends[1][:-1], f"{' and '.join(pair)} are not + and - of one pair in the mating view")
+    # Only a declared bus contact may combine two roles, one in each direction.
+    shared = b.get("shared", [])
+    for target in shared:
+        uses = roles.get(target, [])
+        need(len(uses) == 2 and set(uses) == {"in", "out"}, f"{target}: sharing needs one input and one output")
+    clashes = sorted(t for t, uses in roles.items() if len(uses) > 1 and t not in shared)
+    need(b["returns"], "no return contact")
+    need(set(roles) <= every, f"no such contact: {sorted(set(roles) - every)}")
+    need(every <= set(roles), f"contacts without an entry: {sorted(every - set(roles))}")
+    need(not clashes, f"contacts with two roles: {clashes}")
     return bad
 
 
-def check_batch(batch):
-    bad = [f"the map has no {k}" for k in ("inventory", "groups", "methods", "sources", "variants", "bindings", "programs") if not batch.get(k)]
+def check_path(maps, name, label, p, adapter, listed, route):
+    """Problems of one path. listed: the program's signals in docs/protocols.md. route: its primary row in routes.py."""
+    exact, words = cm.inventory()[1][name]
+    at = f"{exact}, {label}"
+    bad = keys(at, p, PATH, ("build", "reason") + ("differs", "permission") * (label == "alternative"))
     if bad:
         return bad
-    (commit, known), planned, listed = cm.inventory(), groups(), routes.signals()
-    if batch["inventory"] != commit:
-        bad.append(f"the map is for emulator {batch['inventory']}, and docs/protocols.txt has {commit}")
-    wrong = [g for g in batch["groups"] if g not in planned]
-    if wrong or len(set(batch["groups"])) != len(batch["groups"]):
-        return bad + [f"groups must be planned adapters outside contact-maps.json, once each: {wrong or batch['groups']}"]
-    mine = {cm.norm(p): planned[g] for g in batch["groups"] for p in planned[g]["programs"].split()}
-    if mine.keys() - known.keys() or mine.keys() - listed.keys():
-        return bad + ["required program missing from protocols.txt or protocols.md"]
-    with (HERE / "routes.csv").open(encoding="utf-8", newline="") as f:
-        saved = list(csv.DictReader(f))
-    bad += cm.check_batch_routes(mine, known, listed, saved)
+    need = lambda ok, text: None if ok else bad.append(f"{at}: {text}")
+    need(p["adapter"] == adapter, f"the adapter is {adapter}, not {p['adapter']}")
+    need(p["words"] == words, f"{p['words']} words, and the inventory has {words}")
+    want = "waiting" if words <= routes.LOADER else "refused"
+    need(p["disposition"] == want, f"disposition {p['disposition']!r}, and {words} words give {want!r}")
+    need(p["adapter"] == route["adapter"], f"adapter {p['adapter']}, and routes.py has {route['adapter']}")
+    need(p["words"] == route["words"], f"{p['words']} words, and routes.py has {route['words']} words")
+    need(p["disposition"] == route["status"], f"disposition {p['disposition']!r}, and routes.py has {route['status']!r}")
+    need(want == "waiting" or f"{words} words" in p.get("reason", ""), "a refused path needs its word count as the reason")
+    need(p["contacts"] in ("proposed", "unavailable"), f"contacts {p['contacts']!r}: a planned path is proposed or unavailable, because it has no schematic")
+    need(p["electrical"] in ("not established", "blocked"), "electrical must be 'not established' or 'blocked'")
+    need(p["electrical"] != "blocked" or p["contacts"] == "unavailable", "a blocked path cannot be proposed")
+    need(p["contacts"] != "unavailable" or p.get("reason", "").replace(f"{words} words, and the loader takes {routes.LOADER}", "").strip("; "), "an unavailable path needs its own reason")
+    need((p["contacts"] == "proposed") == ("build" in p), "a proposed path, and only that, names a build")
+    for k in ("extent", "equipment", "missing", "sources", "signals", *["differs"] * (label == "alternative")):
+        need(p.get(k), f"{k} is empty")
+    bad += [f"{at}: unknown source {s!r}" for s in p["sources"] if s not in maps["sources"]]
+    for s in p["signals"]:
+        what = f"{at}, signal {s.get('signal')}"
+        bad += keys(what, s, ("signal", "name", "direction", "drive", "pin", "polarity", "release"), ("inverted",))
     if bad:
         return bad
-    rows = {cm.norm(r["program"]): r for r in saved if cm.norm(r["program"]) in mine}
-    bad += cm.check_sources(batch)
-    for name in batch["variants"]:
-        bad += check_variant(batch, name)
-    found = {}
-    for key, entry in batch["programs"].items():
+    sigs, named = p["signals"], labels()[name]
+    pins, used = {}, set()
+    for s in sigs:
+        pin = s["pin"]
+        need(pin not in pins, f"duplicate pin {pin}")
+        pins[pin] = s
+        need(s["signal"] == routes.ON or s["signal"] not in used, f"signal {s['signal']} is there twice")
+        used.add(s["signal"])
+        if s["signal"] in listed:
+            way, drain = listed[s["signal"]]
+            need(s["direction"] == way, f"signal {s['signal']}: direction {s['direction']}, and docs/protocols.md has {way}")
+            need(s["drive"] == ("input" if way == "in" else "open-drain" if drain else "push-pull"), f"signal {s['signal']}: wrong drive {s['drive']}")
+            need(s["name"] == named.get(s["signal"]), f"signal {s['signal']} is called {s['name']}, and docs/protocols.md has {named.get(s['signal'])}")
+        elif s["signal"] == routes.ON:
+            need(s["direction"] == "out" and s["drive"] == "push-pull" and not s.get("inverted"), f"{pin} must be held high")
+        else:
+            bad.append(f"{at}: signal {s['signal']} is not in docs/protocols.md for this program")
+    if bad:
+        return bad
+    try:
+        _, flows = routes.settings(routes.pad_modes(listed), cm.where(sigs))
+        need(set(flows) == cm.flows(sigs), "the routing logic would do something else")
+    except (KeyError, ValueError) as e:
+        bad.append(f"{at}: the routing logic cannot make this path: {e}")
+    driven = [s["pin"] for s in sigs if s["pin"].startswith("W") and s["signal"] != routes.ON]
+    slow = driven and p["shortest_us"] < WIDE_US
+    need(not slow or (p["contacts"], p["electrical"]) == ("unavailable", "blocked"), f"{p['shortest_us']} µs on {', '.join(driven)}: a wide pin takes {WIDE_US} µs or more, so this path is blocked")
+    if "build" not in p:
+        need("permission" not in p, "only a proposed path asks for a permission")
+        return bad
+    b = maps["builds"].get(p["build"])
+    if b is None:
+        return bad + [f"{at}: no build {p['build']!r}"]
+    need(b["adapter"] == adapter, f"build {p['build']} belongs to {b['adapter']}")
+    more = beyond(b)
+    need(p.get("permission", {"headers": [], "supplies": []}) == more, f"{spoken(more)} goes beyond adapters.csv, and the path's permission must name exactly that")
+    for s in sigs:
+        c = b["channels"].get(s["pin"])
+        need(c, f"signal {s['signal']}: build {p['build']} has no channel {s['pin']}")
+        if c:
+            need(c["direction"] in (s["direction"], "both"), f"signal {s['signal']}: direction {s['direction']}, and channel {s['pin']} is {c['direction']}")
+            need("enable" not in c or c["enable"] in pins, f"signal {s['signal']}: nothing controls {c.get('enable')}, which enables this channel")
+            # A control is a constant, and a line carries data. What may go where is fixed by the build.
+            need((s["signal"] == routes.ON) == bool(c.get("controls")), f"{s['pin']} " + ("is a control and must be held high, not follow " + s["signal"] if c.get("controls") else "carries a line and cannot be held high"))
+            need(s["name"] in c["names"], f"{s['pin']} carries {' or '.join(c['names'])}, not {s['name']}")
+            need(bool(s.get("inverted")) == (s["name"] in c.get("inverts", [])), f"signal {s['signal']}: the build {'needs' if s['name'] in c.get('inverts', []) else 'does not take'} an inverted {s['name']}")
+    for target, feed in b.get("switched", {}).items():
+        pin = feed["enable"]
+        need(pins.get(pin, {}).get("signal") == routes.ON, f"{target}: nothing controls {pin} to hold the supply on")
+    return bad
+
+
+def problems(maps, batch):
+    bad = keys("the map", maps, TOP)
+    if bad:
+        return bad
+    (commit, known), want, (drawn, planned) = cm.inventory(), members(batch), cm.scope()
+    if maps["batch"] != batch:
+        bad.append(f"the map is for batch {maps['batch']!r}, not {batch!r}")
+    if maps["inventory"] != commit:
+        bad.append(f"the map is for emulator {maps['inventory']}, and docs/protocols.txt has {commit}")
+    for name, owners in want.items():
+        if len(owners) != 1:
+            bad.append(f"{name}: duplicate assignment to {', '.join(owners)}")
+        if name not in known:
+            bad.append(f"{name}: assigned but absent from docs/protocols.txt")
+    bad += [f"adapter {a} is not a planned one in adapters.csv" for a in BATCHES[batch] if a not in set(planned.values())]
+    if bad:
+        return bad
+    bad += cm.check_sources(maps)
+    for name in maps["builds"]:
+        bad += check_build(maps, name)
+    if bad:
+        return bad
+    # routes.py emits the primary first. Never let a later alternative replace it.
+    rows = collections.defaultdict(list)
+    try:
+        generated = routes.routes()
+    except KeyError as e:
+        return [f"routes.py cannot resolve {e} from the assignments"]
+    for r, _, _ in generated:
+        rows[r["program"]].append(r)
+    mapped = {cm.norm(k) for k in cm.load(cm.MAPS.read_text(encoding="utf-8"))["programs"]}
+    listed, seen = routes.signals(), set()
+    for key, entry in maps["programs"].items():
         name = cm.norm(key)
-        if name in found:
+        if name in seen:
             bad.append(f"duplicate key {key}")
         elif name not in known:
             bad.append(f"unknown key {key}")
-        elif name not in mine:
-            bad.append(f"{key}: out of scope, its adapter is not in this batch")
-        found[name] = entry
-    bad += [f"missing key {known[n][0]}" for n in known if n in mine and n not in found]
-    for name in (n for n in found if n in mine):
-        have = [p.get("variant") for _, p in paths(found[name])]
-        if len(set(have)) != len(have):
-            bad.append(f"{known[name][0]}: two paths with the same variant")
-        for label, p in paths(found[name]):
-            bad += check_path(batch, name, label, p, listed[name][1], rows[name])
-    unused = set(batch["variants"]) - {p.get("variant") for e in found.values() for _, p in paths(e)}
-    return bad + [f"variant {v}: no path uses it" for v in sorted(unused)]
+        elif name not in want:
+            bad.append(f"extra key {key}: {f'{drawn[name]} is drawn' if name in drawn else f'{planned[name]} is outside this batch'}")
+        elif key != known[name][0]:
+            bad.append(f"{key}: the inventory calls it {known[name][0]}")
+        elif not rows[name]:
+            bad.append(f"{key}: no primary in routes.py")
+        elif name in mapped:
+            bad.append(f"{key}: already in the drawn or peripheral maps")
+        elif any(r["status"] == "routed" or r["route"] for r in rows[name]):
+            bad.append(f"{key}: also counted as a drawn program")
+        elif keys(key, entry, ("primary",), ("alternatives",)):
+            bad += keys(key, entry, ("primary",), ("alternatives",))
+        else:
+            for label, p in paths(entry):
+                bad += check_path(maps, name, label, p, want[name][0], listed[name][1], rows[name][0])
+        seen.add(name)
+    bad += [f"missing key {known[n][0]}" for n in want if n not in seen]
+    if not bad:
+        # Check the saved route inventory with the same rules as the peripheral proposals.
+        assigned = {name: {"adapter": owners[0]} for name, owners in want.items()}
+        with (HERE / "routes.csv").open(encoding="utf-8", newline="") as f:
+            bad += cm.check_batch_routes(assigned, known, listed, csv.DictReader(f))
+        used = {p.get("build") for e in maps["programs"].values() for _, p in paths(e)}
+        cited = {s for b in maps["builds"].values() for s in b["sources"]} | {s for e in maps["programs"].values() for _, p in paths(e) for s in p["sources"]}
+        bad += [f"build {b} has no program" for b in maps["builds"] if b not in used] + [f"source {s} is not used" for s in maps["sources"] if s not in cited]
+    return bad
 
 
-def simulate(batch):
-    """Send both levels through the gateware with the settings that each path would need. Returns what failed. The rows are made here
-    and marked as routed only for the test bench: routes.csv keeps them as waiting or refused."""
+def simulate(maps):
+    """Output of the router.v bench for the proposed settings, or None without Icarus Verilog. This routes nothing in routes.csv."""
+    if not shutil.which("iverilog"):
+        return None
     rows, listed = [], routes.signals()
-    for key, entry in batch["programs"].items():
-        for _, p in paths(entry):
-            table, flows = routes.settings(routes.pad_modes(listed[cm.norm(key)][1]), cm.where(cm.signals(batch, p)))
-            rows.append(({"program": cm.norm(key), "adapter": p["variant"], "status": "routed"}, table, flows))
-    # Icarus may print a $finish notice after PASS, or exit cleanly before any assertion.
-    lines = routes.simulate(rows).splitlines()
-    if any(line.startswith("FAIL") for line in lines):
-        return lines
-    return [] if "PASS" in lines else lines + ["routing simulation ended without PASS"]
+    for key, entry in maps["programs"].items():
+        for label, p in paths(entry):
+            # Variants allocate board pins even when the target connector is still unknown.
+            if p["contacts"] == "proposed" or "variant" in p:
+                pads = routes.pad_modes(listed[cm.norm(key)][1])
+                row = {"program": key, "adapter": p.get("variant", f"{label} proposal"), "status": "routed"}
+                rows.append((row, *routes.settings(pads, cm.where(cm.signals(maps, p)))))
+    return routes.simulate(rows)
 
 
 # --- written files
 
-def rows(batch):
+def listing(contacts):
+    """{"fast": [3, 4]} as text."""
+    return "; ".join(f"{h} {v if isinstance(v, str) else ' '.join(map(str, v))}" for h, v in contacts.items())
+
+
+def rows(maps):
     """One row for each signal of each path, in the order of the inventory."""
-    known, given = cm.inventory()[1], {cm.norm(k): v for k, v in batch["programs"].items()}
+    known, given = cm.inventory()[1], {cm.norm(k): v for k, v in maps["programs"].items()}
     for name in (n for n in known if n in given):
         for label, p in paths(given[name]):
-            v = batch["variants"][p["variant"]]
-            for s in cm.signals(batch, p):
-                c = v["channels"].get(s["pin"], {})
-                yield {**{k: p.get(k, "") for k in ("differs", "adapter", "variant", "words", "disposition", "contacts", "electrical", "reason", "missing")},
-                       "program": known[name][0], "path": label, "prerequisites": "; ".join(p["prerequisites"]),
-                       **{k: s.get(k) or "" for k in ("signal", "name", "direction", "drive", "while", "polarity", "release")}, "inverted": "yes" if s.get("inverted") else "",
-                       "board_pin": s["pin"] or "", "header_contact": f"{'wide' if str(s['pin'])[0] == 'W' else 'fast'} {c['contact']}" if c else "", "conversion": c.get("conversion", ""),
-                       "target_contacts": " ".join([f"{t}{sense}" for t, sense in c.get("targets", {}).items()] + list(c.get("controls", {})))}
+            b = maps["builds"].get(p.get("build"), {"headers": [], "channels": {}, "rails": {}, "returns": [], "ground": {}, "grounded": {}})
+            for s in p["signals"]:
+                c = b["channels"].get(s["pin"], {})
+                header = next((h for h in cm.HEADERS if numbers(h, s["pin"])), "")
+                yield {**{k: p[k] for k in ("adapter", "words", "disposition", "contacts", "electrical", "shortest_us")}, "program": known[name][0], "path": label, "build": p.get("build", ""),
+                       **{k: s[k] for k in ("signal", "name", "direction", "drive", "polarity", "release")}, "inverted": "yes" if s.get("inverted") else "", "board_pin": s["pin"],
+                       "header_contact": f"{header} {numbers(header, s['pin'])[0]}", "conversion": c.get("conversion", ""),
+                       "target_contacts": " ".join([f"{t}{sense}" for t, sense in c.get("targets", {}).items()] + list(c.get("controls", {}))),
+                       "supplies": " ".join(r for r, v in b["rails"].items() if v.get("supply")), "returns": " ".join(b["returns"]), "header_ground": listing(b["ground"]), "id_contacts": listing(b["grounded"]),
+                       "reason": p.get("reason", ""), "missing": "; ".join(p["missing"])}
 
 
-def table(batch):
+def table(maps):
     f = io.StringIO()
     w = csv.DictWriter(f, COLUMNS, lineterminator="\n")
     w.writeheader()
-    w.writerows(rows(batch))
+    w.writerows(rows(maps))
     return f.getvalue()
 
 
-def demand(batch, path):
-    """Board pins that the path occupies, by bank: 'UI 8, UIO 5'."""
-    pins = sorted({s["pin"] for s in cm.signals(batch, path) if s.get("pin")})
-    banks = [p.rstrip("0123456789") for p in pins]
-    return ", ".join(f"{b} {banks.count(b)}" for b in sorted(set(banks)))
-
-
-def counts(batch):
-    """{adapter: (programs, waiting, refused)} and a line for the terminal and the page."""
-    every = [(cm.norm(k), label, p) for k, e in batch["programs"].items() for label, p in paths(e)]
-    first = [p for _, label, p in every if label == "primary"]
-    per = {g: tuple(sum(p["adapter"] == g and p["disposition"] in want for p in first) for want in (("waiting", "refused"), ("waiting",), ("refused",))) for g in batch["groups"]}
-    say = lambda some: f"{sum(p['contacts'] == 'proposed' for p in some)} proposed, {sum(p['contacts'] == 'unavailable' for p in some)} unavailable"
-    rest = [p for _, label, p in every if label == "alternative"]
-    return per, f"{len(first)} programs ({say(first)}) and {len(rest)} alternatives ({say(rest)}). Loader: {sum(x[1] for x in per.values())} waiting, {sum(x[2] for x in per.values())} refused"
-
-
-def summary(batch):
-    per, line = counts(batch)
-    out = [line + ".", "", "| Planned adapter | Programs | Waiting | Loader refused |", "|---|---:|---:|---:|", *(f"| {g} | {n} | {w} | {r} |" for g, (n, w, r) in per.items()), "",
-           "| Program | Variant | Emulator signal, header contact, target contacts | Board pins | Contacts | Loader |", "|---|---|---|---|---|---|"]
-    known, given = cm.inventory()[1], {cm.norm(k): v for k, v in batch["programs"].items()}
+def tables(maps):
+    """{marker: table} for the document."""
+    out = {"paths": ["| Program | Path | Emulator signal, header contact, target contacts | Contacts | Loader | Electrical |", "|---|---|---|---|---|---|"],
+           "builds": ["| Build | Connector, and the view of its contacts | Supplies | Header ground; ID contacts | Pulls and termination | Isolation | Released |", "|---|---|---|---|---|---|---|"],
+           "needs": ["| Program | What it does | Equipment | Why not, or how it differs | Still missing |", "|---|---|---|---|---|"]}
+    cells = collections.defaultdict(list)
+    for r in rows(maps):
+        sign = {"out": "→", "in": "←", "both": "↔"}[r["direction"]]
+        targets = ", ".join(t[:-1] + " inverted" if t[-1] == "-" else t.rstrip("+") for t in r["target_contacts"].split()) or "none"
+        fit = "fits" if r["disposition"] == "waiting" else f"refused, {r['words']} words"
+        where = r["build"] or r["adapter"]
+        cells[f"`{r['program']}`", f"{r['path']}: {where}", r["contacts"], fit, r["electrical"]].append(
+            f"{'high' if r['signal'] == routes.ON else r['signal']} {r['name']}{' inverted' * bool(r['inverted'])} {sign} {r['header_contact']} {sign} {targets}")
+    out["paths"] += [f"| {p} | {a} | {'<br>'.join(s)} | {c} | {fit} | {e} |" for (p, a, c, fit, e), s in cells.items()]
+    for name, b in maps["builds"].items():
+        seen = "<br>".join(f"{ref}: {c['name']}. {c['view']}. Contacts: {', '.join(f'{i} {r}' for i, r in enumerate(c['contacts'], 1))}" for ref, c in b["connectors"].items())
+        out["builds"].append(f"| {name} | {seen} | {', '.join(r for r, v in b['rails'].items() if v.get('supply'))} | {listing(b['ground'])}; ID {listing(b['grounded'])} | {b['pulls']}. Termination: {b['termination']} | {b['isolation']} | {b['release']} |")
+    known, given = cm.inventory()[1], {cm.norm(k): v for k, v in maps["programs"].items()}
     for name in (n for n in known if n in given):
         for label, p in paths(given[name]):
-            v, cells = batch["variants"][p["variant"]], []
-            for s in cm.signals(batch, p):
-                c = v["channels"].get(s["pin"], {})
-                to = ", ".join(t + " inverted" * (sense == "-") for t, sense in c.get("targets", {}).items()) or "none yet"
-                sign = {"out": "→", "in": "←", "both": "↔"}[s["direction"]]
-                cells.append(f"{'high' if s['signal'] == routes.ON else s['signal']} {s['name']}{' inverted' * bool(s.get('inverted'))} {sign} {c.get('contact', '')} {sign} {to}")
-            fit = "fits" if p["disposition"] == "waiting" else f"refused, {p['words']} words"
-            out.append(f"| `{known[name][0]}` | {p['variant']}{' (alternative)' * (label == 'alternative')} | {'<br>'.join(cells)} | {demand(batch, p)} | {p['contacts']} | {fit} |")
-    return "\n".join(out)
+            why = ". ".join([p[k] for k in ("reason", "differs") if p.get(k)] + ([f"adapters.csv would also have to allow: {spoken(p['permission'])}"] if "permission" in p else []))
+            out["needs"].append(f"| `{known[name][0]}`{', alternative' * (label == 'alternative')} | {p['extent']} | {p['equipment']} | {why[:1].upper() + why[1:]} | {'<br>'.join(p['missing'])} |")
+    return {k: "\n".join(v) for k, v in out.items()}
 
 
-def document(text, stem, batch):
-    a, b = f"<!-- planned {stem} -->", "<!-- end -->"
-    text, n = re.subn(re.escape(a) + r"\n.*?" + re.escape(b), lambda m: f"{a}\n{summary(batch)}\n{b}", text, count=1, flags=re.S)
-    if n != 1:
-        raise cm.Bad(f"{DOC.name} has no marker {a}")
+def document(text, maps):
+    for mark, body in tables(maps).items():
+        text, n = re.subn(rf"<!-- {mark} -->\n.*?<!-- end -->", lambda _: f"<!-- {mark} -->\n{body}\n<!-- end -->", text, count=1, flags=re.S)
+        if n != 1:
+            raise cm.Bad(f"the document has no {mark} marker")
     return text
 
 
-def run(check, folder=FOLDER, doc=DOC):
-    """(problems, lines to print). Writes the tables unless check is set."""
-    bad, lines, taken = [], [], {}
-    files = sorted(folder.glob("*.json"))
-    if not files:
+def report(batch, maps):
+    """Counts for the batch and the settings sent to the routing test."""
+    if batch not in BATCHES:
+        return f"planned/{batch}: {variants.counts(maps)[1]}", sum(len(paths(e)) for e in maps["programs"].values())
+    first, every = [e["primary"] for e in maps["programs"].values()], [p for e in maps["programs"].values() for _, p in paths(e)]
+    n = lambda some, k, v: sum(p[k] == v for p in some)
+    line = (f"{batch}: {len(first)} of {len(members(batch))} planned programs, {len(every) - len(first)} alternatives. Primary paths: {n(first, 'contacts', 'proposed')} proposed, {n(first, 'contacts', 'unavailable')} "
+             f"unavailable; {n(first, 'disposition', 'waiting')} waiting, {n(first, 'disposition', 'refused')} refused. 0 traced, 0 routed. {len(cm.scope()[1]) - len(first)} planned programs are outside this batch")
+    return line, n(every, "contacts", "proposed")
+
+
+def run(batch, write=False, maps=None, csv_text=None, *, folder=None, taken=None):
+    """(problems, lines to print) of one batch. The tests pass another map or table."""
+    source, sheet, doc = files(batch, folder)
+    try:
+        maps = cm.load(source.read_text(encoding="utf-8") if maps is None else maps)
+        if batch in BATCHES:
+            bad = problems(maps, batch)
+        else:
+            bad = variants.check_batch(maps)
+            if taken is not None:
+                for group in maps.get("groups", []):
+                    if group in taken:
+                        bad.append(f"{group} is also in planned/{taken[group]}.json")
+                    else:
+                        taken[group] = batch
+        if bad:
+            return bad, []
+        summary, count = report(batch, maps)
+        out = simulate(maps)
+        if out is None:
+            result = "skipped: the logic simulation of the proposed settings needs Icarus Verilog"
+        else:
+            # Icarus can exit cleanly before the assertions or print a $finish notice after PASS.
+            lines = out.splitlines()
+            if any(line.startswith("FAIL") for line in lines):
+                return lines, []
+            if "PASS" not in lines:
+                return lines + ["routing simulation ended without PASS"], []
+            kind = "proposed settings" if batch in BATCHES else "variant settings"
+            result = f"PASS: {count} {kind} in router.v, logic simulation only"
+
+        text = doc.read_text(encoding="utf-8")
+        if batch in BATCHES:
+            rows, page = table(maps), document(text, maps)
+        else:
+            rows, page = variants.table(maps), variants.document(text, batch, maps)
+        if write:
+            sheet.write_text(rows, encoding="utf-8")
+            doc.write_text(page, encoding="utf-8")
+        else:
+            now = sheet.read_text(encoding="utf-8") if csv_text is None else csv_text
+            bad = [f"{f.name} is out of date: run planned_maps.py" for f, a, b in ((sheet, now, rows), (doc, text, page)) if a != b]
+    except (cm.Bad, OSError) as e:
+        return [str(e)], []
+    return bad, [summary, result]
+
+
+def run_all(check, folder=None):
+    """Run every batch, keeping each adapter in just one file."""
+    names = {p.stem for p in (folder or HERE / "planned").glob("*.json")}
+    if folder is None:  # Deleting a whole batch must fail the normal check.
+        names.update(BATCHES)
+        names.add("usb-audio-timing")
+    if not names:
         return [f"no planned maps in {folder}"], []
-    for f in files:
-        try:
-            batch = cm.load(f.read_text(encoding="utf-8"))
-            now = check_batch(batch)
-            now += [f"{g} is also in planned/{taken[g]}.json" for g in batch.get("groups", []) if g in taken]
-            taken.update(dict.fromkeys(batch.get("groups", []), f.stem))
-            if not now and shutil.which("iverilog"):
-                now = simulate(batch)
-                if not now:
-                    lines.append(f"planned/{f.stem}: the routing logic passes every signal of these proposals in simulation")
-            elif not now:
-                lines.append(f"skipped: simulating the settings of planned/{f.stem} needs Icarus Verilog")
-            if not now:
-                text, made = doc.read_text(encoding="utf-8"), f.with_suffix(".csv")
-                fresh = document(text, f.stem, batch)
-                if check:
-                    now = [f"{x} is out of date: run contact_maps.py" for x, old, new in ((f"planned/{made.name}", made.read_text(encoding="utf-8") if made.is_file() else None, table(batch)),
-                                                                                         (f"docs/{doc.name}", text, fresh)) if old != new]
-                else:
-                    made.write_text(table(batch), encoding="utf-8")
-                    doc.write_text(fresh, encoding="utf-8")
-                lines.append(f"planned/{f.stem}: {counts(batch)[1]}")
-        except (cm.Bad, OSError) as e:
-            now = [str(e)]
-        bad += [f"planned/{f.name}: {x}" for x in now]
-    if not bad:
-        remaining = sum(len(row["programs"].split()) for g, row in groups().items() if g not in taken)
-        lines.append(f"{remaining} planned programs outside contact-maps.json and {folder.name}/")
+    taken = {g: b for b, groups in BATCHES.items() for g in groups}
+    bad, lines = [], []
+    for batch in sorted(names):
+        issues, info = run(batch, write=not check, folder=folder, taken=taken)
+        bad.extend(f"planned/{batch}.json: {x}" for x in issues)
+        lines.extend(info)
+    if not bad and folder is None:
+        remaining = sum(len(row["programs"].split()) for g, row in variants.groups().items() if g not in taken)
+        lines.append(f"{remaining} planned programs outside contact-maps.json and planned/")
     return bad, lines
 
 
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--check", action="store_true")
-    a.add_argument("--folder", type=Path, default=FOLDER, help="other map files, for the tests")
+    a.add_argument("--folder", type=Path, help="other map files, for the tests")
     a = a.parse_args(argv)
-    bad, lines = run(a.check, a.folder)
+    bad, lines = run_all(a.check, a.folder)
     print("\n".join(bad or lines))
     return int(bool(bad))
 

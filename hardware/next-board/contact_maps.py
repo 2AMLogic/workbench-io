@@ -124,6 +124,11 @@ def reach(parts, start):
 
 # --- the parts of the map that need no netlist
 
+def program_paths(entry):
+    """Label the primary path and any alternative paths in a program entry."""
+    return [("primary", entry.get("primary") or {})] + [("alternative", p) for p in entry.get("alternatives", [])]
+
+
 def signals(maps, path):
     s = path.get("signals", [])
     return maps["bindings"].get(s, []) if isinstance(s, str) else s
@@ -264,7 +269,7 @@ def check_programs(maps):
         if name not in required:
             continue
         pending = name in planned
-        paths = [("primary", entry.get("primary") or {})] + [("alternative", p) for p in entry.get("alternatives", [])]
+        paths = program_paths(entry)
         want = VARIANT_ALSO.get(name, []) if pending else [a for p, a, _ in routes.ALSO if p == name]
         have = [str(p.get("variant" if pending else "adapter")) for _, p in paths[1:]]
         bad += [f"{known[name][0]}: undeclared alternative {a}" for a in have if a not in want]
@@ -566,7 +571,7 @@ def rows(maps):
     known, given = inventory()[1], {norm(k): v for k, v in maps["programs"].items()}
     for name in (n for n in known if n in given):
         entry = given[name]
-        for label, p in [("primary", entry["primary"])] + [("alternative", x) for x in entry.get("alternatives", [])]:
+        for label, p in program_paths(entry):
             a = adapter(maps, p)
             for s in signals(maps, p):
                 c = a["channels"].get(s["pin"], {})
@@ -637,7 +642,7 @@ def main(argv=None):
     planned, lines = [], []
     if not a.maps:
         import planned_maps                                     # it imports this file
-        planned, lines = planned_maps.run(a.check)
+        planned, lines = planned_maps.run_all(a.check)
     try:
         maps = load((a.maps or MAPS).read_text(encoding="utf-8"))
         bad = problems(maps, netlists(maps))

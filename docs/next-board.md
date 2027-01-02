@@ -207,7 +207,8 @@ Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, 
 
 [Contact maps](contact-maps.md) trace the 52 programs of the drawn adapters and the RJ45 and record proposed contacts or
 missing prerequisites for 31 [planned peripheral programs](contact-maps.md#planned-peripherals).
-[USB, audio, timing and sensor maps](planned-maps.md) cover another 38 programs across eight planned adapters.
+[Field bus proposals](planned-field.md) cover another 20 programs for vehicle, lighting and building buses and outside equipment.
+[USB, audio, timing and sensor maps](planned-maps.md) cover 38 programs across eight more planned adapters.
 
 "Outside equipment" means that the board supplies logic levels to a modem, coupler or transceiver that the user provides.
 
@@ -249,7 +250,8 @@ Pmod, Qwiic and Arm debug are adapters, not sockets on the board. Sockets that s
 python3 hardware/next-board/generate.py --check   # files match the generator
 python3 hardware/next-board/check.py              # safety rules on the netlist, power budget
 python3 hardware/next-board/routes.py --check     # every program's route, through the gateware simulation
-python3 hardware/next-board/contact_maps.py --check  # drawn contacts and both sets of planned maps
+python3 hardware/next-board/contact_maps.py --check  # drawn contacts and all planned maps
+python3 hardware/next-board/planned_maps.py --check  # just the batches in planned/, no KiCad
 python3 hardware/sim/next_pins.py --check         # pin simulation against datasheet limits
 python3 hardware/test_next_board.py               # the above, with faults put in on purpose, and the gateware
 ```

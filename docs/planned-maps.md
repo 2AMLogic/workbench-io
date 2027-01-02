@@ -6,7 +6,7 @@ target contacts where a document supports them, and what is still missing. The [
 the RJ45 and the separate set of planned peripherals.
 
 [The maps](../hardware/next-board/planned/usb-audio-timing.json) (written by hand) · [One row per signal](../hardware/next-board/planned/usb-audio-timing.csv) (generated) ·
-[Check](../hardware/next-board/planned_maps.py) · [Its tests](../hardware/test_planned_maps.py)
+[Check](../hardware/next-board/planned_maps.py) · [Variant checks](../hardware/next-board/planned_variants.py) · [Tests](../hardware/test_planned_variants.py)
 
 [What was found](#what-was-found) · [Results](#usb-audio-timing-and-sensors) · [Card and tape readers](#card-and-tape-readers-data-on-ui7) · [Format](#format) · [Check](#check) · [Evidence](#evidence)
 
@@ -136,7 +136,7 @@ Both read data on emulator UI7, which is also the pin that selects program loadi
 | What means "loading" | UI7 itself | OE_UI_N, the enable of the buffer in front of all eight UI pins. While it is high the target is disconnected and [HOST_OK is low](../hardware/next-board/generate.py#L283-L313), so the guard allows no output |
 | UI7 in the emulator | | [Read only when reset is released](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/src/protocol_program_memory.v#L34-L37). Raising it during a run does nothing |
 
-The first board's limit is unchanged. On the next board's netlist, one buffer carries all eight UI pins with both enables on OE_UI_N ([tested](../hardware/test_planned_maps.py)),
+The first board's limit is unchanged. On the next board's netlist, one buffer carries all eight UI pins with both enables on OE_UI_N ([tested](../hardware/test_planned_variants.py)),
 and [check.py](../hardware/next-board/check.py) requires that OE_UI_N holds HOST_OK low.
 That covers loading. Three things are open, for both readers:
 
@@ -147,8 +147,9 @@ That covers loading. Three things are open, for both readers:
 
 ## Format
 
-Each file in `hardware/next-board/planned/` covers whole adapters from [adapters.csv](../hardware/next-board/adapters.csv), named in `groups`.
-An adapter can be in one file only. The [planned peripherals](contact-maps.md#planned-peripherals) already have entries in `contact-maps.json`.
+Each variant file in `hardware/next-board/planned/` covers whole adapters from [adapters.csv](../hardware/next-board/adapters.csv), named in `groups`.
+An adapter can be in one file only. The [field bus proposals](planned-field.md#format) use their own build format in `field.json`.
+The [planned peripherals](contact-maps.md#planned-peripherals) already have entries in `contact-maps.json`.
 Paths, signals and sources follow the [contact map format](contact-maps.md#format) with these differences:
 
 | Field of a path | Meaning |
@@ -183,7 +184,8 @@ To add a batch: write its file, add a `<!-- planned name -->` marker pair here, 
 ```sh
 python3 hardware/next-board/planned_maps.py --check   # only the batches in planned/, no KiCad
 python3 hardware/next-board/contact_maps.py --check   # drawn and planned maps, needs KiCad 10
-python3 hardware/test_planned_maps.py                 # the same, with faults put in on purpose
+python3 hardware/test_planned_variants.py             # variant, controller and supply checks
+python3 hardware/test_planned_maps.py                 # field bus checks
 ```
 
 It stops with exit status 1 if:
