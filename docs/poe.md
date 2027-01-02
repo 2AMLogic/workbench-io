@@ -1,5 +1,7 @@
 # Power over Ethernet output: feasibility study
 
+> **Closed study.** The [next board](next-board.md) has no PoE output (Robb, 2027-01-02). Add a power injector to its 10BASE-T port instead.
+
 **Feasibility study, 2027-01-01. The PoE circuit is an idea with estimates. Nothing has been designed, simulated, built
 or tested for it.** Every figure below is a datasheet value, a calculation or a labelled assumption. The [first
 board](concept.md), its firmware, the emulator and the contest entry are unchanged. No parts have been ordered.

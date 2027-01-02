@@ -1,5 +1,7 @@
 # A programmable front end for the next board
 
+> **Superseded by [the next board](next-board.md)** (2027-01-02). Kept as background. Where the two differ, that page is right.
+
 **Proposal and simulation, 2027-01-02. Nothing built or measured.** On the [first board](concept.md)
 USB and target share ground. The changes below apply only to the next board. All host behaviour here is
 proposed. The existing board, software, firmware, programs and emulator stay unchanged.

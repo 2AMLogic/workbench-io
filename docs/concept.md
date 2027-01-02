@@ -15,8 +15,7 @@ Part names are candidates. Check every one against its full datasheet before usi
 | Host link | USB-C |
 
 On this first board USB and target share ground. The controller selects the bus before starting the program.
-A [future front-end proposal](front-end.md) explores isolation between the emulator and its pins, one configurable circuit for
-every pin and plug-in modules on a later board.
+The [next board](next-board.md) isolates the emulator from its pins and adds more pins, wider voltages and plug-in adapters.
 
 Open tools such as the Bus Pirate and Glasgow already work in this area. What is different here is the engine: every
 instruction takes a fixed number of clock cycles, so the time of each pin change can be read from the program.
@@ -92,18 +91,9 @@ Neither the supply nor the first board has been built or measured.
 
 ### Next board
 
-The [proposed front end](front-end.md) leaves USB, the main controller and the emulator on
-computer ground. A separate I/O controller, routing and protection FPGA, 24 identical cells,
-cards and the target supply share one isolated return. A voltage survey advises the user, who
-sets levels and confirms any above-reference choice for one run within hardware limits.
-Only 1.2–5 V logic reaches the cell ports. Default USB needs DC to run. At 4.5 V a 1.5 A
-offer permits a limited profile with a self-powered target. All estimates await measurement.
-
-The connectors of a later board are a [proposal](ports.md), planned and untested. It would add an RJ45 for 10BASE-T
-transmit only, Qwiic, the Arm debug connector, a Pmod, screw terminals, a 26-way header and plug-in cards, with only
-one target port connected at a time. Robb decided on 2027-01-01 that it may also power a target, switched and off by
-default, under [#72](https://github.com/2AMLogic/workbench-io/issues/72), and take an optional 24 V input. Rule 5 above
-still applies to the first board. An optional PoE output is a [study](poe.md).
+The [next board](next-board.md) is designed but not built or tested. It isolates the computer and emulator from the target, has
+24 fast pins and four wide-voltage pins, identifies its adapters, and may power a target when the user asks. Rule 5 above still
+applies to the first board.
 
 ## Open questions
 
