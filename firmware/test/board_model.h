@@ -29,6 +29,13 @@ typedef struct {
     int wiring;                  // WIRING_*, see emulator_rtl.cpp
     int slow_clock;              // 1 = none, else the emulator's clock is this many times slower than the firmware set it
     bool bor_unset;              // the light microcontroller's brown-out reset option was never set
+    // The I2C branch (docs/i2c-pullups.md): what the target puts on each line, and faults in the sensing path
+    double ext_scl, ext_sda;    // external pull to the target supply, ohms. Negative for none
+    bool stuck_scl, stuck_sda;  // the line is shorted at the connector
+    double leak_scl, leak_sda;  // current into the sense node, A
+    double adc_gain;            // error of the ADC and its dividers, 1 = none
+    bool sense_broken;          // nothing acknowledges on the sensing bus
+    bool q_broken;              // the qualification latch never sets: the relays stay at NC
 } board_faults_t;
 
 // The connector's lines to the target, as the buffers see them: 0-7 = T_UIO0-7, 8-10 = T_UO0-2, 11 = T_UI1, 12 = T_UI2,
@@ -72,6 +79,9 @@ lights_t board_lights(void);     // the last valid frame it received
 int board_light_frames(void);    // frames it received since board_reset
 uint8_t board_light_row(void);   // the lights I2C to UART, BUSY, PASS and FAIL, bit 0 first
 bool board_practice(void);       // U43 is closed: the practice target is joined to UIO2 and UIO3
+// The I2C branch: Q, the relay state, and the expander's output register
+bool board_qualified(void);
+uint16_t board_requests(void);
 // The emulator's side of U43: SCL, and what the emulator puts on SDA (0, 1, or -1 when released, which its pull-up makes
 // high). Call at every change. True while the practice target holds SDA low. Never while U43 is open
 bool board_practice_wires(bool scl, int sda);

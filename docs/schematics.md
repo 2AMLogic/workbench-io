@@ -23,6 +23,12 @@ Part references are from the main board. `T_` nets are on the target connectors.
 | 3. An unpowered target is not powered through its pins | Sending buffers U10, U15, U20 and U25, analog buffer U32 and analog switches U33 run from `VT`. The target-side pull-ups are outputs of U20 and U25. The DAC reaches U32 through 100 kΩ. See [Independent supplies](#independent-supplies) for this board being off |
 | 4. Current limit and ESD protection on every line | 220 Ω to 2.7 kΩ in every path that drives a line, 220 Ω in every path that reads one, and ESD arrays U34-U38 |
 | 5. The target supplies its own power | `VT` comes only from pin 1 of J3, through fuse F2 |
+| 1–5 for the I2C branch ([#71](https://github.com/2AMLogic/workbench-io/issues/71), [study](i2c-pullups.md#trace-to-the-five-safety-rules)) | **Off at power-up, reset and load:** every port of expander U62 is an input after reset, so its pull-downs hold the requests low; Q (U47) stays cleared unless `OUT_OK` and `I2C_MODE` are both high, and `OUT_OK` is low whenever U5, U6, U7 or the new U48 (host supplies, practice target) pulls. Q alone drives relay coils K1-K3 through Q4-Q6, so at rest K1 keeps the old path, K2 keeps U29 on the emulator lines and K3 opens `VT_P`. Every pull, probe and hold switch needs Q, plus `OUT_EN` for the pulls and the link, or `OUT_EN` low for the probes; U9's D is gated the same way in I2C mode. **Voltage first:** the ADC's T reading narrows U5's window at the bottom and cannot override it; even a probe needs Q after qualification. **No power through signals:** host alone gives no `VT_P`, Q or link; target alone leaves K1-K3 at rest and U39 cuts the ADC off without 3.3 V; the repeater has high-impedance I/O with either supply absent; no host pull is wired to A, which `check_safety.py` checks. **Current limit:** U34 stays at J3 ahead of K1, every A path goes through 120 Ω, and each load has its own 0.1% resistor. **Self-power:** `VT_P` is `VT` through K3 only, and H (switch logic) is host 5 V through 33 Ω and a diode. |
+
+`check_safety.py` works these out from the netlist: the wiring of every new part, the interlocks' truth table over all
+2<sup>13</sup> request combinations, the probe enable conditions, and the lock-out table with the practice target joined.
+`test_check_safety.py` wires in a bypassed enable, a host pull on A, a relay contact on the wrong side and a gate input moved
+to 3.3 V, and expects each to fail. Not shown: relay welding, power-down timing and fault currents, which need hardware.
 
 ## Bring-up aids
 

@@ -197,6 +197,110 @@ class Faults(unittest.TestCase):
         broken("weak pull-up", change=lambda: self.n.val.update({pull: "100k"}))
         broken("no bulk capacitors", change=lambda: [self.n.val.update({r: "100nF"}) for r in bulk])
 
+    # The I2C branch (docs/i2c-pullups.md). Each fault is one a wrong netlist could carry; every one must be reported
+    def test_i2c_pull_enable_bypassed(self):
+        """A pull switch whose select no longer comes from its gate: wired to 3.3 V, to the expander request, or to Q."""
+        for net in ("+3V3", "SCL_WEAK", "Q_OUT", "OUT_EN", "EN_SDA_W"):
+            with self.subTest(net):
+                self.setUp()
+                self.move("U63", 1, net)
+                self.expect("i2c wiring")
+        self.setUp()
+        self.move("U63", 1, "+3V3")
+        self.move("U64", 1, "+3V3")
+        check.main_board(self.n)
+        self.assertTrue([f for f in check.FAIL if f.startswith("i2c wiring:")], check.FAIL)
+
+    def test_i2c_probe_enable_bypassed(self):
+        """A test load that closes without Q, or with the outputs on: its select no longer from the three-input gate."""
+        for pin, net in ((10, "+3V3"), (13, "SCL_UP"), (10, "Q_OUT"), (1, "+3V3"), (13, "SDA_UP")):
+            with self.subTest(pin=pin, net=net):
+                self.setUp()
+                self.move("U63" if pin in (10, 13) else "U64", pin, net)
+                self.expect("i2c wiring")
+
+    def test_i2c_gate_input_moved(self):
+        """Q, OUT_EN or a request lifted from the gate that needs it: the truth table of the gates disagrees with the rules."""
+        for ref, pin, net in (("U49", 5, "+3V3"), ("U49", 2, "+3V3"), ("U49", 4, "+3V3"), ("U52", 2, "GND"), ("U52", 1, "+3V3"), ("U51", 5, "+3V3"),
+                              ("U53", 5, "+3V3"), ("U53", 3, "+3V3"), ("U54", 9, "+3V3"), ("U54", 4, "+3V3"), ("U57", 1, "GND"), ("U55", 9, "GND"), ("U56", 2, "GND")):
+            with self.subTest(ref=ref, pin=pin, net=net):
+                self.setUp()
+                self.move(ref, pin, net)
+                check.main_board(self.n)
+                self.assertTrue([f for f in check.FAIL if f.startswith("rule 1:") and "interlocks" in f or f.startswith("i2c wiring:")], f"{ref}.{pin} to {net}: {check.FAIL}")
+
+    def test_i2c_qualification_latch_bypassed(self):
+        """Q that cannot be cleared by OUT_OK, or that clocks from something other than the expander."""
+        for pin, net in ((6, "+3V3"), (6, "I2C_MODE"), (6, "OUT_EN"), (1, "+3V3"), (1, "ARM_CLK"), (7, "GND")):
+            with self.subTest(pin=pin, net=net):
+                self.setUp()
+                self.move("U47", pin, net)
+                self.expect("i2c wiring")
+        # The clear is OUT_OK and I2C mode through one AND gate. A clear from OUT_OK alone keeps the relays in other modes
+        self.setUp()
+        self.move("U54", 10, "+3V3")
+        check.main_board(self.n)
+        self.assertTrue([f for f in check.FAIL if "interlocks ['CLR_Q_N']" in f], check.FAIL)
+
+    def test_i2c_relay_path_faults(self):
+        """The contacts: K1's old path on the wrong contact, K3 feeding VT_P from a host supply, K2 leaving U29 on the emulator line."""
+        self.each((("K1", 12, "T_UIO2"), ("K1", 14, "T_UIO2"), ("K1", 11, "P_SCL"), ("K3", 14, "+3V3"), ("K3", 12, "+5V"), ("K2", 12, "PCA_SCL"),
+                   ("K2", 11, "UIO2"), ("K1", "A1", "+3V3")), self.move, "i2c wiring")
+        self.each((("Q4", 2, "K1_COIL"), ("Q4", 1, "+3V3"), ("D33", 1, "K1_COIL"), ("Q5", 3, "K1_COIL")), self.move, "rule 1")
+
+    def test_i2c_backfeed_paths(self):
+        """A host pull on the sense node, a host supply on the pull rail, a pull before the 120 ohm, or the switch supply straight from 5 V."""
+        self.each(("A_SCL", "A_SDA"), lambda net: self.add("R999", "4.7k", "", net, "+3V3"), "backfeed")
+        self.each(("P_SCL", "P_SDA"), lambda net: self.add("R999", "4.7k", "", net, "+3V3"), "rule 4")     # ahead of the 120 ohm
+        self.each(("+3V3", "+5V", "H"), lambda rail: self.add("R999", "2.2k", "", "VT_P", rail), "rule 5")
+        self.each(("A_SCL", "A_SDA"), lambda net: self.add("R999", "2.32k", "", net, "VT_P"), "backfeed")   # a pull before its switch
+        self.each(("B_SCL", "B_SDA"), lambda net: self.add("R999", "4.7k", "", net, "+3V3"), "i2c wiring")
+        self.move("D36", 1, "H_IN")
+        self.expect("rule 3")
+        self.setUp()
+        self.add("R999", "0", "", "+5V", "H")
+        self.expect("rule 3")
+        self.setUp()
+        self.n.val.update({"R210": "0"})
+        self.expect("rule 4")
+
+    def test_i2c_expander_reset_and_sense_taps(self):
+        """The expander must reset with the host supplies, read Q and idle behind resistors, and keep its address and the ADC's."""
+        for ref, pin, net in (("U62", 23, "+3V3"), ("U62", 17, "+3V3"), ("U61", 1, "+3V3"), ("U62", 14, "Q_OUT"), ("U62", 16, "IDLE_BUF"), ("U61", 4, "ADC_SCL"),
+                              ("U62", 20, "I2C_SCL"), ("U39", 8, "A_SCL"), ("U39", 6, "T_VT"), ("U39", 4, "GND")):
+            with self.subTest(ref=ref, pin=pin, net=net):
+                self.setUp()
+                self.move(ref, pin, net)
+                check.main_board(self.n)
+                self.assertTrue([f for f in check.FAIL if f.split(":")[0] in ("i2c wiring", "backfeed", "exact nets", "rule 1")], f"{ref}.{pin} to {net}: {check.FAIL}")
+
+    def test_i2c_precision_parts(self):
+        """The sense dividers, the pulls and the probes set the current and voltage bounds: ordinary 1% parts are reported."""
+        def ordinary(ref):
+            self.n.tolerance.pop(ref)
+        for net in ("SCL_DIV", "T_VT", "PULL_SCL_W", "TEST_SDA_D", "B_SCL"):
+            refs = [r for r, _ in self.good.nets[net] if r[0] == "R" and self.good.tolerance.get(r) == "0.1%"]
+            self.assertTrue(refs, net)
+            self.each(refs, ordinary, "tolerance")
+        for net, value in (("PULL_SCL_W", "2.2k"), ("TEST_SCL_U", "4.7k"), ("PULL_SDA_S", "2.32k"), ("TEST_SDA_U", "0")):
+            ref = self.resistor(net, "VT_P")
+            with self.subTest(net):
+                self.setUp()
+                self.n.val.update({ref: value})
+                self.expect("rule 4")
+
+    def test_practice_target_vetoes_the_outputs(self):
+        """With PRAC_OFF low the practice target is joined: OUT_OK must then be low, so no output can come on."""
+        good = {"ARM", "RST_N", "RUN_OK", "STANDIN_RST_N"}
+        on = check.outputs_on(self.n, True, True, True, True, good | {"SEL_TW"}, True, {"PRAC_OFF": False})
+        self.assertEqual(on, set())
+        self.move("U48", 3, "+3V3")           # PRAC_OFF no longer reaches the veto
+        check.lockout_table(self.n)
+        self.assertTrue([f for f in check.FAIL if "joined while" in f], check.FAIL)
+        self.setUp()
+        self.move("U48", 1, "+3V3")           # nor does HOST_OK
+        self.expect("i2c wiring")
+
     def test_adapter_without_the_light_line_resistor(self):
         self.n = check.Net(f"{HERE}/icepi-adapter/icepi-adapter.kicad_sch")
         check.adapter(self.n)

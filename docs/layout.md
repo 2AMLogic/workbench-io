@@ -97,6 +97,21 @@ Protection and output-enable parts stay where the schematics put them: every `T_
 resistor and before its connector, each gate sits beside the buffer it enables, and `OUT_EN` reaches the gates from the
 lock-out above. No schematic change was needed for the layout.
 
+### After #71: the I2C branch is not placed
+
+The schematic has the [I2C branch](i2c-pullups.md#what-71-fitted) of [#71](https://github.com/2AMLogic/workbench-io/issues/71)
+since 2027-01-02: 20 ICs, three G6K-2F relays, three FETs, four diodes and about 75 resistors and capacitors. **None of them is
+placed or routed.** `generate_boards.py` stops with `not placed: [...]` for the main board, `ModelOverrideTest` in
+`test_layout.py` fails for that reason, and the committed PCB, DRC report, position files and renders show the board without the
+branch. The BOM and the fabrication checksums are current for the committed PCB, which has not changed.
+
+The floorplan above has no room for the branch: a 2 mm grid over the committed footprints leaves no free rectangle larger than
+a few square millimetres away from the fast lines. The relays need about 11 × 7.5 mm each and must sit between the lanes and J3 so
+that K1's contacts stay short and K3's `VT` feed does not cross the analog section. Before the first order: re-work the
+floorplan, place the parts in `generate_boards.py`, run `route_boards.py` (Java 25 and Freerouting 2.6.0), then
+`generate_boards.py`, DRC and `export_fab.py`, all with KiCad 10.0.9. Keep the 4 pF per side the study allows for the relay
+contacts on UIO2 and UIO3, and the 115 pF at A and 70 pF at B.
+
 ## Ground returns of the fast lines
 
 Fast lines are `CLK`, `UO0`-`UO7` and `UIO0`-`UIO7`, as daughterboard.md defines them. On the main board `UO3` to

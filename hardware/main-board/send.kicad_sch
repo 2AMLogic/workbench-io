@@ -2017,7 +2017,7 @@
 (wire (pts (xy 314.96 96.52) (xy 312.42 96.52)) (stroke (width 0) (type default)) (uuid "0b8045fa-caa1-5288-8009-d836cee270a0"))
 (global_label "OUT_EN" (shape passive) (at 312.42 96.52 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "3eba839c-f7fe-5057-be91-d8d246d269a3"))
 (wire (pts (xy 314.96 99.06) (xy 312.42 99.06)) (stroke (width 0) (type default)) (uuid "16fc3450-c732-53d5-8646-534d9b976f83"))
-(global_label "SEL_TW" (shape passive) (at 312.42 99.06 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "16c1d445-0b0c-5390-bf23-32bdb5861eb5"))
+(global_label "TW_SEL" (shape passive) (at 312.42 99.06 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "06e42a55-f55a-5800-8ada-0fffed22ee1f"))
 (wire (pts (xy 314.96 104.14) (xy 312.42 104.14)) (stroke (width 0) (type default)) (uuid "e262c250-06ad-56b1-b9fe-8e6ac7adb579"))
 (symbol (lib_id "power:+3V3") (at 312.42 104.14 90) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "a928dad3-2b52-52cd-b977-3a60c0fd72de")
 (property "Reference" "#PWR00b8da" (at 312.42 104.14 90) (effects (font (size 1.27 1.27)) (hide yes)))

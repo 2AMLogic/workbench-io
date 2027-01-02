@@ -241,6 +241,53 @@ The switch is a simple transistor fitted to the PCA9306 on-resistance table (p6)
 rail's estimated buffer resistance after the drop. For the extra samples it uses the 1.8 V estimate through
 1.9 V and the 5 V estimate from 4 V up (SN74LV4T125 p6).
 
+### Selectable I2C pull-ups
+
+Fitted 2027-01-02 in [#71](https://github.com/2AMLogic/workbench-io/issues/71) from [the pull-up study](i2c-pullups.md). Design and
+simulation only: not routed, built or measured. In I2C the controller moves both lines from the path above to a separate branch:
+relays K1-K3 (G6K-2F DC5), repeater U46 (TCA9517A), pulls and probes on TMUX1511 U63-U65, ADC U61 (ADS1115) and expander U62
+(TCA9539) on GPIO31 and GPIO35. Each line can be **off**, **weak** (2.32 kΩ) or **strong** (1.82 kΩ) to `VT_P`, which is `VT`
+through K3. The other buses keep the old path through K1's NC contacts. The interlocks are in [schematics.md](schematics.md).
+
+**Electrical ranges.** The whole estimated supply interval and the whole estimated external resistance interval must fit one
+setting. Between the gaps the controller refuses. From the study's calculations and simulations (ngspice), not measurements:
+
+| Actual T at J3 | Off, external kΩ | Weak, external kΩ | Strong, external kΩ |
+|---|---:|---:|---:|
+| 1.71–2 V | 1.5–2.3 | 3.3–13 | ≥15 including open |
+| >2–3 V | 1.8–2.3 | 3.3–13 | ≥15 including open |
+| >3–3.6 V | 2–2.45 | 3.3–13 | ≥15 including open |
+| >3.6–5.36 V | Refuse | 6–13 | ≥15 including open |
+
+The controller also refuses an indicated T whose uncertainty interval reaches below 1.71 V (that is, below 1.7301 V indicated) or
+above 5.42 V. U5 already keeps the outputs off above 5.36 V. A line held low is refused by name. The old path's 2.7 kΩ and 2.2 kΩ
+pulls are behind K1 and K2 in I2C, so they no longer count.
+
+**Current.** The bound is `25 µA + (T − V) / Rext + (T − V) / (0.999 × Rpull + 118.8 Ω)`, with the last term left out for off.
+It is compared with 3 mA at 0.4 V, and at or below 2 V also with 2 mA at 0.2 × T ([NXP UM10204 Rev 7.0 pp43–45](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=43)):
+
+| Setting | Worst mA at 0.4 V | Worst mA at 0.2 T for T ≤2 V | Highest J3 low on send | Highest A low on reply |
+|---|---:|---:|---:|---:|
+| Off | 1.625 | 1.092 | 0.398 V | 0.403 V |
+| Weak | 2.922 | 1.167 | 0.324 V | 0.654 V |
+| Strong | 2.951 | 0.958 | 0.245 V | 0.718 V |
+
+The strong setting crosses 3 mA between 13.095 and 13.096 kΩ at 5.42 V; that is why its band starts at 15 kΩ. At 5.42 V with
+10 kΩ the weak setting gives 2.587 mA and strong 3.119 mA, so only weak is safe there. `hardware/test_i2c_pullups.py` tests both
+sides of the 3 mA point and of every band edge.
+
+**Host 5 V.** The three coils take about 63 mA at 5 V, up to 78 mA at 5.5 V with −10% coil resistance ([Omron K106-E1-11 pp2-3,16](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf#page=3)),
+on top of the USB budget in [schematics.md](schematics.md#power-up-order). The switch supply H takes host 5 V through 33 Ω and
+a BAT54, with 10 µF; it stays above 2.75 V for over 19 ms after the host drops, and all three contacts must be open within 10 ms.
+The relay's 3 ms release specification does not prove that: measure it. The new logic, both sensing chips and the supervisors add
+about 20 mA to 3.3 V.
+
+**Timing.** With the fitted loads the study's simulated worst 30–70% rise is 269.5 ns (off), 256.9 ns (weak) and 246.9 ns (strong)
+at 60 pF external against 285 ns with the 5% reserve, and the SWDIO reply at 1.82 V passes with 4 pF added per side and fails at
+6 pF. `two_way_path.py` has not been moved to the fitted parts yet: its I2C rows still describe the old path, and the fitted
+transients are in `pullup_study.py`. Propagation delay through the repeater is not in the behavioural model, so no 400 kHz claim
+is made; start at 100 kHz or slower.
+
 ### Voltage drop across F2
 
 The selected F2 allows **7.5 Ω** one hour after reflow at 25 °C (Littelfuse GD 2026-06-18 p2). The earlier
@@ -457,6 +504,11 @@ The circuits are in [schematics.md](schematics.md).
    simulation covers targets up to 5.42 V at J3. It does not cover a 5.5 V target.
 4. Measuring the PCA9306 path on the first board. The tracking reference is our own arrangement, not a circuit from its
    datasheet.
+5. The I2C branch of [#71](https://github.com/2AMLogic/workbench-io/issues/71) is in the schematic but **not placed or routed**.
+   Before the first order: place about 100 parts, route with Freerouting, run DRC and regenerate the fabrication files
+   ([layout.md](layout.md#after-71-the-i2c-branch-is-not-placed)); verify the TCA9539 pin table with SCPS202C; measure relay
+   release with the flyback diodes; check the TMUX1511 logic high level against H at the lowest host 5 V; and run the probe
+   sequence on a bench with 2.2 kΩ, 10 kΩ and 22 kΩ pulls at 1.8 V, 3.3 V and 5 V.
 
 ## Ordering parts
 

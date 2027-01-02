@@ -17,7 +17,9 @@ static const char *const RESULT_NAME[] = {
     [SESSION_OK] = "ok", [SESSION_BAD_REQUEST] = "bad_request", [SESSION_LOAD_FAILED] = "load_failed",
     [SESSION_NO_TARGET] = "no_target", [SESSION_NOT_ARMED] = "not_armed", [SESSION_FAULT] = "fault",
     [SESSION_VT_CHANGED] = "voltage_changed", [SESSION_ANALOG_RANGE] = "analog_range", [SESSION_ANALOG_VT] = "analog_vt",
-    [SESSION_TRIGGER_RESULT] = "trigger_result", [SESSION_STOPPED] = "stopped", [SESSION_BAD_CLOCK] = "bad_clock"};
+    [SESSION_TRIGGER_RESULT] = "trigger_result", [SESSION_STOPPED] = "stopped", [SESSION_BAD_CLOCK] = "bad_clock",
+    [SESSION_I2C_SUPPLY] = "i2c_supply", [SESSION_I2C_SCL] = "i2c_scl", [SESSION_I2C_SDA] = "i2c_sda",
+    [SESSION_I2C_UNSUPPORTED] = "i2c_unsupported", [SESSION_I2C_SENSE] = "i2c_sense"};
 
 // Light names, as the lights command takes and gives them
 static const struct { const char *name; uint8_t protocol, state; } LIGHT[] = {
@@ -49,9 +51,12 @@ static void format_status(void) {
         char baud[24] = "";
         if (bus == BUS_UART)   // the shipped UART programs take 50 emulator clocks per bit
             snprintf(baud, sizeof baud, " baud=%d", CLOCK_SOURCE_KHZ * 1000 / (divider * 50));
-        snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu an1=%s an2=%s trigger=%s%s%s\n",
+        char pulls[48] = "";
+        if (bus == BUS_I2C && !session_practising())   // the setting committed for each line, including off
+            snprintf(pulls, sizeof pulls, " pulls=scl:%s,sda:%s", pull_name(session_pull(false)), pull_name(session_pull(true)));
+        snprintf(reply, sizeof reply, "ok state=running bus=%s clock_khz=%d vt_mv=%lu an1=%s an2=%s trigger=%s%s%s%s\n",
                  BUS_NAME[bus], CLOCK_SOURCE_KHZ / divider, mv, channel(1), channel(2), session_trigger_out() ? "on" : "off",
-                 session_practising() ? " target=practice" : "", baud);
+                 session_practising() ? " target=practice" : "", pulls, baud);
     } else if (session_analog_on()) snprintf(reply, sizeof reply, "ok state=analog vt_mv=%lu an1=%s an2=%s trigger=off\n", mv, channel(1), channel(2));
     else snprintf(reply, sizeof reply, "ok state=stopped reason=%s vt_mv=%lu an1=off an2=off trigger=off\n", RESULT_NAME[why], mv);
 }

@@ -30,6 +30,29 @@ need further work or external equipment. The inventory commit is independent of 
 5. Turn on only the buffers this bus uses, set the output latch, wait 1 ms, turn on the receivers, start the clock. With
    `trigger`, the trigger lines are among them.
 
+### I2C pull-up checks
+
+An I2C run does not turn on the two-way switch. Between steps 3 and 5 it runs the sequence of
+[docs/i2c-pullups.md](../docs/i2c-pullups.md#hardware-interlocks-and-startup) through the expander (TCA9539) and the ADC (ADS1115) on
+GPIO31 and GPIO35, in `core/sense.c`:
+
+1. Set `I2C_MODE`. Read the target supply T before F2. Its uncertainty interval must lie inside 1.71 to 5.42 V, and `VT_SENSE`
+   must agree with it (4%, plus the 75 mV F2 can drop). Otherwise `i2c_supply`, before any probe.
+2. Clock Q. After 10 ms the expander must read Q and the idle indication (K3's contact and both emulator lines released), with
+   `OUT_EN` low. Otherwise `i2c_sense`.
+3. Two passes of: both idles, SCL down, SCL up, then with SCL held low by the 330 Ω switch (which must read low, else
+   `i2c_scl`), SDA down, SDA up. Each probe is opened again right after its reading. T is read again and must not have moved.
+4. `sense_line()` decides each line from its three readings: the resistance interval, the one-path consistency check and the
+   setting bands of the study, over the full uncertainty intervals. Both passes must agree. A held line is `i2c_scl` or
+   `i2c_sda`; a pull with no safe setting is `i2c_unsupported`. Neither setting is committed.
+5. With SCL still held, write both selections and read them back, then pulse `ARM_CLK` (in I2C mode its D comes from Q and the
+   requests). Require `OUT_EN`. SDA must rise, then the hold goes and SCL must rise. Request the link, wait 1 ms, and read back Q,
+   the idle indication, `OUT_EN` and both lines high before the clock starts.
+
+On any refusal everything is dropped and the reason is one of `i2c_supply`, `i2c_scl`, `i2c_sda`, `i2c_unsupported`, `i2c_sense`.
+The replies and `status` of a running I2C program carry `pulls=scl:<off|weak|strong>,sda:<...>`. The practice target does not
+run the checks and reports no setting. SWD, SPI, JTAG and UART keep the old path; the relays only add their closed contacts.
+
 `session_poll()` stops everything if the hardware turned the outputs off, or if the voltage changes enough to need a slower
 clock. The hardware latch cuts outputs independently for faults outside its voltage window. During a USB reply the
 controller keeps polling, including when the computer stops accepting bytes.
@@ -286,6 +309,10 @@ The commands below run in `firmware/`.
 
 ## Known limits
 
+- **The I2C pull-up checks are tested against the model only.** `test/board_model.c` answers on the sensing bus at once with
+  perfect readings: the ADS1115 and TCA9539 at register level, the gates, the relays and the divider equation of the study. The
+  bit-banged bus in `rp2350/io_rp2350.c` is compiled only, as is the rest of the RP2350 code. The controller's checks add no
+  calibration of their own: the study's 1% + 3 mV error budget is assumed, and the branch is not routed or built.
 - **The load check does not show which bank took the words.** A broken bank selector line (`UI2` or `UI3`) could put a whole
   program into another bank that is still empty, and its CRC would match. The intended engine would then not run.
 - **The lights and the practice target are tested in simulation only.** `panel.c` and `practice.c` are the real code, but

@@ -1,5 +1,8 @@
 #include "session.h"
 
+#include <math.h>
+#include <stdlib.h>
+
 #include "io.h"
 #include "lights.h"
 #include "pins.h"
@@ -9,6 +12,9 @@
 #define VT_STEADY_MS 50         // VT_SENSE settles with 5 ms (50 kohm, 100 nF), so ten time constants
 #define VT_TIMEOUT_MS 200
 #define EDGE_US 1
+#define PROBE_SETTLE_US 200     // docs/i2c-pullups.md: over 13 time constants even at 100 kohm and 145 pF
+#define PROBE_OPEN_US 250
+#define RELAY_SETTLE_US 10000
 
 // Analog outputs. The margin covers the measurement error, assumed to be 4%: a channel is accepted up to 95% of the
 // measured VT and turns off when it is above 96% of it, so an accepted channel does not trip at once and none stays on above the
@@ -36,7 +42,7 @@ static const bus_setup_t SETUP[BUS_COUNT] = {
     [BUS_SPI] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 6},
     [BUS_JTAG] = {BIT(PIN_SEL_UIO0) | BIT(PIN_SEL_UIO1) | BIT(PIN_SEL_UIO3), BIT(PIN_RXOE_UIO2), false, 3},
     [BUS_SWD] = {BIT(PIN_SEL_UIO2) | BIT(PIN_SEL_TW), 0, true, 9},
-    [BUS_I2C] = {BIT(PIN_SEL_TW), 0, false, 3},
+    [BUS_I2C] = {0, 0, false, 3},      // the expander's I2C_MODE replaces SEL_TW: the relays move both lines to the repeater
     [BUS_UART] = {BIT(PIN_SEL_UO0), BIT(PIN_RXOE_UI), false, 3},
 };
 
@@ -49,6 +55,7 @@ static bus_t running_bus;
 static int running_divider;              // zero when no emulator program is running
 static bool trigger_out;                 // UO2 and the UI4 receiver are on for this program
 static bool analog_on;                   // the analog switch is closed
+static pull_t pulls[2];                  // the I2C pull-ups committed for SCL and SDA. Both or neither
 static uint32_t analog_mv[ANALOG_CHANNELS];   // what each channel is set to, 0 = off. The DAC holds both when the switch closes
 
 static void drive(int pin, bool high) {
@@ -100,10 +107,12 @@ static bool analog_suits(uint32_t vt_mv, int pct) {
 static void all_off(void) {
     drive(PIN_ARM, false);
     drive(PIN_ARM_CLK, false);
-    for (int p = PIN_RXOE_UIO47; p <= PIN_RXOE_UI; p++) drive(p, true);
+    for (int p = PIN_RXOE_UIO3; p <= PIN_RXOE_UI; p++) drive(p, true);
     for (int p = PIN_SEL_UIO0; p <= PIN_SEL_UO2; p++) drive(p, false);
     drive(PIN_SEL_TW, false);
     drive(PIN_SEL_AN, false);
+    sense_stop();                        // every expander request off: I2C_MODE low clears Q, and the relays let go
+    pulls[0] = pulls[1] = PULL_OFF;
     analog_on = trigger_out = false;
     analog_mv[0] = analog_mv[1] = 0;
     io_dir(PIN_SWD_PU, false);
@@ -178,6 +187,7 @@ int session_clock_divider(bus_t bus, uint32_t measured_mv) {
 }
 
 int session_running_divider(void) { return running_divider; }
+pull_t session_pull(bool sda) { return pulls[sda]; }
 
 int session_result_count(void) {
     return capture_started ? CAPTURE_TRANSFERS - io_capture_remaining() : 0;
@@ -251,6 +261,90 @@ static session_result_t stop_with(session_result_t why) {
     return why;
 }
 
+// The sequence of docs/i2c-pullups.md for the I2C bus. Qualifies the supply, estimates the pull on each line with the probes,
+// then commits both settings, or neither. ARM is high and OUT_OK steady on entry; the program is loaded and stopped
+static session_result_t i2c_qualify(uint32_t vt_mv) {
+    static const uint16_t probe[4] = {SENSE_SCL_DOWN, SENSE_SCL_UP, SENSE_SDA_DOWN, SENSE_SDA_UP};
+    static const session_result_t refused[2] = {SESSION_I2C_SCL, SESSION_I2C_SDA};
+    readings_t r[2][2];                   // two passes, SCL then SDA
+    uint32_t t[2], mv;
+    double tl, th;
+    bool qualified, idle;
+    pulls[0] = pulls[1] = PULL_OFF;
+    // 1. The expander with every request off, then I2C mode. The supply, before any probe
+    if (!sense_start()) return stop_with(SESSION_I2C_SENSE);
+    if (!sense_request(SENSE_INACTIVE | SENSE_I2C_MODE)) return stop_with(SESSION_I2C_SENSE);
+    if (!sense_adc(ADC_T, &t[0])) return stop_with(SESSION_I2C_SENSE);
+    tl = (t[0] / 1000.0 - 0.003) / 1.01;
+    th = (t[0] / 1000.0 + 0.003) / 0.99;
+    if (tl < 1.71 || th > 5.42) return stop_with(SESSION_I2C_SUPPLY);   // the whole uncertainty interval must be in range
+    // VT_SENSE is T after F2: with its 4% error it cannot read above T by more than that, nor below T less the 75 mV F2 can drop
+    double t_v = t[0] / 1000.0, vt_v = vt_mv / 1000.0;
+    if (vt_v > 1.04 * t_v + 0.01 || vt_v < 0.96 * (t_v - 0.075) - 0.01) return stop_with(SESSION_I2C_SUPPLY);
+    // 2. Qualify: a clock edge sets Q, the relays close, and K3's contact and both emulator lines read back
+    if (!sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | SENSE_QUAL_CLK)) return stop_with(SESSION_I2C_SENSE);
+    io_wait_us(EDGE_US);
+    if (!sense_request(SENSE_INACTIVE | SENSE_I2C_MODE)) return stop_with(SESSION_I2C_SENSE);
+    io_wait_us(RELAY_SETTLE_US);
+    if (!sense_inputs(&qualified, &idle) || !qualified || !idle || io_get(PIN_OUT_EN)) return stop_with(SESSION_I2C_SENSE);
+    // 3. Two passes of idle, SCL down, SCL up, then with SCL held low: SDA down, SDA up
+    for (int pass = 0; pass < 2; pass++) {
+        for (int line = 0; line < 2; line++)
+            if (!sense_adc((uint8_t)(ADC_SCL + line), &r[pass][line].idle)) return stop_with(SESSION_I2C_SENSE);
+        for (int k = 0; k < 4; k++) {
+            uint16_t hold = k < 2 ? 0 : SENSE_SCL_HOLD;
+            int line = k >> 1;
+            if (k == 2) {   // SCL is qualified first, so the hold is safe: moving SDA can then not signal START
+                if (!sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | SENSE_SCL_HOLD)) return stop_with(SESSION_I2C_SENSE);
+                io_wait_us(PROBE_SETTLE_US);
+                if (!sense_adc(ADC_SCL, &mv) || (double)mv > 0.3 * tl * 1000.0) return stop_with(SESSION_I2C_SCL);
+            }
+            if (!sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | hold | probe[k])) return stop_with(SESSION_I2C_SENSE);
+            io_wait_us(PROBE_SETTLE_US);
+            if (!sense_adc((uint8_t)(ADC_SCL + line), k & 1 ? &r[pass][line].up : &r[pass][line].down)) return stop_with(SESSION_I2C_SENSE);
+            if (!sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | hold)) return stop_with(SESSION_I2C_SENSE);   // release each probe at once
+            io_wait_us(PROBE_OPEN_US);
+        }
+        if (!sense_request(SENSE_INACTIVE | SENSE_I2C_MODE)) return stop_with(SESSION_I2C_SENSE);
+    }
+    if (!sense_adc(ADC_T, &t[1]) || fabs((double)t[1] - t[0]) > 10.0 + t[0] / 100.0) return stop_with(SESSION_I2C_SUPPLY);
+    // 4. Consistent readings, the same setting on both passes, and a setting that is safe over both intervals
+    pull_t chosen[2] = {PULL_OFF, PULL_OFF};
+    for (int line = 0; line < 2; line++) {
+        pull_t first = PULL_OFF, second = PULL_OFF;
+        for (int k = 0; k < 3; k++) {
+            uint32_t a = (&r[0][line].idle)[k], b = (&r[1][line].idle)[k];
+            if (llabs((long long)a - b) > 2 * (a / 100 + b / 100 + 6)) return stop_with(refused[line]);
+        }
+        line_t a = sense_line(t[0], &r[0][line], &first), b = sense_line(t[0], &r[1][line], &second);
+        if (a != LINE_OK) return stop_with(a == LINE_SUPPLY ? SESSION_I2C_SUPPLY : a == LINE_UNSUPPORTED ? SESSION_I2C_UNSUPPORTED : refused[line]);
+        if (b != LINE_OK || first != second) return stop_with(b == LINE_UNSUPPORTED || b == LINE_OK ? SESSION_I2C_UNSUPPORTED : refused[line]);
+        chosen[line] = first;
+    }
+    // 5. Commit: the selections with SCL still held, then ARM_CLK. SDA rises first, then the hold goes, then the link
+    uint16_t out = SENSE_INACTIVE | SENSE_I2C_MODE | SENSE_SCL_HOLD;
+    for (int line = 0; line < 2; line++)
+        out |= chosen[line] == PULL_WEAK ? (uint16_t)(SENSE_SCL_WEAK << (2 * line)) : chosen[line] == PULL_STRONG ? (uint16_t)(SENSE_SCL_STRONG << (2 * line)) : 0;
+    if (!sense_request(out)) return stop_with(SESSION_I2C_SENSE);
+    io_put(PIN_ARM_CLK, true);
+    io_wait_us(EDGE_US);
+    io_put(PIN_ARM_CLK, false);
+    io_wait_us(TWO_WAY_WAIT_US);
+    if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_NOT_ARMED);
+    if (!sense_adc(ADC_SDA, &mv) || (double)mv < 0.7 * th * 1000.0) return stop_with(SESSION_I2C_SDA);
+    if (!sense_request(out & ~(uint16_t)SENSE_SCL_HOLD)) return stop_with(SESSION_I2C_SENSE);
+    if (!sense_adc(ADC_SCL, &mv) || (double)mv < 0.7 * th * 1000.0) return stop_with(SESSION_I2C_SCL);
+    if (!sense_inputs(&qualified, &idle) || !qualified || !idle) return stop_with(SESSION_I2C_SENSE);
+    if (!sense_request((out & ~(uint16_t)SENSE_SCL_HOLD) | SENSE_LINK)) return stop_with(SESSION_I2C_SENSE);
+    io_wait_us(TWO_WAY_WAIT_US);
+    if (!sense_inputs(&qualified, &idle) || !qualified || !idle || !io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_I2C_SENSE);
+    if (!sense_adc(ADC_SCL, &mv) || (double)mv < 0.7 * th * 1000.0) return stop_with(SESSION_I2C_SCL);
+    if (!sense_adc(ADC_SDA, &mv) || (double)mv < 0.7 * th * 1000.0) return stop_with(SESSION_I2C_SDA);
+    pulls[0] = chosen[0];
+    pulls[1] = chosen[1];
+    return SESSION_OK;
+}
+
 static bool bad_program(bus_t bus, const program_t programs[ENGINES]) {
     if ((unsigned)bus >= BUS_COUNT || conflicts(&SETUP[bus]) || !programs[0].count) return true;
     for (int e = 0; e < ENGINES; e++) {
@@ -299,15 +393,23 @@ session_result_t session_start_engines(bus_t bus, const program_t programs[ENGIN
 
     io_put(PIN_ARM, true);      // allows OUT_OK to rise. Outputs still wait for the arming pulse
     if (!target_is_steady()) return stop_with(SESSION_NO_TARGET);
-    int divider = session_clock_divider(bus, session_vt_mv());
-
-    put_all(s.send, true);
-    if (s.swd_pull_up) drive(PIN_SWD_PU, true);
-    io_put(PIN_ARM_CLK, true);
-    io_wait_us(EDGE_US);
-    io_put(PIN_ARM_CLK, false);
-    io_wait_us(TWO_WAY_WAIT_US);
-    if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_NOT_ARMED);
+    uint32_t mv = session_vt_mv();
+    int divider = session_clock_divider(bus, mv);
+    if (bus == BUS_I2C) {
+        // No select of the old path: the expander's I2C_MODE moves both lines to the repeater, and the pulls follow the checks.
+        // Only the trigger lines, if any, are selected directly
+        put_all(s.send, true);
+        session_result_t r = i2c_qualify(mv);
+        if (r != SESSION_OK) return r;
+    } else {
+        put_all(s.send, true);
+        if (s.swd_pull_up) drive(PIN_SWD_PU, true);
+        io_put(PIN_ARM_CLK, true);
+        io_wait_us(EDGE_US);
+        io_put(PIN_ARM_CLK, false);
+        io_wait_us(TWO_WAY_WAIT_US);
+        if (!io_get(PIN_OUT_EN) || !io_get(PIN_OUT_OK)) return stop_with(SESSION_NOT_ARMED);
+    }
 
     if (s.receive & BIT(PIN_RXOE_UI)) {   // the receiver will drive these
         io_dir(PIN_C_UI1, false);

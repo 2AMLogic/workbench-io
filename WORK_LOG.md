@@ -10,6 +10,12 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2027-01-02
+
+- **PR for #71**: Fit the selectable I2C pull-ups to the schematic (relays, repeater, probes, ADC and expander with their
+  interlocks), check them in `check_safety.py` with new fault tests, and run the study's startup sequence in the controller with
+  the setting of each line reported by `status`. Placement, routing and DRC of the new parts remain open.
+
 ### 2026-12-31
 
 - **PR #58**: Use the clock divider to track an active emulator program

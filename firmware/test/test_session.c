@@ -5,6 +5,7 @@
 #include "../core/io.h"
 #include "../core/lights.h"
 #include "../core/session.h"
+#include "../core/sense.h"
 #include "board_model.h"
 #include "../lights/practice.h"
 
@@ -690,6 +691,92 @@ int main(void) {
         io_put(PIN_ARM_CLK, true);
         check(violations > 0 && board_out_en() && !board_practice(), "board model", "missed arming during a practice run");
     }
+    // I2C pull-ups (docs/i2c-pullups.md): the startup checks. Both settings or none, and the relays let go after a stop
+    const struct { double ext; bool stuck; double leak; double gain; session_result_t result; pull_t scl, sda; const char *what; } i2c[] = {
+        {-1, 0, 0, 1, SESSION_OK, PULL_STRONG, PULL_STRONG, "open line: strong"},
+        {10000, 0, 0, 1, SESSION_OK, PULL_WEAK, PULL_WEAK, "10k: weak"},
+        {2200, 0, 0, 1, SESSION_OK, PULL_OFF, PULL_OFF, "2.2k: off"},
+        {4700, 0, 0, 1, SESSION_OK, PULL_WEAK, PULL_WEAK, "4.7k: weak"},
+        {22000, 0, 0, 1, SESSION_OK, PULL_STRONG, PULL_STRONG, "22k: strong"},
+        {10000, 0, 25e-6, 1, SESSION_OK, PULL_WEAK, PULL_WEAK, "leakage into the node"},
+        {10000, 0, -25e-6, 1, SESSION_OK, PULL_WEAK, PULL_WEAK, "leakage out of the node"},
+        {1500, 0, 0, 1, SESSION_I2C_UNSUPPORTED, PULL_OFF, PULL_OFF, "1.5k: no safe setting"},
+        {-1, 1, 0, 1, SESSION_I2C_SCL, PULL_OFF, PULL_OFF, "SCL held low"},
+        {10000, 0, 0, 1, SESSION_I2C_SDA, PULL_OFF, PULL_OFF, "SDA held low"},
+        {10000, 0, 0, 1.08, SESSION_I2C_SUPPLY, PULL_OFF, PULL_OFF, "ADC 8% high: VT does not agree with T"},
+    };
+    for (unsigned k = 0; k < sizeof i2c / sizeof *i2c; k++) {
+        begin();
+        faults.ext_scl = k == 9 ? 10000 : i2c[k].ext;
+        faults.ext_sda = i2c[k].ext;
+        faults.stuck_scl = i2c[k].stuck;
+        faults.stuck_sda = k == 9;
+        faults.leak_scl = faults.leak_sda = i2c[k].leak;
+        faults.adc_gain = i2c[k].gain;
+        session_result_t r = session_start(BUS_I2C, program, 4, false);
+        check(r == i2c[k].result, "I2C pulls", i2c[k].what);
+        if (i2c[k].result == SESSION_OK) {
+            check(session_pull(false) == i2c[k].scl && session_pull(true) == i2c[k].sda, "I2C pulls", i2c[k].what);
+            check(board_qualified() && board_out_en() && armings == 1 && clock_divider == 3, "I2C pulls", "not qualified, armed more than once, or wrong clock");
+            check(board_requests() == (SENSE_I2C_MODE | SENSE_LINK | (i2c[k].scl == PULL_WEAK ? SENSE_SCL_WEAK : i2c[k].scl == PULL_STRONG ? SENSE_SCL_STRONG : 0)
+                                      | (i2c[k].sda == PULL_WEAK ? SENSE_SDA_WEAK : i2c[k].sda == PULL_STRONG ? SENSE_SDA_STRONG : 0)), "I2C pulls", "wrong requests committed");
+            check(session_poll() == SESSION_OK, "I2C pulls", "did not keep running");
+            session_stop();
+            check(session_pull(false) == PULL_OFF && session_pull(true) == PULL_OFF, "I2C pulls", "a setting outlived the run");
+        } else {
+            check(armings == 0 && clock_divider == 0, "I2C pulls", i2c[k].what);
+        }
+        check(!board_qualified() && board_all_off(), "I2C pulls", "relays or requests left on");
+        end("I2C pulls");
+    }
+    // Unequal pulls: each line keeps its own setting, both ways round
+    for (int swapped = 0; swapped < 2; swapped++) {
+        begin();
+        faults.ext_scl = swapped ? 10000 : 2200;
+        faults.ext_sda = swapped ? 2200 : 10000;
+        check(session_start(BUS_I2C, program, 4, false) == SESSION_OK && session_pull(false) == (swapped ? PULL_WEAK : PULL_OFF) && session_pull(true) == (swapped ? PULL_OFF : PULL_WEAK),
+              "I2C unequal", "the settings did not follow the lines");
+        session_stop();
+        end("I2C unequal");
+    }
+    // A stuck line on one side refuses both; a broken sensing bus or a latch that never sets is reported as such
+    for (int k = 0; k < 4; k++) {
+        begin();
+        faults.ext_scl = faults.ext_sda = 10000;
+        session_result_t want = SESSION_I2C_SENSE;
+        if (k == 0) faults.stuck_scl = true, want = SESSION_I2C_SCL;
+        if (k == 1) faults.stuck_sda = true, want = SESSION_I2C_SDA;
+        if (k == 2) faults.sense_broken = true;
+        if (k == 3) faults.q_broken = true;
+        check(session_start(BUS_I2C, program, 4, false) == want && armings == 0 && board_all_off(), "I2C refusal", "wrong answer, or something came on");
+        // Another bus still starts: the old path does not look at the lines
+        faults.stuck_scl = faults.stuck_sda = false;
+        check(session_start(BUS_SWD, program, 4, false) == SESSION_OK && !board_qualified(), "I2C refusal", "another bus did not start");
+        end("I2C refusal");
+    }
+    // The supply that moves during the checks, a probe asked for with the outputs on, and SDA moved without SCL held
+    begin();
+    faults.vt = 3.3; faults.vt_next = 3.0; faults.vt_next_at_us = 90000; faults.ext_scl = faults.ext_sda = 10000;
+    check(session_start(BUS_I2C, program, 4, false) == SESSION_I2C_SUPPLY && armings == 0, "I2C supply moves", "not refused");
+    end("I2C supply moves");
+    begin();
+    rules_quiet = true;
+    sense_start(); sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | SENSE_QUAL_CLK); sense_request(SENSE_INACTIVE | SENSE_I2C_MODE);
+    sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | SENSE_SDA_UP);
+    check(violations > 0, "board model", "missed an SDA probe without the hold");
+    begin();
+    rules_quiet = true;
+    session_start(BUS_I2C, program, 4, false);
+    sense_request(SENSE_INACTIVE | board_requests() | SENSE_SCL_DOWN);
+    check(violations > 0, "board model", "missed a probe with the outputs on");
+    // An 11 on a pair never arms: U9's D stays low
+    begin();
+    faults.ext_scl = faults.ext_sda = 10000;
+    rules_quiet = true;
+    sense_start(); sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | SENSE_QUAL_CLK); sense_request(SENSE_INACTIVE | SENSE_I2C_MODE | SENSE_SCL_WEAK | SENSE_SCL_STRONG);
+    io_wait_us(10000);
+    io_put(PIN_ARM_CLK, true); io_wait_us(1); io_put(PIN_ARM_CLK, false);
+    check(!board_out_en(), "board model", "an 11 on a pull pair armed the outputs");
     // The light line, timed bit by bit. The controller's frames arrive in reset, the emulator's while its program runs
     begin();
     check(session_practice(BUS_I2C, program, 4) == SESSION_OK && board_light_frames() == 4 && board_practice(), "light line", "controller's frame not heard");

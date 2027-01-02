@@ -61,6 +61,40 @@ PARTS.update({      # copied on 2026-12-28, by the person who drew the symbols
     "STM32C031C6T6": ("MCU_ST_STM32C0:STM32C031C6Tx", "Package_QFP:LQFP-48_7x7mm_P0.5mm",
                       {str(k + 1): (name, {"VREF+": I, "VDD": P, "VSS": P}.get(name, B)) for k, name in enumerate(STM32)}),
     "DMG2302UK": ("Transistor_FET:Q_NMOS_GSD", "Package_TO_SOT_SMD:SOT-23", {"1": ("G", I), "2": ("S", X), "3": ("D", X)}),
+    # 2027-01-02, #71, by the person who drew the symbols. Revisions and pages: docs/schematics.md. Re-check each against the full datasheet before ordering
+    "TCA9517ADGKR": ("Logic_LevelTranslator:TCA9517ADGK", "Package_SO:VSSOP-8_3x3mm_P0.65mm",          # SCPS245E p4, DGK
+                     {"1": ("VCCA", P), "2": ("SCLA", B), "3": ("SDAA", B), "4": ("GND", P), "5": ("EN", X), "6": ("SDAB", B), "7": ("SCLB", B), "8": ("VCCB", P)}),
+    "ADS1115IDGSR": ("Analog_ADC:ADS1115IDGS", "Package_SO:TSSOP-10_3x3mm_P0.5mm",                   # SBAS444E p4, DGS (the VSSOP land pattern is the TSSOP-10 one)
+                     {"1": ("ADDR", I), "2": ("ALERT/RDY", O), "3": ("GND", P), "4": ("AIN0", I), "5": ("AIN1", I), "6": ("AIN2", I), "7": ("AIN3", I),
+                      "8": ("VDD", P), "9": ("SDA", B), "10": ("SCL", I)}),
+    "TCA9539PWR": ("workbench_io:TCA9539", "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm",                   # SCPS202C p3, PW. Same assignment as the TCA9535
+                   {"1": ("P00", B), "2": ("P10", B), "3": ("P01", B), "4": ("P11", B), "5": ("P02", B), "6": ("P12", B), "7": ("P03", B), "8": ("P13", B),
+                    "9": ("P04", B), "10": ("P14", B), "11": ("P05", B), "12": ("P15", B), "13": ("P06", B), "14": ("P16", B), "15": ("P07", B), "16": ("P17", B),
+                    "17": ("A0", I), "18": ("A1", I), "19": ("VCC", P), "20": ("SDA", B), "21": ("SCL", I), "22": ("INT", O), "23": ("~{RESET}", I), "24": ("GND", P)}),
+    "SN74LVC21APWR": ("workbench_io:SN74LVC21", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",               # SCES538  pin table
+                      {"1": ("1A", I), "2": ("1B", I), "3": ("NC", X), "4": ("1C", I), "5": ("1D", I), "6": ("1Y", O), "7": ("GND", P), "8": ("2Y", O),
+                       "9": ("2A", I), "10": ("2B", I), "11": ("NC", X), "12": ("2C", I), "13": ("2D", I), "14": ("VCC", P)}),
+    "SN74LVC11APWR": ("workbench_io:SN74LVC11", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+                      {"1": ("1A", I), "2": ("1B", I), "3": ("2A", I), "4": ("2B", I), "5": ("2C", I), "6": ("2Y", O), "7": ("GND", P), "8": ("3Y", O),
+                       "9": ("3A", I), "10": ("3B", I), "11": ("3C", I), "12": ("1Y", O), "13": ("1C", I), "14": ("VCC", P)}),
+    "SN74LVC08APWR": ("workbench_io:SN74LVC08", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+                      {"1": ("1A", I), "2": ("1B", I), "3": ("1Y", O), "4": ("2A", I), "5": ("2B", I), "6": ("2Y", O), "7": ("GND", P), "8": ("3Y", O),
+                       "9": ("3A", I), "10": ("3B", I), "11": ("4Y", O), "12": ("4A", I), "13": ("4B", I), "14": ("VCC", P)}),
+    "SN74LVC00APWR": ("workbench_io:SN74LVC00", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+                      {"1": ("1A", I), "2": ("1B", I), "3": ("1Y", O), "4": ("2A", I), "5": ("2B", I), "6": ("2Y", O), "7": ("GND", P), "8": ("3Y", O),
+                       "9": ("3A", I), "10": ("3B", I), "11": ("4Y", O), "12": ("4A", I), "13": ("4B", I), "14": ("VCC", P)}),
+    "SN74LVC02APWR": ("workbench_io:SN74LVC02", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+                      {"1": ("1Y", O), "2": ("1A", I), "3": ("1B", I), "4": ("2Y", O), "5": ("2A", I), "6": ("2B", I), "7": ("GND", P), "8": ("3A", I),
+                       "9": ("3B", I), "10": ("3Y", O), "11": ("4A", I), "12": ("4B", I), "13": ("4Y", O), "14": ("VCC", P)}),
+    "SN74LVC04APWR": ("workbench_io:SN74LVC04", "Package_SO:TSSOP-14_4.4x5mm_P0.65mm",
+                      {"1": ("1A", I), "2": ("1Y", O), "3": ("2A", I), "4": ("2Y", O), "5": ("3A", I), "6": ("3Y", O), "7": ("GND", P), "8": ("4Y", O),
+                       "9": ("4A", I), "10": ("5Y", O), "11": ("5A", I), "12": ("6Y", O), "13": ("6A", I), "14": ("VCC", P)}),
+    "G6K-2F DC5": ("Relay:Omron_G6K-2", "Relay_SMD:Relay_DPDT_Omron_G6K-2F",                      # Omron K106-E1-11 pp2-3, in IEC numbers as KiCad draws them
+                   # KiCad names the pins by number. A1/A2 coil; 11-12 NC and 12-14 NO, 21-22 NC and 22-24 NO
+                   {"A1": ("A1", X), "A2": ("A2", X), "11": ("11", X), "12": ("12", X), "14": ("14", X), "21": ("21", X), "22": ("22", X), "24": ("24", X)}),
+    "BAT54": ("Device:D", "Package_TO_SOT_SMD:SOT-23", {"1": ("K", X), "2": ("A", X)}),                     # Diodes DS11005 Rev 35-2 p1, SOT-23
+    "TPS3808G50DBV": ("workbench_io:TPS3808", "Package_TO_SOT_SMD:SOT-23-6",                      # SBVS050N pp3-7, 4.65 V
+                      {"1": ("~{RESET}", OC), "2": ("GND", P), "3": ("~{MR}", I), "4": ("CT", X), "5": ("SENSE", I), "6": ("VDD", P)}),
 })
 # Package drawings, top view: footprint -> (pads down the left side from pin 1 at the top, pads up the right side, pitch)
 PACKAGES = {
@@ -70,6 +104,11 @@ PACKAGES = {
     "Package_SO:VSSOP-8_2.3x2mm_P0.5mm": ([1, 2, 3, 4], [5, 6, 7, 8], 0.5),   # DCU0008A
     "Package_TO_SOT_SMD:SOT-363_SC-70-6": ([1, 2, 3], [4, 5, 6], 0.65),       # DCK
     "Package_TO_SOT_SMD:SOT-23": ([1, 2], [3], 1.9),                          # Diodes SOT23
+    "Package_SO:VSSOP-8_3x3mm_P0.65mm": ([1, 2, 3, 4], [5, 6, 7, 8], 0.65),      # DGK0008A
+    "Package_SO:TSSOP-10_3x3mm_P0.5mm": (list(range(1, 6)), list(range(6, 11)), 0.5),   # DGS00010A, same land pattern as TSSOP-10
+    "Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm": (list(range(1, 13)), list(range(13, 25)), 0.65),   # PW0024A
+    # Omron G6K-2F, top view (K106-E1-11 p3): two rows 7 mm apart, four pads each on a 2.54 mm grid, numbered counter-clockwise from the coil
+    "Relay_SMD:Relay_DPDT_Omron_G6K-2F": (["A1", "12", "11", "14"], ["24", "21", "22", "A2"], 2.54),
 }
 # GCT USB4105 recommended PCB layout, seen from the component side: the pads along the row, those sharing a place together
 USB4105 = [("A1", "B12"), ("A4", "B9"), ("B8",), ("A5",), ("B7",), ("A6",), ("A7",), ("B6",), ("A8",), ("B5",), ("A9", "B4"), ("A12", "B1")]
@@ -131,14 +170,14 @@ def pads(footprint):
 def check_package(footprint):
     left, right, pitch = PACKAGES[footprint]
     p = pads(footprint)
-    if not need(sorted(p, key=int) == [str(n) for n in range(1, len(left) + len(right) + 1)], footprint, f"pads are {sorted(p, key=int)}"):
+    if not need(set(p) == {str(n) for n in left + right}, footprint, f"pads are {sorted(p)}"):
         return
     for side, order in ((-1, left), (1, right)):
         at = [p[str(n)][0][:2] for n in order]
         ys = [y for _, y in at]
         need(all(near(x, side * abs(at[0][0])) for x, _ in at) and all(near((y - ys[0]) / pitch, round((y - ys[0]) / pitch)) for y in ys)
              and ys == sorted(ys, reverse=side > 0), footprint, f"pins {order} are not in one column on a {pitch} mm grid")
-    need(p["1"][0][0] < 0 and near(p["1"][0][1], min(p[str(n)][0][1] for n in left)), footprint, "pin 1 is not at the top left")
+    need(p[str(left[0])][0][0] < 0 and near(p[str(left[0])][0][1], min(p[str(n)][0][1] for n in left)), footprint, f"pin {left[0]} is not at the top left")
 
 
 def check_quad(footprint, side, pitch):

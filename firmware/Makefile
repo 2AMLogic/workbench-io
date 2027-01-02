@@ -8,7 +8,7 @@ B = build
 # The light microcontroller's portable half. The simulated board runs it too
 LIGHTS = lights/panel.c lights/panel.h lights/practice.c lights/practice.h core/light_frame.h
 PANEL = lights/panel.c lights/practice.c
-CORE = core/session.c core/session.h core/lights.c core/lights.h core/pins.h core/io.h test/board_model.c test/board_model.h $(LIGHTS)
+CORE = core/session.c core/session.h core/sense.c core/sense.h core/lights.c core/lights.h core/pins.h core/io.h test/board_model.c test/board_model.h $(LIGHTS)
 
 test: $(B)/test_session $(B)/test_lights $(B)/sim_board
 	python3 test/check_pins.py
@@ -18,11 +18,11 @@ test: $(B)/test_session $(B)/test_lights $(B)/sim_board
 
 $(B)/test_session: $(CORE) test/test_session.c test/emulator_model.c
 	mkdir -p $(B)
-	$(CC) $(CFLAGS) -o $@ core/session.c core/lights.c $(PANEL) test/board_model.c test/emulator_model.c test/test_session.c -lm
+	$(CC) $(CFLAGS) -o $@ core/session.c core/sense.c core/lights.c $(PANEL) test/board_model.c test/emulator_model.c test/test_session.c -lm
 
 $(B)/sim_board: $(CORE) core/link.c core/link.h test/sim_board.c test/emulator_model.c
 	mkdir -p $(B)
-	$(CC) $(CFLAGS) -o $@ core/session.c core/link.c core/lights.c $(PANEL) test/board_model.c test/emulator_model.c test/sim_board.c -lm
+	$(CC) $(CFLAGS) -o $@ core/session.c core/sense.c core/link.c core/lights.c $(PANEL) test/board_model.c test/emulator_model.c test/sim_board.c -lm
 
 # The light microcontroller: its portable half, tested here, and the image for the chip (make lights)
 $(B)/test_lights: $(LIGHTS) test/test_lights.c
@@ -50,7 +50,7 @@ VERILATED = $(shell verilator --getenv VERILATOR_ROOT)/include
 RTL_CXX = $(CXX) -std=c++17 -O2 -pthread -Itest -I$(B)/rtl -isystem $(VERILATED) -isystem $(VERILATED)/vltstd
 RTL_HDRS = $(filter %.h,$(CORE)) core/link.h test/targets.h
 # What both RTL executables link, and what only the simulated board adds
-RTL_OBJ = $(addprefix $(B)/obj/,core/session.o core/lights.o $(PANEL:.c=.o) test/board_model.o test/targets.o test/emulator_rtl.o)
+RTL_OBJ = $(addprefix $(B)/obj/,core/session.o core/sense.o core/lights.o $(PANEL:.c=.o) test/board_model.o test/targets.o test/emulator_rtl.o)
 SIM_OBJ = $(addprefix $(B)/obj/,core/link.o test/sim_board.o)
 
 $(filter-out %/emulator_rtl.o,$(RTL_OBJ)) $(SIM_OBJ): $(B)/obj/%.o: %.c $(RTL_HDRS)

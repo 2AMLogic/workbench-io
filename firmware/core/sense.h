@@ -1,0 +1,38 @@
+// Line sensing and pull-up control for I2C: docs/i2c-pullups.md. Nothing here decides; session.c runs the sequence
+#ifndef WB_SENSE_H
+#define WB_SENSE_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef enum { PULL_OFF, PULL_WEAK, PULL_STRONG } pull_t;
+
+// The expander's port bits, as requests. Every one has a pull-down, so a reset expander asks for nothing
+enum {
+    SENSE_I2C_MODE = 1 << 0, SENSE_QUAL_CLK = 1 << 1, SENSE_LINK = 1 << 2, SENSE_SCL_HOLD = 1 << 3,
+    SENSE_SCL_WEAK = 1 << 4, SENSE_SCL_STRONG = 1 << 5, SENSE_SDA_WEAK = 1 << 6, SENSE_SDA_STRONG = 1 << 7,
+    SENSE_SEL_UIO47 = 1 << 8, SENSE_RXOE_UIO47 = 1 << 9, SENSE_SCL_DOWN = 1 << 10, SENSE_SCL_UP = 1 << 11,
+    SENSE_SDA_DOWN = 1 << 12, SENSE_SDA_UP = 1 << 13, SENSE_QUALIFIED = 1 << 14, SENSE_IDLE = 1 << 15,
+    SENSE_OUTPUTS = 0x3FFF,   // P00 to P13 are outputs; P14 and P15 read Q and the idle indication
+    SENSE_INACTIVE = SENSE_RXOE_UIO47,   // the only request that is active low: it must be high before the port drives
+};
+
+// The three ADC channels: the target supply before F2, halved, and each line at the sense node, divided by 74.8/24.9
+enum { ADC_T, ADC_SCL, ADC_SDA };
+
+typedef struct { uint32_t idle, down, up; } readings_t;   // millivolts at the sense node, before the divider
+
+typedef enum { LINE_OK, LINE_HELD_LOW, LINE_INCONSISTENT, LINE_UNSUPPORTED, LINE_SUPPLY } line_t;
+
+bool sense_start(void);                      // configures the expander with every request off, and the ADC. False on a bus error
+bool sense_request(uint16_t outputs);        // writes the port bits and reads them back. False if the readback differs
+bool sense_inputs(bool *qualified, bool *idle);   // P16 and P17. False on a bus error
+bool sense_adc(uint8_t channel, uint32_t *mv);     // one conversion. mv is the voltage before the divider. False on a bus error or timeout
+void sense_stop(void);                       // every request off. The expander may be unreachable: that leaves the pull-downs
+
+// Decides a line's setting from its readings. LINE_OK sets *pull. Fail closed: any other result commits nothing
+line_t sense_line(uint32_t t_mv, const readings_t *r, pull_t *pull);
+const char *pull_name(pull_t pull);
+pull_t sense_pull_of(uint16_t outputs, bool sda);   // the setting a port word requests for a line. Any 11 reads as strong
+
+#endif

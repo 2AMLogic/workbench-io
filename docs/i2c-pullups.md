@@ -1,7 +1,11 @@
 # Checking the I2C lines before starting
 
-**First-board proposal, 2027-01-01. Calculations and simulation only.** Nothing here is routed, built or
-measured. [The present board](parts.md#two-way-path-simulation) still has fixed pulls. This study for
+**First-board design, 2027-01-01, fitted to the schematic 2027-01-02 in
+[#71](https://github.com/2AMLogic/workbench-io/issues/71). Calculations and simulation only.** Nothing here is routed, built or
+measured. The circuit below is now on the `pullups` sheet of [the main board](../hardware/main-board/pullups.kicad_sch),
+[checked](../hardware/check_safety.py) net by net, and the controller runs the sequence in
+[`core/sense.c`](../firmware/core/sense.c). [What #71 fitted](#what-71-fitted) lists where the schematic differs from this text and
+what is still open: the new parts are not placed or routed. This study for
 [#70](https://github.com/2AMLogic/workbench-io/issues/70) gives [#71](https://github.com/2AMLogic/workbench-io/issues/71)
 a circuit, startup policy and load budgets to verify. It assumes the same emulator signals as
 [`8095fecf`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/tree/8095fecfdb23d6aa564e96ae9c09ef3f31c05885)
@@ -10,6 +14,42 @@ in `firmware/emulator.sha`.
 Use a **separate bidirectional I2C buffer**. A pass transistor lets the emulator pull-up feed a low on the
 target. A repeater senses the low and sinks current locally on the other side. Each target line can then
 use its own pull alone, or add 2.32 kΩ or 1.82 kΩ. Qualify both lines before committing either setting.
+
+## What #71 fitted
+
+Sheet `pullups` of [the schematic](../hardware/generate_schematics.py), [exact nets](../hardware/exact_nets.txt) and
+[`check_safety.py`](../hardware/check_safety.py), which works the interlocks out from the gates it finds (`i2c_branch`).
+
+* **Relays.** K1 to K3 are Omron G6K-2F DC5, drawn with KiCad's IEC pin numbers: A1/A2 the coil, 11-12 NC and 12-14 NO,
+  21-22 NC and 22-24 NO. K1: common 12 and 22 are the connector pins `T_SCL` and `T_SDA`, NC the old path `T_UIO2` and
+  `T_UIO3`, NO the 120 Ω to the sense node. K2: common the emulator lines, NC U29, NO the repeater's B side. K3: 12 is `VT`
+  and 14 `VT_P`; its second contact returns 3.3 V to `K3_SENSE`. The coils take host 5 V through Q4-Q6 (DMG2302UK) from `Q_OUT`
+  with BAT54 flyback diodes.
+* **The gates.** The conditions of "Hardware interlocks and startup" are fitted as U49-U57: three 74LVC21, two 74LVC11, a
+  74LVC08, a 74LVC00, a 74LVC02 and a 74LVC04. `check_safety.py` compares their truth table, worked from the netlist, with the
+  rules over every combination of the requests, Q, OUT_EN and I2C mode. `EN_*_W/S = Q ∧ OUT_EN ∧ VALID ∧ request`,
+  `EN_*_D/U = Q ∧ ¬OUT_EN ∧ request`, `EN_SCL_H = Q ∧ HOLD ∧ ¬LINK ∧ ¬(SCL_DOWN ∨ SCL_UP)`,
+  `REP_EN = Q ∧ OUT_EN ∧ LINK ∧ VALID ∧ ¬TESTS ∧ ¬HOLD`, `U9_D = ¬I2C_MODE ∨ (Q ∧ VALID ∧ ¬TESTS)`,
+  `TW_SEL = SEL_TW ∧ ¬I2C_MODE`, `~CLR_Q = OUT_OK ∧ I2C_MODE`. **Deviation:** "exactly one of P12-P15" is not gated in
+  hardware. Two probes at once cannot damage anything (each has its own resistor), so the controller asks for one, reads
+  the port back, and the consistency check refuses readings that two loads would give.
+* **Q (U47, SN74LVC1G74)** is clocked by P01 and cleared unless OUT_OK and I2C mode are both high. HOST_OK comes from U59
+  (TPS3808G33 on 3.3 V) and U60 (TPS3808G50 on host 5 V) with a 10 kΩ pull-up, and U48 (a second SN74LVC07A) lets HOST_OK or
+  PRAC_OFF pull `OUT_OK` low. `OUT_EN_N` is U9's `~Q`.
+* **Sensing.** U61 ADS1115 (0x48) and U62 TCA9539 (0x74) on GPIO31 and GPIO35 (`I2C_SCL`, `I2C_SDA`), 4.7 kΩ to 3.3 V.
+  `SEL_UIO47` and `RXOE_UIO47` moved from U1 to P10 and P11. The T tap (49.9 kΩ over 49.9 kΩ) and the two A taps (49.9 kΩ
+  over 24.9 kΩ) go through U39 channels 2 to 4. U63 and U64 hold each line's four loads, U65 the 330 Ω hold.
+  **Check before ordering:** the TCA9539 pin table in `check_pinouts.py` follows the TCA9535's assignment; verify it against
+  SCPS202C p3 with the full datasheet.
+* **Controller.** [`core/sense.c`](../firmware/core/sense.c) runs the probe sequence and `sense_line()`, this document's
+  `resistance()`, `consistent()`, `bands()` and `classify()`, in C. The controller's own check that `VT_SENSE` agrees with T
+  (within 4% plus the 75 mV F2 can drop) is added before any probe. U5 keeps the outputs off above 5.36 V, so the 5.42 V
+  refusal cannot be reached: the top of the window is U5's. The simulated board ([`test/board_model.c`](../firmware/test/board_model.c))
+  models both chips at register level, the gates, the relays and the divider equation. The bit-banged bus in
+  [`rp2350/io_rp2350.c`](../firmware/rp2350/io_rp2350.c) is compiled only.
+* **Not done:** the new parts are not placed or routed ([layout.md](layout.md#after-71-the-i2c-branch-is-not-placed)), so the
+  PCB, DRC report and fabrication files still show the board without them. `two_way_path.py` still models the old path;
+  the fitted transients are the ones below.
 
 ## Repeat the experiment
 

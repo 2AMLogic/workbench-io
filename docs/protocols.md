@@ -330,7 +330,15 @@ at 0.4 V. The Standard/Fast reference above 2 V is 0.4 V at 3 mA. At or below 2 
 actual part (Fast-mode reference 0.2 × VCC at 2 mA). Check rise time as well, especially the
 300 ns Fast-mode limit. See [TI SLVA689A, §2, equations 1 and 6 and Table 2-1, p3](https://www.ti.com/lit/an/slva689a/slva689a.pdf#page=3).
 The simple RC calculation is for a single bus section. Recheck both sides with the switch model.
-[Selectable pulls (#62)](https://github.com/2AMLogic/workbench-io/issues/62) are future work.
+
+Since [#71](https://github.com/2AMLogic/workbench-io/issues/71) an I2C run no longer uses that path. Relays move both lines to a
+[separate branch](i2c-pullups.md) with a TCA9517A repeater, and before any transaction the controller measures the target's supply
+and the pull on each line with the probes, then commits **off**, **weak** (2.32 kΩ) or **strong** (1.82 kΩ) for SCL and SDA
+independently, or refuses. `status` reports the setting for each line as `pulls=scl:<setting>,sda:<setting>`. The
+[voltage and resistance ranges per setting and the current bounds](parts.md#selectable-i2c-pull-ups) are in parts.md. A line held
+low is refused as `i2c_scl` or `i2c_sda`; a pull that allows no safe setting as `i2c_unsupported`; a supply below 1.71 V or
+disagreeing with `VT_SENSE` as `i2c_supply`; and a sensing bus, expander or latch fault as `i2c_sense`. Nothing is committed on a
+refusal, and the other buses are not affected. Calculation and simulation only: the branch is not routed or built.
 
 ### Specific targets and candidate transceivers
 
