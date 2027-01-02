@@ -504,7 +504,9 @@ def write(out):
         tables = {"sym-lib-table": "(sym_lib_table\n  (version 7)\n" + "".join(
             f'  (lib (name "{n}")(type "KiCad")(uri "${{KIPRJMOD}}/../{p}")(options "")(descr ""))\n'
             for n, p in (("workbench_io", "lib/workbench_io.kicad_sym"), ("emulator_daughterboard", "daughterboard/emulator_daughterboard.kicad_sym"))) + ")\n",
-            "fp-lib-table": '(fp_lib_table\n  (version 7)\n  (lib (name "emulator_daughterboard")(type "KiCad")(uri "${KIPRJMOD}/../daughterboard/emulator_daughterboard.pretty")(options "")(descr ""))\n)\n'}
+            "fp-lib-table": "(fp_lib_table\n  (version 7)\n" + "".join(
+            f'  (lib (name "{n}")(type "KiCad")(uri "${{KIPRJMOD}}/../{p}")(options "")(descr ""))\n'
+            for n, p in (("workbench_io", "lib/workbench_io.pretty"), ("emulator_daughterboard", "daughterboard/emulator_daughterboard.pretty"))) + ")\n"}
         for n, t in tables.items():
             open(f"{out}/{d}/{n}", "w", encoding="utf-8").write(t)
             files.append(f"{d}/{n}")

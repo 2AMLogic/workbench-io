@@ -18,7 +18,7 @@ import pcbnew
 import export_fab
 from export_fab import fabrication_content
 from generate_boards import FINE_PITCH, MODELS, ROOT, Board, Rules, board_matches, place_board, version_mismatches
-from kicpcb import mark_faults
+from kicpcb import GLOBAL_MARK, LOCAL_MARK, mark_faults
 from route_boards import rules_for_router
 
 
@@ -84,6 +84,52 @@ MARKED = {**{name: Path("hardware") / name for name in export_fab.COPPER},
           **{name: Path("hardware/next-board/adapters") / name for name in export_fab.ADAPTERS}}
 
 
+def read_gerber(path):
+    """The flashes of a Gerber file as (x, y, aperture shape, size, function), and its filled regions as one polygon set. In mm, y down.
+
+    Objects of clear polarity are left out: they remove silkscreen over the solder mask openings."""
+    apertures, current, function, flashes, dark = {}, None, "", set(), True
+    regions, corners = pcbnew.SHAPE_POLY_SET(), None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if m := re.fullmatch(r"G04 #@! TA\.AperFunction,(.*)\*", line):
+            function = m[1]
+        elif line.startswith("G04 #@! TD"):
+            function = ""
+        elif m := re.fullmatch(r"%ADD(\d+)([A-Z]\w*),([\d.]+).*\*%", line):
+            apertures[m[1]] = (m[2], float(m[3]), function)
+        elif m := re.fullmatch(r"D(\d+)\*", line):
+            current = m[1]
+        elif line in ("%LPD*%", "%LPC*%"):
+            dark = line == "%LPD*%"
+        elif line == "G36*":
+            corners = []
+        elif line == "G37*":
+            if dark:
+                regions.NewOutline()
+                for corner in corners:
+                    regions.Append(corner)
+            corners = None
+        elif m := re.fullmatch(r"X(-?\d+)Y(-?\d+)D0([123])\*", line):
+            x, y = int(m[1]) / 1e6, -int(m[2]) / 1e6
+            if corners is not None:
+                corners.append(pcbnew.VECTOR2I_MM(x, y))
+            elif m[3] == "3" and dark:
+                flashes.add((x, y, *apertures[current]))
+    return flashes, regions
+
+
+def add_fill(board, fp, layer):
+    """A filled 1.2 mm square over a mark."""
+    zone = pcbnew.ZONE(board)
+    zone.SetLayer(layer)
+    outline = zone.Outline()
+    outline.NewOutline()
+    for x, y in ((-0.6, -0.6), (0.6, -0.6), (0.6, 0.6), (-0.6, 0.6)):
+        outline.Append(fp.GetPosition() + pcbnew.VECTOR2I_MM(x, y))
+    board.Add(zone)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+
+
 class FiducialTest(unittest.TestCase):
     """The committed boards carry their marks, and losing or covering one is noticed."""
 
@@ -104,6 +150,10 @@ class FiducialTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.marks(self.load(name)), [f"FID{n}" for n in range(1, 6 if name == "main-board" else 4)])
                 self.assertEqual(self.faults(name), [])
+                for fp in self.load(name).GetFootprints():
+                    if fp.GetReference().startswith("FID"):
+                        want = LOCAL_MARK if fp.GetReference() in ("FID4", "FID5") else GLOBAL_MARK
+                        self.assertEqual([pad.GetProperty() for pad in fp.Pads()], [want["role"]], fp.GetReference())
 
     def test_a_removed_mark_is_reported(self):
         for name in MARKED:
@@ -156,6 +206,10 @@ class FiducialTest(unittest.TestCase):
             "opening is 0 mm": no_opening,
             "opening is": lambda board, fp: pad(fp).SetLocalSolderMaskMargin(0),
             "solder paste": lambda board, fp: pad(fp).SetLayerSet(pcbnew.PAD.SMDMask()),
+            "paste fill": lambda board, fp: add_fill(board, fp, pcbnew.F_Paste),
+            "silkscreen fill": lambda board, fp: add_fill(board, fp, pcbnew.F_SilkS),
+            "not marked as a": lambda board, fp: pad(fp).SetProperty(
+                pcbnew.PAD_PROP_FIDUCIAL_GLBL if fp.GetReference() == "FID4" else pcbnew.PAD_PROP_FIDUCIAL_LOCAL),
             "listed as a part": lambda board, fp: fp.SetExcludedFromPosFiles(False),
         }
         for name, ref in (("main-board", "FID1"), ("main-board", "FID4"), ("icepi-adapter", "FID1"), ("arm", "FID1")):
@@ -175,8 +229,28 @@ class FiducialTest(unittest.TestCase):
             return mark_faults(board.pcb)
 
         self.assertEqual(faults((4, 4), (38, 4), (4, 32)), [])
-        self.assertEqual(faults((4, 4), (14, 4), (38, 4)), ["top: the global marks are not near three corners"])
+        self.assertEqual(faults((4, 4), (14, 4), (38, 4)), ["top: the global marks are not near three corners", "top: the global marks are nearly in a line"])
         self.assertEqual(faults((4, 4), (38, 4), (4, 38)), ["top: the triangle of global marks is not uneven enough"])
+
+    def test_marks_outside_the_board_or_in_a_slanted_line_are_refused(self):
+        def move(**places):
+            def change(board):
+                for ref, at in places.items():
+                    board.FindFootprintByReference(ref).SetPosition(pcbnew.VECTOR2I_MM(*at))
+                pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+            return change
+
+        self.assertEqual(self.faults("pmod", move(FID3=(-4, 28))), ["FID3 (top): is outside the board", "top: 2 usable global marks, not 3"])
+        self.assertEqual(self.faults("qwiic", move(FID1=(1.8, 13.2), FID2=(71.8, 2.7), FID3=(5.8, 12.6))),
+                         ["top: the global marks are nearly in a line"])
+        self.assertIn("FID2 (top): is outside the board",          # inside the bounding box, beyond the cut corner
+                      self.faults("icepi-adapter", move(FID2=(0.1, 0.1))))
+
+    def test_a_board_without_a_closed_outline_is_refused(self):
+        def cut(board):
+            board.Delete(next(d for d in board.GetDrawings() if d.GetLayer() == pcbnew.Edge_Cuts))
+
+        self.assertEqual(self.faults("arm", cut), ["the board has no closed outline"])
 
     def test_a_surface_mount_part_underneath_needs_marks_underneath(self):
         def flip(board):
@@ -186,18 +260,6 @@ class FiducialTest(unittest.TestCase):
         self.assertEqual(self.faults("arm", flip), ["bottom: 0 usable global marks, not 3"])
 
     def test_exported_layers_show_the_marks(self):
-        def discs(path):
-            """Centre and diameter of every round flash in a Gerber file, in mm."""
-            sizes, current, found = {}, None, set()
-            for line in path.read_text(encoding="utf-8").splitlines():
-                if m := re.fullmatch(r"%ADD(\d+)C,([\d.]+)\*%", line):
-                    sizes[m[1]] = float(m[2])
-                elif m := re.fullmatch(r"D(\d+)\*", line):
-                    current = m[1]
-                elif (m := re.fullmatch(r"X(-?\d+)Y(-?\d+)D03\*", line)) and current in sizes:
-                    found.add((int(m[1]) / 1e6, -int(m[2]) / 1e6, sizes[current]))
-            return found
-
         for name, folder in MARKED.items():
             board = self.load(name)
             at = {ref: board.FindFootprintByReference(ref).GetPosition() for ref in self.marks(board)}
@@ -207,17 +269,32 @@ class FiducialTest(unittest.TestCase):
                 copper = export_fab.COPPER.get(name, "F.Cu,B.Cu")
                 files = [out / f for f in export_fab.write_fab(ROOT, out, folder, name, copper)]
                 layer = {f.stem.removeprefix(f"{name}-"): f for f in files}
-                front, opening, back, back_opening = (discs(layer[k]) for k in ("F_Cu", "F_Mask", "B_Cu", "B_Mask"))
+                sheets = {k: read_gerber(layer[k]) for k in ("F_Cu", "F_Mask", "F_Paste", "F_Silkscreen", "B_Cu", "B_Mask", "B_Paste")}
                 for ref, (x, y) in at.items():
-                    size = 0.5 if ref in ("FID4", "FID5") else 1.0
-                    self.assertIn((x, y, size), front, ref)
-                    self.assertIn((x, y, 2 * size), opening, ref)
-                    for other in (back, back_opening, discs(layer["F_Paste"]), discs(layer["B_Paste"])):
-                        self.assertNotIn((x, y), {disc[:2] for disc in other}, ref)
+                    size, role, clear = (0.5, "Local", 0.6) if ref in ("FID4", "FID5") else (1.0, "Global", 1.1)
+                    self.assertIn((x, y, "C", size, f"FiducialPad,{role}"), sheets["F_Cu"][0], ref)
+                    self.assertIn((x, y, "C", 2 * size), {flash[:4] for flash in sheets["F_Mask"][0]}, ref)
+                    for other in ("F_Paste", "F_Silkscreen", "B_Cu", "B_Mask", "B_Paste"):
+                        self.assertNotIn((x, y), {flash[:2] for flash in sheets[other][0]}, f"{ref} {other}")
+                    for other in ("F_Cu", "F_Paste", "F_Silkscreen"):
+                        self.assertFalse(sheets[other][1].Collide(pcbnew.VECTOR2I_MM(x, y), pcbnew.FromMM(clear - 0.001)), f"{ref} {other}")
                 self.assertNotIn("FID", layer["positions"].read_text(encoding="utf-8"))
                 bom = ROOT / folder / "bom.csv"
                 if name in export_fab.COPPER:
                     self.assertNotIn("FID", bom.read_text(encoding="utf-8"))
+
+
+    def test_a_paste_fill_over_a_mark_shows_in_the_exported_layer(self):
+        with TemporaryDirectory() as tmp:
+            source, out = Path(tmp) / "source", Path(tmp) / "out"
+            (source / "arm").mkdir(parents=True)
+            board = self.load("arm")
+            mark = board.FindFootprintByReference("FID1")
+            add_fill(board, mark, pcbnew.F_Paste)
+            board.Save(str(source / "arm/arm.kicad_pcb"))
+            export_fab.write_fab(source, out, Path("arm"), "arm", "F.Cu,B.Cu")
+            paste = next((out / "arm/fab").glob("arm-F_Paste.*"))
+            self.assertTrue(read_gerber(paste)[1].Collide(mark.GetPosition(), 0))
 
 
 class RouterInputTest(unittest.TestCase):

@@ -39,13 +39,16 @@ def field(item, key):
 
 # Where KiCad installs its footprints on Linux and on a Mac
 FOOTPRINTS = ("/usr/share/kicad/footprints", "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
+OWN_FOOTPRINTS = {"workbench_io": str(Path(__file__).resolve().parent / "workbench_io.pretty")}
 
 
 # Fiducials, the marks that an assembly machine's camera aligns to. Bare copper, mask opening and the distance from the
-# centre that other copper and silkscreen keep, in mm. The distance is the mark's radius plus the clearance set in KiCad's footprint.
-GLOBAL_MARK = dict(footprint="Fiducial:Fiducial_1mm_Mask2mm", copper=1.0, opening=2.0, clear=1.1)
-LOCAL_MARK = dict(footprint="Fiducial:Fiducial_0.5mm_Mask1mm", copper=0.5, opening=1.0, clear=0.6)
+# centre that other copper and silkscreen keep, in mm. The distance is the mark's radius plus the clearance set in the footprint.
+# The role goes into the Gerbers. KiCad's own 0.5 mm footprint calls its pad global, so the local one is ours.
+GLOBAL_MARK = dict(footprint="Fiducial:Fiducial_1mm_Mask2mm", copper=1.0, opening=2.0, clear=1.1, role=pcbnew.PAD_PROP_FIDUCIAL_GLBL)
+LOCAL_MARK = dict(footprint="workbench_io:Fiducial_Local_0.5mm_Mask1mm", copper=0.5, opening=1.0, clear=0.6, role=pcbnew.PAD_PROP_FIDUCIAL_LOCAL)
 UNEVEN = 2.0                # the sides of the triangle differ by at least this much, so a turned board does not match
+FLAT = 5.0                  # and each mark is at least this far from the line through the other two
 CORNER = 15.0               # a global mark is at most this far from a corner of the board
 PACKAGE_CORNER = 5.0        # and a local mark this far from a corner of its package
 
@@ -152,7 +155,7 @@ class Board:
 
     def libdir(self, lib):
         if lib not in self.libdirs:
-            self.libdirs[lib] = f'{os.environ.get("KICAD_FOOTPRINT_DIR") or next((d for d in FOOTPRINTS if os.path.isdir(d)), FOOTPRINTS[0])}/{lib}.pretty'
+            self.libdirs[lib] = OWN_FOOTPRINTS.get(lib) or f'{os.environ.get("KICAD_FOOTPRINT_DIR") or next((d for d in FOOTPRINTS if os.path.isdir(d)), FOOTPRINTS[0])}/{lib}.pretty'
         return self.libdirs[lib]
 
     def _identify(self, item, *key):
@@ -452,9 +455,10 @@ def _near(pcb, mark, pos, layer, mm):
         return item.IsOnLayer(on) and item.GetEffectiveShape(on).Collide(pos, reach)
 
     found = [f"{t.GetNetname()} {'via' if t.Type() == pcbnew.PCB_VIA_T else 'track'}" for t in pcb.GetTracks() if touches(t, layer)]
-    found += [f"{z.GetZoneName() or 'zone'} fill" for z in pcb.Zones()
-              if z.IsOnLayer(layer) and z.HasFilledPolysForLayer(layer) and z.GetFilledPolysList(layer).Collide(pos, reach)]
     names = {layer: "copper", silk: "silkscreen", paste: "paste", pcbnew.Edge_Cuts: "board edge"}
+    zones = [*pcb.Zones(), *(z for fp in pcb.GetFootprints() for z in fp.Zones())]
+    found += [f"{z.GetZoneName() or 'zone'} {names[on]} fill" for z in zones for on in (layer, silk, paste)
+              if z.IsOnLayer(on) and z.HasFilledPolysForLayer(on) and z.GetFilledPolysList(on).Collide(pos, reach)]
     drawn = [("", d) for d in pcb.GetDrawings()]
     for fp in pcb.GetFootprints():
         ref = fp.GetReference()
@@ -484,6 +488,9 @@ def mark_faults(pcb, package=None):
     marks = [fp for fp in pcb.GetFootprints() if fp.GetReference().startswith("FID")]
     edges = pcb.GetBoardEdgesBoundingBox()
     corners = [(mm(x), mm(y)) for x in (edges.GetLeft(), edges.GetRight()) for y in (edges.GetTop(), edges.GetBottom())]
+    outline = pcbnew.SHAPE_POLY_SET()
+    if not pcb.GetBoardPolygonOutlines(outline, False):
+        return ["the board has no closed outline"]
     faces = {"top": pcbnew.F_Cu}
     if any(fp.IsFlipped() and any(p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD for p in fp.Pads()) for fp in parts):
         faces["bottom"] = pcbnew.B_Cu
@@ -507,6 +514,10 @@ def mark_faults(pcb, package=None):
             opening = mm(pad.GetSize(layer).x + 2 * pad.GetSolderMaskExpansion(layer)) if pad.IsOnLayer(mask) else 0
             if opening < want["opening"] - 0.001:
                 wrong.append(f"solder mask opening is {opening:g} mm, not {want['opening']:g} mm")
+            if pad.GetProperty() != want["role"]:
+                wrong.append(f"is not marked as a {kind} fiducial")
+            if not outline.Contains(pos):
+                wrong.append("is outside the board")
             if pad.IsOnLayer(paste):
                 wrong.append("has solder paste")
             if not (fp.IsExcludedFromBOM() and fp.IsExcludedFromPosFiles()):
@@ -525,6 +536,9 @@ def mark_faults(pcb, package=None):
             sides = [math.dist(a, b) for a, b in combinations(at, 2)]
             if min(abs(a - b) for a, b in combinations(sides, 2)) < UNEVEN:
                 faults.append(f"{face}: the triangle of global marks is not uneven enough")
+            (ax, ay), (bx, by), (cx, cy) = at
+            if abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / max(sides) < FLAT:      # twice the area over the longest side: the least height
+                faults.append(f"{face}: the global marks are nearly in a line")
         chip = next((fp for fp in parts if fp.GetReference() == package and fp.IsFlipped() == (face == "bottom")), None)
         if chip:
             xs, ys = ([mm(v) for p in chip.Pads() for v in ends(p.GetBoundingBox())] for ends in

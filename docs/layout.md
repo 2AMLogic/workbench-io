@@ -77,14 +77,15 @@ layout has no specified impedance.
 ## Fiducials
 
 An assembly machine's camera aligns a board to round copper marks. **No machine has used these.** The marks sit on the boards
-themselves, not on the rails of a panel. They are KiCad's own footprints, with no solder paste and no place in the parts or placement lists.
+themselves, not on the rails of a panel. They have no solder paste and no place in the parts or placement lists. The global marks are KiCad's
+own footprint. The local ones are ours, in `hardware/lib/workbench_io.pretty`, because KiCad's 0.5 mm footprint calls its pad global in the Gerber files.
 
 | Mark | Bare copper | Solder mask opening | Other copper, silkscreen, parts and paste stay |
 |---|---:|---:|---|
 | Global, `FID1` to `FID3` | 1 mm | 2 mm | 1.1 mm from the centre: 0.6 mm from the mark's copper, 0.1 mm outside the opening |
 | Local, `FID4` and `FID5` | 0.5 mm | 1 mm | 0.6 mm from the centre: 0.35 mm from the mark's copper, 0.1 mm outside the opening |
 
-The three global marks are near three corners. The triangle's sides differ by at least 2 mm, so the marks do not match a board that is turned.
+The three global marks are near three corners. The triangle's sides differ by at least 2 mm, so the marks do not match a board that is turned. Each mark is at least 5 mm from the line through the other two.
 
 | Board | Side a machine places | Global marks, x and y in mm from the top left | Local marks |
 |---|---|---|---|
@@ -93,7 +94,7 @@ The three global marks are near three corners. The triangle's sides differ by at
 | Next board's eight adapters | Top. `J1` underneath is soldered by hand | [next-board.md](next-board.md#assembly-of-the-adapters) | None |
 
 `generate_boards.py`, `next-board/adapter_boards.py` and the layout tests use the same check, `mark_faults` in `hardware/lib/kicpcb.py`. It fails when a mark is
-missing or covered, and when a board gets a surface-mount part underneath without marks there. The router does not know the
+missing, covered, outside the board or marked with the wrong role, when the global marks are nearly in a line, and when a board gets a surface-mount part underneath without marks there. The router does not know the
 marks' clearance, so a new routing can pass too close. The generator then stops and names the track. Our sizes and distances are
 a choice, not the maker's figures. Ask the maker about its own, and about the distance to the board edge, before any order.
 

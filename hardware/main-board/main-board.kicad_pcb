@@ -43300,12 +43300,12 @@
 			)
 		)
 	)
-	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
+	(footprint "workbench_io:Fiducial_Local_0.5mm_Mask1mm"
 		(layer "F.Cu")
 		(uuid "8613c811-75f5-51b5-a7bf-aacd2545fda5")
 		(at 50.7 17.1)
-		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
-		(tags "fiducial")
+		(descr "Local fiducial for one package: 0.5 mm bare copper, 1 mm solder mask opening. The pad is marked as local, unlike in KiCad's own footprint")
+		(tags "fiducial local")
 		(property "Reference" "FID4"
 			(at 0 -1.45 0)
 			(layer "F.SilkS")
@@ -43318,7 +43318,7 @@
 				)
 			)
 		)
-		(property "Value" "Fiducial_0.5mm_Mask1mm"
+		(property "Value" "Fiducial_Local_0.5mm_Mask1mm"
 			(at 0 1.45 0)
 			(layer "F.Fab")
 			(uuid "53027f42-5ab5-5ecb-8161-4eefabef09c5")
@@ -43351,18 +43351,6 @@
 				)
 			)
 		)
-		(property "KiLib_Generator" "fiducial"
-			(at 0 0 0)
-			(layer "F.SilkS")
-			(hide yes)
-			(uuid "7851d26b-4d8d-5cdc-8a27-2e196eb99a53")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(attr smd board_only exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
@@ -43376,32 +43364,10 @@
 			(layer "F.CrtYd")
 			(uuid "d1f6f458-d367-523d-b8ae-2db6d235ea33")
 		)
-		(fp_circle
-			(center 0 0)
-			(end 0.5 0)
-			(stroke
-				(width 0.1)
-				(type solid)
-			)
-			(fill no)
-			(layer "F.Fab")
-			(uuid "2d42673e-3ed1-582f-85df-078ff508e419")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 0 0 0)
-			(layer "F.Fab")
-			(uuid "8affd2e6-bf6c-5b5e-bb3d-747d95c98377")
-			(effects
-				(font
-					(size 0.25 0.25)
-					(thickness 0.04)
-				)
-			)
-		)
 		(pad "" smd circle
 			(at 0 0)
 			(size 0.5 0.5)
-			(property pad_prop_fiducial_glob)
+			(property pad_prop_fiducial_loc)
 			(layers "F.Cu" "F.Mask")
 			(solder_mask_margin 0.25)
 			(clearance 0.35)
@@ -79290,12 +79256,12 @@
 			)
 		)
 	)
-	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
+	(footprint "workbench_io:Fiducial_Local_0.5mm_Mask1mm"
 		(layer "F.Cu")
 		(uuid "fe7c3d8b-bb09-5756-b77a-cdd6c40e0746")
 		(at 37.5 31.8)
-		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
-		(tags "fiducial")
+		(descr "Local fiducial for one package: 0.5 mm bare copper, 1 mm solder mask opening. The pad is marked as local, unlike in KiCad's own footprint")
+		(tags "fiducial local")
 		(property "Reference" "FID5"
 			(at 0 -1.45 0)
 			(layer "F.SilkS")
@@ -79308,7 +79274,7 @@
 				)
 			)
 		)
-		(property "Value" "Fiducial_0.5mm_Mask1mm"
+		(property "Value" "Fiducial_Local_0.5mm_Mask1mm"
 			(at 0 1.45 0)
 			(layer "F.Fab")
 			(uuid "f67e1131-b7a6-5fb6-ba8e-e3745bcbde44")
@@ -79341,18 +79307,6 @@
 				)
 			)
 		)
-		(property "KiLib_Generator" "fiducial"
-			(at 0 0 0)
-			(layer "F.SilkS")
-			(hide yes)
-			(uuid "fd50bf00-064a-5e0d-9954-f0d10bdbc447")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(attr smd board_only exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
@@ -79366,32 +79320,10 @@
 			(layer "F.CrtYd")
 			(uuid "1affd3d9-9c71-5e0f-b893-c60cb3992226")
 		)
-		(fp_circle
-			(center 0 0)
-			(end 0.5 0)
-			(stroke
-				(width 0.1)
-				(type solid)
-			)
-			(fill no)
-			(layer "F.Fab")
-			(uuid "7a7fb13c-e9a9-589d-a279-9a927a424107")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 0 0 0)
-			(layer "F.Fab")
-			(uuid "b39cc1ab-7ba4-5d1c-99cb-2519478834a9")
-			(effects
-				(font
-					(size 0.25 0.25)
-					(thickness 0.04)
-				)
-			)
-		)
 		(pad "" smd circle
 			(at 0 0)
 			(size 0.5 0.5)
-			(property pad_prop_fiducial_glob)
+			(property pad_prop_fiducial_loc)
 			(layers "F.Cu" "F.Mask")
 			(solder_mask_margin 0.25)
 			(clearance 0.35)

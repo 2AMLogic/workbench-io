@@ -19,7 +19,7 @@
   "hardware/main-board/fab/main-board-B_Paste.gbp": "618228a280b62517e13b3e7c7b89e78d2a0469a06163eeafb816131649cb1343",
   "hardware/main-board/fab/main-board-B_Silkscreen.gbo": "65dbdb4da95b1aed59e7d9b6259b90d9da1a101f41edc9dcfadff075db3bb2e8",
   "hardware/main-board/fab/main-board-Edge_Cuts.gm1": "308ac12f55bec98981a8a072350aa9bdb08185a881f65cdb0c0ab08284523e6c",
-  "hardware/main-board/fab/main-board-F_Cu.gtl": "e5e018679a3354f5949242380c21ffec8040aa41fa2e24a267f259b11635c0c5",
+  "hardware/main-board/fab/main-board-F_Cu.gtl": "d80868e1856ec9708753816f8505b756dc319fd34080f11ff509201cfc7c2b43",
   "hardware/main-board/fab/main-board-F_Mask.gts": "cd4f2513c87a2f450c958f3070430793ed16e87aa7f3605d4a51a85f1cee1d20",
   "hardware/main-board/fab/main-board-F_Paste.gtp": "a198026c31931cd01e8d7435d2d061e89ca3f2f922d1b8ab239c2c2ffcedf7f5",
   "hardware/main-board/fab/main-board-F_Silkscreen.gto": "f1d177acd2f6b0e042f6d4da7aa1832afadf3479f63b0202cb1db8e4bcaf7a9c",
