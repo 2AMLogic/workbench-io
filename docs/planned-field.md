@@ -2,7 +2,7 @@
 
 **Proposals only. No adapter on this page has a schematic, and nothing has been built or tested.** This page covers 20 of the 102
 programs that wait for an adapter drawing. It says which contact each signal would reach, or why there is no such path yet.
-The programs with drawn adapters are in [contact maps](contact-maps.md).
+The 52 programs with drawn adapters or a board port and the 31 planned peripheral programs are in [contact maps](contact-maps.md).
 
 [The map](../hardware/next-board/planned/field.json) (written by hand, with the sources and their pages) · [One row per signal](../hardware/next-board/planned/field.csv) (generated) ·
 [Check](../hardware/next-board/planned_maps.py) · [Its tests](../hardware/test_planned_maps.py)
@@ -194,6 +194,7 @@ It fails when:
 
 - a program is missing, extra, unknown or there twice, or another adapter or port also claims it
 - the adapter, word count or loader result disagrees with the primary row in routes.py, the assignment in adapters.csv or the inventory in protocols.txt
+- the shared contact-map check finds a missing, duplicate, inconsistent or nonempty route in routes.csv
 - a path claims to be traced, available or routed, or has a field that belongs to a drawn adapter
 - a signal's direction differs from [protocols.md](protocols.md), or the routing logic cannot make the path
 - a header contact is wrong, a connector contact has no role or two, or a supply or header is not allowed
@@ -201,7 +202,7 @@ It fails when:
 - a wide pin would have to send a pulse shorter than 6.25 µs, and the path is not blocked
 - a reason, source or prerequisite is missing, or a written file is out of date
 
-**A proposal cannot count as more.** `contact_maps.py` refuses these programs as "planned and not drawn". `routes.py` keeps them waiting or refused, with an empty route.
+**A proposal cannot count as more.** `contact_maps.py` keeps these programs outside the drawn and peripheral maps. `routes.py` keeps them waiting or refused, with an empty route.
 When an adapter gets a schematic, its programs move to the contact maps.
 
 ## Evidence

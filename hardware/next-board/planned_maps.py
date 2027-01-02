@@ -5,7 +5,7 @@
   planned_maps.py --check   exit 1 if a proposal is wrong or missing, or if a written file is out of date
 
 planned/<batch>.json is written by hand. Format: docs/planned-field.md. The check compares it with adapters.csv, docs/protocols.txt,
-docs/protocols.md, design.py and routes.py. There is no schematic to compare with, so nothing here counts as a traced contact or a
+docs/protocols.md, design.py, routes.py and routes.csv. There is no schematic to compare with, so nothing here counts as a traced contact or a
 routed program: contact_maps.py refuses these programs, and routes.py keeps them as waiting or refused.
 """
 import argparse, collections, csv, io, re, shutil, sys
@@ -230,7 +230,7 @@ def problems(maps, batch):
         return [f"routes.py cannot resolve {e} from the assignments"]
     for r, _, _ in generated:
         rows[r["program"]].append(r)
-    traced = {cm.norm(k) for k in cm.load(cm.MAPS.read_text(encoding="utf-8"))["programs"]}
+    mapped = {cm.norm(k) for k in cm.load(cm.MAPS.read_text(encoding="utf-8"))["programs"]}
     listed, seen = routes.signals(), set()
     for key, entry in maps["programs"].items():
         name = cm.norm(key)
@@ -244,7 +244,9 @@ def problems(maps, batch):
             bad.append(f"{key}: the inventory calls it {known[name][0]}")
         elif not rows[name]:
             bad.append(f"{key}: no primary in routes.py")
-        elif name in traced or any(r["status"] == "routed" or r["route"] for r in rows[name]):
+        elif name in mapped:
+            bad.append(f"{key}: already in the drawn or peripheral maps")
+        elif any(r["status"] == "routed" or r["route"] for r in rows[name]):
             bad.append(f"{key}: also counted as a drawn program")
         elif keys(key, entry, ("primary",), ("alternatives",)):
             bad += keys(key, entry, ("primary",), ("alternatives",))
@@ -254,6 +256,10 @@ def problems(maps, batch):
         seen.add(name)
     bad += [f"missing key {known[n][0]}" for n in want if n not in seen]
     if not bad:
+        # Check the saved route inventory with the same rules as the peripheral proposals.
+        assigned = {name: {"adapter": owners[0]} for name, owners in want.items()}
+        with (HERE / "routes.csv").open(encoding="utf-8", newline="") as f:
+            bad += cm.check_batch_routes(assigned, known, listed, csv.DictReader(f))
         used = {p.get("build") for e in maps["programs"].values() for _, p in paths(e)}
         cited = {s for b in maps["builds"].values() for s in b["sources"]} | {s for e in maps["programs"].values() for _, p in paths(e) for s in p["sources"]}
         bad += [f"build {b} has no program" for b in maps["builds"] if b not in used] + [f"source {s} is not used" for s in maps["sources"] if s not in cited]

@@ -1,11 +1,11 @@
 {
-  "format": 1,
+  "format": 2,
   "about": "Written by hand. Format and findings: docs/contact-maps.md. Check: contact_maps.py --check",
   "inventory": "c018ba5e9cc9c000571c1055af5f2b76cdb8d38a",
   "methods": {
-    "contacts": "Netlists exported from the KiCad schematics, compared by contact_maps.py",
-    "connectors": "The makers' documents in sources",
-    "routing": "Logic simulation of router.v by routes.py --check",
+    "contacts": "KiCad netlists for the board and drawn adapters. Planned variants stop at the board header, then use cited contact lists and fixture proposals",
+    "connectors": "Makers, manuals and community pinout references in sources. Numbering follows each specified mating view",
+    "routing": "Logic simulation of router.v by routes.py --check for routed paths and test_contact_maps.py for proposed settings that fit the loader",
     "electrical": "None for the adapters. The board's pin circuits alone: simple ngspice models in hardware/sim/next_pins.py",
     "measurement": "None. Nothing has been built"
   },
@@ -51,7 +51,51 @@
     "hr911105a": {"title": "Hanrun HR911105A", "revision": "Rev A, 2001 drawing, archived copy", "where": "p2, Schematics", "url": "https://web.archive.org/web/2018id_/https://www.kosmodrom.com.ua/pdf/HR911105A.pdf"},
     "ds18b20": {"title": "Analog Devices DS18B20", "revision": "Rev 6", "where": "p2, p7 and p12, as cited in docs/protocols.md", "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds18b20.pdf"},
     "ds2430a": {"title": "Analog Devices DS2430A", "revision": "Rev 3/26", "where": "pp16-17, as cited in docs/protocols.md", "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds2430a.pdf"},
-    "ds1920": {"title": "Analog Devices DS1920", "revision": "Rev 8/09", "where": "p19, as cited in docs/protocols.md", "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds1920.pdf"}
+    "ds1920": {"title": "Analog Devices DS1920", "revision": "Rev 8/09", "where": "p19, as cited in docs/protocols.md", "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ds1920.pdf"},
+    "controllers": {"title": "Emulator generator controllers.py", "revision": "commit c018ba5", "where": "examples, _shift_pad, _joybus, _multiplex, _mouse, _rc, _link, _maple, _psx and _nunchuk", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/controllers.py"},
+    "keyboards": {"title": "Emulator generator keyboards.py", "revision": "commit c018ba5", "where": "examples and the generator named by each example", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/keyboards.py"},
+    "parallel": {"title": "Emulator generator parallel.py", "revision": "commit c018ba5", "where": "_ti_link and examples", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/parallel.py"},
+    "ps2_device": {"title": "Emulator source ps2_device.asm", "revision": "commit c018ba5", "where": "Header, role and timing", "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/asm/ps2_device.asm"},
+    "fast": {"title": "Next board, fast pins and reference", "revision": "commit 8bc2708", "where": "The two pin types, Before an output turns on, Headers and Power", "url": "https://github.com/2AMLogic/workbench-io/blob/8bc27085e58e61c25f53d1a494a67ec2d0d28fdd/docs/next-board.md#the-two-pin-types"},
+    "fixture": {"title": "Peripheral test fixtures", "revision": "Proposal 1, 2027-01-02", "where": "Fixture contacts and timing circuits", "url": "../../docs/contact-maps.md#fixture-contacts-and-timing-circuits"},
+    "sn74lxc1t45": {"title": "TI SN74LXC1T45", "revision": "SCES934A, December 2021", "where": "8.4, Table 8-1, p22", "url": "https://www.ti.com/lit/ds/symlink/sn74lxc1t45.pdf"},
+    "sn74lxc8t245": {"title": "TI SN74LXC8T245", "revision": "SCES916A, March 2023", "where": "8.4, Table 8-1, p22", "url": "https://www.ti.com/lit/ds/symlink/sn74lxc8t245.pdf"},
+    "sn74lvc2g07": {"title": "TI SN74LVC2G07", "revision": "SCES308M, November 2026", "where": "7.4, Function Table, p10", "url": "https://www.ti.com/lit/ds/symlink/sn74lvc2g07.pdf"},
+    "lm339": {"title": "TI LM339B quad comparator", "revision": "SLCS006Z, May 2025", "where": "7.3–7.4, p19, open collector and input range", "url": "https://www.ti.com/lit/ds/symlink/lm339.pdf"},
+    "fet": {"title": "onsemi 2N7002L", "revision": "2N7002L/D Rev 11, June 2024", "where": "pp1–2, terminals and on resistance", "url": "https://www.onsemi.com/pdf/datasheet/2n7002l-d.pdf"},
+    "pcdin": {"title": "A. Chapweske, The PS/2 Mouse/Keyboard Protocol", "revision": "05/09/03, StuBS edition WS23", "where": "The Physical Interface, both DIN diagrams and electrical interface", "url": "https://www.sra.uni-hannover.de/Lehre/WS23/L_BST/doc/ps2.html"},
+    "xt": {"title": "TMK, IBM PC XT Keyboard Protocol", "revision": "24 November 2024", "where": "Protocol, Connector, Pull up resistors, Keyboard Hard Reset", "url": "https://github.com/tmk/tmk_keyboard/wiki/IBM-PC-XT-Keyboard-Protocol"},
+    "sun": {"title": "TMK, Sun Keyboard Protocol", "revision": "6 August 2026", "where": "Connector and Protocol, wiring relative to converter MCU", "url": "https://github.com/tmk/tmk_keyboard/wiki/Sun-Keyboard-Protocol"},
+    "adbport": {"title": "TMK, Apple Desktop Bus", "revision": "10 December 2026", "where": "Pinouts, Pull-up Resistor, Interface", "url": "https://github.com/tmk/tmk_keyboard/wiki/Apple-Desktop-Bus"},
+    "m0110": {"title": "TMK, Apple M0110 Keyboard Protocol", "revision": "23 January 2026", "where": "Pinouts, Keyboard Communication Protocol and Command", "url": "https://github.com/tmk/tmk_keyboard/wiki/Apple-M0110-Keyboard-Protocol"},
+    "blue": {"title": "J. Gagnon, BlueRetro Cables Build Instructions", "revision": "23 November 2023", "where": "Pinout reference diagrams facing console and P1 tables in FC / NES, SFC / SNES, Nintendo 64, Wii-Ext, PCE / TG16, 3DO and Saturn adapter cable sections", "url": "https://github.com/darthcloud/BlueRetro/wiki/BlueRetro-Cables-Build-Instructions"},
+    "nes_alt": {"title": "PinoutGuide, NES controller", "revision": "30 May 2017", "where": "At the controller, numbering differs on the short column", "url": "https://pinoutguide.com/Game/nes_controller_pinout.shtml"},
+    "nes_shift": {"title": "PinoutGuide, Nintendo NES and SNES joystick controller", "revision": "27 November 2022", "where": "4021 shift registers and serial data", "url": "https://pinoutguide.com/Game/snescontroller_pinout.shtml"},
+    "joy": {"title": "Console Protocols, Joybus Protocol", "revision": "Undated web page, read 2027-01-02", "where": "Electrical General and Data", "url": "https://sites.google.com/site/consoleprotocols/home/nintendo-joy-bus-documentation"},
+    "cube": {"title": "James, Nintendo Gamecube Controller Protocol", "revision": "8 March 2004", "where": "Connector Pinout (socket column), Power Supply and Rumble Motor, Serial Data Interface", "url": "https://www.int03.co.uk/crema/hardware/gamecube/gc-control.htm"},
+    "wii": {"title": "Adafruit Wii Nunchuck Breakout Adapter", "revision": "commit d3f2e25, 12 January 2022", "where": "U1 WIICHUCK, 3.3V and SCL_3V/SDA_3V nets. Use signal labels only", "url": "https://github.com/adafruit/Adafruit-Wii-Nunchuck-Breakout-Adapter-PCB/blob/d3f2e25c4f9211553e32b36ffce03212f414ead3/Adafruit%20Wii%20Nunchuck%20Breakout%20Adapter.sch"},
+    "atari": {"title": "J. Tilton, Atari 2600 Controller Pinouts", "revision": "28 June 1998", "where": "2600 Joystick and 2600 Paddles", "url": "https://nakardo.github.io/emu-docs/Atari%202600/Controllers/2600cont.html"},
+    "paddles": {"title": "S. Wright, Stella Programmer’s Guide", "revision": "12/03/79, HTML edition 2001", "where": "12.1 Dumped Input Ports and TIA input circuit description", "url": "https://alienbill.com/2600/101/docs/stella.html"},
+    "gen3": {"title": "Raspberryfield, Sega Mega Drive / Genesis 3-button", "revision": "15 February 2019", "where": "The Pinout and protocol summary", "url": "https://www.raspberryfield.life/2019/02/15/sega-mega-drive-genesis-3-button-abc-controller/"},
+    "gen6": {"title": "Raspberryfield, Sega Mega Drive / Genesis 6-button", "revision": "25 March 2019", "where": "Scheme of possible readings and Select cycles", "url": "https://www.raspberryfield.life/2019/03/25/sega-mega-drive-genesis-6-button-xyz-controller/"},
+    "mice": {"title": "M. Reunanen, Amiga mouse to Atari ST adapter", "revision": "29 November 2011", "where": "Amiga / Atari / Name contact table", "url": "https://www.kameli.net/marq/?p=1150"},
+    "saturn": {"title": "GameSX, Sega Saturn Pad Info", "revision": "2003 page, read 2027-01-02", "where": "Control Port, pad plug and Bit Assignments", "url": "https://gamesx.com/controldata/saturn.htm"},
+    "dcp": {"title": "M. Comstedt, Dreamcast Programming, Controllers", "revision": "26 August 2000", "where": "HKT-7700, male connector pinout and internal connector", "url": "https://mc.pp.se/dc/controller.html"},
+    "maple": {"title": "M. Comstedt, Maple Bus Wire Protocol", "revision": "20 September 2000", "where": "Phases 1 and 2 and end sequence", "url": "https://mc.pp.se/dc/maplewire.html"},
+    "psx": {"title": "A. McCubbin, PSX Controllers", "revision": "1 April 1999", "where": "The Playstation Controller Pinouts and The PSX Controller Signals", "url": "https://nakardo.github.io/emu-docs/PlayStation/psxcont/"},
+    "pce": {"title": "PCE Controller Info", "revision": "commit 1d9c76c, 11 September 2022", "where": "Electrical Characteristics and Controller Schematics and Connector Pinout", "url": "https://github.com/pce-devel/PCE_Controller_Info/blob/1d9c76c3ec041d20f959c7a7aaae38aaffe0fdcd/README.md"},
+    "aes": {"title": "GameSX Wiki, Neo Geo controller", "revision": "20 December 2026", "where": "Console view and notes on 4, 8 and 9", "url": "https://gamesx.com/wiki/doku.php?id=controls:neo_geo_controller"},
+    "aes_old": {"title": "Hardware Book, NeoGeo Joystick", "revision": "10 January 2002", "where": "Console table and conflicting active-high note", "url": "https://www.infania.net/misc/hardwarebook/connector/userinput/neogeojoystick.html"},
+    "3do": {"title": "Retronic Design, 3DO joypad", "revision": "24 January 2023", "where": "3DO joypad pinout and Theory of operation", "url": "https://github.com/retronicdesign/USBJoystickAdapter_v3.2/wiki/3DO-joypad"},
+    "gameport": {"title": "PinoutGuide, PC Gameport (Joystick)", "revision": "12 May 2020", "where": "At the computer and Resistive analogue inputs (RC network only)", "url": "https://pinoutguide.com/Inputs/GameportPC_pinout.shtml"},
+    "oneshot": {"title": "The PC Emulation Book, The Game Port", "revision": "Undated web page, read 2027-01-02", "where": "Game Port Operation and The Game Port Status Register, bits 0–3", "url": "https://book.martypc.net/io-devices/game-port"},
+    "link": {"title": "Pan Docs, External Connectors", "revision": "commit 728441a, 13 December 2026", "where": "Link Port, socket numbering and cable crossing", "url": "https://github.com/gbdev/pandocs/blob/728441ad545534989550d3f6c39782af43800b3b/src/External_Connectors.md#link-port"},
+    "ti_link": {"title": "TI Link Protocol Guide", "revision": "Undated web page, read 2027-01-02", "where": "Hardware Link Protocol and The Texas Instruments Hardware Byte-Transfer Protocol", "url": "https://debrouxl.github.io/tilp-linkguide/hardware.html"},
+    "dec": {"title": "NetBSD, LK201 Keyboard Interface", "revision": "Undated, read 2027-01-02, cites EK-366AA-OG-002 (April 1990)", "where": "Electrical Specifications, Connector Pinout (DECstation side) and LED Control", "url": "https://netbsd.org/docs/Hardware/Machines/DEC/lk201.html"},
+    "amiga5": {"title": "Hardware Book, Keyboard (5 Amiga)", "revision": "10 January 2002", "where": "At the computer, A2000/A3000 column", "url": "https://www.infania.net/misc/hardwarebook/connector/userinput/keyboardamiga5.html"},
+    "amiga6": {"title": "Hardware Book, Keyboard (6 Amiga)", "revision": "10 January 2002", "where": "At the computer, A4000 table", "url": "https://www.infania.net/misc/hardwarebook/connector/userinput/keyboardamiga6.html"},
+    "iec": {"title": "C64-Wiki, Serial Port", "revision": "oldid 43025", "where": "Pin assignment and Signal description", "url": "https://www.c64-wiki.com/index.php?title=Serial_Port&oldid=43025"},
+    "tape": {"title": "C64-Wiki, Cassette Port", "revision": "oldid 30961", "where": "Pin assignment and Programming", "url": "https://www.c64-wiki.com/index.php?title=Cassette_Port&oldid=30961"}
   },
   "adapters": {
     "Labelled breakout": {
@@ -294,6 +338,858 @@
       "sources": ["sn74lv4t125", "hr911105a"]
     }
   },
+  "variants": {
+    "PS/2 device": {
+      "program": "ps2_device",
+      "header": "fast",
+      "grounded": [47],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Mini-DIN-6 to host", "view": "Look into host socket, mate by number with plug. DATA at 1", "source": "pcdin", "contacts": ["DATA", "open", "GND", "VREF", "CLK", "open"]}
+      },
+      "channels": {
+        "UIO2": {"contact": 7, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}},
+        "UIO3": {"contact": 8, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "5 V sense only", "targets": ["J2.4"]}
+      },
+      "returns": ["J2.3"],
+      "reference": "Sense the peer at J7.39, VL 5 V, both switches off",
+      "pull_ups": "The checked host supplies both pulls. Board pulls off",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "XT Type 2": {
+      "program": "ibm_xt",
+      "header": "fast",
+      "grounded": [47],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "IBM XT keyboard", "view": "DIN-5 180° socket, mating face with key up, 1 on right", "source": "xt", "contacts": ["CLK", "DATA", "open", "GND", "VCC_IO"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UIO7": {"contact": 14, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.5"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.4"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Keyboard pulls, allow 4.7 kΩ host pair only after checking existing 2 kΩ load",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "AT keyboard": {
+      "program": "ibm_at",
+      "header": "fast",
+      "grounded": [47],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "IBM AT keyboard", "view": "DIN-5 180° socket, mating face with key up, 1 on right", "source": "pcdin", "contacts": ["CLK", "DATA", "open", "GND", "VCC_IO"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UIO7": {"contact": 14, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.5"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.4"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Switch 4.7 kΩ to VL per line only if missing on peer. Verify combined sink load",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "NES pad": {
+      "program": "nes",
+      "header": "fast",
+      "grounded": [42, 43, 44],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "NES seven-way", "view": "Facing console, bevel upper right. Left column 1–4 down, short column starts at 5", "source": "blue", "contacts": ["GND", "CLK", "LATCH", "DATA", "VCC_IO", "open", "open"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.5"]},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.1"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "nes_shift", "nes_alt"]
+    },
+    "SNES pad": {
+      "program": "snes",
+      "header": "fast",
+      "grounded": [42, 43, 44],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "SNES seven-way", "view": "Facing console, rounded end left. Contact 1 at right, 7 at left", "source": "blue", "contacts": ["VCC_IO", "CLK", "LATCH", "DATA", "open", "open", "GND"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.1"]},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.7"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "nes_shift"]
+    },
+    "N64 Joybus": {
+      "program": "n64_joybus",
+      "header": "fast",
+      "grounded": [42, 43, 44],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "N64 three-way", "view": "Facing console, flat below, left to right 1–3", "source": "blue", "contacts": ["VCC_IO", "DATA", "GND"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "3.3 V switched", "targets": ["J2.1"]},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.3"],
+      "reference": "Select VCC_IO internally, VL 3.3 V",
+      "pull_ups": "Use verified pad pull to 3.3 V, check low with board resistance. No parallel pull",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "joy"]
+    },
+    "GameCube wired": {
+      "program": "gamecube",
+      "header": "fast",
+      "grounded": [42, 43, 44],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "GameCube six-way and shield", "view": "Console face, flat above, 1–3 across top, 4–6 below, 7 shield. Socket numbers only", "source": "cube", "contacts": ["external", "DATA", "GND", "GND", "open", "VREF", "GND"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 3.43 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "3.43 V sense only", "targets": ["J2.6"]}
+      },
+      "returns": ["J2.3", "J2.4", "J2.7"],
+      "external": ["J2.1"],
+      "reference": "J7.39 senses fixture logic on 6, VL 3.43 V. Motor supply external only, both board switches off",
+      "pull_ups": "Fixture 1 kΩ to 3.43 V at DATA. Check sink drop and rise before use",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "joy", "cube"]
+    },
+    "Wii extension": {
+      "program": "wii_nunchuk",
+      "header": "fast",
+      "grounded": [42, 43, 44],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Wii extension tongue", "view": "Facing console, tab up. Upper row 6 4 2, lower 5 3 1. Sense 3 open", "source": "blue", "contacts": ["VCC_IO", "SCL", "open", "open", "SDA", "GND"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.5": "+"}},
+        "UIO1": {"contact": 6, "direction": "out", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "3.3 V switched", "targets": ["J2.1"]},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.6"],
+      "reference": "Select VCC_IO internally, VL 3.3 V",
+      "pull_ups": "Switch 4.7 kΩ to 3.3 V on both lines if fixture has none",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "wii"]
+    },
+    "Atari switches": {
+      "program": "atari_joystick",
+      "header": "fast",
+      "grounded": [42, 43, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Atari 2600 joystick", "view": "DE-9 male, mating face, five across top from 1 at left", "source": "atari", "contacts": ["Up", "Down", "Left", "Right", "open", "Fire", "open", "GND", "open"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UIO1": {"contact": 6, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UIO2": {"contact": 7, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UIO3": {"contact": 8, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UIO4": {"contact": 11, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.6": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V, reference only", "targets": []},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.8"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "4.7 kΩ switched to VL per UIO input",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "Atari paddles": {
+      "program": "atari_paddles",
+      "header": "fast",
+      "grounded": [42, 43, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Pair of 2600 paddles", "view": "DE-9 male, mating face, five across top from 1 at left", "source": "atari", "contacts": ["open", "open", "open", "open", "Pot-A", "open", "VCC_IO", "GND", "Pot-B"]},
+        "J3": {"name": "Paddle fixture control", "view": "J3 fixture terminals, numbered left to right facing the wire entries", "source": "fixture", "contacts": ["Dump", "GND"]}
+      },
+      "channels": {
+        "UO7": {"contact": 26, "direction": "out", "conversion": "Fixture gates two 2N7002L to ground", "targets": {"J3.1": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Fixture RC to LM339B noninverting input", "targets": {"J2.5": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Fixture RC to LM339B noninverting input", "targets": {"J2.9": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.7"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.8", "J3.2"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "100 kΩ common gate pull-down, switched 10 kΩ on each comparator output",
+      "termination": "None",
+      "release": "Dump low or disarm releases capacitors to charge. Comparator outputs sink only while low",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "paddles", "fixture", "lm339", "fet"]
+    },
+    "Genesis 3-button": {
+      "program": "genesis3",
+      "header": "fast",
+      "grounded": [42, 43, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Sega Mega Drive pad", "view": "DE-9 male, mating face, five across top from 1 at left", "source": "gen3", "contacts": ["D0", "D1", "D2", "D3", "VCC_IO", "D4", "SEL", "GND", "D5"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.7": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UI4": {"contact": 35, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.6": "+"}},
+        "UI5": {"contact": 36, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.9": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.5"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.8"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Switched 10 kΩ on UI returns if needed. Pad biases switches",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245"]
+    },
+    "Genesis 6-button": {
+      "program": "genesis6",
+      "header": "fast",
+      "grounded": [42, 43, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Sega Mega Drive pad", "view": "DE-9 male, mating face, five across top from 1 at left", "source": "gen3", "contacts": ["D0", "D1", "D2", "D3", "VCC_IO", "D4", "SEL", "GND", "D5"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.7": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UI4": {"contact": 35, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.6": "+"}},
+        "UI5": {"contact": 36, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.9": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.5"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.8"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Switched 10 kΩ on UI returns if needed. Pad biases switches",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "gen6"]
+    },
+    "Amiga mouse": {
+      "program": "amiga_mouse",
+      "header": "fast",
+      "grounded": [42, 43, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Amiga mouse lead", "view": "DE-9 female, mating face, five across top from 1 at right", "source": "mice", "contacts": ["YB", "XA", "YA", "XB", "open", "Left", "VREF", "GND", "Right"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UO2": {"contact": 19, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UO3": {"contact": 20, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UO4": {"contact": 23, "direction": "out", "conversion": "SN74LVC2G07, low sinks and high floats", "targets": {"J2.6": "+"}},
+        "UO5": {"contact": 24, "direction": "out", "conversion": "SN74LVC2G07, low sinks and high floats", "targets": {"J2.9": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "5 V sense only", "targets": ["J2.7"]}
+      },
+      "returns": ["J2.8"],
+      "reference": "Sense the peer at J7.39, VL 5 V, both switches off",
+      "pull_ups": "Verify host button pulls, add 10 kΩ to host 5 V at each buffer input for default release",
+      "termination": "None",
+      "release": "OUT_EN gates board. High or floating UO4/5 with input pulls releases clicks. No host outputs on these lines",
+      "sources": ["fast", "sn74lxc1t45", "sn74lvc2g07"]
+    },
+    "Atari ST mouse": {
+      "program": "atari_st_mouse",
+      "header": "fast",
+      "grounded": [42, 43, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Atari ST mouse lead", "view": "DE-9 female, mating face, five across top from 1 at right", "source": "mice", "contacts": ["XB", "XA", "YA", "YB", "open", "Left", "VREF", "GND", "Right"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UO2": {"contact": 19, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UO3": {"contact": 20, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UO4": {"contact": 23, "direction": "out", "conversion": "SN74LVC2G07, low sinks and high floats", "targets": {"J2.6": "+"}},
+        "UO5": {"contact": 24, "direction": "out", "conversion": "SN74LVC2G07, low sinks and high floats", "targets": {"J2.9": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "5 V sense only", "targets": ["J2.7"]}
+      },
+      "returns": ["J2.8"],
+      "reference": "Sense the peer at J7.39, VL 5 V, both switches off",
+      "pull_ups": "Verify host button pulls, add 10 kΩ to host 5 V at each buffer input for default release",
+      "termination": "None",
+      "release": "OUT_EN gates board. High or floating UO4/5 with input pulls releases clicks. No host outputs on these lines",
+      "sources": ["fast", "sn74lxc1t45", "sn74lvc2g07"]
+    },
+    "Saturn digital": {
+      "program": "saturn",
+      "header": "fast",
+      "grounded": [42, 43, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Saturn nine-way", "view": "Pad plug face as in GameSX, contacts down, 1 on right. Leave TL on 6 open", "source": "saturn", "contacts": ["VCC_IO", "D1", "D0", "S0", "S1", "open", "D3", "D2", "GND"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.8": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.7": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.1"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.9"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "blue"]
+    },
+    "Maple request": {
+      "program": "dreamcast_maple",
+      "header": "fast",
+      "grounded": [42, 43, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Dreamcast HKT-7700", "view": "Facing male plug with shield above, upper row 5 3 1, lower 4 2. Sense 4 open", "source": "dcp", "contacts": ["SDCKA", "VCC_IO", "GND", "open", "SDCKB"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "External two-line 5 V driver required", "targets": {"J2.1": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "External two-line 5 V driver required", "targets": {"J2.5": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.2"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.3"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Idle bias and load need driver selection",
+      "termination": "None",
+      "release": "Disarming floats board pins, but the program has no timed output enable for bus turnaround",
+      "sources": ["fast", "sn74lxc1t45", "maple"]
+    },
+    "PlayStation digital": {
+      "program": "playstation",
+      "header": "fast",
+      "grounded": [42, 43, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "PlayStation nine-way", "view": "Looking at pad plug, bevels down, 1 on left. Motor rail 3 open", "source": "psx", "contacts": ["DAT", "CMD", "open", "GND", "VCC_IO", "ATT", "CLK", "open", "ACK"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.7": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.2": "+"}},
+        "UO2": {"contact": 19, "direction": "out", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.6": "+"}},
+        "UI7": {"contact": 38, "direction": "in", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.1": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.9": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "3.3 V switched", "targets": ["J2.5"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.4"],
+      "reference": "Select VCC_IO internally, VL 3.3 V",
+      "pull_ups": "4.7 kΩ fixture pulls on open-collector DAT and ACK to VCC_IO, verify rise time",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245"]
+    },
+    "PC Engine": {
+      "program": "pc_engine",
+      "header": "fast",
+      "grounded": [42, 43, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "PC Engine two-button", "view": "Console mini-DIN-8 face, key above, 1 lower right", "source": "blue", "contacts": ["VCC_IO", "D0", "D1", "D2", "D3", "SEL", "CLR", "GND"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.6": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.7": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.1"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.8"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Pad bias, normally 47 kΩ on selects, no extra pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "pce"]
+    },
+    "TurboGrafx-16": {
+      "program": "pc_engine",
+      "header": "fast",
+      "grounded": [42, 43, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "TurboGrafx-16 two-button", "view": "Console full DIN-8 face, key below, 1 at left, 8 at bottom", "source": "blue", "contacts": ["VCC_IO", "D0", "D1", "D2", "D3", "SEL", "CLR", "GND"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.6": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.7": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.1"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.8"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Pad bias, normally 47 kΩ on selects, no extra pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "pce"]
+    },
+    "Neo Geo AES": {
+      "program": "neo_geo",
+      "header": "fast",
+      "grounded": [42, 43, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Original passive AES stick", "view": "DA-15 socket, mating face, eight across top from 1 at right", "source": "aes", "contacts": ["GND", "open", "Select", "D", "B", "Right", "Down", "open", "open", "open", "Start", "C", "A", "Left", "Up"]}
+      },
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.15": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.7": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.14": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.6": "+"}},
+        "UI4": {"contact": 35, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.13": "+"}},
+        "UI5": {"contact": 36, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}},
+        "UI6": {"contact": 37, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.12": "+"}},
+        "UI7": {"contact": 38, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UIO0": {"contact": 5, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.11": "+"}},
+        "UIO1": {"contact": 6, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V, reference only", "targets": []},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.1"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Switch 10 kΩ on UI and 4.7 kΩ on UIO to VL",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc8t245", "sn74lxc1t45", "aes_old"]
+    },
+    "3DO chain": {
+      "program": "three_do",
+      "header": "fast",
+      "grounded": [42, 43, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "3DO controller port", "view": "DE-9 male, mating face, five across top from 1 at left", "source": "blue", "contacts": ["GND", "VCC_IO", "open", "open", "VCC_IO", "open", "CLK", "GND", "DIN"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.7": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.9": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.2", "J2.5"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.1", "J2.8"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "3do"]
+    },
+    "PC analogue": {
+      "program": "pc_gameport",
+      "header": "fast",
+      "grounded": [42, 43, 47],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "IBM game port", "view": "DA-15 socket, mating face, eight across top from 1 at right", "source": "gameport", "contacts": ["VCC_IO", "open", "X1", "GND", "GND", "Y1", "open", "VCC_IO", "VCC_IO", "open", "X2", "GND", "Y2", "open", "VCC_IO"]},
+        "J3": {"name": "Game port fixture control", "view": "J3 fixture terminals, numbered left to right facing the wire entries", "source": "fixture", "contacts": ["Trigger", "GND"]}
+      },
+      "channels": {
+        "UO7": {"contact": 26, "direction": "out", "conversion": "Fixture gates four 2N7002L to ground", "targets": {"J3.1": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "RC to LM339B inverting input", "targets": {"J2.3": "-"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "RC to LM339B inverting input", "targets": {"J2.6": "-"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "RC to LM339B inverting input", "targets": {"J2.11": "-"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "RC to LM339B inverting input", "targets": {"J2.13": "-"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.1", "J2.8", "J2.9", "J2.15"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.4", "J2.5", "J2.12", "J3.2"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "100 kΩ common gate pull-down, switched 10 kΩ on each comparator output",
+      "termination": "None",
+      "release": "Trigger low or disarm lets the capacitors charge. Each comparator then pulls low at threshold",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245", "oneshot", "fixture", "lm339", "fet"]
+    },
+    "Game Boy DMG": {
+      "program": "gameboy",
+      "header": "fast",
+      "grounded": [42, 44, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Game Boy DMG large link plug", "view": "At handheld socket, flat up, upper 2 4 6, lower 1 3 5. Direct lead", "source": "link", "contacts": ["VREF", "SOUT", "SIN", "open", "SCK", "GND"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "5 V sense only", "targets": ["J2.1"]}
+      },
+      "returns": ["J2.6"],
+      "reference": "Sense the peer at J7.39, VL 5 V, both switches off",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245"]
+    },
+    "Game Boy Color": {
+      "program": "gameboy_color",
+      "header": "fast",
+      "grounded": [42, 44, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Game Boy Color small link plug", "view": "At handheld socket, flat up, upper 2 4 6, lower 1 3 5. Direct lead", "source": "link", "contacts": ["VREF", "SOUT", "SIN", "open", "SCK", "GND"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "5 V sense only", "targets": ["J2.1"]}
+      },
+      "returns": ["J2.6"],
+      "reference": "Sense the peer at J7.39, VL 5 V, both switches off",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245"]
+    },
+    "TI DBus": {
+      "program": "ti_link",
+      "header": "fast",
+      "grounded": [42, 44, 45],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "2.5 mm TRS", "view": "Local numbers along plug from tip (1), ring (2), sleeve (3)", "source": "ti_link", "contacts": ["Tip", "Ring", "GND"]},
+        "J3": {"name": "Peer reference", "view": "J3 fixture terminals, numbered left to right facing the wire entries", "source": "fixture", "contacts": ["VREF", "GND"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.1": "+"}},
+        "UIO1": {"contact": 6, "direction": "both", "conversion": "Board shifter, direct 3.3 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "3.3 V sense only", "targets": ["J3.1"]}
+      },
+      "returns": ["J2.3", "J3.2"],
+      "reference": "Sense the peer at J7.39, VL 3.3 V, both switches off",
+      "pull_ups": "Use peer pulls only",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "fixture"]
+    },
+    "ADB": {
+      "program": "adb",
+      "header": "fast",
+      "grounded": [42, 44, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Apple mini-DIN-4", "view": "Female mating face, key down, 1 lower right, PSW on 2 open", "source": "adbport", "contacts": ["DATA", "open", "VCC_IO", "GND"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.3"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.4"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "External 1 kΩ to VCC_IO. Verify sink margin through the board resistors before use",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "Sun Type 4": {
+      "program": "sun_type4",
+      "header": "fast",
+      "grounded": [42, 44, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Sun mini-DIN-8", "view": "Host receptacle, notch up, 1 lower right. Mouse on 4 open", "source": "sun", "contacts": ["GND", "GND", "VCC_IO", "open", "RX", "TX", "GND", "VCC_IO"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "Board shifter, direct 5 V", "targets": {"J2.6": "+"}},
+        "UI7": {"contact": 38, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.3", "J2.8"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.1", "J2.2", "J2.7"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "sn74lxc8t245"]
+    },
+    "LK201 lamps": {
+      "program": "lk201",
+      "header": "fast",
+      "grounded": [42, 44, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "DECstation keyboard port", "view": "Look into station socket with latch down. Local 1–4 from left, keyboard socket is mirrored", "source": "dec", "contacts": ["TX", "GND", "external", "open"]},
+        "J3": {"name": "Lamp switches and logic reference", "view": "J3 fixture terminals, numbered left to right facing the wire entries", "source": "fixture", "contacts": ["Wait", "Compose", "Lock", "Hold", "GND", "VREF"]}
+      },
+      "channels": {
+        "UI0": {"contact": 29, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J3.1": "+"}},
+        "UI1": {"contact": 30, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J3.2": "+"}},
+        "UI2": {"contact": 31, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J3.3": "+"}},
+        "UI3": {"contact": 32, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J3.4": "+"}},
+        "UO0": {"contact": 17, "direction": "out", "conversion": "External inverting ±5 V RS-423 driver required", "targets": {"J2.1": "-"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "5 V sense only", "targets": ["J3.6"]}
+      },
+      "returns": ["J2.2", "J3.5"],
+      "external": ["J2.3"],
+      "reference": "External driver fixture logic 5 V sensed at J3.6 to J7.39. Both switches off. Keyboard supply stays off header",
+      "pull_ups": "Switched 10 kΩ to VL per mask. Open selects, closed to J3.5 clears. Driver needs idle bias",
+      "termination": "None",
+      "release": "OUT_EN gates UO0 only. Fixture still needs independent fail-off gating to float the cable",
+      "sources": ["fast", "sn74lxc8t245", "sn74lxc1t45", "fixture"]
+    },
+    "Amiga A2000/A3000": {
+      "program": "amiga_keyboard",
+      "header": "fast",
+      "grounded": [42, 44, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Amiga A2000/A3000 keyboard", "view": "DIN-5 180° socket, mating face with key up, 1 on right", "source": "amiga5", "contacts": ["KCLK", "KDAT", "open", "GND", "VCC_IO"]}
+      },
+      "channels": {
+        "UIO7": {"contact": 14, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}},
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.5"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.4"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Switch 4.7 kΩ to VL per line only if missing on peer. Verify combined sink load",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "Amiga A4000": {
+      "program": "amiga_keyboard",
+      "header": "fast",
+      "grounded": [42, 44, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Amiga A4000 keyboard", "view": "Mini-DIN-6 host socket, mating face, 1 DATA as on PS/2", "source": "amiga6", "contacts": ["KDAT", "open", "GND", "VCC_IO", "KCLK", "open"]}
+      },
+      "channels": {
+        "UIO7": {"contact": 14, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}},
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.1": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.4"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.3"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Switch 4.7 kΩ to VL per line only if missing on peer. Verify combined sink load",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "Macintosh M0110": {
+      "program": "mac_m0110",
+      "header": "fast",
+      "grounded": [42, 44, 46],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Macintosh keyboard 4P4C", "view": "Looking into Mac socket, latch up, left to right 4 3 2 1", "source": "m0110", "contacts": ["GND", "CLK", "DATA", "VCC_IO"]}
+      },
+      "channels": {
+        "UIO7": {"contact": 14, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.2": "+"}},
+        "UIO0": {"contact": 5, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.3": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.4"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.1"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "Switch 4.7 kΩ to VL per line only if missing on peer. Verify combined sink load",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    },
+    "IEC listener": {
+      "program": "commodore_iec",
+      "header": "fast",
+      "grounded": [42, 44, 47],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "Commodore DIN-6", "view": "Computer serial socket mating face, DIN 45322 numbering, 2 common", "source": "iec", "contacts": ["open", "GND", "open", "CLK", "DATA", "open"]},
+        "J3": {"name": "Peer reference", "view": "J3 fixture terminals, numbered left to right facing the wire entries", "source": "fixture", "contacts": ["VREF", "GND"]}
+      },
+      "channels": {
+        "UIO0": {"contact": 5, "direction": "in", "conversion": "Board shifter, direct 5 V", "targets": {"J2.4": "+"}},
+        "UIO7": {"contact": 14, "direction": "both", "conversion": "Board shifter, direct 5 V", "targets": {"J2.5": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "Off", "targets": []},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "5 V sense only", "targets": ["J3.1"]}
+      },
+      "returns": ["J2.2", "J3.2"],
+      "reference": "Sense the peer at J7.39, VL 5 V, both switches off",
+      "pull_ups": "Talker fixture 4.7 kΩ to 5 V each. Verify total load, exclude additional bus pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45", "fixture"]
+    },
+    "C64 cassette write": {
+      "program": "datasette",
+      "header": "fast",
+      "grounded": [42, 44, 47],
+      "ground": 40,
+      "connectors": {
+        "J2": {"name": "C64 cassette edge", "view": "Numbered side 1–6, opposite A–F tied by position. Motor 3/C, READ 4/D and SENSE 6/F open", "source": "tape", "contacts": ["GND", "VCC_IO", "open", "open", "WRITE", "open"]}
+      },
+      "channels": {
+        "UO0": {"contact": 17, "direction": "out", "conversion": "5 V logic envelope to deck WRITE, polarity unverified", "targets": {"J2.5": "+"}}
+      },
+      "rails": {
+        "VCC_IO": {"header": [1, 49], "supply": true, "use": "5 V switched", "targets": ["J2.2"]},
+        "5V_SW": {"header": [2, 50], "supply": true, "use": "Off", "targets": []},
+        "VREF": {"header": [39], "use": "Open", "targets": []}
+      },
+      "returns": ["J2.1"],
+      "reference": "Select VCC_IO internally, VL 5 V",
+      "pull_ups": "No added pulls",
+      "termination": "None",
+      "release": "Guard OUT_EN gates drives and switched pulls. Disarm before removing power",
+      "sources": ["fast", "sn74lxc1t45"]
+    }
+  },
   "bindings": {
     "uart_tx": [
       {"signal": "UO0", "name": "TXD", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Idle and stop bit high", "release": "Driven both ways until OUT_EN drops"}
@@ -422,6 +1318,155 @@
     ],
     "single": [
       {"signal": "UO0", "name": "signal", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "See the program's extent", "release": "Driven both ways until OUT_EN drops"}
+    ],
+    "ps2_device": [
+      {"signal": "UIO2", "name": "CLK", "direction": "both", "drive": "open-drain", "pin": "UIO2", "polarity": "Idle high, host low inhibits", "release": "1 or disarm releases the line"},
+      {"signal": "UIO3", "name": "DATA", "direction": "both", "drive": "open-drain", "pin": "UIO3", "polarity": "Idle high, dominant low", "release": "1 or disarm releases the line"}
+    ],
+    "ibm_xt": [
+      {"signal": "UIO0", "name": "CLK", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "Sample on falling edge", "release": "Receive only, never drive"},
+      {"signal": "UIO7", "name": "DATA", "direction": "in", "drive": "input", "pin": "UIO7", "polarity": "Start 0 then 1, true data", "release": "Receive only, never drive"}
+    ],
+    "ibm_at": [
+      {"signal": "UIO0", "name": "CLK", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Low inhibits, keyboard clocks", "release": "1 or disarm releases the line"},
+      {"signal": "UIO7", "name": "DATA", "direction": "both", "drive": "open-drain", "pin": "UIO7", "polarity": "Idle high, dominant low", "release": "1 or disarm releases the line"}
+    ],
+    "shift_pad": [
+      {"signal": "UO0", "name": "CLK", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Idle high, shift on rise", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "LATCH", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "High loads switches", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "DATA", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Raw, pressed low", "release": "Receive only, never drive"}
+    ],
+    "joybus": [
+      {"signal": "UIO0", "name": "DATA", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Short low is one, long low zero", "release": "1 or disarm releases the line"}
+    ],
+    "wii_nunchuk": [
+      {"signal": "UIO0", "name": "SDA", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Low ACK, high NACK", "release": "1 or disarm releases the line"},
+      {"signal": "UIO1", "name": "SCL", "direction": "out", "drive": "open-drain", "pin": "UIO1", "polarity": "Low pulse, release for high", "release": "1 or disarm releases the line"}
+    ],
+    "atari_joystick": [
+      {"signal": "UIO0", "name": "Up", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UIO1", "name": "Down", "direction": "in", "drive": "input", "pin": "UIO1", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UIO2", "name": "Left", "direction": "in", "drive": "input", "pin": "UIO2", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UIO3", "name": "Right", "direction": "in", "drive": "input", "pin": "UIO3", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UIO4", "name": "Fire", "direction": "in", "drive": "input", "pin": "UIO4", "polarity": "Low when pressed", "release": "Receive only, never drive"}
+    ],
+    "atari_paddles": [
+      {"signal": "UO7", "name": "Dump", "direction": "out", "drive": "push-pull", "pin": "UO7", "polarity": "High discharges both capacitors", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "Pot-A", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Rises at half supply", "release": "Receive only, never drive"},
+      {"signal": "UI1", "name": "Pot-B", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Rises at half supply", "release": "Receive only, never drive"}
+    ],
+    "genesis": [
+      {"signal": "UO0", "name": "SEL", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High selects directions, B and C", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "D0", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Active low, bank dependent", "release": "Receive only, never drive"},
+      {"signal": "UI1", "name": "D1", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Active low, bank dependent", "release": "Receive only, never drive"},
+      {"signal": "UI2", "name": "D2", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "Active low, bank dependent", "release": "Receive only, never drive"},
+      {"signal": "UI3", "name": "D3", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "Active low, bank dependent", "release": "Receive only, never drive"},
+      {"signal": "UI4", "name": "D4", "direction": "in", "drive": "input", "pin": "UI4", "polarity": "Active low, bank dependent", "release": "Receive only, never drive"},
+      {"signal": "UI5", "name": "D5", "direction": "in", "drive": "input", "pin": "UI5", "polarity": "Active low, bank dependent", "release": "Receive only, never drive"}
+    ],
+    "amiga_mouse": [
+      {"signal": "UO0", "name": "YB", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "XA", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO2", "name": "YA", "direction": "out", "drive": "push-pull", "pin": "UO2", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO3", "name": "XB", "direction": "out", "drive": "push-pull", "pin": "UO3", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO4", "name": "Left", "direction": "out", "drive": "push-pull", "pin": "UO4", "polarity": "Low closes switch", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO5", "name": "Right", "direction": "out", "drive": "push-pull", "pin": "UO5", "polarity": "Low closes switch", "release": "Drive only while armed, float on disarm"}
+    ],
+    "atari_st_mouse": [
+      {"signal": "UO0", "name": "XB", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "XA", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO2", "name": "YA", "direction": "out", "drive": "push-pull", "pin": "UO2", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO3", "name": "YB", "direction": "out", "drive": "push-pull", "pin": "UO3", "polarity": "True quadrature phases", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO4", "name": "Left", "direction": "out", "drive": "push-pull", "pin": "UO4", "polarity": "Low closes switch", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO5", "name": "Right", "direction": "out", "drive": "push-pull", "pin": "UO5", "polarity": "Low closes switch", "release": "Drive only while armed, float on disarm"}
+    ],
+    "saturn": [
+      {"signal": "UO0", "name": "S0", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "True low-order selector", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "S1", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "True high-order selector", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "D0", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI1", "name": "D1", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI2", "name": "D2", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI3", "name": "D3", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "Low when pressed", "release": "Receive only, never drive"}
+    ],
+    "dreamcast_maple": [
+      {"signal": "UO0", "name": "SDCKA", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High idle, alternate falling strobes", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "SDCKB", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "High idle, alternate falling strobes", "release": "Drive only while armed, float on disarm"}
+    ],
+    "playstation": [
+      {"signal": "UO0", "name": "CLK", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Idle high, sample on rise", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "CMD", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "True, LSB first", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO2", "name": "ATT", "direction": "out", "drive": "push-pull", "pin": "UO2", "polarity": "Low selects", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI7", "name": "DAT", "direction": "in", "drive": "input", "pin": "UI7", "polarity": "True, LSB first", "release": "Receive only, never drive"},
+      {"signal": "UI0", "name": "ACK", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Low acknowledges", "release": "Receive only, never drive"}
+    ],
+    "pc_engine": [
+      {"signal": "UO0", "name": "SEL", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High for directions", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "CLR", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "High clears chain, low enables", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "D0", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI1", "name": "D1", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI2", "name": "D2", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI3", "name": "D3", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "Low when pressed", "release": "Receive only, never drive"}
+    ],
+    "neo_geo": [
+      {"signal": "UI0", "name": "Up", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI1", "name": "Down", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI2", "name": "Left", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI3", "name": "Right", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI4", "name": "A", "direction": "in", "drive": "input", "pin": "UI4", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI5", "name": "B", "direction": "in", "drive": "input", "pin": "UI5", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI6", "name": "C", "direction": "in", "drive": "input", "pin": "UI6", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UI7", "name": "D", "direction": "in", "drive": "input", "pin": "UI7", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UIO0", "name": "Start", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "Low when pressed", "release": "Receive only, never drive"},
+      {"signal": "UIO1", "name": "Select", "direction": "in", "drive": "input", "pin": "UIO1", "polarity": "Low when pressed", "release": "Receive only, never drive"}
+    ],
+    "three_do": [
+      {"signal": "UO0", "name": "CLK", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Idle high, rising shift edge", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "DIN", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "Raw serial bits", "release": "Receive only, never drive"}
+    ],
+    "pc_gameport": [
+      {"signal": "UO7", "name": "Trigger", "direction": "out", "drive": "push-pull", "pin": "UO7", "polarity": "High resets all four timers", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "X1", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High during charge, falls at half supply", "release": "Receive only, never drive"},
+      {"signal": "UI1", "name": "Y1", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High during charge, falls at half supply", "release": "Receive only, never drive"},
+      {"signal": "UI2", "name": "X2", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "High during charge, falls at half supply", "release": "Receive only, never drive"},
+      {"signal": "UI3", "name": "Y2", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "High during charge, falls at half supply", "release": "Receive only, never drive"}
+    ],
+    "gb_link": [
+      {"signal": "UO0", "name": "SCK", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Idle high, sample on rise", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UO1", "name": "SIN", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "True TX to handheld", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI0", "name": "SOUT", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "True RX from handheld", "release": "Receive only, never drive"}
+    ],
+    "ti_link": [
+      {"signal": "UIO0", "name": "Tip", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Low first for zero", "release": "1 or disarm releases the line"},
+      {"signal": "UIO1", "name": "Ring", "direction": "both", "drive": "open-drain", "pin": "UIO1", "polarity": "Low first for one", "release": "1 or disarm releases the line"}
+    ],
+    "adb": [
+      {"signal": "UIO0", "name": "DATA", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Idle high, low pulse width encodes bit", "release": "1 or disarm releases the line"}
+    ],
+    "sun_type4": [
+      {"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "Low idle, high start", "release": "Drive only while armed, float on disarm"},
+      {"signal": "UI7", "name": "RX", "direction": "in", "drive": "input", "pin": "UI7", "polarity": "Low idle, high start", "release": "Receive only, never drive"}
+    ],
+    "lk201": [
+      {"signal": "UI0", "name": "Wait", "direction": "in", "drive": "input", "pin": "UI0", "polarity": "High includes lamp, clear by grounding switch", "release": "Receive only, never drive"},
+      {"signal": "UI1", "name": "Compose", "direction": "in", "drive": "input", "pin": "UI1", "polarity": "High includes lamp, clear by grounding switch", "release": "Receive only, never drive"},
+      {"signal": "UI2", "name": "Lock", "direction": "in", "drive": "input", "pin": "UI2", "polarity": "High includes lamp, clear by grounding switch", "release": "Receive only, never drive"},
+      {"signal": "UI3", "name": "Hold", "direction": "in", "drive": "input", "pin": "UI3", "polarity": "High includes lamp, clear by grounding switch", "release": "Receive only, never drive"},
+      {"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High mark at logic input, negative on cable", "release": "Drive only while armed, float on disarm"}
+    ],
+    "amiga_keyboard": [
+      {"signal": "UIO7", "name": "KCLK", "direction": "in", "drive": "input", "pin": "UIO7", "polarity": "Read after rising edge", "release": "Receive only, never drive"},
+      {"signal": "UIO0", "name": "KDAT", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Inverted bits, low ACK", "release": "1 or disarm releases the line"}
+    ],
+    "mac_m0110": [
+      {"signal": "UIO7", "name": "CLK", "direction": "in", "drive": "input", "pin": "UIO7", "polarity": "Idle high, keyboard clocks both ways", "release": "Receive only, never drive"},
+      {"signal": "UIO0", "name": "DATA", "direction": "both", "drive": "open-drain", "pin": "UIO0", "polarity": "Low requests transfer, true data", "release": "1 or disarm releases the line"}
+    ],
+    "commodore_iec": [
+      {"signal": "UIO0", "name": "CLK", "direction": "in", "drive": "input", "pin": "UIO0", "polarity": "Physical rising edge", "release": "Receive only, never drive"},
+      {"signal": "UIO7", "name": "DATA", "direction": "both", "drive": "open-drain", "pin": "UIO7", "polarity": "High one, low ACK or busy", "release": "1 or disarm releases the line"}
+    ],
+    "datasette": [
+      {"signal": "UO0", "name": "WRITE", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High then low per period, final high", "release": "Drive only while armed, float on disarm"}
     ]
   },
   "programs": {
@@ -598,6 +1643,101 @@
     },
     "microlan": {
       "primary": {"adapter": "1-Wire", "words": 119, "disposition": "available", "contacts": "traced", "electrical": "not established", "signals": "onewire", "extent": "Reset, presence and Skip ROM. Reads no data", "equipment": "Any single 1-Wire device on terminals J3", "sources": ["table", "industrial", "ds18b20"]}
+    },
+    "ps2_device.asm": {
+      "primary": {"adapter": "PC keyboard and mouse", "variant": "PS/2 device", "words": 213, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "ps2_device", "extent": "BAT AA, then ACK and echo one host byte or FE on frame error. No key or mouse reports", "equipment": "One powered PS/2 host, keyboard or mouse port, no USB", "sources": ["table", "ps2_device"]}
+    },
+    "ibm_xt": {
+      "primary": {"adapter": "PC keyboard and mouse", "variant": "XT Type 2", "words": 152, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "ibm_xt", "extent": "One two-start-bit scan code, neither inhibit nor reset", "equipment": "Type 2 Model F only. Type 1 needs reset on 3", "sources": ["table", "keyboards"]}
+    },
+    "ibm_at": {
+      "primary": {"adapter": "PC keyboard and mouse", "variant": "AT keyboard", "words": 425, "disposition": "refused", "contacts": "proposed", "electrical": "not established", "signals": "ibm_at", "extent": "Enable scanning F4, check ACK bit, receive one odd-parity reply at 12.5 kHz", "equipment": "AT keyboard without XT reset on 3", "sources": ["table", "keyboards"], "reason": "425 words, and the loader takes 256"}
+    },
+    "nes": {
+      "primary": {"adapter": "Nintendo", "variant": "NES pad", "words": 39, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "shift_pad", "extent": "Latch and shift 8 bits at 83.33 kHz, first bit in bit 7", "equipment": "One standard digital pad, no multitap", "sources": ["table", "controllers"]}
+    },
+    "snes": {
+      "primary": {"adapter": "Nintendo", "variant": "SNES pad", "words": 63, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "shift_pad", "extent": "Latch and shift 16 bits at 83.33 kHz, first bit in bit 7", "equipment": "One standard digital pad, no multitap", "sources": ["table", "controllers"]}
+    },
+    "n64_joybus": {
+      "primary": {"adapter": "Nintendo", "variant": "N64 Joybus", "words": 115, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "joybus", "extent": "01 status, read four bytes at 250 kbit/s. Reset on silence", "equipment": "Single N64 pad without accessory", "sources": ["table", "controllers"]}
+    },
+    "gamecube": {
+      "primary": {"adapter": "Nintendo", "variant": "GameCube wired", "words": 251, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "joybus", "extent": "40 03 00 poll, read eight bytes at 250 kbit/s. Reset on silence", "equipment": "Original wired pad. Separate current-limited fixture supplies 3.43 V on 6 and 5 V on 1. No console or rumble request", "sources": ["table", "controllers"]}
+    },
+    "wii_nunchuk": {
+      "primary": {"adapter": "Nintendo", "variant": "Wii extension", "words": 254, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "wii_nunchuk", "extent": "Read six prepared bytes at address 52 hex, 100 kHz. NACK last byte and stop. No setup or stretching", "equipment": "Already initialised Nunchuk with report ready", "sources": ["table", "controllers"]}
+    },
+    "atari_joystick": {
+      "primary": {"adapter": "9-pin controllers and mice", "variant": "Atari switches", "words": 6, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "atari_joystick", "extent": "Read five simultaneous closures, report pressed bits every 100 ns", "equipment": "Dry switches to common only. Leave contact 7 unpowered", "sources": ["table", "controllers"]}
+    },
+    "atari_paddles": {
+      "primary": {"adapter": "9-pin controllers and mice", "variant": "Atari paddles", "words": 30, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "atari_paddles", "extent": "5 µs dump, then sample both rising edges every 10 µs for 255 ticks, no fire buttons", "equipment": "Pair of passive paddles and two-channel timing fixture", "sources": ["table", "controllers"]}
+    },
+    "genesis3": {
+      "primary": {"adapter": "9-pin controllers and mice", "variant": "Genesis 3-button", "words": 35, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "genesis", "extent": "Two six-bit banks, select high then low", "equipment": "One 3-button pad with TH on 7. Direction data order U D L R", "sources": ["table", "controllers"]}
+    },
+    "genesis6": {
+      "primary": {"adapter": "9-pin controllers and mice", "variant": "Genesis 6-button", "words": 119, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "genesis", "extent": "Eight alternating five µs phases including extended bank from idle", "equipment": "One 6-button pad with TH on 7. Direction data order U D L R", "sources": ["table", "controllers"]}
+    },
+    "amiga_mouse": {
+      "primary": {"adapter": "9-pin controllers and mice", "variant": "Amiga mouse", "words": 75, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "amiga_mouse", "extent": "Eight X and four reverse Y steps plus two clicks. Phase order already encoded", "equipment": "Self-powered Amiga computer in mouse input mode. Dual open-drain buffer powered from host 7", "sources": ["table", "controllers"]}
+    },
+    "atari_st_mouse": {
+      "primary": {"adapter": "9-pin controllers and mice", "variant": "Atari ST mouse", "words": 75, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "atari_st_mouse", "extent": "Eight X and four reverse Y steps plus two clicks. Phase order already encoded", "equipment": "Self-powered Atari ST computer in mouse input mode. Dual open-drain buffer powered from host 7", "sources": ["table", "controllers"]}
+    },
+    "saturn": {
+      "primary": {"adapter": "Other consoles", "variant": "Saturn digital", "words": 63, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "saturn", "extent": "Sample four active-low nibbles at five µs per bank, S1:S0 from 11 through 00", "equipment": "Standard parallel digital pad only, no handshake or analogue modes", "sources": ["table", "controllers"]}
+    },
+    "dreamcast_maple": {
+      "primary": {"adapter": "Other consoles", "variant": "Maple request", "words": 302, "disposition": "refused", "contacts": "unavailable", "electrical": "not established", "signals": "dreamcast_maple", "extent": "Device Info request plus XOR to port A at 2 Mbit/s, no receive", "equipment": "Only a passive decoder until both lines can release before a reply", "sources": ["table", "controllers"], "reason": "302 words, and the loader takes 256", "missing": "Both pins end high. No transaction-controlled release for the two-line driver before the Maple reply"}
+    },
+    "playstation": {
+      "primary": {"adapter": "Other consoles", "variant": "PlayStation digital", "words": 603, "disposition": "refused", "contacts": "proposed", "electrical": "not established", "signals": "playstation", "extent": "Five-byte digital poll at 250 kHz. Abort on missing or stuck ACK", "equipment": "One digital pad compatible with 3.3 V, no motor or memory card", "sources": ["table", "controllers"], "reason": "603 words, and the loader takes 256"}
+    },
+    "pc_engine": {
+      "primary": {"adapter": "Other consoles", "variant": "PC Engine", "words": 41, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "pc_engine", "extent": "Pulse CLR then read directions U R D L and buttons I II Select Run", "equipment": "One two-button PC Engine pad with autofire off, no multitap", "sources": ["table", "controllers"]},
+      "alternatives": [{"adapter": "Other consoles", "variant": "TurboGrafx-16", "words": 41, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "pc_engine", "extent": "Pulse CLR then read directions U R D L and buttons I II Select Run", "equipment": "One two-button TurboGrafx-16 pad with autofire off, no multitap", "sources": ["table", "controllers"]}]
+    },
+    "neo_geo": {
+      "primary": {"adapter": "Other consoles", "variant": "Neo Geo AES", "words": 18, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "neo_geo", "extent": "Scan ten contacts every 240 ns. Two banks sampled 20 ns apart", "equipment": "Verify closures to 1 first. Read D on 4 only. No power to 8, no powered pads", "sources": ["table", "controllers"]}
+    },
+    "three_do": {
+      "primary": {"adapter": "Other consoles", "variant": "3DO chain", "words": 99, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "three_do", "extent": "After 500 µs high read two 16-bit words at 250 kHz", "equipment": "Two daisy-chained pads. Audio 3/4 and console data out 6 disconnected", "sources": ["table", "controllers"]}
+    },
+    "pc_gameport": {
+      "primary": {"adapter": "PC game port", "variant": "PC analogue", "words": 30, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "pc_gameport", "extent": "Trigger for 5 µs. Timestamp falling edges every 10 µs for 255 ticks, no buttons", "equipment": "Four-channel RC one-shot fixture and passive game sticks, no MIDI or powered controller", "sources": ["table", "controllers"]}
+    },
+    "gameboy": {
+      "primary": {"adapter": "Link cables", "variant": "Game Boy DMG", "words": 192, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "gb_link", "extent": "Exchange one byte, send 6A hex MSB first at 8192 Hz", "equipment": "Powered Game Boy DMG in external-clock mode, already waiting. No second crossover", "sources": ["table", "controllers"]}
+    },
+    "gameboy_color": {
+      "primary": {"adapter": "Link cables", "variant": "Game Boy Color", "words": 96, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "gb_link", "extent": "Exchange one byte, send B3 hex MSB first at 262144 Hz", "equipment": "Powered Game Boy Color in external-clock mode, already waiting. No second crossover", "sources": ["table", "controllers"]}
+    },
+    "ti_link": {
+      "primary": {"adapter": "Link cables", "variant": "TI DBus", "words": 98, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "ti_link", "extent": "Send C9 hex LSB first, wait for peer low and release on each bit. No packet layer", "equipment": "Powered calculator with checked 3.3 V pull rail brought to J3, insert while disarmed", "sources": ["table", "parallel"]}
+    },
+    "adb": {
+      "primary": {"adapter": "Vintage keyboards", "variant": "ADB", "words": 216, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "adb", "extent": "Talk to address 2, register 0 and receive two bytes", "equipment": "One already addressed Apple keyboard. No bus discovery or power key", "sources": ["table", "interfaces"]}
+    },
+    "sun_type4": {
+      "primary": {"adapter": "Vintage keyboards", "variant": "Sun Type 4", "words": 160, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "sun_type4", "extent": "Send reset and read inverted 8N1 bytes at 1200 baud with stop check. Program handles inversion", "equipment": "Type 4 keyboard only, no mouse. TX and RX relative to host", "sources": ["table", "keyboards"]}
+    },
+    "lk201": {
+      "primary": {"adapter": "Vintage keyboards", "variant": "LK201 lamps", "words": 208, "disposition": "available", "contacts": "unavailable", "electrical": "not established", "signals": "lk201", "extent": "Sample four mask bits once, send 13 hex then 80 hex OR mask, 4800 baud 8N1. No receive", "equipment": "Four independent switches at J3 and external driver fixture. Separate 11.8 V keyboard supply on J2.3, return J2.2. Station RX open", "sources": ["table", "keyboards"], "missing": "Select an RS-423 driver with verified mark polarity and disable on loss of drive, and establish the independent keyboard supply and sequencing. The wide low rail is −14 V, not the specified −5 V"}
+    },
+    "amiga_keyboard": {
+      "primary": {"adapter": "Vintage keyboards", "variant": "Amiga A2000/A3000", "words": 147, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "amiga_keyboard", "extent": "Undo rotation and inversion of one key event, acknowledge low for 90 µs", "equipment": "One Amiga A2000/A3000 keyboard. Exclude A1000 and PC keyboards", "sources": ["table", "keyboards"]},
+      "alternatives": [{"adapter": "Vintage keyboards", "variant": "Amiga A4000", "words": 147, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "amiga_keyboard", "extent": "Undo rotation and inversion of one key event, acknowledge low for 90 µs", "equipment": "One Amiga A4000 keyboard. Exclude A1000 and PC keyboards", "sources": ["table", "keyboards"]}]
+    },
+    "mac_m0110": {
+      "primary": {"adapter": "Vintage keyboards", "variant": "Macintosh M0110", "words": 214, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "mac_m0110", "extent": "Send model request 14 hex and read one model byte", "equipment": "M0110 without keypad. Require continuity by role to keyboard socket, exclude reversed handset cords", "sources": ["table", "keyboards"]}
+    },
+    "commodore_iec": {
+      "primary": {"adapter": "Commodore", "variant": "IEC listener", "words": 157, "disposition": "available", "contacts": "proposed", "electrical": "not established", "signals": "commodore_iec", "extent": "One byte after addressing, EOI detection and ACK only. No ATN, reset or fast serial", "equipment": "Single slow talker fixture with 5 V sense at J3. Establish listener state separately", "sources": ["table", "keyboards"]}
+    },
+    "datasette": {
+      "primary": {"adapter": "Commodore", "variant": "C64 cassette write", "words": 374, "disposition": "refused", "contacts": "unavailable", "electrical": "not established", "signals": "datasette", "extent": "PAL marker and A6 hex with odd parity, no leader, motor control or readback", "equipment": "Deck in record mode with independently controlled motor, no motor voltage at J7", "sources": ["table", "telegraph"], "reason": "374 words, and the loader takes 256", "missing": "Need the selected recorder input circuit and WRITE polarity, plus a separate motor supply and record interlock. UO0 carries only the envelope"}
     }
   }
 }

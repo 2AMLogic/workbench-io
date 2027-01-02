@@ -1,5 +1,5 @@
 """Tests of the contact proposals: the saved batch passes, and the check exits with 1 for each fault that is put in."""
-import contextlib, copy, io, json, sys, unittest
+import contextlib, copy, io, json, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -93,6 +93,13 @@ class Batch(unittest.TestCase):
         with mock.patch.object(routes, "routes", return_value=rows):
             self.refused(None, "lin.*routes.py has PC keyboard and mouse")
 
+    def test_duplicate_saved_route(self):
+        saved = (pm.HERE / "routes.csv").read_text(encoding="utf-8")
+        lin = next(line for line in saved.splitlines() if line.startswith("lin,"))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pm, "HERE", Path(folder)):
+            (pm.HERE / "routes.csv").write_text(saved + lin + "\n", encoding="utf-8")
+            self.refused(None, "lin: expected 333 words and one refused row in routes.csv")
+
     def test_loader_result(self):
         for name in REFUSED:
             with self.subTest(program=name):
@@ -117,7 +124,7 @@ class Batch(unittest.TestCase):
         # The other two checks keep these programs out as well
         drawn = cm.load(cm.MAPS.read_text(encoding="utf-8"))
         drawn["programs"]["knx"] = GOOD["programs"]["knx"]
-        self.assertIn("knx: out of scope, Building buses is planned and not drawn", cm.check_programs(drawn))
+        self.assertIn("knx: out of scope, Building buses is outside this batch", cm.check_programs(drawn))
         for r, settings, flows in routes.routes():
             if r["program"] in pm.members("field"):
                 self.assertEqual((r["status"] in ("waiting", "refused"), r["route"], settings, flows), (True, "", {}, []))
