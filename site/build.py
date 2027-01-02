@@ -13,7 +13,7 @@ DIST = HERE / "dist"
 PUBLIC = ("index.html", "style.css", "app.js", "owl.png", "404.html", "_headers", "robots.txt",
           "viewer.js", "assembly.bin")
 THREE = ("three.core.min.js", "three.module.min.js", "LICENSE")
-RENDERS = ("housing.png", "housing-exploded.png", "main-board-top.png", "icepi-adapter-top.png", "next-board-top.jpg")
+RENDERS = ("housing.png", "housing-exploded.png", "main-board-top.png", "icepi-adapter-top.png", "next-board-top.jpg", "next-board-plugged-in.jpg")
 
 
 def build():

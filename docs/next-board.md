@@ -142,6 +142,12 @@ The first eight ship with the board and are drawn and routed. The rest are plann
 
 ![The eight adapters that ship with the board](images/next-board-adapters.png)
 
+Plugged in, they lie flat over the front edge, and one of each kind fits at the same time. These pictures come from the KiCad files of the board and the adapters:
+
+![The breakout and the RS-232 adapter on the board](images/next-board-plugged-in.jpg)
+
+![Each of the eight adapters on the board](images/next-board-adapters-plugged-in.jpg)
+
 The routing logic can send any emulator signal to any pin, so each adapter keeps one fixed set of pins whichever program runs. RS-485 and 1-Wire need the pin
 supply set to 3.3 or 5 V. CAN needs the switched 5 V too. RS-485 has two pairs, and its drivers stay off until a program
 turns them on. The 120 Ω end-of-cable resistors are fitted with jumpers.
@@ -222,7 +228,7 @@ Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, 
 | VCC_HV 24 V at 100 mA | off or reduced | 600 mA |
 | **Total** | **310 mA** | **1978 mA** |
 
-USB alone: 686 mA from the computer with RS-232 running, 544 mA without. The isolated supply has 50 mA left for a target with RS-232 running and 155 mA without.
+USB alone: 773 mA from the computer with RS-232 running, 631 mA without. The isolated supply has 50 mA left for a target with RS-232 running and 155 mA without.
 Power input: 11.2 W of the 18 W that a 9 V, 2 A charger gives.
 <!-- end -->
 
@@ -240,6 +246,36 @@ Pmod, Qwiic and Arm debug are adapters, not sockets on the board. Sockets that s
 | Port | Pins | Notes |
 |---|---|---|
 | RJ45 | Own driver | 10BASE-T **transmit only**. No link pulses and no receiver. For PoE, add an injector |
+
+## Lights and test headers
+
+For the first power-up, and for a person or a program that debugs the board with a logic analyser.
+
+- **32 lights in a grid**, beside the emulator slot: UIO, UO and UI, eight each, and a column for the protocol in use, BUSY, PASS and FAIL.
+- **Four test headers beside the grid**: UIO, UO, UI and LINK. Row *n* of each header lines up with row *n* of the lights. LINK has the clock, reset,
+  "computer side healthy", the arm request, and the settings bus to the isolators.
+- **Two test headers on the target side.** STATE shows what the guard sees and allows. RAILS has the eight supplies, for a meter.
+- **Five lights that need no light firmware**: 5V, 3V3, RUN, ARMED and HOLD. ARMED shows the computer's request. The guard has the last word, and OUTPUTS ON shows that.
+
+Each header is two rows at 0.1 inch (2.54 mm), eight signals with **a ground pin beside every one**, so each probe gets a short return.
+
+| Header | Signals, 1 to 8 | Side |
+|---|---|---|
+| UIO, UO, UI | 0 to 7 | Computer |
+| LINK | CLK, RST, OK, EN, CS, SCK, SDO, SDI | Computer |
+| STATE | OUT, GO, LOCK, PWR, RAIL, WIN, PD, HOST | Target |
+| RAILS | 5V, 3V3, 1V2, VL, VCL, VP, VN, PD | Target |
+
+**Connect a probe ground on one side only.** An analyser with its ground on both sides joins the two grounds, and the isolation is gone.
+
+- The headers are for listening. Each signal passes a resistor of its own, and the two-way lines, the clock, the link and the guard's signals also pass a one-way buffer.
+  `check.py` proves from the netlist that a slipped probe cannot arm the board, switch on a supply or fake a good one.
+- The RAILS resistors are 10 k to 470 k. Use a meter with a 10 MΩ input, which reads at most 5 % low on VL and 1 % or less on the others. The header cannot supply a circuit.
+- The light controller is an STM32C031C6T6. It listens to the computer side only. It reads the UI column by polling, so it can miss short input pulses. UIO and UO use edge interrupts.
+- **Its firmware is not written for this board yet.** Until then the grid stays dark. The headers and the plain lights work without it.
+
+**Fiducials.** Three 1 mm marks near the corners align the assembly machine. They are not symmetric, so a board turned round is noticed. Two 0.5 mm marks sit at
+opposite corners of the main controller, whose pads are 0.4 mm apart.
 
 ## Checks
 
@@ -268,7 +304,7 @@ A program placed the parts. [Freerouting](https://github.com/freerouting/freerou
 and `layout.py` then widened the supplies and added vias. Four layers could not hold the routing: 139 connections were
 still open after four passes. Six layers closed all of them.
 
-The pictures use stand-in shapes for the Ethernet socket and the main controller, and library parts of the same body size for
+The pictures use stand-in shapes for the Ethernet socket, the 1-Wire socket and the main controller, and library parts of the same body size for
 some other chips.
 
 <!-- layout -->
@@ -333,6 +369,6 @@ and 3 mm screws pass the five holes. Plug bodies and cable bends are not modelle
 - The pin simulation uses simple models, not the makers' models.
 - Both Lattice chips get 3.3 V before 1.2 V. The maker recommends the other order. Each is held in reset until the supplies settle, which should be enough, but it must be tested.
 - The guard must be programmed through its own pin header before the board can switch anything on.
-- Firmware for both controllers and the computer's software is not written for this board.
+- Firmware for the three controllers and the computer's software is not written for this board.
 - Eight adapters are drawn. The others are a list of connectors and circuits to design.
 - The eight adapters have rule checks only. Their circuits have not been simulated.

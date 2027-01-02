@@ -21,8 +21,8 @@ import generate as gen                                          # noqa: E402
 from kicpcb import Board, Netlist, Rules                        # noqa: E402
 from project import CLEARANCE, DRILL, POWER, TRACK, VIA         # noqa: E402
 
-W, H = 200.0, 118.0
-REAR = 18.0                                                     # strip behind the slot for the lights and test headers
+W, H = 200.0, 120.0
+REAR = 20.0                                                     # strip behind the slot for the lights and test headers
 LAYERS = int(os.environ.get("NB_LAYERS", "6"))
 LIP = 4.0                                                       # extra board in front of the headers, for the contact names
 BAR = 55.0                                                      # centre of the isolation gap
@@ -42,11 +42,13 @@ MODELS = {"RJ45_Hanrun_HR911105A": "${KIPRJMOD}/models/RJ45_envelope.step", "QFN
           "Texas_HSOP-8-1EP_3.9x4.9mm": SHAPES + "Package_SO.3dshapes/HSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.1mm.step", "Texas_DGN0008D_VSSOP-8": SHAPES + "Package_SO.3dshapes/VSSOP-8_3x3mm_P0.65mm.step"}
 
 
-GRID = (6.5, 12.0, 3.6)                                          # first light, and the step between columns
-TESTS = (26.0, 6.6)                                             # first test header, and the step
+GRID = (6.5, 12.0, 3.4)                                          # first light, and the step between columns
+TESTS = (24.9, 6.15)                                             # first test header, and the step
 HOST_TESTS = ("UIO", "UO", "UI", "LINK")
 FIDUCIALS = [(3.4, 9.4), (W - 4, 11), (12, H + LIP - 4)]        # for the assembly machine: three, so a turned board is noticed
 LOCAL_FIDUCIALS = {"FID4": (-7, -7), "FID5": (7, 7)}              # small ones at two corners of the controller, whose pads are 0.4 mm apart
+
+NAMES = [(31.4, 3.1, 53.6, 4.9), (18.6, 10.7, 23.2, 31), (48, 10.7, 51, 31), (2.6, 11, 4.4, 31), (5, 8.7, 48.5, 10.5), (95.2, 7.0, 118, 10.3), (168.7, 7.0, 191.5, 10.3)]    # kept free for the names of lights and test pins
 
 
 def fixed(nl):
@@ -174,6 +176,8 @@ def problem(nl, start=None):
         lines.append(f"P hole{k} 6.4 6.4 0 0 1 {x} {y} 0 0 0 {W} {H} 0.3")
     for k, (x, y) in enumerate(FIDUCIALS):
         lines.append(f"P fiducial{k} 2.6 2.6 0 0 1 {x} {y} 0 0 0 {W} {H + LIP} 0.3")
+    for k, (x0, y0, x1, y1) in enumerate(NAMES):
+        lines.append(f"P names{k} {x1 - x0:.2f} {y1 - y0:.2f} 0 0 1 {(x0 + x1) / 2:.2f} {(y0 + y1) / 2:.2f} 0 0 0 {W} {H + LIP} 0")
     lines.append(f"P barrier {2 * GAP} {H} 0 0 1 {BAR} {H / 2} 0 0 0 {W} {H} 0.2")
     pad = lambda r, n: next(((x, y) for num, x, y in fps[r][4] if num == n), None)
     nets = collections.defaultdict(list)
@@ -480,20 +484,18 @@ def labels(b, nl):
         taken.append([x - w / 2, y - h / 2, x + w / 2, y + h / 2])
     for n in range(8):
         y = GRID[1] + 2.54 * n
-        small(str(n), GRID[0] - 2.9, y, size=0.9)
-        small(d.STATE[n], GRID[0] + 3 * GRID[2] + 3.7, y)
-        small(d.TEST_HEADERS["LINK"][n][0], TESTS[0] + 3 * TESTS[1] + 5.5, y)
-        for k in range(3):
-            small(str(n), TESTS[0] + k * TESTS[1] - 2.2, y)
+        small(str(n), GRID[0] - 2.8, y, size=0.9)
+        small(d.STATE[n], GRID[0] + 3 * GRID[2] + 4.2, y)
+        small(d.TEST_HEADERS["LINK"][n][0], TESTS[0] + 3 * TESTS[1] + 6.1, y)
     for k, t in enumerate(("UIO", "UO", "UI")):
         small(t, GRID[0] + GRID[2] * k, GRID[1] - 2.2, size=0.9)
     for k, t in enumerate(HOST_TESTS):
-        small(t, TESTS[0] + k * TESTS[1] - 0.2, GRID[1] - 2.7, size=0.9); small("G", TESTS[0] + k * TESTS[1] + 2.8, GRID[1] - 2.7, size=0.9)
+        small(t, TESTS[0] + k * TESTS[1] + 0.2, GRID[1] - 2.4, size=0.9); small("G", TESTS[0] + k * TESTS[1] + 3.1, GRID[1] - 2.4, size=0.9)
     for title in ("STATE", "RAILS"):
         x, y = place_of(f"{title} test")
         for n, (name, _, _) in enumerate(d.TEST_HEADERS[title]):
             small(name, x + 2.54 * n, y + 3.2, 90)
-        small("G", x - 2.3, y - 2.54); small(title, x - 2.6, y + 3.2, 90, 0.9)
+        small("G", x + 7 * 2.54 + 2.3, y - 2.54); small(title, x - 2.6, y + 3.2, 90, 0.9)
     x, y = place_of("Emulator daughterboard")
     for k, (t, z) in enumerate((("workbench-io", 1.7), ("next board", 1.7), ("", 1), ("", 1), ("", 1), ("", 1), ("EMULATOR", 1.5), ("SLOT", 1.5))):
         if t:
@@ -503,13 +505,13 @@ def labels(b, nl):
     put("WIDE PINS", 189, H - 4.5, 1.2, bold=1.3); put("-12 to +24 V", 189, H - 2.5, 1.1); put("odd left, even right", 188, H + 2.6, 0.7, move=5)
     for value, text, dx, dy in (("Computer", "COMPUTER", 6.5, 7), ("10BASE-T TX", "10BASE-T TX", -4, 9), ("Power", "POWER 9-15 V", 15, 9),
                                 ("Controller debug", "CTRL SWD", 2.5, 3), ("I/O controller debug", "I/O SWD", 4, 3), ("Guard program", "GUARD", 3, 3),
-                                ("HOLD", "HOLD", 0, 2.2), ("5V light", "5V", 0, 2.2), ("3V3 light", "3V3", 0, 2.2), ("RUN light", "RUN", 0, 2.2), ("ARMED light", "ARMED", 0, 2.2), ("Lights debug", "LIGHT SWD", 4, 3), ("HIGH POWER", "PD", 0, 2.2), ("OUTPUTS ON", "ON", 0, 2.2), ("FAULT", "FAULT", 0, 2.2)):
+                                ("HOLD", "HOLD", 0, 2.1), ("5V light", "5V", 0, 2.1), ("3V3 light", "3V3", 0, 2.1), ("RUN light", "RUN", 0, 2.1), ("ARMED light", "ARMED", 0, 2.1), ("Lights debug", "LIGHT SWD", 4, 3), ("HIGH POWER", "PD", 0, 2.2), ("OUTPUTS ON", "ON", 0, 2.2), ("FAULT", "FAULT", 0, 2.2)):
         x, y = place_of(value)
         put(text, x + dx, y + dy, move=16, size=0.85 if value in ("HIGH POWER", "OUTPUTS ON", "FAULT", "HOLD", "5V light", "3V3 light", "RUN light", "ARMED light", "10BASE-T TX") else 1.0)
     for value, dx in (("BOOT", -2.6), ("RESET", 2.8)):           # beside the buttons: below them is the USB-C connector
         x, y = place_of(value)
         put(value, x + dx, y, 0.85, angle=90, move=2)
-    put("ISOLATION", BAR, 22, 1.2, angle=90, move=12); put("COMPUTER SIDE", 42, 33, 1.0, move=16); put("TARGET SIDE", 66, 14, 1.0)
+    put("ISOLATION", BAR, 22, 1.2, angle=90, move=12); put("COMPUTER SIDE", 24, 112, 1.0, move=16); put("TARGET SIDE", 66, 14, 1.0)
 
 
 INNER_OUTER = (0.035, 0.035)                                     # copper thickness in mm. Thinner inner copper would not carry the 1.4 A supplies

@@ -47,6 +47,8 @@ circuit was designed from, and the PDF page with its absolute maximum ratings.
 | ICE40HX4K-TQ144 | FPGA-DS-02029-4.3, February 2025 | 21 |
 | ICE40UP5K-SG48 | FPGA-DS-02008-2.0, August 2021 | 29 |
 | STM32G0B1RET6 | DS13560 Rev. 6, February 2026 | 91 |
+| STM32C031C6T6 | DS13867 Rev. 4 | 41 |
+| DMG2302UK | DS38439 Rev. 2-2, January 2016 | 1 |
 | RP2350B | as downloaded 2027-01-02 | 1336 |
 
 Simulated limits and their pages are in [`hardware/sim/next_pins.py`](../hardware/sim/next_pins.py). Current figures marked `~` in

@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><style>html,body{margin:0;background:#fff;overflow:hidden}</style>
+<script type=importmap>{"imports":{"three":"./three/build/three.module.min.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const cfg=JSON.parse(decodeURIComponent(location.hash.slice(1)));
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.setPixelRatio(2);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;document.body.append(r.domElement);
+const s=new T.Scene();s.background=new T.Color(cfg.bg||'#f4f5f7');s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.03).texture;s.environmentIntensity=.55;
+const k=new T.DirectionalLight('#fff',2.3);k.position.set(-.09,.26,.1);k.castShadow=true;k.shadow.mapSize.set(4096,4096);Object.assign(k.shadow.camera,{left:-.2,right:.2,top:.2,bottom:-.2,near:.01,far:.7});k.shadow.bias=-.0003;k.shadow.normalBias=.0003;k.shadow.radius=4;s.add(k);
+const g=new T.Mesh(new T.PlaneGeometry(4,4),new T.ShadowMaterial({opacity:.22}));g.rotation.x=-Math.PI/2;g.position.y=-.004;g.receiveShadow=true;s.add(g);
+const L=new GLTFLoader(),root=new T.Group();s.add(root);window.info={};
+for(const p of cfg.parts){const m=(await L.loadAsync(p.url)).scene;const h=new T.Group();h.add(m);h.position.set(p.x/1000,p.z/1000,p.y/1000);
+ m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;let nm="";for(let q=o;q&&q!==h;q=q.parent)nm+=' '+q.name;const c=o.material.clone();o.material=c;const q=c.color,near=(r,g,b)=>Math.abs(q.r-r)+Math.abs(q.g-g)+Math.abs(q.b-b)<.02;if(near(.08,.2,.14))nm+=' soldermask';if(near(1,1,1))nm+=' silkscreen';c.side=T.DoubleSide;if(/soldermask/.test(nm)){c.color.set(p.mask||'#0b4a30');c.opacity=1;c.transparent=false;c.depthWrite=true;c.roughness=.42;c.metalness=0;c.polygonOffset=true;c.polygonOffsetFactor=-2;c.polygonOffsetUnits=-8;o.castShadow=false}else if(/silkscreen/.test(nm)){c.transparent=true;o.renderOrder=2;c.opacity=1;c.color.set('#fff');c.roughness=.8;c.polygonOffset=true;c.polygonOffsetFactor=-4;c.polygonOffsetUnits=-24;o.castShadow=false}else if(/_(pad|copper|via)/.test(nm)){c.color.set(/pad/.test(nm)?'#d8b25a':'#8a6a3a');c.metalness=.9;c.roughness=.35}else if(c.metalness===1){c.metalness=.35;c.roughness=.45}}});
+ root.add(h);h.updateMatrixWorld(true);const b=new T.Box3().setFromObject(h);window.info[p.url]=[b.min.toArray(),b.max.toArray()].map(v=>v.map(x=>+(x*1000).toFixed(2)))}
+for(const b of cfg.boxes||[]){const m=new T.Mesh(new T.BoxGeometry(b.w/1000,b.h/1000,b.d/1000),new T.MeshStandardMaterial({color:b.color||'#222',roughness:.6}));m.position.set((b.x+b.w/2)/1000,(b.z+b.h/2)/1000,(b.y+b.d/2)/1000);m.castShadow=m.receiveShadow=true;root.add(m)}
+const c=new T.PerspectiveCamera(cfg.fov||24,innerWidth/innerHeight,.08,2);const t=new T.Vector3(...cfg.target.map(v=>v/1000));const a=cfg.az*Math.PI/180,e=cfg.el*Math.PI/180,d=cfg.dist/1000;c.position.set(t.x+d*Math.cos(e)*Math.sin(a),t.y+d*Math.sin(e),t.z+d*Math.cos(e)*Math.cos(a));c.lookAt(t);
+k.target.position.copy(t);k.position.add(t);s.add(k.target);r.render(s,c);document.title='done';
+</script>
