@@ -168,8 +168,11 @@ both drawings. Use hardwired comparisons and dominant asynchronous clear outside
 2. **Prepare.** Load with contacts open. Verify ID, capture one grant with ARM low and read back
    the fixed map. Check supply margins and lock both port codes before allowing switched module
    rails. Check the peer independently. Source a target only by the separate procedure, with EN low.
-   Require stable bias, both valid voltage paths where fitted and no trip for 50 ms. MOD_OK must
-   already be high before signal connection. It does not depend on a bank being on.
+   Require stable bias, both valid voltage paths where fitted and MOD_OK high for 50 ms before
+   signal arm. MOD_OK is independent of the signal banks. For a sourcing card, start the
+   [assertion deadline](power.md#target-branch) after target verification. For other runs
+   check MOD_OK once the requested bias and peer are present, with the power branch open.
+   Loss after assertion ends either run immediately.
 3. **Connect.** After SUPPLY, allow ≥15 ms for JOIN and ≥50 µs of good contact checks.
    Hold the emulator clock stopped after reset release with UO low. The controller's load drivers
    are now disconnected. Use the [socket equations](../ports.md#socket-interlock) exactly. A and

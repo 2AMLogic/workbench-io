@@ -117,16 +117,30 @@ class Interlock:
     reason: str = ""  # first fault, kept until a new grant is accepted
     lockouts: tuple = ()  # failed off checks since then, in order
     ready: bool = False
+    isolate_at: float = -DT  # a fixture starting in BLEED was isolated one tick ago
+    bleed_at: float = 0
 
     def enter(self, phase, t):
         self.phase, self.since = phase, t
+
+    def trip(self, t, reason):
+        """Asynchronous veto. Further faults cannot restart the opening timer."""
+        self.reason = self.reason or reason
+        self.ready = False
+        if self.phase in ("OFF", "CHECK"):
+            self.enter("OFF", t)
+        elif self.phase in ("RAMP", "VERIFY", "DRIVE"):
+            self.enter("OPEN", t)
+            # The routed model refines the one-tick bound with switch delays.
+            self.isolate_at = t + DT
+            self.bleed_at = t + 2 * DT
 
     def step(self, t, *, arm, inhibit, valid, volts, current, reverse, local=0., pass_feedback=False):
         """A low then a new user edge is required, even after power returns."""
         age = t - self.since
         checking = self.phase in ("OFF", "CHECK")
-        # The 100 us deadline runs from isolation, one tick before BLEED.
-        discharge_due = checking or (self.phase == "BLEED" and age >= 100 - DT)
+        # The 100 us deadline runs from physical isolation.
+        discharge_due = checking or (self.phase == "BLEED" and t >= self.isolate_at + 100)
         failures = []
         if pass_feedback and not self.power:
             failures.append("STUCK")
@@ -138,11 +152,11 @@ class Interlock:
             self.lockouts += tuple(f for f in failures if f not in self.lockouts)
 
         if self.phase == "OPEN":
-            if age >= DT:
+            if t >= self.isolate_at:
                 self.enter("ISOLATED", t)
             return
         if self.phase == "ISOLATED":
-            if age >= DT:
+            if t >= self.bleed_at:
                 self.enter("BLEED", t)
             return
         if self.phase == "BLEED":
@@ -178,9 +192,7 @@ class Interlock:
             fault = ""
 
         if fault:
-            self.reason = self.reason or fault
-            self.enter("OFF" if checking else "OPEN", t)
-            self.ready = False
+            self.trip(t, fault)
         elif self.phase == "OFF":
             self.reason, self.lockouts = "", ()
             self.enter("CHECK", t)
@@ -193,7 +205,7 @@ class Interlock:
 
     @property
     def power(self):
-        # Physical cut-off trails the asynchronous signal kill by one tick.
+        # Physical cut-off trails the asynchronous signal kill by at most one tick.
         return self.phase in ("RAMP", "VERIFY", "DRIVE", "OPEN")
 
 

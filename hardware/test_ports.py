@@ -105,6 +105,30 @@ class Ports(unittest.TestCase):
         self.assertEqual(ports.TCK, {"Arm debug": "UIO2", "Pmod": "UIO3"})
         self.assertGreater(ports.reply("UIO3"), ports.reply("UIO2"))
 
+    def test_spi_samples_follow_the_pinned_launch_edges(self):
+        delay = ports.reply("UIO3", 3.3)
+        self.assertAlmostEqual(delay, 209.7, places=1)
+        for mode in range(4):
+            first, second = ports.spi_bursts(mode)
+            self.assertEqual((first.cycles, first.kept), (4, False))
+            self.assertEqual((second.cycles, second.kept), (10, True))
+            if mode in (1, 3):
+                self.assertEqual((first.sample, second.sample), (1, 4))
+                self.assertAlmostEqual(first.reply_spare(150/17, delay), -96.4, places=1)
+                self.assertAlmostEqual(second.reply_spare(150/14, delay), 163.6, places=1)
+            else:
+                self.assertEqual((first.sample, second.sample), (3, 6))
+                self.assertAlmostEqual(second.reply_spare(150/14, delay), 350.3, places=1)
+            # Same divider for both bursts. Dwell limits the first burst,
+            # but the later IN must still meet its own reply budget.
+            cycle = max(b.min_cycle(175.9, delay) for b in (first, second))
+            core = ports.clock(cycle, 1)
+            self.assertEqual(core, 150/14)
+            self.assertAlmostEqual(core/first.cycles, 2.679, places=3)
+            self.assertAlmostEqual(core/second.cycles, 1.071, places=3)
+            self.assertGreater(second.min_cycle(175.9, 600), cycle)
+            self.assertEqual(first.min_cycle(175.9, 600), cycle)
+
     def test_residual_charge(self):
         for v in (-57, 57):
             self.assertEqual(ports.injector(v, v), (0, 0))
@@ -127,6 +151,8 @@ class Ports(unittest.TestCase):
             (r"UI1: (\d+) pF", "| `UO1`, `UI0`, `UI1` (UART RX) | Header | 0 | {0} pF |"),
             (r"Arm debug JTAG reply (\d+) ns at 3.3 V", "Arm UIO2 {0} ns"),
             (r"Pmod JTAG reply (\d+) ns at 3.3 V", "Pmod UIO3 {0} ns"),
+            (r"SPI modes 1/3 at divider 17: first IN spare (-[\d.]+) ns, discarded",
+             "first IN spare {0} ns, discarded"),
             (r"I2S pulse ([\d.]+) ns, below 160 ns; divider 4 gives ([\d.]+) ns",
              "{0} ns pulse below 160 ns", "Divider 4 gives {1} ns minimum pulse"),
             (r"CAN loop ([\d.]+) ns, spare ([\d.]+) ns", "CAN loop {0} ns, spare {1} ns"),

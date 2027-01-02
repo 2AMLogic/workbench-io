@@ -333,7 +333,9 @@ non-sourcing cards. An open feedback line denies permission.
 On the card, check the physical type, presence and circuitry before the power grant. Route 13 through **both**
 [branch pairs and the blocking diode](target-power.md#where-the-power-goes) to just PS/2 pin 4 or USB pin 1.
 Use the independent power latch for 15/16, with the two decoders locked to this same socket. Power can rise with
-`EN` low. Both voltage checks must then pass for `MOD_OK` and signal enable. Self-powered PS/2 skips the branch.
+`EN` low. The power latch checks identity, presence, bias and power faults independently of
+signal `VALID`. Follow the [card qualification sequence](cards/power.md#target-branch) before enabling
+signals. Self-powered PS/2 skips the power branch.
 
 - **Every card.** Put **two series banks** between the socket signal contacts and *all* receivers, drivers, pull-ups, bias and
   termination. Only local protection is outside. Gate bank A with `SOCK_A`, bank B with `SOCK_B`.
@@ -650,17 +652,23 @@ assume 35 pF external and the same nominal logic and reference levels. Read each
 as MHz / ns except UART (Mbaud / ns). JTAG lists core MHz and setup, reply margins for the slower
 of the two physical TCK cells. These rates supersede the propagation-only 175 ns example.
 
-| Supply | SPI reply | SPI both | SPI send | JTAG | UART delay | UART |
-|---|---:|---:|---:|---:|---:|---:|
-| 1.2 V | 275 ns | 1.705 / 19 | 1.786 / 113 | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
-| 1.8 V | 218 ns | 1.786 / 62 | 1.786 / 152 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
-| 2.5 V | 211 ns | 1.786 / 69 | 1.786 / 156 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
-| 3.3 V | 210 ns | 2.206 / 17 | 2.679 / 64 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
-| 5 V | 208 ns | 1.786 / 72 | 1.786 / 158 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
+Use one divider for both bursts of the [pinned SPI modes](front-end.md#speed-of-each-protocol).
+The first column of rates gives send MHz / setup spare ns. The second gives MHz / MISO
+spare ns for modes 0/2 and 1/3. Only the second burst keeps a reply, after six or four
+core cycles respectively. At 3.3 V even divider 17 gives modes 1/3 just one cycle in
+the first burst (first IN spare -96.4 ns, discarded). Do not claim 2.206 MHz replies.
+
+| Supply | SPI reply | Divider | SPI first | SPI second | JTAG | UART delay | UART |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1.2 V | 275 ns | 21 | 1.786 / 113 | 0.714 / 565, 285 | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
+| 1.8 V | 218 ns | 21 | 1.786 / 152 | 0.714 / 622, 342 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
+| 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
+| 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
+| 5 V | 208 ns | 21 | 1.786 / 158 | 0.714 / 632, 352 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
 
 | Port and use | Timing estimate | Result | External load per line |
 |---|---|---|---:|
-| Pmod or Header SPI | UIO3 clock, UIO2 reply | See above. 5 MHz send fails the shortest dwell | 35 pF |
+| Pmod or Header SPI | UIO3 clock, UIO2 reply | At 3.3 V send at 2.679 MHz, keep replies at 1.071 MHz. 5 MHz send fails the shortest dwell | 35 pF |
 | Arm debug SWD at 3.3 V | 748 ns setup, 351 ns ACK. [Both images and all voltages](front-end.md#speed-of-each-protocol) | Fixed probe 0.278 MHz request, 0.625 MHz reset. Host 0.079 and 0.315 MHz | 35 pF |
 | JTAG on Arm debug / Pmod | Arm UIO2 205 ns, Pmod UIO3 210 ns at 3.3 V. One-cycle high | Core clock above, not TCK rate | 35 pF |
 | Pmod, I²S to the adapter | 62 ns setup and 57 ns hold around BCLK, UIO0, UIO1 and UIO3 | BCLK **3.125 MHz** refused, 144.1 ns pulse below 160 ns | 35 pF |

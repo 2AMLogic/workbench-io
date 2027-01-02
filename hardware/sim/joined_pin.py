@@ -8,12 +8,17 @@ import math
 import sys
 
 if __package__:
-    from . import spice
+    from . import ports, spice
 else:
-    import spice
+    import ports, spice
 
 
-def contact(rail, pf, corner, bias=True):
+# SCES934A pp5–7. Conservative source and sink limits in A at the tested rails.
+DC_LIMIT = {1.2: 100e-6, 1.8: 8e-3, 3.3: 24e-3, 5: 32e-3}
+PARK = 47_000
+
+
+def contact(rail, pf, corner, bias=True, park=PARK):
     high = rail > 5.5
     # First command at 1 us, reverse at 5 us. High stage blanks both
     # transistors for 100 ns. A 0 V ammeter sees either drive path.
@@ -24,7 +29,7 @@ Vlow low 0 {int(not high)}
 Vhigh high 0 {int(high)}
 Vdata data 0 PWL(0 0 1u 0 1.001u {rail} 5u {rail} 5.001u 0)
 Soutput data sh low 0 sw
-Rpark sh 0 10k
+Rpark sh 0 {park}
 Csh sh 0 8p
 Vclamp clamp 0 5.5
 Dpos sh clamp sch
@@ -59,6 +64,8 @@ meas tran top FIND v(pad) AT=4.99u
 meas tran bottom FIND v(pad) AT=8.99u
 meas tran source_peak MAX i(Vprobe)
 meas tran sink_peak MIN i(Vprobe)
+meas tran dc_high FIND i(Vdata) AT=4.99u
+meas tran dc_low FIND i(Vdata) AT=8.99u
 meas tran shmax MAX v(sh)
 meas tran shmin MIN v(sh)
 meas tran parked FIND v(vh) AT=0.99u
@@ -66,6 +73,11 @@ quit
 .endc
 .end
 """)
+
+
+def steady_load(run):
+    """Shifter current in either settled state, including the local parking path."""
+    return max(abs(run["dc_high"]), abs(run["dc_low"]))
 
 
 def off_path(stuck=(), reverse=False):
@@ -101,6 +113,17 @@ quit
 
 
 def protections():
+    old = steady_load(contact(1.2, 50, 1.01, park=10_000))
+    if old <= DC_LIMIT[1.2]:
+        raise ValueError("missed 10 kohm shifter overload")
+    print(f"10 kohm control: {old*1e6:.1f} uA exceeds 100 uA at 1.2 V")
+    # Include +1% supply, minimum parking resistance and a separate
+    # allowance for leakage through the rest of the routed path.
+    internal = steady_load(contact(1.212, 50, 0.99, park=PARK * 0.99))
+    spare = DC_LIMIT[1.2] - internal - ports.LEAK - ports.BLEED
+    if spare < ports.LOAD_1V2:
+        raise ValueError("insufficient 1.2 V DC margin")
+    print(f"1.212 V: {internal*1e6:.1f} uA internal, {spare*1e6:.1f} uA left after leakage")
     for reverse in (False, True):
         for stuck in ((), ("A",), ("B",), ("A", "B")):
             result = off_path(stuck, reverse)
@@ -204,7 +227,8 @@ def study():
     cases = [(v, 50) for v in (1.2, 1.8, 3.3, 5)] + list(itertools.product((11.5, 25.2), (200, 1000)))
     for rail, pf in cases:
         high = rail > 5.5
-        runs = [contact(rail, pf, factor) for factor in (0.99, 1.01)]
+        runs = [contact(rail, pf, factor, park=PARK * park)
+                for factor, park in itertools.product((0.99, 1.01), repeat=2)]
         def maximum(key):
             return max(m[key] for m in runs)
         def minimum(key):
@@ -213,13 +237,17 @@ def study():
         fall = math.ceil(maximum("fall") * 1e9 - 5000)
         worst[high] = list(map(max, worst[high], [fall, rise]))
         peak = max(maximum("source_peak"), -minimum("sink_peak"))
+        dc = max(map(steady_load, runs))
+        if not high and dc > DC_LIMIT[rail]:
+            raise ValueError(f"steady shifter overload at {rail} V: {dc} A")
+        load = "—" if high else f"{dc*1e6:.1f} µA"
         if (minimum("top") < 0.7 * rail or maximum("bottom") > 0.3 * rail
                 or minimum("shmin") < -0.5 or maximum("shmax") > (6.5 if high else rail + 0.5)
                 or (not high and minimum("parked") < 5.0) or peak > (0.101 if high else 0.025)
                 or not 0 < min(rise, fall) <= max(rise, fall) <= (900 if high else 25)):
             raise ValueError(f"contact limits at {rail} V, {pf} pF: {runs}")
         yield (f"| {rail:g} V | {pf} pF | {rise} ns | {fall} ns | {peak*1000:.1f} mA | "
-               f"{minimum('shmin'):.2f} to {maximum('shmax'):.2f} V | {minimum('top'):.2f} V |")
+               f"{load} | {minimum('shmin'):.2f} to {maximum('shmax'):.2f} V | {minimum('top'):.2f} V |")
     # 3.3 V loaded contact: 13 ns shifter + 60 ns edge + 55 ns sense
     # + 10 ns synchronizer uncertainty. Slow shifter gets a longer mask.
     for name, delays, blank, rate, vmax, imax in (

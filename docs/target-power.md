@@ -80,7 +80,8 @@ devices before enabling any grade. All ports start off. The budget below can red
 
 The card's own switched `3V3_I`, `5V_M` and `24V_M` feed card electronics only. Do not wire them to VBUS, PS/2 or a
 reference. Use the [M2 protected power, Kelvin, return and interlock contacts](ports.md#socket-interlock) on sourcing cards only. Put the two branch switches and diode for each
-socket on the card. Check the hard-wired type against its ID, presence loop and `MOD_OK`. No live insertion. Cards
+socket on the card. Check the hard-wired type against its ID and both presence loops continuously.
+For a sourcing card [qualify `MOD_OK` after voltage verification](cards/power.md#target-branch). No live insertion. Cards
 without the extra contacts cannot source a target. On a connector with one supply pin, sense that pin locally.
 A separate target reference, where present, must independently qualify before drive. Never strap an output to VTref.
 
@@ -99,7 +100,8 @@ check until the next accepted grant. Check gate feedback (`STUCK`) and discharge
 If both fail, record both lockouts beside the first fault. Each blocks grants until its check passes.
 
 1. **Check with everything open.** Check the sample on the arm edge before accepting the grant and starting
-   the 1 ms timer. A refused edge acknowledges nothing. Any veto consumes the edge and requires a new one.
+   the 1 ms timer. A refused edge acknowledges nothing and starts no timer. Any veto consumes the edge and
+   requires a new one. Require continuous all-off feedback through the sample that closes the branch.
    Require fresh, valid readings in [0, 150 mV) on both voltage paths from that edge through connection.
    Keep the independent comparator veto active throughout. Verify `X` below 150 mV too. No test current into
    the target. Residual charge and a live supply face the same thresholds. The polarity, reverse and startup
@@ -114,7 +116,8 @@ If both fail, record both lockouts beside the first fault. Each blocks grants un
    `RISE` (possible short). The current check prevents stepping up the limit while still charging.
 3. **Verify.** Switch to the user's limit. Require 1 ms continuously in range at the actual connector, including
    a fresh ADC reading after switching. Check the corresponding signal reference and pin profile independently.
-   Monitor shunt current and connector voltage for the whole run. Use continuous analog trips, a new ADC pair at
+   For M2, start the card's readiness timer only after this verification. Monitor shunt current
+   and connector voltage for the whole run. Use continuous analog trips, a new ADC pair at
    least every 100 µs and a hardware stale-data timer. Require both windows and agreement within the sum of the
    two error bounds. No firmware debounce on a hardware trip.
 4. **Drive.** The signal gates require final arm confirmation, valid measured references and hardware permission

@@ -3,6 +3,8 @@
 Behavioural logic and event delays only. The slower source sequencer is
 shared with target_power.py. Run with --check to enforce the design limits.
 """
+from __future__ import annotations
+
 from dataclasses import dataclass, replace
 from itertools import product
 import math
@@ -27,6 +29,7 @@ class Route:
     pull: int = 0
     direction: str = ""
     feedback: str = ""  # physical return decoded from a split M1 endpoint
+    load_a: float | None = None  # declared worst external steady load, either polarity
 
 
 WII = (Route("UIO0", "UIO3", "drain", pull=2200), Route("UIO1", "UIO2", "drain", pull=2200))
@@ -82,6 +85,10 @@ def levels_ok(routes, port, reference, confirmed=(), sourcing=False):
     for r in routes:
         if r.rail and (sourcing or r.rail * 1.01 > reference and r.cell not in confirmed):
             return False
+        if (r.rail or reference) <= 1.212 and r.mode in ("out", "turn"):
+            pull = 1.212 / (0.99 * r.pull) if r.pull else 0
+            if r.load_a is None or not 0 <= r.load_a <= ports.LOAD_1V2 - pull:
+                return False
     return True
 
 
@@ -102,12 +109,26 @@ class Inputs:
     power_arm: bool = False
     signal_arm: bool = False
     confirm: bool = False
-    valid: bool = True
+    valid: bool = True  # both paths fresh, valid and in agreement
     volts: float = 0
     current: float = 0
     reverse: bool = False
+    local: float = 0  # X, upstream of the selected branch
     reference_ok: bool = False
     contact_ok: bool = False
+    present: bool = True
+    identity_ok: bool = True
+    bias_ok: bool = True
+    mod_ok: bool = False
+    ack_ns: int | None = ports.GATE  # signal-off feedback delay from local trip
+
+
+# Microseconds from signal arm or from verified card power, respectively.
+SETTLE = 15_000 + 1
+CONTACT_CHECK = 50
+CONNECT_LIMIT = 25_000
+MOD_ASSERT = 1_000
+MOD_STABLE = 50_000
 
 
 class Gates:
@@ -116,67 +137,132 @@ class Gates:
     Source power and drive have separate edge latches. A fault consumes
     the grant even when the request sticks and the supplies return.
     """
-    def __init__(self, port=1, source=True):
-        # This fixture uses only a 3.3 V / 50 mA source, no card.
-        if port not in range(1, 6) or source and port not in (1, 3, 4):
+    def __init__(self, port=1, source=True, card=None):
+        # 50 mA fixtures: 3.3 V on the board or 5 V on a sourcing M2 card.
+        if card is not None:
+            if port != 7 or not source or card not in target_power.CARD_MIN:
+                raise ValueError("incompatible card")
+        elif port not in range(1, 6) or source and port not in (1, 3, 4):
             raise ValueError("incompatible port")
         self.port = port
-        self.supply = target_power.Interlock(3.3, 50) if source else None
-        self.valid = self.ready = self.armed = self.drive = False
+        self.card = card
+        self.window = {1: (3, 3.6), 7: (4.825, 5.175)}.get(port, (1.2, 5.1))
+        self.supply = target_power.Interlock(5 if card else 3.3, 50) if source else None
+        self.valid = self.ready = self.armed = self.connected = self.drive = False
         self.previous = Inputs()
         self.fault = False
-        self.armed_at = None
+        self.armed_at = self.contact_since = self.mod_since = None
+
+    def card_ready(self, t, x):
+        """MOD_OK may first rise after verification. Once high it is a live veto."""
+        if self.supply.phase != "DRIVE":
+            return False
+        if self.mod_since is None:
+            age = t - self.supply.since
+            if x.mod_ok and age <= MOD_ASSERT:
+                self.mod_since = t
+            elif age >= MOD_ASSERT:
+                self.fault = True
+            return False
+        if not x.mod_ok:
+            self.fault = True
+            return False
+        return t - self.mod_since >= MOD_STABLE
+
+    def check_contacts(self, t, good):
+        if self.connected:
+            if not good:
+                self.fault = True
+            return
+        age = t - self.armed_at
+        if age < SETTLE or not good:
+            self.contact_since = None
+        elif self.contact_since is None:
+            self.contact_since = t
+        passed = self.contact_since is not None and t - self.contact_since >= CONTACT_CHECK
+        if passed and age <= CONNECT_LIMIT:
+            self.connected = True
+        elif age >= CONNECT_LIMIT:
+            self.fault = True
+
+    def healthy(self, x, selected):
+        if not (x.computer and x.secondary and x.configured and x.version == VERSION
+                and x.settings_ok and selected == {self.port}):
+            return False
+        if x.reset or x.loading or x.fault or x.write:
+            return False
+        if self.card:
+            if not (x.present and x.identity_ok and x.bias_ok):
+                return False
+            # A stuck-high return cannot authorize power. Assert only once
+            # the grade and voltage have passed the complete VERIFY interval.
+            if x.mod_ok and (self.supply.phase != "DRIVE" or not x.reference_ok):
+                return False
+        # Require actual off feedback up to and including the closing sample.
+        if not self.valid or (self.supply and self.supply.phase == "CHECK"):
+            return x.off_checked
+        return True
 
     def step(self, t, x):
+        """Advance to t (µs). Return powered branches, signal permits and drive permits."""
         a, b = ports.banks(x.code, x.complement, self.port, True)
         signal_edge = x.signal_arm and not self.previous.signal_arm
         power_edge = x.power_arm and not self.previous.power_arm
-        healthy = (x.computer and x.secondary and not (x.reset or x.loading or x.fault or x.write)
-                   and x.configured and x.version == VERSION and x.settings_ok and a & b == {self.port})
-        if not self.valid and (not x.off_checked or (x.signal_arm and self.supply)):
-            healthy = False
-        # One arm pulse per latch per grant. A second edge must not restart
-        # the ramp with the old confirmation or keep a sourced target live.
-        if (x.power_arm and not self.supply) or (power_edge and self.valid) or (signal_edge and self.armed):
-            healthy = False
-        if self.supply:
-            self.supply.step(t, arm=x.power_arm, inhibit="" if healthy and not self.fault else "INHIBIT",
-                             valid=x.valid, volts=x.volts, current=x.current, reverse=x.reverse)
-            live = self.supply.phase == "DRIVE"
-            healthy = healthy and not self.supply.reason
-        else:
-            live = x.valid and not x.power_arm
-        low, high = (3, 3.6) if self.port == 1 else (1.2, 5.1)
-        qualified = live and x.reference_ok and low <= x.volts <= high
-        if (not healthy or ((self.armed or signal_edge) and not qualified) or (self.drive and not x.contact_ok)
-                or (self.valid and self.supply and self.supply.phase == "OFF")):
+        repeated = (power_edge and self.valid) or (signal_edge and self.armed)
+        premature = self.supply and x.signal_arm and self.supply.phase not in ("VERIFY", "DRIVE")
+        if repeated or premature or (x.power_arm and not self.supply) or not self.healthy(x, a & b):
             self.fault = True
-            self.valid = self.ready = self.armed = False
-            self.armed_at = None
-        if not self.fault:
-            if not (self.valid or x.power_arm or x.signal_arm or x.confirm) and x.off_checked:
-                self.ready = True
-            grant = power_edge if self.supply else signal_edge
-            if self.ready and grant:
-                self.valid, self.ready = x.off_checked, False
-            if signal_edge:
-                self.armed = self.valid and qualified
-                self.armed_at = t if self.armed else None
-        # Loss of connection dominates the final pulse, even during a ramp.
-        connected = self.connected(t, x)
-        if not connected:
-            self.drive = False
-        elif x.confirm and not self.previous.confirm:
+
+        # The inner sequencer sees only an accepted, single-use edge. A denied
+        # pulse cannot start CHECK or contribute time to a subsequent grant.
+        accept = self.ready and not self.fault and not x.confirm
+        was_opening = self.supply and self.supply.phase == "OPEN"
+        if self.supply:
+            self.supply.step(t, arm=accept and power_edge, inhibit="INHIBIT" if self.fault else "",
+                             valid=x.valid, volts=x.volts, current=x.current, reverse=x.reverse, local=x.local)
+            if accept and power_edge:
+                self.valid = self.supply.phase == "CHECK"
+            if self.supply.reason:
+                self.fault = True
+            live = self.supply.phase == "DRIVE"
+        else:
+            if accept and signal_edge:
+                self.valid = True
+            live = x.valid
+        self.ready = not (self.fault or self.valid or x.power_arm or x.signal_arm or x.confirm)
+
+        if self.card and not self.fault:
+            live = self.card_ready(t, x)
+        low, high = self.window
+        if self.armed or signal_edge:
+            if not (self.valid and live and x.reference_ok and low <= x.volts <= high):
+                self.fault = True
+            elif signal_edge:
+                self.armed, self.armed_at = True, t
+        if self.armed:
+            self.check_contacts(t, x.contact_ok)
+
+        if self.fault:
+            self.valid = self.ready = self.armed = self.connected = self.drive = False
+            self.armed_at = self.contact_since = self.mod_since = None
+            # A signal or module veto reaches the power latch on this very
+            # event, even if it followed a supply state change at the same t.
+            if self.supply and not self.supply.reason:
+                self.supply.trip(t, "INHIBIT")
+        elif self.connected and x.confirm and not self.previous.confirm:
             self.drive = True
         self.previous = x
-        # Logical permits. Physical power latch holds the original branch
-        # through release(), even if the requested port has changed.
-        power = a & b if self.supply and self.supply.power and self.valid else set()
-        signals = a & b if connected else set()
-        return power, signals, signals if self.drive else set()
 
-    def connected(self, t, x):
-        return self.armed and x.contact_ok and t - self.armed_at >= 15_051
+        if self.supply and not was_opening and self.supply.phase == "OPEN":
+            _, _, opened = release(bool(self.card), not x.computer, x.ack_ns, None)
+            self.supply.isolate_at = t + (ports.DETECT + opened) / 1000
+            if x.ack_ns is None or x.ack_ns > ports.power_open(None):
+                self.supply.lockouts += ("NO_ACK",)
+        # Keep reporting the physical, frozen branch through OPEN, even on
+        # a decoder mismatch. No subsequent input can redirect that current.
+        power = {self.port} if self.supply and self.supply.power else set()
+        signals = a & b if self.connected else set()
+        return power, signals, signals if self.drive else set()
 
 
 def release(card, lost_host, ack, stuck):
@@ -190,26 +276,52 @@ def release(card, lost_host, ack, stuck):
     return trip + opened, trip + command, trip + command + ports.POWER_DELAY
 
 
+def card_startups():
+    """Cold start, then one missing MOD_OK sample. Also try a card that never asserts."""
+    for card, timeout in product(("ps2", "usb-a"), (False, True)):
+        gate = Gates(port=7, card=card)
+        # Power verified at 2020 µs. Allow 50 ms from the first high at 2030.
+        trip = 3020 if timeout else 67_110
+        for t in range(0, trip + 101, 10):
+            x = Inputs(code=7, complement=0, power_arm=t == 10, off_checked=t <= 1010,
+                       volts=5 if t >= 1020 else 0, reference_ok=t >= 1020,
+                       mod_ok=not timeout and t >= 2030 and t != trip, ack_ns=None,
+                       signal_arm=t >= 52_030, contact_ok=True, confirm=t >= 67_100)
+            power, signals, drive = gate.step(t, x)
+            expected = ({7} if 1010 <= t <= trip else set(),
+                        {7} if 67_090 <= t < trip else set(),
+                        {7} if 67_100 <= t < trip else set())
+            if (power, signals, drive) != expected or gate.fault != (t >= trip):
+                raise ValueError(f"{card} timeout={timeout} at {t}: {power}, {signals}, {drive}")
+
+
 def interlocks():
     grant = Inputs()
     power = replace(grant, power_arm=True)
     rise = replace(power, volts=3.3)
     armed = replace(rise, signal_arm=True, reference_ok=True)
-    run = replace(armed, confirm=True, contact_ok=True)
+    good = replace(armed, contact_ok=True)
+    run = replace(good, confirm=True)
     events = (dict(reset=True), dict(loading=True), dict(computer=False), dict(secondary=False),
               dict(fault=True), dict(write=True), dict(version=1), dict(configured=False), dict(valid=False),
-              dict(reference_ok=False), dict(code=3, complement=4), dict(settings_ok=False), dict(reverse=True))
-    for event in events:
+              dict(reference_ok=False), dict(contact_ok=False), dict(code=3, complement=4),
+              dict(settings_ok=False), dict(reverse=True))
+    for event, ack in product(events, (70, None)):
         gate = Gates()
-        for t, state in ((0, grant), (10, power), (1010, power), (1020, rise), (2020, armed), (18000, run)):
+        for t, state in ((0, grant), (10, power), (1010, power), (1020, rise), (2020, armed),
+                         (17_021, good), (18_000, run)):
             out = gate.step(t, state)
             expected_power = {1} if t >= 1010 else set()
             expected_signals = {1} if t == 18000 else set()
             if out != (expected_power, expected_signals, expected_signals):
                 raise ValueError(f"unsafe power/drive order at {t}: {out}")
-        for t, state in ((18100, replace(run, **event)), (18110, run), (20000, run), (21000, run)):
-            if any(gate.step(t, state)) or not gate.fault:
-                raise ValueError(f"fault or automatic restart {event}")
+        if gate.step(18_100, replace(run, ack_ns=ack, **event)) != ({1}, set(), set()):
+            raise ValueError(f"lost physical branch or late signal kill {event}")
+        if not gate.fault or gate.supply.phase != "OPEN":
+            raise ValueError(f"missed trip {event}")
+        for t in (18_110, 20_000, 21_000):
+            if any(gate.step(t, run)) or gate.supply.power:
+                raise ValueError(f"late isolation or automatic restart {event}")
     for card, host, ack, stuck in product((False, True), (False, True), (70, 800, None), (None, 0, 1)):
         signals, command, opened = release(card, host, ack, stuck)
         if not (signals + ports.DETECT <= 1000 and signals < command and opened + ports.DETECT <= 10000):
@@ -222,6 +334,7 @@ def interlocks():
         gate.step(0, header)
         gate.step(1, replace(header, signal_arm=True))
         active = replace(header, signal_arm=True, confirm=True, contact_ok=True)
+        gate.step(15_002, replace(active, confirm=False))
         if gate.step(15_052, active) != (set(), {5}, {5}):
             raise ValueError("self-powered header missing or sourced")
         dead = replace(active, computer=False, secondary=False)
@@ -267,7 +380,8 @@ def power_rows():
 
 
 if __name__ == "__main__":
-    print(f"{interlocks()} faults and 36 release cases")
+    card_startups()
+    print(f"{interlocks()} faults, 36 release cases and four M2 starts")
     rows = list(power_rows())
     print(*rows, sep="\n")
     if len(rows) != 8 or set(bridge([1]*200 + [-1]*200)) != {-1, 0, 1}:

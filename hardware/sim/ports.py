@@ -21,6 +21,7 @@ STAGES, R_ON = 2, 15
 CLAMP, VF = 3, 0.41
 PULL_PATH = 2222 + STAGES * R_ON
 LEAK, BLEED = 20e-6, 4e-6  # front-end.md's allowance, and 1 Mohm on the node between the stages
+LOAD_1V2 = 45e-6  # additional DC load, including pulls, after parking and leakage
 EXTERNAL = 35
 PORTS = {
     "Header": {f"UIO{i}" for i in range(8)} | {"UO0", "UO1", "UI0", "UI1"},
@@ -116,6 +117,30 @@ def reply(cell, rail=3.3):
     return send(cell, rail) + TARGET + PAD + SHIFTER[rail][1] + EMU + CROSS + CAPTURE + FLIGHT + APART
 
 
+@dataclass(frozen=True)
+class SPIBurst:
+    cycles: int  # core cycles per bit
+    sample: int  # from the peripheral's launch edge to IN
+    kept: bool
+
+    def min_cycle(self, half, delay):
+        # Both bursts must meet MOSI setup/hold and minimum SCLK dwell.
+        return max(2 * half / self.cycles, delay / self.sample if self.kept else 0)
+
+    def reply_spare(self, core, delay):
+        return self.sample * 1000 / core - delay
+
+
+def spi_bursts(mode):
+    """spi_mode0..3.asm at firmware/emulator.sha, in execution order."""
+    if mode not in range(4):
+        raise ValueError("invalid SPI mode")
+    # CPHA=0 launches on the previous trailing edge. IN comes one
+    # cycle after the leading edge. CPHA=1 launches on the leading edge.
+    phase = mode & 1
+    return SPIBurst(4, 1 if phase else 3, False), SPIBurst(10, 4 if phase else 6, True)
+
+
 def can_loop(cable_contacts):
     # docs/cards/can.md: FET gate, TXD rise, transceiver, RXD divider,
     # comparator and capture. Replace the sheet's 67 ns crossing estimate.
@@ -128,18 +153,26 @@ def timing_rows():
         dwell = (160 if rail == 3.3 else 250) + ISO_PWD + LOGIC
         setup = out + edge("UIO3") + LOGIC + APART + TARGET + FLIGHT
         spi = reply("UIO3", rail)
-        half = max(dwell, spi, setup)
-        core = clock(half, 2)
-        send_only = clock(max(setup, dwell), 2)
+        # One divider for the complete image, limited by either burst.
+        first, second = spi_bursts(0)
+        _, second_odd = spi_bursts(1)
+        cycle = max(b.min_cycle(max(dwell, setup), spi) for mode in range(4) for b in spi_bursts(mode))
+        core = clock(cycle, 1)
+        half = first.cycles * 500 / core
+        send_spare = half - setup
+        even, odd = (b.reply_spare(core, spi) for b in (second, second_odd))
         jtag = max(reply(cell, rail) for cell in TCK.values())
         # One-cycle TCK high and one-cycle setup, *four* cycles for TDO.
         jclock = clock(max(jtag / 4, dwell, setup), 1)
         uart = max(send("UO0", rail) + FLIGHT, receive + PAD + CROSS + EMU + FLIGHT) + APART
         baud = 1 if uart <= 100 else 0.5
-        margins = (2000/core - spi, 2000/send_only - setup, 1000/jclock - setup, 4000/jclock - jtag, 100/baud - uart)
-        need(min(margins) >= 0 and min(2000/core, 2000/send_only, 1000/jclock) >= dwell, "clock or monitor")
-        yield (f"| {rail:g} V | {spi:.0f} ns | {core/4:.3f} / {margins[0]:.0f} | {send_only/4:.3f} / {margins[1]:.0f} | "
-               f"{jclock:.3f} / {margins[2]:.0f}, {margins[3]:.0f} | {uart:.0f} ns | {baud:g} / {margins[4]:.0f} |")
+        jsetup, jreply = 1000/jclock - setup, 4000/jclock - jtag
+        spare = 100/baud - uart
+        need(min(send_spare, even, odd, jsetup, jreply, spare) >= 0
+             and min(half, 1000/jclock) >= dwell, "clock or monitor")
+        yield (f"| {rail:g} V | {spi:.0f} ns | {150/core:.0f} | {core/first.cycles:.3f} / {send_spare:.0f} | "
+               f"{core/second.cycles:.3f} / {even:.0f}, {odd:.0f} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
+               f"{uart:.0f} ns | {baud:g} / {spare:.0f} |")
 
     for rail in SHIFTER:
         pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=rail)
@@ -161,6 +194,13 @@ def timing():
     rows = list(timing_rows())
     need(len(rows) == 15, "missing rate")
     print(*rows, sep="\n")
+    # The old two-cycle estimate at divider 17 fails the first CPHA=1 IN.
+    first, second = spi_bursts(1)
+    delay = reply("UIO3")
+    early = first.reply_spare(150/17, delay)
+    print(f"SPI modes 1/3 at divider 17: first IN spare {early:.1f} ns, discarded")
+    need(early < 0 < second.reply_spare(150/17, delay) and not first.kept and second.kept,
+         "SPI launch-to-sample control")
     for port, cell in TCK.items():
         print(f"{port} JTAG reply {reply(cell):.0f} ns at 3.3 V")
     # i2s_tx.asm: data and LRCLK change on falling BCLK, eight cycles before rising.

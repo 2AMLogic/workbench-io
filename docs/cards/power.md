@@ -104,7 +104,8 @@ sum at the shunt. Prove short limits including local capacitors. Sequence in har
 1. **Self-powered PS/2** keeps K, converter, A/B power pairs and bleed off. Require stable
    external 5 V through both windows. No automatic takeover. USB-A rejects self-power.
 2. **Source** only with competing supplies physically absent. Require 1 ms of fresh readings
-   on both paths and X in [0,150 mV), starting on the grant edge. Veto live, negative or
+   on both paths and X in [0,150 mV), starting on the accepted power arm edge. Require
+   all-off feedback through closure. Veto live, negative or
    stale readings and reverse flow. Port >X+100 mV or shunt <−10 mA nominal trips even
    during rise. The diode blocks sustained backfeed. Never discharge a live socket.
 3. Disable bleed, check open, close just the selected path. Start at 25 mA CC (22–28).
@@ -113,7 +114,22 @@ sum at the shunt. Prove short limits including local capacitors. Sequence in har
    (trip 60/115 mA nominal, clamp reserve 80/140 mA respectively). Verify again for 1 ms
    including a new ADC sample. Require 4.825–5.175 V measured, ±1% regulation and
    agreement within the [error bounds](../target-power.md#voltage-and-current). Sample at
-   least every 100 µs plus continuous analog veto. Only now allow MOD_OK and signal arming.
+   least every 100 µs plus continuous analog veto.
+
+   Keep MOD_OK low through verification. Require it to rise within **1 ms** afterwards,
+   a proposed timeout to verify on both builds. Early assertion, timeout or any subsequent
+   loss trips the power latch. Require **50 ms** continuously high with good references
+   before signal arm. Keep EN, DRIVE and both signal banks off throughout this wait.
+   Presence, locked identity, required bias, sense and power faults remain active from
+   the grant onward, independent of MOD_OK.
+
+   Use M1.47 itself for this handshake. On a sourcing build, drive local readiness through
+   2.2 kΩ ±1% from 3V3_I. Retain the board's 10 kΩ pull-down. A board open-drain gate
+   holds the line low until the sequencer finishes verification. Releasing it lets a
+   healthy card assert MOD_OK without needing a new contact or EN. Budget up to
+   3.45 V / 2178 Ω = 1.59 mA within the card's static control allowance. Check actual
+   logic levels, rise time and a stuck gate on the fixture before use.
+
 4. **Signals first** on stop or trip. Use the [two TMUX7412F stages and blocked supplies](../ports.md#losing-the-switch-bias)
    for each signal, S toward the socket. Hold control and switch bias ≥120 µs. For example
    40 mA from an effective local 100 µF loses 48 mV in 120 µs. Start at ≥11.4 V,
