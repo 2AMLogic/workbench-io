@@ -31,7 +31,7 @@
     "sn75161b": {
       "title": "TI SN75161B and SN75162B",
       "revision": "SLLS005B, October 1980, revised May 1995",
-      "where": "Function table, p2; logic diagram, p3",
+      "where": "Pin diagram, p1: bus side 2 to 9, terminal side 12 to 19; function table, p2; logic diagram, p3",
       "url": "https://www.ti.com/lit/ds/symlink/sn75161b.pdf"
     },
     "beyondlogic": {
@@ -55,7 +55,7 @@
     "hct245": {
       "title": "TI SN74HCT245",
       "revision": "SCLS020H, March 1984, revised December 2022",
-      "where": "6.3 recommended operating conditions, p4: 4.5 to 5.5 V, input high 2 V, low 0.8 V",
+      "where": "5 pin configuration, p3; 6.3 recommended operating conditions, p4: 4.5 to 5.5 V, input high 2 V, low 0.8 V",
       "url": "https://www.ti.com/lit/ds/symlink/sn74hct245.pdf"
     },
     "lvc1g04": {
@@ -67,8 +67,14 @@
     "lvc1g86": {
       "title": "TI SN74LVC1G86",
       "revision": "SCES222R, April 1999, revised August 2026",
-      "where": "Features, p1; 5.3 recommended operating conditions, p4; 5.6 switching characteristics, p6",
+      "where": "Features, p1; 5.3 recommended operating conditions, p4: input transition 10 ns/V or faster at 3.3 V; 5.6 switching characteristics, p6",
       "url": "https://www.ti.com/lit/ds/symlink/sn74lvc1g86.pdf"
+    },
+    "lvc2g17": {
+      "title": "TI SN74LVC2G17",
+      "revision": "SCES381O, January 2002, revised November 2026",
+      "where": "4 pin configuration, p3; 5.5 electrical characteristics, p5: at 3 V, rising threshold 1.3 to 2.0 V, falling 0.8 to 1.3 V; input capacitance, p6",
+      "url": "https://www.ti.com/lit/ds/symlink/sn74lvc2g17.pdf"
     },
     "ninja_hub75": {
       "title": "mbedded.ninja, LED matrix displays",
@@ -115,7 +121,7 @@
     "sa455": {
       "title": "Shugart 455/465 Flexible Disk Storage Drive Reference Manual",
       "revision": "P/N 39409-1, second edition, October 1984",
-      "where": "1.6.1 to 1.6.9 operation and timing, pp1-6 to 1-10; 2.2 signal interface, pp2-2 to 2-6; 3.1.1 the 34-pin connector, p3-1",
+      "where": "1.6.1 to 1.6.9 operation and timing, pp1-6 to 1-10, with the write data pulse of 200 ns or more in Figure 1-8; 2.2 signal interface, pp2-2 to 2-6; 3.1.1 the 34-pin connector, p3-1",
       "url": "https://bitsavers.org/pdf/shugart/SA455_465/39409-1_Shugart_455_465_Reference_Manual_198410.pdf"
     },
     "mame_floppy": {
@@ -326,7 +332,7 @@
             "NRFD"
           ],
           "line": "NRFD",
-          "conversion": "U2 NRFD receiver, R (5): non-inverting, so the program reads the bus level. Pulled up inside U2",
+          "conversion": "U2 NRFD receiver: bus side (5) to terminal side (16). Non-inverting, so the program reads the bus level. Pulled up inside U2",
           "targets": {
             "J2.7": "+"
           }
@@ -338,7 +344,7 @@
             "NDAC"
           ],
           "line": "NDAC",
-          "conversion": "U2 NDAC receiver, R (4): non-inverting. Pulled up inside U2",
+          "conversion": "U2 NDAC receiver: bus side (4) to terminal side (17). Non-inverting. Pulled up inside U2",
           "targets": {
             "J2.8": "+"
           }
@@ -350,7 +356,7 @@
             "DAV"
           ],
           "line": "DAV",
-          "conversion": "U2 DAV driver, D (6). Open drain at the emulator: a low pulls DAV low",
+          "conversion": "U2 DAV driver: terminal side (15) to bus side (6). Open drain at the emulator: a low pulls DAV low",
           "targets": {
             "J2.6": "+"
           }
@@ -362,7 +368,7 @@
             "EOI"
           ],
           "line": "EOI",
-          "conversion": "U2 EOI driver, D (7). Open drain at the emulator: a low asserts EOI",
+          "conversion": "U2 EOI driver: terminal side (14) to bus side (7). Open drain at the emulator: a low asserts EOI",
           "targets": {
             "J2.5": "+"
           }
@@ -411,10 +417,10 @@
         "J2.11",
         "J2.17"
       ],
-      "pulls": "DAV and EOI driver inputs (U2 D, pins 6 and 7) 10 kΩ to 5V_SW, so both lines are released when the board is off. TE (U1.1 and U2.1), DC (U2.11) and the SRQ driver input (U2.9) to 5V_SW, PE (U1.11) to ground: talker, single controller, passive pull-ups, SRQ released. ATN, IFC and REN are pulled up by U2's own terminations",
+      "pulls": "On the terminal side, 10 kΩ each to 5V_SW: U1 D1 to D8 (19 to 12), U2 DAV (15) and U2 EOI (14), so every driver input is high while OUT_EN is low. U2 SRQ (12), TE (U1.1 and U2.1) and DC (U2.11) to 5V_SW, PE (U1.11) to ground: talker, single controller, passive pull-ups, SRQ released. U2 ATN (13), REN (19) and IFC (18) are receiver outputs here and stay open. On the bus side nothing is added: U1 and U2 have their own terminations, which also hold ATN, IFC and REN high",
       "termination": "None fitted. U1 and U2 carry the specified pull-up on every bus line. The listener has its own",
       "isolation": "None on the adapter. J2.12 is the cable shield and J2.18 to J2.24 the signal grounds: all target-side ground",
-      "release": "OUT_EN low: U1 and U2 stay fed, the D inputs are pulled high, so the data lines carry no 1 and DAV and EOI are released",
+      "release": "OUT_EN low: U1 and U2 stay fed and the 10 kΩ pull-ups hold their driver inputs high, so the data lines carry no 1 and DAV and EOI are released. 5V_SW off: U1 and U2 do not load the bus (SN75160B p1, SN75161B p2)",
       "sources": [
         "ni371851c",
         "sn75160b",
@@ -760,7 +766,7 @@
             "D1"
           ],
           "line": "Data 1",
-          "conversion": "U1 A2 (3) to B2 (19). Toward the cable while nWRITE is low, toward the board while it is high",
+          "conversion": "U1 A2 (3) to B2 (17). Toward the cable while nWRITE is low, toward the board while it is high",
           "targets": {
             "J2.3": "+"
           }
@@ -772,7 +778,7 @@
             "D2"
           ],
           "line": "Data 2",
-          "conversion": "U1 A3 (4) to B3 (20). Toward the cable while nWRITE is low, toward the board while it is high",
+          "conversion": "U1 A3 (4) to B3 (16). Toward the cable while nWRITE is low, toward the board while it is high",
           "targets": {
             "J2.4": "+"
           }
@@ -784,7 +790,7 @@
             "D3"
           ],
           "line": "Data 3",
-          "conversion": "U1 A4 (5) to B4 (21). Toward the cable while nWRITE is low, toward the board while it is high",
+          "conversion": "U1 A4 (5) to B4 (15). Toward the cable while nWRITE is low, toward the board while it is high",
           "targets": {
             "J2.5": "+"
           }
@@ -796,7 +802,7 @@
             "D4"
           ],
           "line": "Data 4",
-          "conversion": "U1 A5 (6) to B5 (22). Toward the cable while nWRITE is low, toward the board while it is high",
+          "conversion": "U1 A5 (6) to B5 (14). Toward the cable while nWRITE is low, toward the board while it is high",
           "targets": {
             "J2.6": "+"
           }
@@ -808,7 +814,7 @@
             "D5"
           ],
           "line": "Data 5",
-          "conversion": "U1 A6 (7) to B6 (23). Toward the cable while nWRITE is low, toward the board while it is high",
+          "conversion": "U1 A6 (7) to B6 (13). Toward the cable while nWRITE is low, toward the board while it is high",
           "targets": {
             "J2.7": "+"
           }
@@ -820,7 +826,7 @@
             "D6"
           ],
           "line": "Data 6",
-          "conversion": "U1 A7 (8) to B7 (24). Toward the cable while nWRITE is low, toward the board while it is high",
+          "conversion": "U1 A7 (8) to B7 (12). Toward the cable while nWRITE is low, toward the board while it is high",
           "targets": {
             "J2.8": "+"
           }
@@ -832,7 +838,7 @@
             "D7"
           ],
           "line": "Data 7",
-          "conversion": "U1 A8 (9) to B8 (25). Toward the cable while nWRITE is low, toward the board while it is high",
+          "conversion": "U1 A8 (9) to B8 (11). Toward the cable while nWRITE is low, toward the board while it is high",
           "targets": {
             "J2.9": "+"
           }
@@ -1277,7 +1283,7 @@
             "CMD"
           ],
           "line": "CMD",
-          "conversion": "None. Open drain at the board pin: the high comes from the adapter's pull-up",
+          "conversion": "None. Open drain at the board pin: the high comes from the adapter's 10 kΩ and the board's 2.2 kΩ pull-up, which must be on",
           "targets": {
             "J2.2": "+"
           }
@@ -1533,7 +1539,7 @@
       },
       "parts": {
         "U1": "SN74LVC1G86, edge detector",
-        "U2": "SN74LVC1G04, inverter",
+        "U2": "SN74LVC2G17, two Schmitt-trigger buffers",
         "Q1": "2N7002, open-drain sink for WRITE DATA"
       },
       "channels": {
@@ -1544,7 +1550,7 @@
             "flux polarity"
           ],
           "line": "WRITE DATA",
-          "conversion": "U1 XOR of UO0 and its copy delayed by 10 kΩ and 68 pF gives a 0.5 µs pulse at every edge; U2 inverts it; Q1 sinks WRITE DATA. The drive writes a reversal per pulse, not per level (TEAC 8.3.6: 0.1 to 1.1 µs)",
+          "conversion": "U2 1A (1) to 1Y (6) squares UO0. U1 is the XOR of 1Y and its delayed copy: 6.8 kΩ and 68 pF into U2 2A (3), out at 2Y (4). U1 is low at rest and high for 0.23 to 0.76 µs (calculated) at every edge. It drives Q1's gate directly, so WRITE DATA is high at rest and pulses low. The drive writes a reversal per pulse, not per level (TEAC 8.3.6: 0.1 to 1.1 µs; Shugart Figure 1-8: 0.2 µs or more)",
           "targets": {
             "J2.22": "+"
           }
@@ -1638,15 +1644,15 @@
         "J2.32",
         "J2.34"
       ],
-      "pulls": "Q1 gate 100 kΩ to ground, so WRITE DATA is released while the board is off. U1's delayed input: 10 kΩ and 68 pF",
+      "pulls": "UO0 100 kΩ to ground, so U2's input is low while OUT_EN is low. Q1 gate 100 kΩ to ground, so WRITE DATA is released while the board is off. Delay: 6.8 kΩ 1 % and 68 pF 10 % from U2 1Y (6) to U2 2A (3)",
       "termination": "None. The drive terminates its inputs: 1 kΩ on the TEAC drive, 150 Ω on the Shugart 455 and 465",
       "isolation": "None on the adapter. Odd contacts are target-side ground",
-      "release": "OUT_EN low: no more pulses. WRITE GATE stays closed until the user opens its switch, and the drive writes a steady state meanwhile",
+      "release": "OUT_EN low: UO0 falls, which gives one last pulse if it was high. U1 then rests low, Q1 is off and WRITE DATA is high. WRITE GATE stays closed until the user opens its switch, and the drive writes a steady state meanwhile",
       "sources": [
         "fd235hf",
         "sa455",
         "lvc1g86",
-        "lvc1g04",
+        "lvc2g17",
         "mame_floppy"
       ]
     },
@@ -2344,7 +2350,7 @@
         "equipment": "A 32 x 32 HUB75 panel with its own 5 V supply (up to a few amperes: never from the board) on J2, and the panel's 5 V and ground also on J3 for the nOE pull-up. VCC_IO at 5 V",
         "missing": [
           "A schematic and a simulation of the adapter",
-          "The panel's own contact order: there is no official standard. Adafruit's 32x32 panels put CLK, LAT and OE on 9 to 11 and A to D on 13 to 16, where this reference puts A to D on 9 to 12 and CLK, LAT and OE on 13 to 15. Read the labels on the panel",
+          "The panel's own contact order: there is no official standard, and this order comes from one web page. Adafruit's guide gives its order only in pictures, which were not compared, and says that its earliest 32x32 panels have two sockets with another layout. Read the labels on the panel",
           "Some panels swap green and blue, and 1/32-scan panels use contact 8 for address E",
           "Skew between CLK, the six data lines and LAT through the isolators, routing logic, pins and the adapter, against the 40 ns setup",
           "Logic level: 74HC inputs at 5 V need a high of 3.5 V, so VCC_IO must be 5 V",
@@ -2405,7 +2411,7 @@
           "Contact numbers: the nine contacts come from an encyclopedia table. The SD Association's specification (version 7.10, as the emulator cites) was not read: its download asks for the terms to be accepted",
           "Pull-up values, the card's own pull-ups and its supply current, from that specification",
           "An initialised card: the program has no CMD0, CMD8, ACMD41, CMD2, CMD3 or CMD7, so another host must initialise the card and then let go of CMD and CLK",
-          "The CMD high level: open drain at the board pin, so the high rises through 10 kΩ. Check it against the 100 ns half period at 5 MHz",
+          "The CMD high level: open drain at the board pin, so the high rises through a pull-up. To reach half the supply in the 100 ns half period at 5 MHz (0.7 RC), 10 kΩ alone allows only 14 pF, which the card, socket and board pin are likely to exceed. With the board's 4.7 kΩ in parallel the limit is 45 pF, with its 2.2 kΩ 79 pF, before any setup time. Simulate it with the 2.2 kΩ one, and slow the clock if it fails",
           "A shorter program"
         ],
         "sources": [
@@ -2540,7 +2546,7 @@
             "release": "Push-pull until OUT_EN drops"
           }
         ],
-        "shortest_us": 0.5,
+        "shortest_us": 0.23,
         "extent": "Writes one 256-byte 6-and-2 GCR data field with self-sync, prologue and checksum at 4 µs cells on one track, once, then halts",
         "equipment": "A 5.25-inch double-density drive at 300 rpm on J2 with a blank disk: DRIVE SELECT jumpered, MOTOR ON switched on, WRITE GATE switched on after the motor is up to speed and off after the run",
         "missing": [
@@ -2548,7 +2554,8 @@
           "A schematic and a simulation of the adapter",
           "WRITE GATE is a manual switch: the drive erases the track while it is closed, and the program has no output to release it. Use a blank disk",
           "Drive control: select is a jumper, the motor a switch, and the head stays where the drive's power-on recalibration left it",
-          "The write data pulse: 0.5 µs nominal from the converter against 0.1 to 1.1 µs allowed on the TEAC drive. On a Shugart 455 or 465 the input hangs from 150 Ω at 33 mA: check Q1's low level there",
+          "The write data pulse: 0.23 to 0.76 µs by calculation, against 0.1 to 1.1 µs on the TEAC drive and 0.2 µs or more on a Shugart 455 or 465. Simulate it, with the drive's pull-up and the ribbon on Q1's drain",
+          "Q1's low level with 3.3 V on its gate, from a data sheet that gives it: none is cited here. A Shugart 455 or 465 input hangs from 150 Ω and needs 33 mA",
           "A shorter program"
         ],
         "sources": [
@@ -2556,7 +2563,7 @@
           "fd235hf",
           "sa455",
           "lvc1g86",
-          "lvc1g04",
+          "lvc2g17",
           "mame_floppy"
         ]
       },
@@ -2633,14 +2640,15 @@
             "release": "Push-pull until OUT_EN drops"
           }
         ],
-        "shortest_us": 0.5,
+        "shortest_us": 0.23,
         "extent": "Writes one 4-to-5 GCR sector header for one of four density zones, chosen by two jumpers, on one track at 300 rpm, once, then halts",
         "equipment": "A 5.25-inch double-density drive at 300 rpm on J2 with a blank disk: DRIVE SELECT jumpered, MOTOR ON and WRITE GATE switched on as for a data field, and the zone on J3",
         "missing": [
           "A schematic and a simulation of the adapter",
           "WRITE GATE is a manual switch: the drive erases the track while it is closed, and the program has no output to release it. Use a blank disk",
           "Drive control: select is a jumper, the motor a switch, and the head stays where the drive's power-on recalibration left it",
-          "The write data pulse: 0.5 µs nominal from the converter against 0.1 to 1.1 µs allowed on the TEAC drive. On a Shugart 455 or 465 the input hangs from 150 Ω at 33 mA: check Q1's low level there",
+          "The write data pulse: 0.23 to 0.76 µs by calculation, against 0.1 to 1.1 µs on the TEAC drive and 0.2 µs or more on a Shugart 455 or 465. Simulate it, with the drive's pull-up and the ribbon on Q1's drain",
+          "Q1's low level with 3.3 V on its gate, from a data sheet that gives it: none is cited here. A Shugart 455 or 465 input hangs from 150 Ω and needs 33 mA",
           "A shorter program"
         ],
         "sources": [
@@ -2648,7 +2656,7 @@
           "fd235hf",
           "sa455",
           "lvc1g86",
-          "lvc1g04"
+          "lvc2g17"
         ]
       }
     },
@@ -2672,14 +2680,15 @@
             "release": "Push-pull until OUT_EN drops"
           }
         ],
-        "shortest_us": 0.5,
+        "shortest_us": 0.23,
         "extent": "Writes an FM sync field, the missing-clock ID address mark 0xFE with track 3, head 0, sector 7, size 0 and CRC-16 at 4 µs cells (125 kbit/s), once",
         "equipment": "A 5.25-inch double-density drive that still writes single density, at 300 rpm on J2 with a blank disk, switched as for a data field. An 8-inch drive turns faster and has another connector: not covered",
         "missing": [
           "A schematic and a simulation of the adapter",
           "WRITE GATE is a manual switch: the drive erases the track while it is closed, and the program has no output to release it. Use a blank disk",
           "Drive control: select is a jumper, the motor a switch, and the head stays where the drive's power-on recalibration left it",
-          "The write data pulse: 0.5 µs nominal from the converter against 0.1 to 1.1 µs allowed on the TEAC drive. On a Shugart 455 or 465 the input hangs from 150 Ω at 33 mA: check Q1's low level there",
+          "The write data pulse: 0.23 to 0.76 µs by calculation, against 0.1 to 1.1 µs on the TEAC drive and 0.2 µs or more on a Shugart 455 or 465. Simulate it, with the drive's pull-up and the ribbon on Q1's drain",
+          "Q1's low level with 3.3 V on its gate, from a data sheet that gives it: none is cited here. A Shugart 455 or 465 input hangs from 150 Ω and needs 33 mA",
           "A shorter program",
           "Single density: many 3.5-inch drives do not write FM; check the drive"
         ],
@@ -2688,7 +2697,7 @@
           "fd235hf",
           "sa455",
           "lvc1g86",
-          "lvc1g04"
+          "lvc2g17"
         ]
       }
     },

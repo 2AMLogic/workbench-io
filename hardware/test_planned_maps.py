@@ -1,5 +1,5 @@
 """Tests of the contact proposals: each saved batch passes, and the check exits with 1 for each fault that is put in."""
-import contextlib, copy, io, json, sys, tempfile, unittest
+import contextlib, copy, io, json, math, re, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -332,6 +332,11 @@ PARALLEL_STANDARD = {("GPIB talker", "J2"): "DIO1|DIO2|DIO3|DIO4|EOI|DAV|NRFD|ND
                      ("Smart card, card-shaped paddle", "J2"): "external|open|open|open|GND|open|I/O|open",  # Microchip AN1370, Figure 2: VCC, RST, CLK, RFU, GND, VPP, I/O, RFU
                      ("Floppy, 34-pin read", "J2"): RIBBON}                                                  # TEAC FD-235HF Rev. B, Table 1-2
 
+# {build: {channel: (board side, cable side) pins of its transceiver}}, from the data sheets' pin diagrams and kept apart from the map
+PARALLEL_PINS = {"GPIB talker": {**{f"UO{n}": ("U1", 19 - n, 2 + n) for n in range(8)},                         # SN75160B, SLLS004B p1: D1 to D8, B1 to B8
+                                 "UI0": ("U2", 16, 5), "UI1": ("U2", 17, 4), "UIO0": ("U2", 15, 6), "UIO1": ("U2", 14, 7)},  # SN75161B, SLLS005B p1: NRFD, NDAC, DAV, EOI
+                 "EPP host": {f"UIO{n}": ("U1", 2 + n, 18 - n) for n in range(8)}}                               # SN74HCT245, SCLS020H p3: A1 to A8, B1 to B8
+
 
 class Parallel(_Batch, unittest.TestCase):
     BATCH, KEYS, REFUSED = "parallel", PARALLEL_KEYS, PARALLEL_REFUSED
@@ -484,6 +489,35 @@ class Parallel(_Batch, unittest.TestCase):
         self.refused(lambda m: g(m)["open"].append("J2.7"), "contacts with two roles: \['J2.7'\]")
         self.refused(lambda m: g(m)["channels"]["UO0"].update(targets={"J2.5": "+"}), r"J2.5 is EOI in the mating view, not DIO1")
         self.refused(lambda m: g(m)["channels"]["UO0"].update(targets={"J2.2": "-", "J2.3": "+"}), r"J2.2 is DIO2 in the mating view, not DIO1-")
+
+    def test_transceiver_pins(self):
+        for build, channels in PARALLEL_PINS.items():
+            b = self.GOOD["builds"][build]
+            for pin, (part, board, cable) in channels.items():
+                with self.subTest(build=build, channel=pin):
+                    text = b["channels"][pin]["conversion"]
+                    self.assertTrue(text.startswith(part + " "), text)
+                    # The text names the pins in the direction of the signal
+                    want = [cable, board] if b["channels"][pin]["direction"] == "in" else [board, cable]
+                    self.assertEqual([int(n) for n in re.findall(r"\((\d+)\)", text)], want)
+        # Every driver input of the GPIB transceivers has a pull-up on its terminal side, and no bus pin has one
+        pulls = self.GOOD["builds"]["GPIB talker"]["pulls"]
+        for words in ("10 kΩ each to 5V_SW: U1 D1 to D8 (19 to 12), U2 DAV (15) and U2 EOI (14)", "U2 SRQ (12)", "DC (U2.11)", "PE (U1.11) to ground"):
+            self.assertIn(words, pulls)
+        self.assertIn("/OE (19) to ground", self.GOOD["builds"]["EPP host"]["pulls"])
+
+    def test_floppy_write_pulse(self):
+        b = self.GOOD["builds"]["Floppy, 34-pin write"]
+        # XOR, two buffers and a sink: the XOR is low at rest, so an inverting stage would hold WRITE DATA low between pulses
+        self.assertEqual({k: v.split(",")[0] for k, v in b["parts"].items()}, {"U1": "SN74LVC1G86", "U2": "SN74LVC2G17", "Q1": "2N7002"})
+        kohm, r, pf, c = map(float, re.search(r"Delay: ([\d.]+) kΩ ([\d.]+) % and ([\d.]+) pF ([\d.]+) %", b["pulls"]).groups())
+        # SN74LVC2G17 at 3 V, SCES381O 5.5: rising threshold 1.3 to 2.0 V, falling 0.8 to 1.3 V. 9 pF for its input (4 pF) and the wiring
+        tau = [kohm * (1 - r / 100) * pf * (1 - c / 100) / 1000, kohm * (1 + r / 100) * (pf * (1 + c / 100) + 9) / 1000]
+        part = lambda rise, fall: (-math.log(1 - rise / 3), -math.log(fall / 3))
+        low, high = tau[0] * min(part(1.3, 1.3)), tau[1] * max(part(2.0, 0.8))
+        self.assertIn(f"{low:.2f} to {high:.2f} µs (calculated)", b["channels"]["UO0"]["conversion"])
+        self.assertGreater(low, 0.2)                            # Shugart 455 and 465, Figure 1-8
+        self.assertLess(high, 1.1)                              # TEAC FD-235HF, 8.3.6
 
     def test_contacts_grounded_by_jumper_or_switch(self):
         w = lambda m: m["builds"]["Floppy, 34-pin write"]
