@@ -123,10 +123,7 @@ def routes_ok(routes, port, profile=None):
     return bool(used)
 
 
-def reference_bounds(low, high):
-    """Invert the port sense error in target-power.md for a window of readings."""
-    # Both channels may err in the same direction by 0.5% of actual V + 26 mV.
-    return (low - 0.026) / 1.005, (high + 0.026) / 0.995
+reference_bounds = ports.reference_bounds
 
 
 def supply_range(rail, low, high):

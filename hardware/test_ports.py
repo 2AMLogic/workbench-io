@@ -7,9 +7,9 @@ import sys
 import unittest
 
 if __package__:
-    from .sim import ports, spice
+    from .sim import ports, routed_front_end as model, spice
 else:
-    from sim import ports, spice
+    from sim import ports, routed_front_end as model, spice
 
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -150,41 +150,57 @@ quit
         self.assertEqual(len(ports.PAD_DELAYS), 16)
         self.assertEqual(max(map(max, ports.PAD_DELAYS)), rise)
         self.assertEqual(ports.RETURN, 88.96)
-        pull = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=1.8)
+        pull = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=(1.782 - 0.026) / 1.005)
         setup = ports.RETURN + 80 + 34.4 + 5 + 18.4 + pull + 20
-        self.assertAlmostEqual(setup, 767.47, delta=0.01)
+        self.assertAlmostEqual(setup, 768.48, delta=0.01)
         self.assertGreater(setup, 0.95 * 121 * 1000 / 150)
         self.assertLessEqual(setup, 0.95 * 122 * 1000 / 150)
         self.assertEqual(ports.clock(setup, 1), 150 / 122)
-        self.assertIn("| 1.8 V | Host | 767 / 361 | 1.230 | 0.077 | 0.307 | 46 / 3706 / 1400 |",
+        self.assertIn("| 1.8 V | Host | 768 / 361 | 1.230 | 0.077 | 0.307 | 45 / 3706 / 1400 |",
                       list(ports.timing_rows()))
 
-    def test_board_rail_is_budgeted_apart_from_the_reference(self):
-        # At the nominal 3.3 V target alone, the board rail's lower bound already misses the followed dividers.
-        pull = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=3.3, supply=0.99 * 0.99)
-        self.assertAlmostEqual(pull, 516.554, delta=0.001)
-        setup = pull + 246.76
-        self.assertGreater(setup, 0.95 * 119 * 1000 / 150)
-        self.assertGreater(setup, 2 * 0.95 * 60 * 1000 / 150)
-        self.assertEqual([ports.clock(setup, n) for n in (1, 2)], [150 / 121, 150 / 61])
-        for rail in ports.SHIFTER:
-            reference, supply = ports.signal_supply(rail, board=True)
-            self.assertAlmostEqual(reference * 0.995 - 0.026, rail)
-            self.assertAlmostEqual(reference * supply, rail * 0.99 * 0.99)
-            self.assertEqual(ports.signal_supply(rail), (rail, 0.99))
-        core = {}
-        for board in (False, True):
-            for row in list(ports.timing_rows(board))[5:]:
-                label, image, _, mhz = [x.strip() for x in row.split("|")[1:5]]
-                core[float(label.split()[0]), image, board] = float(mhz)
-        self.assertEqual(len(core), 20)
-        for (rail, image, board), mhz in core.items():
-            if board:
-                self.assertLess(mhz, core[rail, image, False])
-        # The published 3.3 V board dividers hold against the highest accepted target.
-        reference, supply = ports.signal_supply(3.3, board=True)
-        setup = ports.pull_time(177, start=0, resistance=2252, leak=24e-6, rail=reference, supply=supply) + 246.76
-        self.assertEqual([ports.clock(setup, n) for n in (1, 2)], [150 / 123, 150 / 62])
+    def test_swd_divider_follows_the_window_in_the_grant(self):
+        # Leakage opposes the pull, charged from zero. Measure the rise apart from the closed form.
+        for rail, window, rise, host, probe in ((3.3, (3.267, 3.333), 541.656, 125, 63), (3.3, (3.3, 3.3), None, 123, 62),
+                                                (1.2, (1.232, 1.232), 619.699, 137, 69)):
+            with self.subTest(rail=rail, window=window):
+                found = {image: ports.swd_divider(image, rail, True, window) for image in ports.SWD}
+                self.assertEqual((found["Host"][0], found["Probe"][0]), (host, probe))
+                top = (window[1] + 0.026) / 0.995
+                m = spice.run(f"""SWD rise on a board rail
+Vcc rail 0 {rail * 0.99 * 0.99}
+Rpull rail line 2252
+Cline line 0 177p
+Ileak line 0 24u
+.ic v(line)=0
+.tran 0.1n 1500n uic
+.control
+run
+meas tran rise when v(line)={0.7 * top} rise=1
+quit
+.endc
+.end
+""")
+                if rise:
+                    self.assertAlmostEqual(m["rise"] * 1e9, rise, delta=0.05)
+                setup = m["rise"] * 1e9 + 246.76
+                self.assertAlmostEqual(found["Host"][1], setup, delta=0.1)
+                for image, cycles in (("Host", 1), ("Probe", 2)):
+                    divider = found[image][0]
+                    self.assertLessEqual(setup, 0.95 * cycles * divider * 1000 / 150)
+                    self.assertGreater(setup, 0.95 * cycles * (divider - 1) * 1000 / 150)
+        # A lower followed reference and a higher board target are each slower.
+        self.assertGreater(ports.swd_divider("Host", 3.3, False, (3.0, 3.3))[1], ports.swd_divider("Host", 3.3)[1])
+        self.assertGreater(ports.swd_divider("Host", 3.3, True, (3.3, 3.4))[1], ports.swd_divider("Host", 3.3, True)[1])
+
+    def test_each_published_window_can_be_granted(self):
+        for rail, window in ports.READINGS.items():
+            for board in (False, True):
+                swd = [model.Route("UIO2", "UIO2", "out", idle=0, load_a=0, rail=rail if board else 0),
+                       model.Route("UIO3", "UIO3", "drain", pull=2200, rail=rail if board else 0)]
+                self.assertTrue(model.levels_ok(swd, "Arm debug", window, {"UIO2", "UIO3"}), (rail, board))
+                for image in ports.SWD:
+                    self.assertLess(ports.swd_divider(image, rail, False)[1], ports.swd_divider(image, rail, True)[1])
         self.assertFalse(ports.spi_select_ok(1.2, board=True))
 
     def test_spi_select_must_pass_before_advertising_a_rate(self):

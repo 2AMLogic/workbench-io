@@ -811,11 +811,11 @@ UART gives **Mbaud / spare ns**. Only the 3.3 V row uses the faster monitor.
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
 | 5 V | 208 ns | 21 | 1.786 / 158 | 0.714 / 632, 352 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
-| 1.2 V board | 279 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 109, 841 | 159 ns | 0.5 / 41 (RX only) |
-| 1.8 V board | 221 ns | 21 | 1.786 / 149 | 0.714 / 619, 339 | 3.571 / 149, 899 | 119 ns | 0.5 / 81 |
-| 2.5 V board | 214 ns | 21 | 1.786 / 153 | 0.714 / 626, 346 | 3.571 / 153, 906 | 115 ns | 0.5 / 85 |
-| 3.3 V board | 212 ns | 14 | 2.679 / 61 | 1.071 / 348, 161 | 5.357 / 61, 534 | 114 ns | 0.5 / 86 |
-| 5 V board | 210 ns | 21 | 1.786 / 156 | 0.714 / 630, 350 | 3.571 / 156, 910 | 113 ns | 0.5 / 87 |
+| 1.2 V board | 285 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 102, 835 | 164 ns | 0.5 / 36 (RX only) |
+| 1.8 V board | 222 ns | 21 | 1.786 / 147 | 0.714 / 618, 338 | 3.571 / 147, 898 | 120 ns | 0.5 / 80 |
+| 2.5 V board | 215 ns | 21 | 1.786 / 152 | 0.714 / 625, 345 | 3.571 / 152, 905 | 116 ns | 0.5 / 84 |
+| 3.3 V board | 214 ns | 14 | 2.679 / 60 | 1.071 / 346, 160 | 5.357 / 60, 533 | 115 ns | 0.5 / 85 |
+| 5 V board | 211 ns | 21 | 1.786 / 155 | 0.714 / 629, 349 | 3.571 / 155, 909 | 114 ns | 0.5 / 86 |
 
 **SWD on Arm debug.** Use 2.2 kΩ, no external pull, the same switch/leakage model as I2C
 from **zero** and 177 pF on SWDIO. Assume detector or sense including conditioning ≤80 ns.
@@ -845,8 +845,8 @@ the slower of pull-up rise to 70% or 175 ns fall and 20 ns setup. ACK costs
 
 Require R before the turnaround rise and allow the entire ACK budget for target release before
 reclaim. Check the target's peak SWCLK against reset, including one-cycle highs. At 3.3 V the
-probe's 400 ns cycle misses the host parity deadline by 353 ns. At 1.8 V the Host needs
-767.47 ns for setup. With 5% reserved, divider 121 gives only 766.333 ns, so use
+probe's 400 ns cycle misses the host parity deadline by 353 ns. At a 1.782 V reading the Host needs
+768.48 ns for setup. With 5% reserved, divider 121 gives only 766.333 ns, so use
 divider 122 (772.667 ns usable). Slowing the clock cannot fix
 the [strict-target connection failure](../firmware/README.md#known-limits).
 
@@ -854,30 +854,45 @@ the [strict-target connection failure](../firmware/README.md#known-limits).
 |---|---|---:|---:|---:|---:|---:|
 | 1.2 V | Probe | 785 / 400 | 2.419 | 0.269 | 0.605 | 42 / 427 / 187 |
 | 1.2 V | Host | 785 / 400 | 1.210 | 0.076 | 0.302 | 42 / 3734 / 1427 |
-| 1.8 V | Probe | 767 / 361 | 2.459 | 0.273 | 0.615 | 46 / 453 / 180 |
-| 1.8 V | Host | 767 / 361 | 1.230 | 0.077 | 0.307 | 46 / 3706 / 1400 |
-| 2.5 V | Probe | 758 / 357 | 2.500 | 0.278 | 0.625 | 42 / 443 / 173 |
-| 2.5 V | Host | 758 / 357 | 1.250 | 0.078 | 0.312 | 42 / 3643 / 1373 |
+| 1.8 V | Probe | 768 / 361 | 2.459 | 0.273 | 0.615 | 45 / 453 / 180 |
+| 1.8 V | Host | 768 / 361 | 1.230 | 0.077 | 0.307 | 45 / 3706 / 1400 |
+| 2.5 V | Probe | 759 / 357 | 2.500 | 0.278 | 0.625 | 41 / 443 / 173 |
+| 2.5 V | Host | 759 / 357 | 1.250 | 0.078 | 0.312 | 41 / 3643 / 1373 |
 | 3.3 V | Probe | 753 / 356 | 2.500 | 0.278 | 0.625 | 47 / 444 / 173 |
-| 3.3 V | Host | 753 / 356 | 1.261 | 0.079 | 0.315 | 41 / 3611 / 1360 |
-| 5 V | Probe | 747 / 355 | 2.542 | 0.282 | 0.636 | 40 / 432 / 167 |
-| 5 V | Host | 747 / 355 | 1.271 | 0.079 | 0.318 | 40 / 3579 / 1347 |
-| 1.2 V board | Probe | 830 / 403 | 2.273 | 0.253 | 0.568 | 50 / 477 / 213 |
-| 1.2 V board | Host | 830 / 403 | 1.136 | 0.071 | 0.284 | 50 / 3997 / 1533 |
-| 1.8 V board | Probe | 801 / 364 | 2.344 | 0.260 | 0.586 | 52 / 490 / 200 |
-| 1.8 V board | Host | 801 / 364 | 1.181 | 0.074 | 0.295 | 45 / 3870 / 1467 |
-| 2.5 V board | Probe | 786 / 359 | 2.381 | 0.265 | 0.595 | 54 / 481 / 193 |
-| 2.5 V board | Host | 786 / 359 | 1.200 | 0.075 | 0.300 | 47 / 3807 / 1440 |
-| 3.3 V board | Probe | 777 / 358 | 2.419 | 0.269 | 0.605 | 49 / 469 / 187 |
-| 3.3 V board | Host | 777 / 358 | 1.220 | 0.076 | 0.305 | 43 / 3742 / 1413 |
-| 5 V board | Probe | 768 / 357 | 2.459 | 0.273 | 0.615 | 45 / 457 / 180 |
-| 5 V board | Host | 768 / 357 | 1.230 | 0.077 | 0.307 | 45 / 3710 / 1400 |
+| 3.3 V | Host | 753 / 356 | 1.261 | 0.079 | 0.315 | 40 / 3611 / 1360 |
+| 5 V | Probe | 747 / 355 | 2.542 | 0.282 | 0.636 | 39 / 432 / 167 |
+| 5 V | Host | 747 / 355 | 1.271 | 0.079 | 0.318 | 39 / 3579 / 1347 |
+| 1.2 V board | Probe | 897 / 409 | 2.113 | 0.235 | 0.528 | 49 / 537 / 247 |
+| 1.2 V board | Host | 897 / 409 | 1.056 | 0.066 | 0.264 | 49 / 4324 / 1667 |
+| 1.8 V board | Probe | 813 / 365 | 2.308 | 0.256 | 0.577 | 53 / 502 / 207 |
+| 1.8 V board | Host | 813 / 365 | 1.163 | 0.073 | 0.291 | 47 / 3935 / 1493 |
+| 2.5 V board | Probe | 798 / 360 | 2.381 | 0.265 | 0.595 | 42 / 480 / 193 |
+| 2.5 V board | Host | 798 / 360 | 1.190 | 0.074 | 0.298 | 42 / 3840 / 1453 |
+| 3.3 V board | Probe | 788 / 359 | 2.381 | 0.265 | 0.595 | 52 / 481 / 193 |
+| 3.3 V board | Host | 788 / 359 | 1.200 | 0.075 | 0.300 | 45 / 3808 / 1440 |
+| 5 V board | Probe | 778 / 358 | 2.419 | 0.269 | 0.605 | 48 / 469 / 187 |
+| 5 V board | Host | 778 / 358 | 1.220 | 0.076 | 0.305 | 42 / 3742 / 1413 |
 
 **Followed or board supply.** A row with a plain voltage is for a followed reference, which loses only
-the 1% feed drop. A "board" row is for the independent board rail. That rail can be 1% low before the feed drop, while
-the target sits at the highest voltage that still reads as nominal, `(V + 0.026)/0.995`.
-Logic highs must reach 70% of that target voltage. At 3.3 V this leaves `3.3 × 0.99 × 0.99 = 3.234 V`
-against a 3.343 V target. Use the row for the supply in the grant. If the supply is not known, use the board row.
+the 1% feed drop. Leakage costs most at the lowest actual voltage, `(reading − 0.026)/1.005`.
+A "board" row is for the independent board rail. That rail can be 1% low before the feed drop, while
+the target sits at its highest actual voltage, `(reading + 0.026)/0.995`. Highs must reach 70% of that.
+
+Every row covers only this window of reference readings:
+
+| Supply | Lowest reading | Highest reading |
+|---|---:|---:|
+| 1.2 V | 1.232 V | 1.257 V |
+| 1.8 V | 1.782 V | 1.818 V |
+| 2.5 V | 2.475 V | 2.525 V |
+| 3.3 V | 3.267 V | 3.333 V |
+| 5 V | 4.950 V | 5.048 V |
+
+At 3.3 V the board rail leaves `3.3 × 0.99 × 0.99 = 3.234 V` against a target of up to 3.376 V. The rise takes
+541.66 ns and setup 788.42 ns, so the Host needs divider 125 and the Probe 63.
+**Size the clock from the window locked in the grant.** If that window reaches outside the table, do not use the row.
+Recalculate with `swd_divider` in [ports.py](../hardware/sim/ports.py), and refuse the other protocols until they are
+recalculated too. The nominal voltage alone cannot select a divider.
 The I²C and I²S figures in this document are for a followed reference only. Refuse them on a board rail until calculated.
 
 **I²S, CAN and Ethernet.** The [Pmod adapter](ports.md#3-wire-audio-adapter) at 3.3 V

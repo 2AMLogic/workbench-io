@@ -87,17 +87,28 @@ def load(cell, external=EXTERNAL):
     return CELL + STAGES * CLOSED + CLAMP + idle * OPEN + external
 
 
-def signal_supply(rail, board=False):
-    """(target reference, lowest selector input as a fraction of it).
+# The window of reference readings that each published timing row covers: 1% either side of nominal, inside the
+# limits a grant accepts. At 1.2 V the lowest accepted reading is 1.232 V, and at 5 V the highest is 5.048 V.
+READINGS = {1.2: (1.232, 1.257), 1.8: (1.782, 1.818), 2.5: (2.475, 2.525), 3.3: (3.267, 3.333), 5: (4.95, 5.048)}
 
-    A followed reference loses only the feed drop. A board rail is a separate
-    supply, so take it at its lowest while the target is at the highest voltage
-    that still reads as nominal (sense error 0.5% + 26 mV, target-power.md).
+
+def reference_bounds(low, high):
+    """Invert the port sense error in target-power.md for a window of readings."""
+    # Both channels may err in the same direction by 0.5% of actual V + 26 mV.
+    return (low - 0.026) / 1.005, (high + 0.026) / 0.995
+
+
+def signal_supply(rail, board=False, window=None):
+    """(reference, lowest selector input as a fraction of it) for the window of readings locked in the grant.
+
+    A followed reference loses only the feed drop, and leakage costs most at
+    its lowest actual voltage. A board rail is a separate supply: take it at
+    its lowest against the highest actual target.
     """
+    low, high = reference_bounds(*(window or READINGS[rail]))
     if not board:
-        return rail, 1 - FEED_DROP
-    top = (rail + 0.026) / 0.995
-    return top, rail * (1 - BOARD_ERROR) * (1 - FEED_DROP) / top
+        return low, 1 - FEED_DROP
+    return high, rail * (1 - BOARD_ERROR) * (1 - FEED_DROP) / high
 
 
 def edge(cell, supply=1 - FEED_DROP):
@@ -224,7 +235,7 @@ def spi_select_ok(rail, board=False):
     """CS and Header TX must idle high and tolerate the same pull when low."""
     pull = 4700
     reference, supply = signal_supply(rail, board)
-    bottom, top = reference * supply, rail * (1 + BOARD_ERROR * board)
+    bottom, top = reference * supply, rail * (1 + BOARD_ERROR) if board else reference_bounds(*READINGS[rail])[1]
     high = bottom - (LEAK + BLEED) * (1.01 * pull + STAGES * R_ON)
     return high >= 0.7 * reference and output_load_ok(bottom, top, pull, 0)
 
@@ -233,6 +244,24 @@ def can_loop(cable_contacts):
     # docs/cards/can.md: FET gate, TXD rise, transceiver, RXD divider,
     # comparator and capture. Replace the sheet's 67 ns crossing estimate.
     return 2 * CROSS + APART + 2 * 10 + 50 + 85 + 175 + cable_contacts + 300 + 55 + 50
+
+
+# Core cycles for data setup, SWCLK to the ACK sample, per data bit and for the turn
+SWD = {"Probe": (2, 2, 9, 1), "Host": (1, 5, 16, 2)}
+
+
+def swd_divider(image, rail, board=False, window=None):
+    """(core divider, data setup, ACK, turn release) in ns for one grant. Call it for any window outside READINGS."""
+    reference, supply = signal_supply(rail, board, window)
+    setup, sample, _, turn = SWD[image]
+    pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=reference, supply=supply)
+    # The local detector must let go first. Allow pad release, detector,
+    # route and flight even if the clock arrived instantly.
+    release = RETURN + SENSE + CROSS + FLIGHT + APART
+    hold = release + max(pull, 175) + TARGET
+    read = send("UIO2", rail, supply) + TARGET + SENSE + CROSS + RETURN + CAPTURE + FLIGHT + APART
+    minimum = max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC)
+    return round(150 / clock(minimum, 1)), hold, read, release
 
 
 def timing_rows(board=False):
@@ -269,22 +298,15 @@ def timing_rows(board=False):
         yield (f"| {rail:g} V{kind} | {spi:.0f} ns | {rates} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
                f"{uart:.0f} ns | {uart_rate} |")
 
-    for rail in SHIFTER:
-        reference, supply = signal_supply(rail, board)
-        pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=reference, supply=supply)
-        # The local detector must let go first. Allow pad release, detector,
-        # route and flight even if the clock arrived instantly.
-        release = RETURN + SENSE + CROSS + FLIGHT + APART
-        hold = release + max(pull, 175) + TARGET
-        read = send("UIO2", rail, supply) + TARGET + SENSE + CROSS + RETURN + CAPTURE + FLIGHT + APART
-        for image, setup, sample, bit, turn in (("Probe", 2, 2, 9, 1), ("Host", 1, 5, 16, 2)):
-            minimum = max(hold/setup, read/sample, release/turn, read/3, 250 + ISO_PWD + LOGIC)
-            core = clock(minimum, 1)
-            cycle = 1000 / core
-            margins = (setup*cycle - hold, sample*cycle - read, turn*cycle - release, 3*cycle - read)
-            need(0.95 * cycle >= minimum, f"SWD {image} {rail:g} V reserve")
-            yield (f"| {rail:g} V{kind} | {image} | {hold:.0f} / {read:.0f} | {core:.3f} | {core/bit:.3f} | {core/4:.3f} | "
-                   f"{margins[0]:.0f} / {margins[1]:.0f} / {min(margins[2:]):.0f} |")
+    for rail, image in product(SHIFTER, SWD):
+        setup, sample, bit, turn = SWD[image]
+        divider, hold, read, release = swd_divider(image, rail, board)
+        core = 150 / divider
+        cycle = 1000 / core
+        margins = (setup*cycle - hold, sample*cycle - read, turn*cycle - release, 3*cycle - read)
+        need(all(0.95 * n * cycle >= t for n, t in ((setup, hold), (sample, read), (turn, release), (3, read))), f"SWD {image} {rail:g} V reserve")
+        yield (f"| {rail:g} V{kind} | {image} | {hold:.0f} / {read:.0f} | {core:.3f} | {core/bit:.3f} | {core/4:.3f} | "
+               f"{margins[0]:.0f} / {margins[1]:.0f} / {min(margins[2:]):.0f} |")
 
 
 def timing():
