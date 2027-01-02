@@ -53,9 +53,14 @@ def signals():
     return out
 
 
+def pad_modes(pads):
+    """An open-drain output also needs the return path when released."""
+    return {p: "both" if way == "out" and drain else way for p, (way, drain) in pads.items()}
+
+
 def programs():
     """{name: (words, {emulator pad: 'out' | 'in' | 'both'})}. 'both' also covers an open-drain output."""
-    return {name: (words, {p: "both" if way == "out" and drain else way for p, (way, drain) in pads.items()}) for name, (words, pads) in signals().items()}
+    return {name: (words, pad_modes(pads)) for name, (words, pads) in signals().items()}
 
 
 def source(signal):

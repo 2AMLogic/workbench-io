@@ -21,7 +21,7 @@ board provides them in three parts:
 - **24 fast pins, 1.2 to 5 V.** Eight two-way, eight outputs and eight inputs, all on one 50-way header.
 - **Four wide pins, −12 to +24 V**, on their own 20-way header. They give real RS-232 levels, and the 12 and 24 V buses.
 - **Adapters** that plug into a header and carry the expected connector and a printed label. Eight ship with the board.
-  The two Ethernet programs need none: they use the RJ45 socket on the board.
+  The two Ethernet programs use the on-board RJ45. They still need an [external reference on the fast header](contact-maps.md#rj45-one-path-for-two-programs) for the guard.
 
 It connects to a computer with one USB-C cable. A second USB-C socket takes a charger when a target needs more power.
 

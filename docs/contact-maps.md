@@ -98,7 +98,8 @@ No drawing disagrees with the routes. These points limit or qualify a path:
 | CAN, DE-9 | The adapter has ground on contact 3. TI's table of the CANopen plug has a supply there and ground on 6. The CiA document itself was not read | Use terminal J4.2 for the return. Do not plug in a cable with a supply on contact 3 |
 | RS-485 | Makers do not agree on which line is A. Here A (+) is above B (−) for a high | Match the lines by level, not by letter |
 | `teds` | The DS2430A asks for a pull-up of 0.3 to 2.2 kΩ. The adapter has 4.7 kΩ | Switch in the board's 2.2 kΩ too |
-| `spi_mode0.asm` to `spi_mode3.asm` | They read at 1/4 and 1/10 of the core clock. Reads work up to about 2.5 MHz | Run the core at 10 MHz or less |
+| `spi_mode0.asm` to `spi_mode3.asm` | The first burst sends 0xA5 at 1/4 of the core clock and discards its MISO samples. The second sends 0x3C at 1/10 and echoes one received byte on emulator UO0–7 after CS rises | Only the second burst needs a reply within the [board's estimated read limit](next-board.md#the-two-pin-types). At a 10 MHz core clock it runs at 1 MHz |
+| Both RJ45 programs | The jack supplies no reference to the guard. With both headers empty the buffers stay off | Provide an external reference on the fast header as described [below](#rj45-one-path-for-two-programs) |
 | `swd_probe.asm` | The adapter has no pull-up on SWDIO | Switch in the board's pull-up on UIO4 |
 | Breakout terminals J5 | They carry only UIO0, UIO1, UO0 and UI0 of the 24 signals | `uart_rx*`, `quadrature`, `spi_monitor`, `track2` and `ws2812.asm` need a pin bank |
 
@@ -116,6 +117,8 @@ W2 is high so that a peer with hardware flow control sees a computer that is rea
 lines: for data a high is a space, and for a control line it means ON. It never changes during a run, so it is no handshake.
 A half-duplex modem stops receiving while RTS is ON, so `uart_rx*` would get nothing from one. No program reads CTS.
 
+The baud rates assume a 50 MHz core clock. The pinned send and receive programs specify 50, 434 or 5208 core cycles per bit.
+
 ### RS-485: two sets of numbers
 
 The Modbus program listens on **emulator** UI1. The adapter's first receiver is on **board** UI0, header contact 29. The routing logic joins them.
@@ -131,10 +134,29 @@ pad 13 − 2*n*, and contact *n* of the lower row is pad 26 − 2*n*. Contact 1 
 
 ### RJ45: one path for two programs
 
-UO0 goes to TXP, and UIO0 to TXN. Each drives two 5 V buffers, and each buffer has 78.7 Ω in series. They meet at pads 1 and 2 of the jack.
+UO0 goes to TXP, and UIO0 to TXN. Each drives two 5 V buffers in U109. Each output has its own 78.7 Ω resistor.
+R363 and R364 meet at jack pad 1, R365 and R366 at pad 2.
 The jack's drawing takes TD+ on pad 1 to cable contact 1, and TD− on pad 2 to contact 2, through a 1:1 transformer. Cable contacts 3 and 6 lead to an unused winding.
 
-`eth_10bt_p.asm` and `eth_10bt_n.asm` must run together on two engines at 60 MHz. Either one alone is half a signal. There is no receiver and there are no link pulses.
+`eth_10bt_p.asm` and `eth_10bt_n.asm` each fit the loader. They must run together on two engines at 60 MHz.
+Board firmware does not yet set that clock. There is no receiver and there are no link pulses.
+
+**The jack alone cannot enable transmission.** J9 has no VREF. With both adapter IDs zero the [guard](../hardware/next-board/gateware/adapters.vh)
+allows no target supplies, so neither VCC_IO nor the divided VCC_HV is available. The Ethernet settings leave the router's ALT_REF off.
+That leaves the external input of the [reference selector](../hardware/next-board/generate.py#L478-L485).
+
+The proposed setup uses an external 3.3 V reference on fast header J7 contact 39 with its return on 40 (target-side ground).
+Leave the ID contacts open and request no target supplies. With VREF_A1 and VREF_A0 low, U49 selects VREF through R131.
+U50 checks the voltage window. A cable contact cannot supply this return through the transformer.
+
+At DC, R131 (10 kΩ) feeds three dividers in parallel (269 kΩ, 1.31 MΩ and 200 kΩ total). With nominal resistances,
+an ideal source and switch, and negligible input currents, 3.3 V gives 3.01 V at VREF_SEL. U50 then sees 1.12 V at
+UV_IN and 0.23 V at OV_IN, on the required sides of its [roughly 0.4 V thresholds](../hardware/next-board/design.py#L87).
+
+Latch TX_EN high before arming. The [guard](../hardware/next-board/gateware/guard.v) requires both GO and WINDOW_OK.
+Only then can a fresh arm assert OUT_EN and enable the U36 latch outputs. TX_EN turns on Q12, pulling TX_EN_N low
+at U109 pins 1, 4, 10 and 13. Losing the reference disables the latch outputs. R361 pulls TX_EN low and R362 pulls
+TX_EN_N high, so all four buffers float.
 
 ### FT1.2: two proposals
 
@@ -175,7 +197,7 @@ The adapter list assigns RS-232, and this map follows it.
 | `extent` | What the program really sends and reads |
 | `equipment` | What has to be connected, and how to set the board |
 | `sources` | Names from `sources` |
-| `with` | RJ45 only: the program for the other half of the pair |
+| `with` | RJ45 only. Each program names the other one, with or without `.asm` |
 
 | Field of a signal | Meaning |
 |---|---|
@@ -191,11 +213,12 @@ The adapter list assigns RS-232, and this map follows it.
 |---|---|
 | `connectors` | Name and mating `view`. `pads` maps contacts to footprint pads where they differ |
 | `channels` | For each board pin: header `contact`, `direction`, `conversion`, and `targets`. `+` follows the board pin, `-` is the inverse. `controls` names the part pin that it switches, and `enable` the pin that turns its driver on |
-| `rails`, `returns`, `open` | Every other contact: supplies and reference, ground, and not connected |
+| `rails`, `returns`, `open` | Supplies and reference, ground, and unused contacts. Include all header rails and their contact numbers, even for unused rails. Mark each permitted supply with `supply: true` |
 | `pulls`, `termination`, `jumpers`, `parts` | Every resistor, jumper and converter on the adapter |
 | `reference`, `pull_ups`, `release` | Notes that hold for the whole adapter |
 
-J2.1 is mating contact 1. J2:1 is footprint pad 1.
+J2.1 is mating contact 1. J2:1 is footprint pad 1. Signal targets use mating numbers. Where a connector has a `pads`
+table, every mating number needs an explicit entry. For example, J9:8 is a grounded pad on the board. J9.8 would mean cable contact 8.
 
 To add an adapter: draw it, set `set` in `adapters.csv`, add its `adapters` entry, and add a path for each of its programs. The check then asks for what is missing.
 
@@ -211,6 +234,9 @@ The check exports netlists from the saved schematics each time, so a changed dra
 
 - program names, lengths and signal directions with the inventory and [protocols.md](protocols.md), and routing with [routes.py](../hardware/next-board/routes.py)
 - each channel with the netlists: from the routing chip to the header, across to the adapter, and through resistors and converters to every connector contact, with its sense
+- the drive modes of proposed paths with the settings the router would use, even when the loader refuses the program
+- the fast and wide output enables, the TX_EN latch and inverter, all four buffer enables and both 78.7 Ω branches per Ethernet leg
+- the supply permissions with the adapter list, the rail contacts with the headers and the RS-485 data and enable pairs with each transceiver
 - every contact, resistor, jumper and converter on an adapter with an entry in the map
 - the adapter schematics with their generator, where KiCad's Python and `KICAD_SYMBOL_DIR` are set. Otherwise it says that it skipped this
 - the two written files with the maps
@@ -224,6 +250,7 @@ It does not follow signals between the emulator slot and the routing chip. `chec
 | Which contact is a signal on? | Schematic netlists, compared by program | Checked for all 58 paths |
 | Which way round is a connector or a converter? | Makers' documents, listed in `sources` with page numbers | Read for this page, except the three 1-Wire device sheets, which are cited from [protocols.md](protocols.md#voltage-references) |
 | Does the routing logic pass each signal? | Logic simulation, `routes.py --check` | Passes for the 50 available paths. The 8 refused ones are checked for valid settings only |
+| Can the guard enable the Ethernet buffers? | DC calculation above, then [guard and router logic simulation](../hardware/next-board/gateware/test_guard.v) with both IDs zero, no supplies requested and WINDOW_OK supplied by the test | With the route sealed, GO alone leaves OUT_EN low. A valid window and a fresh arm enable the latch. The analog reference circuit is outside this simulation |
 | Do levels and edges work on a path? | No simulation of any adapter. The board's pin circuits have simple models in [next_pins.py](../hardware/sim/next_pins.py) | Not established |
 | Does it work? | No measurement | Nothing has been built |
 

@@ -65,6 +65,13 @@ module test;
         #20000 ask(7'h02, 0, 3'b001); #200000 expect_(3, "another adapter than asked");
         ask(7'h01, 0, 3'b100); #200000 expect_(4, "VCC_HV without a wide adapter");
         fcode = 0; #150000 ask(0, 0, 3'b001); #200000 expect_(4, "no adapter, no supply"); ask(0, 0, 0); #300000 status; check(stat[7:5] == 3, "pins without an adapter are allowed");
+        // RJ45 only. Restore pin 0, route UO0 and UIO0 as in routes.py, then seal that table.
+        win = 0; put(0, 0); put(20, 8'h40); put(22, 8'h88); put(62, 8'hb8); put(63, 8'hd8); #10000;
+        check(go && !alt && !txp && txn, "Ethernet route ready without ALT_REF");
+        arm; check(!oe && oen && !lock, "no TX_EN latch output without a reference");
+        win = 1; #20000 check(!oe, "valid reference still needs a fresh arm");
+        arm; check(oe && !oen && !e1 && !e5 && !eh, "Ethernet with external VREF and no target supplies");
+        xarm = 0; #10000;
         ask(0, 0, 0); wcode = 7'b0100000; fcode = 7'h00; pd = 0; #150000 ask(0, 7'b0100000, 3'b100); #200000 expect_(7, "VCC_HV without the charger");
         pd = 1; ask(0, 7'b0100000, 3'b100); #300000 check(eh && !e1 && !e5, "VCC_HV with charger and adapter"); hvf = 0; #10000 expect_(9, "VCC_HV fault"); hvf = 1; #200000; ask(0, 0, 0); wcode = 0;
         fcode = 7'b0111000; #150000 vll = 0; ask(7'b0111000, 0, 3'b001); #200000 expect_(6, "5 V refused for a 3.3 V adapter"); vll = 1; ask(7'b0111000, 0, 3'b001); #300000 check(e1, "3.3 V allowed"); ask(0, 0, 0);

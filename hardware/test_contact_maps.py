@@ -30,6 +30,16 @@ class Reading(unittest.TestCase):
         refused = {k: p["words"] for k, e in GOOD["programs"].items() if (p := e["primary"])["disposition"] == "refused"}
         self.assertEqual(refused, {"wiegand26": 453, "wiegand34": 598, "biss_c": 399, "nmea0183": 991, "ax25": 919, "track2": 522, "bacnet": 299, "ft12": 616})
 
+    def test_timing_sources_point_to_the_program(self):
+        for key, entry in GOOD["programs"].items():
+            if not key.startswith(("uart_", "spi_mode")):
+                continue
+            file = cm.inventory()[1][cm.norm(key)][0]
+            suffix = f"/{GOOD['inventory']}/firmware/asm/{file}"
+            for path in (entry["primary"], *entry.get("alternatives", [])):
+                with self.subTest(program=key, adapter=path["adapter"]):
+                    self.assertTrue(any(GOOD["sources"][s]["url"].endswith(suffix) for s in path["sources"]))
+
 
 @unittest.skipUnless(shutil.which("kicad-cli"), "needs kicad-cli")
 class Maps(unittest.TestCase):
@@ -66,7 +76,25 @@ class Maps(unittest.TestCase):
     def test_suffix_is_optional(self):
         m = copy.deepcopy(GOOD)
         m["programs"] = {cm.norm(k): v for k, v in m["programs"].items()}
+        for name in ("eth_10bt_p", "eth_10bt_n"):
+            p = primary(m, name)
+            p["with"] = cm.norm(p["with"])
         self.assertEqual(self.run_main(m)[0], 0)
+
+    def test_ethernet_requires_the_opposite_program(self):
+        def self_pair(m):
+            for name in ("eth_10bt_p.asm", "eth_10bt_n.asm"):
+                primary(m, name)["with"] = cm.norm(name)
+        self.refused(self_pair, "needs the other half of the pair")
+
+    def test_jack_pads_are_not_cable_contacts(self):
+        def cable_ground(m): m["adapters"]["RJ45"]["returns"][0] = "J9.8"
+        def cable_tap(m): m["adapters"]["RJ45"]["rails"]["TX_CT"]["targets"] = ["J9.4"]
+        def cable_open(m): m["adapters"]["RJ45"]["open"][0] = "J9.3"
+        for change in (cable_ground, cable_tap, cable_open):
+            with self.subTest(change.__name__):
+                self.refused(change, "no pad mapping")
+        self.refused(lambda m: m["adapters"]["RJ45"]["channels"]["TXP"].update(targets={"J9:1": "+"}), "give mating contacts")
 
     def test_bad_keys(self):
         def missing(m): del m["programs"]["bacnet"]
@@ -95,7 +123,7 @@ class Maps(unittest.TestCase):
         for field in ("extent", "equipment", "sources", "contacts", "electrical", "disposition"):
             with self.subTest(field):
                 self.refused(lambda m: primary(m, "can_2a.asm").pop(field), f"{field} is missing")
-        for field in ("polarity", "release", "name", "direction", "drive"):
+        for field in ("polarity", "release", "name", "direction", "drive", "pin"):
             with self.subTest(field):
                 self.refused(lambda m: m["bindings"]["can"][0].pop(field), f"{field} is missing")
         self.refused(lambda m: m["adapters"]["Pmod"].pop("returns"), "Pmod: returns is missing")
@@ -140,6 +168,28 @@ class Maps(unittest.TestCase):
             with self.subTest(fault.__name__):
                 self.refused(fault, message)
 
+    def test_required_rails_and_driver_enables(self):
+        def no_rails(m): m["adapters"]["CAN"]["rails"].clear()
+        def no_supply(m): del m["adapters"]["CAN"]["rails"]["5V_SW"]["supply"]
+        def missing_pin(m): m["adapters"]["CAN"]["rails"]["VCC_IO"]["header"].remove(49)
+        def no_enable(m): del m["adapters"]["RS-485 and RS-422"]["channels"]["UO0"]["enable"]
+        def no_pair_two(m): del m["adapters"]["RS-485 and RS-422"]["channels"]["UO2"]["enable"]
+        def no_control(m): del m["adapters"]["RS-485 and RS-422"]["channels"]["UO1"]["controls"]
+        def traced(m):
+            no_enable(m)
+            p = primary(m, "bacnet")
+            p["contacts"] = "traced"
+            del p["missing"]
+        for change, message in ((no_rails, "CAN: rails"), (no_supply, "5V_SW: supply"), (missing_pin, "VCC_IO: header"),
+                                (no_enable, "UO0: enable"), (no_pair_two, "UO2: enable"), (no_control, "UO1 must control U1.3"), (traced, "UO0: enable")):
+            with self.subTest(change.__name__):
+                self.refused(change, message)
+
+    def test_proposed_drive_is_checked_before_generating_tables(self):
+        self.refused(lambda m: m["bindings"]["wiegand"][0].update(drive="push-pull"), "wiegand26, primary: routing differs from routes.py")
+        self.refused(lambda m: m["bindings"]["track2"][0].update(drive="open-drain"), "track2, primary: routing differs from routes.py")
+        self.refused(lambda m: m["bindings"]["track2"][0].update(drive="unknown"), "unknown drive")
+
     def test_changed_drawings_are_found(self):
         def swap(folder, ref, a, b):
             boards = copy.deepcopy(self.boards)
@@ -153,6 +203,28 @@ class Maps(unittest.TestCase):
 
     def switch(self):
         return next(r for r, (v, p) in self.boards[""].items() if v == "TMUX7219DGK" and p["6"] == "WD_SEL2")
+
+    def test_driver_enables_and_series_resistors(self):
+        def disabled(p): p["U109"][1].update(dict.fromkeys(("1", "4", "10", "13"), "5V_IO"))
+        def one_disabled(p): p["U109"][1]["10"] = "5V_IO"
+        def missing_branch(p): del p["R363"]
+        def wrong_value(p): p["R366"][0] = "787"
+        def doubled_branch(p): p["R365"][1]["1"] = "TXN_B"
+        def no_inverter(p): p["Q12"][1]["1"] = "GND"
+        def latch_off(p): p["U36"][1]["13"] = "+3V3"
+        def no_reference(p): p["U49"][1]["4"] = "GND"
+        def inputs_off(p): next(pins for v, pins in p.values() if v == "SN74LXC8T245PW")["22"] = "+3V3"
+        def rts_off(p): p[self.switch()][1]["5"] = "GND"
+        def rts_wrong_gate(p): p["U30"][1]["6"] = "WD_EN_Q0"
+        for fault, message in ((disabled, "TX_EN_N"), (one_disabled, "TX_EN_N"), (missing_branch, "78.7"), (wrong_value, "78.7"),
+                               (doubled_branch, "78.7"), (no_inverter, "TX_EN_N"), (latch_off, "TX_EN"), (no_reference, "external VREF"),
+                               (inputs_off, "input shifter"), (rts_off, "WD_EN2"), (rts_wrong_gate, "WD_EN2")):
+            with self.subTest(fault.__name__):
+                boards = copy.deepcopy(self.boards)
+                fault(boards[""])
+                status, out = self.run_main(GOOD, boards)
+                self.assertEqual(status, 1, out)
+                self.assertIn(message, out)
 
     def test_old_table_is_found(self):
         old = cm.TABLE.read_text(encoding="utf-8").replace("fast 17", "fast 18", 1)

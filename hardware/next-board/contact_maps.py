@@ -21,13 +21,14 @@ HEADERS = {"fast": ("FAST PINS", d.FAST_HEADER), "wide": ("WIDE PINS", d.WIDE_HE
 WAY = {"UIO": "both", "UO": "out", "UI": "in", "W": "both", "TXP": "out", "TXN": "out"}     # what each bank of the board is for
 # Signal paths inside parts: value -> [(from pin, to pin, sense)]. A minus inverts. Sources: docs/contact-maps.md
 both = lambda *pairs: [(a, b, "+") for p in pairs for a, b in (p, p[::-1])]
+TX_GATES = (("1", "2", "3"), ("4", "5", "6"), ("10", "9", "8"), ("13", "12", "11"))  # /OE, A, Y
 THROUGH = {
     "SN74LXC1T45DCK": both(("3", "4")),
     "SN74LXC8T245PW": [(str(21 - n), str(3 + n), "+") for n in range(8)],
     "TMUX7462FRRP": both(("1", "16"), ("4", "5"), ("12", "13"), ("9", "8")),
     "TMUX7219DGK": [("6", "1", "+")],                           # SEL high picks pin 8. Used only where pin 8 is the high supply
     "TLV3202DGK": [("3", "1", "+"), ("5", "7", "+")],
-    "SN74LV4T125PW": [("2", "3", "+"), ("5", "6", "+"), ("9", "8", "+"), ("12", "11", "+")],
+    "SN74LV4T125PW": [(a, y, "+") for _, a, y in TX_GATES],
     "THVD1450D": [("4", "6", "+"), ("4", "7", "-"), ("6", "1", "+"), ("7", "1", "-")],
     "TCAN1044VD": [("1", "7", "-"), ("1", "6", "+"), ("7", "4", "-"), ("6", "4", "+")],
 }
@@ -148,8 +149,9 @@ def check_path(maps, name, label, path, listed, routed):
         for k in ("signal", "name", "direction", "drive", "polarity", "release"):
             need(s.get(k), f"{what}: {k} is missing")
         need("pin" in s, f"{what}: pin is missing")
-        if not all(s.get(k) for k in ("signal", "direction", "drive")):
+        if "pin" not in s or not all(s.get(k) for k in ("signal", "direction", "drive")):
             return bad
+        need(s["drive"] in ("input", "push-pull", "open-drain"), f"{what}: unknown drive {s['drive']}")
         need((s["direction"] == "in") == (s["drive"] == "input"), f"{what}: drive {s['drive']} does not fit direction {s['direction']}")
         if s["signal"] in listed:
             need(s["direction"] == listed[s["signal"]][0], f"{what}: direction {s['direction']}, and docs/protocols.md has {listed[s['signal']][0]}")
@@ -167,13 +169,17 @@ def check_path(maps, name, label, path, listed, routed):
             need(any(x.get("pin") == c["enable"] for x in sigs) or path.get("contacts") == "partial", f"{what}: nothing controls {c['enable']}, which enables this driver")
     for p in listed:
         need(any(s["signal"] == p for s in sigs), f"signal {p} is not in the map")
-    if routed is not None:
-        need(flows(sigs) == routed, f"routing differs from routes.py: {sorted(flows(sigs) ^ routed, key=str)}")
-    elif path["adapter"] != "RJ45":
+    if routed is None and path["adapter"] != "RJ45":
+        # Refused programs have no route row with flows. Check their proposed wiring
+        # against the modes the router would use for the inventory signals.
         try:
-            routes.settings({p: "both" if way == "out" and drain else way for p, (way, drain) in listed.items()}, where(sigs))
+            _, proposed = routes.settings(routes.pad_modes(listed), where(sigs))
+            routed = set(proposed)
         except (KeyError, ValueError) as e:
             bad.append(f"{at}: the routing logic cannot make this path: {e}")
+    if routed is not None:
+        actual = flows(sigs)
+        need(actual == routed, f"routing differs from routes.py: {sorted(actual ^ routed, key=str)}")
     return bad
 
 
@@ -194,7 +200,7 @@ def check_programs(maps):
             bad.append(f"unknown key {key}")
         found[name] = entry
     bad += [f"missing key {known[n][0]}" for n in drawn if n not in found]
-    made = {(r["program"], r["adapter"]): {(p, e, k, en, bool(f)) for p, e, k, en, f in fl} for r, _, fl in routes.routes() if r["status"] == "routed"}
+    made = {(r["program"], r["adapter"]): set(fl) for r, _, fl in routes.routes() if r["status"] == "routed"}
     for name, entry in found.items():
         if name not in drawn:
             continue
@@ -208,13 +214,54 @@ def check_programs(maps):
             bad.append(f"{known[name][0]}: the primary adapter is {drawn[name]}, not {paths[0][1].get('adapter')}")
         for label, p in paths:
             bad += check_path(maps, name, label, p, listed[name][1], made.get((name, p.get("adapter"))))
-        pair = paths[0][1].get("with")
-        if drawn[name] == "RJ45" and (not pair or norm((found.get(norm(pair), {}).get("primary") or {}).get("with", "")) != name):
-            bad.append(f"{known[name][0]}: needs the other half of the pair in 'with'")
+        if drawn[name] == "RJ45":
+            pair = paths[0][1].get("with")
+            other = set(d.PORTS["RJ45"].split()) - {name}
+            if not isinstance(pair, str) or {norm(pair)} != other:
+                bad.append(f"{known[name][0]}: needs the other half of the pair in 'with'")
     return bad
 
 
 # --- the parts that are compared with netlists
+
+def check_transmitter(n):
+    """Reachability alone cannot tell whether both branches drive each leg of the pair."""
+    bad = []
+    need = lambda ok, text: None if ok else bad.append(f"RJ45: {text}")
+    # With both adapter IDs zero, the external VREF input is the only source for the guard.
+    selector = {"1": "VREF_A0", "16": "VREF_A1", "15": "GND", "2": "+3V3", "4": "VREF_R", "8": "VREF_SEL"}
+    need(n.pull("VREF", "VREF_R") and any(v == "TMUX1108PW" and selector.items() <= p.items() for v, p in n.parts.values()),
+         "external VREF must reach the reference selector at address 0")
+
+    # TX_EN is a signal setting. The guard enables its latch, then the FET pulls all four /OE pins low.
+    slot, bit = divmod(d.SIGNAL_BITS.index("TX_EN"), 8)
+    data = f"CHAIN_S{slot - 1}" if slot else "S_MOSI"
+    output = ("15", "1", "2", "3", "4", "5", "6", "7")[bit]
+    latches = [p for v, p in n.parts.values() if v == "74HC595PW" and p.get("14") == data and p.get(output) == "TX_EN"]
+    latch_controls = {"10": "+3V3", "11": "S_SCK", "12": "RCLK_SIG_G", "13": "OUT_EN_N"}
+    need(len(latches) == 1 and latch_controls.items() <= latches[0].items(),
+         "TX_EN must come from the guard-controlled signal latch")
+    need(any(v == "2N7002" and p == {"1": "TX_EN", "2": "GND", "3": "TX_EN_N"} for v, p in n.parts.values()),
+         "TX_EN must pull TX_EN_N low through the FET")
+    need(n.pull("TX_EN", "GND") and n.pull("TX_EN_N", "+3V3"), "TX_EN and TX_EN_N must rest off")
+
+    buffers = [p for v, p in n.parts.values() if v == "SN74LV4T125PW"]
+    if len(buffers) != 1:
+        return bad + ["RJ45: expected one SN74LV4T125PW"]
+    pins = buffers[0]
+    need(pins.get("14") == "5V_IO" and pins.get("7") == "GND", "wrong buffer supply")
+    for oe, _, _ in TX_GATES:
+        need(pins.get(oe) == "TX_EN_N", f"buffer enable pin {oe} must be on TX_EN_N")
+    jack = n.parts.get("J9", ("", {}))[1]
+    for leg, pad in (("TXP", "1"), ("TXN", "2")):
+        outputs = [pins.get(y) for _, a, y in TX_GATES if pins.get(a) == leg]
+        need(len(outputs) == len(set(outputs)) == 2, f"{leg} needs two distinct buffer outputs")
+        for net in outputs:
+            ends = n.on.get(net, [])
+            need(len(ends) == 2 and any(r.startswith("R") and v == "78.7" and set(n.parts[r][1].values()) == {net, jack.get(pad)}
+                                        for r, v, _ in ends), f"{net} needs its own 78.7 ohm resistor to J9:{pad}")
+    return bad
+
 
 def check_adapter(maps, name, boards):
     a, bad = maps["adapters"][name], []
@@ -235,21 +282,44 @@ def check_adapter(maps, name, boards):
 
     def pad(contact):
         """J2.1 is mating contact 1, J2:1 is footprint pad 1. Returns (ref, pad)."""
-        ref, mark, n = re.fullmatch(r"(J\d+)([.:])(\w+)", contact).groups()
-        return ref, n if mark == ":" else (a["connectors"].get(ref, {}).get("pads") or {}).get(n, n)
+        match = re.fullmatch(r"(J\d+)([.:])(\w+)", contact)
+        if not match:
+            raise Bad(f"{name}: invalid contact {contact!r}")
+        ref, mark, n = match.groups()
+        pads = a["connectors"].get(ref, {}).get("pads")
+        if mark == "." and pads is not None:
+            if n not in pads:
+                raise Bad(f"{name}: {contact} has no pad mapping to the schematic")
+            return ref, pads[n]
+        return ref, n
 
     def net(contact):
         ref, n = pad(contact)
         return own.get(ref, ("", {}))[1].get(n)
 
     used = []
-    if a["folder"]:
-        title, order = HEADERS[a["header"]]
+    if row:
+        title, order = HEADERS[row["header"]]
         board = next(p for v, p in main.values() if v.startswith(title))
         mine = own["J1"][1]
         for i, n in enumerate(order):                           # the two halves of the header carry the same net on the same number
             if n != "KEY" and not n.startswith("ID"):
                 need(board[str(i + 1)] == (f"P_{n}" if n in d.FAST + d.WIDE else n) and mine[str(i + 1)] == n, f"header contact {i + 1} is not {n} on both sides")
+        rails = (set(order) & RAILS) - {"GND"}
+        need(set(a["rails"]) == rails, f"rails must cover {sorted(rails)} on the {a['header']} header")
+        for rail, r in a["rails"].items():
+            numbers = [i for i, n in enumerate(order, 1) if n == rail]
+            need(sorted(r.get("header") or []) == numbers, f"{rail}: header contacts must be {numbers}")
+            need(r.get("supply", False) is (rail in row["supplies"].split()), f"{rail}: supply permission differs from adapters.csv")
+    # On a THVD1450, pin 3 enables the driver whose data is on pin 4.
+    enables = set()
+    for ref, (value, pins) in own.items():
+        if value != "THVD1450D":
+            continue
+        pin, enable, control = pins.get("4"), pins.get("3"), f"{ref}.3"
+        enables.add(pin)
+        need(enable and a["channels"].get(pin, {}).get("enable") == enable, f"{pin}: enable must be {enable} at {control}")
+        need(control in a["channels"].get(enable, {}).get("controls", {}), f"{enable} must control {control}")
     for pin, c in a["channels"].items():
         bank = pin if pin.startswith("TX") else pin.rstrip("0123456789")
         what = f"channel {pin}"
@@ -257,7 +327,7 @@ def check_adapter(maps, name, boards):
             need(c.get(k), f"{what}: {k} is missing")
         need(c.get("targets") or c.get("controls"), f"{what}: no target contact")
         start, back = pin, pin
-        if a["folder"]:
+        if row:
             need(mine.get(str(c.get("contact"))) == pin, f"{what}: header contact {c.get('contact')} carries {mine.get(str(c.get('contact')))}")
             # on the board, from the routing chip to the header and back
             out, heard = (f"WD_SEL{pin[1]}", f"W_RD{pin[1]}") if bank == "W" else (f"D_{pin}", f"D_{pin}")
@@ -278,6 +348,7 @@ def check_adapter(maps, name, boards):
         can = "both" if got and heard else "out" if got or c.get("controls") else "in"
         can = WAY[bank] if can == "both" else can
         need(c.get("direction") == can, f"{what}: direction {c.get('direction')}, and the schematic has {can}")
+        need(all("." in t for t in c.get("targets", {})), f"{what}: give mating contacts for signal targets")
         said = {pad(t): {sense} for t, sense in c.get("targets", {}).items()}
         true = got if can != "in" else heard
         need(said == true, f"{what}: target contacts {show(said)}, and the schematic has {show(true)}")
@@ -285,17 +356,12 @@ def check_adapter(maps, name, boards):
         for part, _ in c.get("controls", {}).items():
             ref, n = part.split(".")
             need(own.get(ref, ("", {}))[1].get(n) == pin, f"{what}: {part} is not on this net")
-        if c.get("enable"):
-            need(any(own[r.split(".")[0]][1]["4"] == pin for r in a["channels"].get(c["enable"], {}).get("controls", {})), f"{what}: {c['enable']} does not enable its driver")
+        need(not c.get("enable") or pin in enables, f"{what}: no driver enable in the schematic")
     for rail, r in a["rails"].items():
         need(r.get("use"), f"{rail}: use is missing")
-        for n in r.get("header", []):
-            need(mine.get(str(n)) == rail, f"{rail}: header contact {n} carries {mine.get(str(n))}")
         for t in r.get("targets", []):
             need(net(t) == rail, f"{rail}: {t} carries {net(t)}")
             used.append(pad(t))
-        if row and r.get("supply"):
-            need(rail in row["supplies"].split(), f"{rail} is not a supply that adapters.csv allows")
     for t in a["returns"]:
         need(net(t) == "GND", f"return {t} carries {net(t)}")
         used.append(pad(t))
@@ -339,6 +405,8 @@ def problems(maps, boards):
     bad = [f"the map has no {k}" for k in ("inventory", "methods", "sources", "adapters", "bindings", "programs") if not maps.get(k)]
     if bad:
         return bad
+    main = check.Net(boards[""])
+    bad += check.driver_problems(main) + check_transmitter(main)
     want = {a["adapter"] for a in d.adapters() if a["set"]} | set(d.PORTS)
     bad += [f"adapter {a}: only in the {'map' if a in maps['adapters'] else 'drawings'}" for a in sorted(want ^ set(maps["adapters"]))]
     for name in sorted(want & set(maps["adapters"])):
