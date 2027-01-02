@@ -21,7 +21,7 @@ board provides them in three parts:
 - **24 fast pins, 1.2 to 5 V.** Eight two-way, eight outputs and eight inputs, all on one 50-way header.
 - **Four wide pins, −12 to +24 V**, on their own 20-way header. They give real RS-232 levels, and the 12 and 24 V buses.
 - **Adapters** that plug into a header and carry the expected connector and a printed label. Eight ship with the board.
-  The two Ethernet programs need none: they use the RJ45 socket on the board.
+  The two Ethernet programs use the on-board RJ45. They still need an [external reference on the fast header](contact-maps.md#rj45-one-path-for-two-programs) for the guard.
 
 It connects to a computer with one USB-C cable. A second USB-C socket takes a charger when a target needs more power.
 
@@ -205,6 +205,8 @@ Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, 
 
 [routes.csv](../hardware/next-board/routes.csv) lists every program, its adapter and its signals. [routes.py](../hardware/next-board/routes.py) writes it.
 
+[Contact maps](contact-maps.md) follow the 52 programs of the drawn adapters and the RJ45 on to numbered contacts of the plug.
+
 "Outside equipment" means that the board supplies logic levels to a modem, coupler or transceiver that the user provides.
 
 ## Power
@@ -245,6 +247,7 @@ Pmod, Qwiic and Arm debug are adapters, not sockets on the board. Sockets that s
 python3 hardware/next-board/generate.py --check   # files match the generator
 python3 hardware/next-board/check.py              # safety rules on the netlist, power budget
 python3 hardware/next-board/routes.py --check     # every program's route, through the gateware simulation
+python3 hardware/next-board/contact_maps.py --check  # contacts of the drawn adapters against the schematics
 python3 hardware/sim/next_pins.py --check         # pin simulation against datasheet limits
 python3 hardware/test_next_board.py               # the above, with faults put in on purpose, and the gateware
 ```

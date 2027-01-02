@@ -58,6 +58,31 @@ class Net:
         return False
 
 
+def driver_problems(n):
+    """Check the gated enables all the way to the fast shifters and wide output switches."""
+    parts, bad = n.parts, []
+    need = lambda ok, text: None if ok else bad.append(text)
+    gates = {}
+    for v, pins in parts.values():
+        if v == "74LVC244PW" and pins.get("1") == "OUT_EN_N" == pins.get("19"):
+            for i, o in ((2, 18), (4, 16), (6, 14), (8, 12), (17, 3), (15, 5), (13, 7), (11, 9)):
+                gates[pins.get(str(o))] = pins.get(str(i))
+    drivers = {f"DIR_{x}": f"Q_{x}" for x in d.UIO + d.UO} | {f"{a}{k}": f"{b}{k}" for k in range(4) for a, b in (("WD_EN", "WD_EN_Q"), ("WL_ON", "WL_ON_Q"))}
+    for net, q in drivers.items():
+        need(gates.get(net) == q, f"{net} is not gated from {q}")
+        need(n.pull(net, "GND"), f"{net} has no pull-down")
+        need(all(v in ("74LVC244PW", "SN74LXC1T45DCK", "TMUX7219DGK") or r[0] == "R" for r, v, _ in n.on.get(net, [])), f"{net} has another driver")
+    for x in d.UIO + d.UO:
+        sh = [parts[r][1] for r, v, p in n.on.get(f"DIR_{x}", []) if v == "SN74LXC1T45DCK" and p == "5"]
+        need(len(sh) == 1 and sh[0]["4"] == f"B_{x}" and sh[0]["6"] == "VL" and sh[0]["1"] == "+3V3", f"{x}: shifter wiring")
+    ui = [p for v, p in parts.values() if v == "SN74LXC8T245PW"]
+    need(len(ui) == 1 and ui[0].get("2") == ui[0].get("22") == "GND", "input shifter must be enabled towards the routing logic")
+    for k in range(4):
+        switches = [p for v, p in parts.values() if v == "TMUX7219DGK" and p.get("6") == f"WD_SEL{k}"]
+        need(len(switches) == 1 and switches[0].get("5") == f"WD_EN{k}", f"W{k}: WD_EN{k} must enable its output switch")
+    return bad
+
+
 def problems(parts):
     n, bad = Net(parts), list(d.check())
     need = lambda ok, text: None if ok else bad.append(text)
@@ -116,21 +141,7 @@ def problems(parts):
         need(len(plugs) == 1, f"{net} is on {len(plugs)} connectors: {sorted(plugs)}")
 
     # 3. Requests reach a driver only through a gate that OUT_EN opens, and each has a pull-down
-    gates = {}
-    for ref, (v, pins) in parts.items():
-        if v == "74LVC244PW" and pins["1"] == "OUT_EN_N" == pins["19"]:
-            for i, o in ((2, 18), (4, 16), (6, 14), (8, 12), (17, 3), (15, 5), (13, 7), (11, 9)):
-                gates[pins[str(o)]] = pins[str(i)]
-    drivers = {f"DIR_{x}": f"Q_{x}" for x in d.UIO + d.UO} | {f"{a}{k}": f"{b}{k}" for k in range(4) for a, b in (("WD_EN", "WD_EN_Q"), ("WL_ON", "WL_ON_Q"))}
-    for net, q in drivers.items():
-        need(gates.get(net) == q, f"{net} is not gated from {q}")
-        need(n.pull(net, "GND"), f"{net} has no pull-down")
-        need(all(v in ("74LVC244PW", "SN74LXC1T45DCK", "TMUX7219DGK") or r[0] == "R" for r, v, _ in n.on[net]), f"{net} has another driver")
-    for x in d.UIO + d.UO:
-        sh = [parts[r][1] for r, v, p in n.on[f"DIR_{x}"] if v == "SN74LXC1T45DCK"]
-        need(len(sh) == 1 and sh[0]["4"] == f"B_{x}" and sh[0]["6"] == "VL" and sh[0]["1"] == "+3V3", f"{x}: shifter wiring")
-    ui = next(p for v, p in parts.values() if v == "SN74LXC8T245PW")
-    need(ui["2"] == "GND", "the input pins' shifter could drive the contacts")
+    bad += driver_problems(n)
 
     # 4. Setting latches: only the guard copies and enables them, and nothing they drive floats on
     safe_inside = ("TMUX1511PW",)                                   # 6 Mohm pull-downs inside, SCDS390
