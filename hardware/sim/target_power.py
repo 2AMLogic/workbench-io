@@ -18,6 +18,8 @@ DT = 10
 DEAD = 1_000
 RISE = 40_000
 VERIFY = 1_000
+DISCHARGE = 100
+BLEED = 1_000
 
 
 # Guaranteed downstream of the input limiter. Upstream housekeeping
@@ -123,6 +125,22 @@ class Interlock:
     def enter(self, phase, t):
         self.phase, self.since = phase, t
 
+    def deadlines(self):
+        """Hardware events for the routed model while the current inputs hold."""
+        if self.phase == "CHECK":
+            yield self.since + DEAD
+        elif self.phase == "RAMP":
+            yield self.since + RISE
+        elif self.phase == "VERIFY":
+            yield self.since + VERIFY
+        elif self.phase == "OPEN":
+            yield self.isolate_at
+        elif self.phase == "ISOLATED":
+            yield self.bleed_at
+        elif self.phase == "BLEED":
+            yield self.isolate_at + DISCHARGE
+            yield self.since + BLEED
+
     def trip(self, t, reason):
         """Asynchronous veto. Further faults cannot restart the opening timer."""
         self.reason = self.reason or reason
@@ -137,10 +155,9 @@ class Interlock:
 
     def step(self, t, *, arm, inhibit, valid, volts, current, reverse, local=0., pass_feedback=False):
         """A low then a new user edge is required, even after power returns."""
-        age = t - self.since
         checking = self.phase in ("OFF", "CHECK")
         # The 100 us deadline runs from physical isolation.
-        discharge_due = checking or (self.phase == "BLEED" and t >= self.isolate_at + 100)
+        discharge_due = checking or (self.phase == "BLEED" and t >= self.isolate_at + DISCHARGE)
         failures = []
         if pass_feedback and not self.power:
             failures.append("STUCK")
@@ -160,7 +177,7 @@ class Interlock:
                 self.enter("BLEED", t)
             return
         if self.phase == "BLEED":
-            if age >= 1_000:
+            if t >= self.since + BLEED:
                 self.enter("OFF", t)
             return
         if self.phase == "OFF":
@@ -186,7 +203,7 @@ class Interlock:
             fault = "OVERLOAD"
         elif volts > 1.035 * self.rail or (running and volts < 0.965 * self.rail):
             fault = "VOLTAGE"
-        elif self.phase == "RAMP" and age >= RISE:
+        elif self.phase == "RAMP" and t >= self.since + RISE:
             fault = "RISE"
         else:
             fault = ""
@@ -196,11 +213,11 @@ class Interlock:
         elif self.phase == "OFF":
             self.reason, self.lockouts = "", ()
             self.enter("CHECK", t)
-        elif self.phase == "CHECK" and age >= DEAD:
+        elif self.phase == "CHECK" and t >= self.since + DEAD:
             self.enter("RAMP", t)
         elif self.phase == "RAMP" and volts >= 0.965 * self.rail and current < 10:
             self.enter("VERIFY", t)
-        elif self.phase == "VERIFY" and age >= VERIFY:
+        elif self.phase == "VERIFY" and t >= self.since + VERIFY:
             self.enter("DRIVE", t)
 
     @property

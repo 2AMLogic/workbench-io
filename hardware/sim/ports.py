@@ -22,9 +22,11 @@ CLAMP, VF = 3, 0.41
 PULL_PATH = 2222 + STAGES * R_ON
 LEAK, BLEED = 20e-6, 4e-6  # front-end.md's allowance, and 1 Mohm on the node between the stages
 LOAD_1V2 = 45e-6  # additional DC load, including pulls, after parking and leakage
-# Shifter supply ranges with a qualified DC limit. SCES934A p5 gives 0.1 mA from
-# 1.1 V and 8 mA from 1.65 V. Parking current is checked up to 1.3 V.
+# Minimum VL and recommended shifter current in A (SCES934A p5).
 VL_1V2, VL_FULL = (1.1, 1.3), 1.65
+SHIFTER_DC = {VL_1V2[0]: 100e-6, VL_FULL: 8e-3, 2.3: 12e-3, 3.0: 24e-3, 4.5: 32e-3}
+FEED_LIMIT = 26e-3
+PARK, DIVIDER = 47_000, 522_000
 BOARD_ERROR, FEED_DROP = 0.01, 0.01
 EXTERNAL = 35
 PORTS = {
@@ -145,13 +147,31 @@ def spi_bursts(mode):
     return SPIBurst(4, 1 if phase else 3, False), SPIBurst(10, 4 if phase else 6, True)
 
 
+def shifter_limit(vl):
+    return max((amps for minimum, amps in SHIFTER_DC.items() if vl >= minimum), default=0)
+
+
+def output_load_ok(bottom, top, pull, load):
+    """Necessary steady-current check for either polarity of a push-pull output."""
+    if load is None or not math.isfinite(load) or load < 0:
+        return False
+    if not VL_1V2[0] <= bottom <= top <= 5.5 or (bottom < VL_FULL and top > VL_1V2[1]):
+        return False
+    # Use the weakest drive over the window, but the largest possible loads.
+    # Reserve parking, the divider, switch leakage and the midpoint bleed even
+    # when a particular polarity would not draw all of them at once.
+    internal = top / (0.99 * PARK) + top / (0.99 * DIVIDER) + LEAK + max(BLEED, top / 990_000)
+    budget = min(shifter_limit(bottom), FEED_LIMIT) - internal
+    if bottom < VL_FULL:
+        budget = min(budget, LOAD_1V2)
+    return load <= budget - (top / (0.99 * pull) if pull else 0)
+
+
 def spi_select_ok(rail):
-    """CS must idle high before drive and tolerate the same pull when selected."""
+    """CS and Header TX must idle high and tolerate the same pull when low."""
     pull = 4700
     high = rail * (1 - FEED_DROP) - (LEAK + BLEED) * (1.01 * pull + STAGES * R_ON)
-    current = rail / (0.99 * pull)  # worst case at zero volts
-    limit = LOAD_1V2 if rail < VL_FULL else 8e-3  # smallest full-drive rating
-    return high >= 0.7 * rail and current <= limit
+    return high >= 0.7 * rail and output_load_ok(rail * (1 - FEED_DROP), rail, pull, 0)
 
 
 def can_loop(cable_contacts):
@@ -185,10 +205,12 @@ def timing_rows():
              and min(half, 1000/jclock) >= dwell, "clock or monitor")
         rates = (f"{150/core:.0f} | {core/first.cycles:.3f} / {send_spare:.0f} | "
                  f"{core/second.cycles:.3f} / {even:.0f}, {odd:.0f}")
+        uart_rate = f"{baud:g} / {spare:.0f}"
         if not spi_select_ok(rail):
             rates = "— | Refuse (CS) | Refuse (CS)"
+            uart_rate += " (RX only)"
         yield (f"| {rail:g} V | {spi:.0f} ns | {rates} | {jclock:.3f} / {jsetup:.0f}, {jreply:.0f} | "
-               f"{uart:.0f} ns | {baud:g} / {spare:.0f} |")
+               f"{uart:.0f} ns | {uart_rate} |")
 
     for rail in SHIFTER:
         pull = pull_time(load("UIO3"), start=0, resistance=PULL_PATH, leak=LEAK + BLEED, rail=rail)

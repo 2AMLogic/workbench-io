@@ -268,7 +268,9 @@ word `GPIO`.
 | 13 | `UIO5` | | |
 
 - **Voltage.** 1.2 to 5 V, referenced to pin 1, which is sense only.
-- **Programs.** UART uses pins 19 and 21 as on the first board. With routing, up to twelve `Logic` or `Drain`
+- **Programs.** UART uses pin 19 for TX or pin 21 for RX, one direction per run.
+  Require the [TX mark latch](front-end.md#header-uart-startup) and 4.7 kΩ idle pull.
+  At 1.2 V the pull exceeds the load allowance, so permit RX only. With routing, up to twelve `Logic` or `Drain`
   signals can reach this header. Loader, voltage and timing limits still apply. Without routing it carries
   the first board's `J3` digital set plus `UI0`.
 - **Pin 25** replaces the first board's analog output. The front-end proposal omits the DAC and trigger.
@@ -672,7 +674,7 @@ when low, exceeding the 45 µA allowance. The reply delay alone cannot qualify e
 
 | Supply | SPI reply | Divider | SPI first | SPI second | JTAG | UART delay | UART |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
+| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 (RX only) |
 | 1.8 V | 218 ns | 21 | 1.786 / 152 | 0.714 / 622, 342 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
@@ -684,7 +686,7 @@ when low, exceeding the 45 µA allowance. The reply delay alone cannot qualify e
 | Arm debug SWD at 3.3 V | 748 ns setup, 351 ns ACK. [Both images and all voltages](front-end.md#speed-of-each-protocol) | Fixed probe 0.278 MHz request, 0.625 MHz reset. Host 0.079 and 0.315 MHz | 35 pF |
 | JTAG on Arm debug / Pmod | Arm UIO2 205 ns, Pmod UIO3 210 ns at 3.3 V. One-cycle high | Core clock above, not TCK rate | 35 pF |
 | Pmod, I²S to the adapter | 62 ns setup and 57 ns hold around BCLK, UIO0, UIO1 and UIO3 | BCLK **3.125 MHz** refused, 144.1 ns pulse below 160 ns | 35 pF |
-| Header, UART | Include both directions | 1 Mbaud misses the 100 ns limit | 35 pF |
+| Header, UART | Budget the slower direction. Require TX mark at startup | 1 Mbaud misses the 100 ns limit | 35 pF |
 | Qwiic, Fast-mode | Rise 299.4 ns at 5 pF outside, 301.5 ns at 6 pF | 400 kHz rise limit only. Reject at 50 MHz core on low time | **5 pF** |
 | Qwiic, Standard-mode | Rise 697 ns with 200 pF outside | Refuse `i2c_txn` at 10 MHz core. Hold and repeated START fail | 200 pF |
 | M1 | Include isolation, route, switch, card and both banks | CAN loop 872.2 ns, spare 127.8 ns at 125 kbit/s. See [card limits](cards/README.md#route-before-numbering) | CAN test load only |

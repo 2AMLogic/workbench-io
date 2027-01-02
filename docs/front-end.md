@@ -145,7 +145,7 @@ Any compatible pair can connect without moving a protocol into the FPGA.
 | Receiver | comparator, or fast Schmitt input (5 V and below). Both follow the pin's supply | 1 |
 | Reference | `VTA` or `VTB`, the one that must be live for a board rail | 1 |
 | Destination | logic contact, or module connector | 1 |
-| Pad hold | none, low or high. Required for a fixed `UIO` send, otherwise none | 2 |
+| Startup | Low or high pad hold for fixed `UIO` sends, [mark latch](#header-uart-startup) for Header TX, none otherwise | 2 |
 | Spare | must be zero | 1 |
 
 That is 16 bits for each pin, 48 bytes for the board, sent in index order without index bytes. All zeros means off. **Four more
@@ -237,7 +237,20 @@ logic port other than Qwiic.
 |---|---:|---|
 | 1.1–1.3 V throughout | 1.232–1.2675 V | Declared load plus pulls ≤45 µA |
 | Any part between 1.3 and 1.65 V, or spanning both | Any overlap with the open interval (1.2675, 1.701) V | Refuse. Inputs and open drain only |
-| 1.65 V and above throughout | 1.701–5.0485 V | Limits for the selected rail |
+| 1.65 V and above throughout | 1.701–5.0485 V | Lowest shifter and feed limit over the window, less internal loads and pulls |
+
+Require a finite, nonnegative worst-case external current in either driven state for **every**
+push-pull output and turn. Missing load data blocks the grant even with voltage confirmation.
+Use the minimum VL to select the 8, 12, 24 or 32 mA shifter rating above. Cap it at the
+[26 mA feed limit](#foreign-voltage-and-shorts). At maximum VL reserve the currents through
+the 47 kΩ parking resistor, 522 kΩ divider and selected pull, all at −1%, plus 20 µA leakage
+and the greater of 4 µA or the current through the 1 MΩ midpoint bleed at −1%. Budget these
+together even if they peak in opposite states. Keep the 45 µA cap including pulls at low VL.
+
+For example, the 1.8 V board rail can reach 1.818 V. Of 8 mA, reserve 66.6 µA internally,
+leaving at most 7,933 µA external, or 7,098 µA with a 2.2 kΩ pull, rounded down. Refuse
+8.1 mA regardless of consent. The [aggregate power check](#board-rails-and-the-dc-input),
+loaded logic levels and transient limits can reduce these ceilings further.
 
 A reading of 1.200 V cannot establish the 1.20 V minimum at the port. A reading of
 1.684 V can mean an actual 1.650 V, giving 1.6335 V after drop. With a 2,222 Ω pull
@@ -271,33 +284,40 @@ with outputs off, reset, recheck and new grant. Power loss may erase the bitmap 
   Use 57 ns shifter, 200 ns blank and ≥250 ns dwell at **all other** low rails. This assumes a
   compensated fast comparator path. Confirm that bound with the real divider. An independent
   edge timer sets the same latch on a shorter command interval, even during blanking. Count
-  transitions, so two equal bits extend the dwell. The model sees every edge and reports the
-  trip by the end of the detecting tick. Alternating every 100 ns trips at 110 ns with either
-  short polarity. Verify edge capture between ticks or constrain all command changes to the
-  monitor clock before using these bounds.
+  transitions, so two equal bits extend the dwell. The mask starts at the actual edge, even
+  between samples. Report the trip at the end of the detecting tick. With edges aligned to
+  the clock, alternating every 100 ns trips at 110 ns with either short polarity. Verify
+  edge capture between ticks before using these bounds.
 - Test constant 0 and 1, alternating, 0011, 00011101, 001, 0001 and the inverses of the last two,
   and a released line held low. For each
   short polarity use 16 offsets spanning two bits per pattern that opposes the short, 256 cases
-  per accepted row. The table gives maximum normal score, then worst detection time from short,
-  time to disconnect and energy in these cases. Add readback delay and two ticks to detection,
-  360 ns for physical isolation. Multiply actual opposed time plus those allowances by rail and
-  hard current ceiling (35 mA low, 100 mA high). The 1.2 V row exercises the slower monitor.
-  Apply its times at other slow settings and scale energy by voltage.
+  per accepted row. Detection and disconnect are maxima for those patterns and offsets.
+  Add readback delay and two ticks to detection, then 360 ns for physical isolation.
+  For energy use the phase-independent opposed time bound below plus those same allowances,
+  multiplied by maximum voltage and current. Use 5.313 V and 35 mA for Low, 1.212 V and
+  35 mA for the 1.2 V board rail and 25.45 V and 100 mA for High. Round energy up.
 
 | Monitor | kbit/s | Normal peak | Detection | Off by | Energy |
 |---|---:|---:|---:|---:|---:|
-| Low | 6250 | 0.00 ns | 160.158 µs | 160.518 µs | 7.53 µJ |
-| 1.2 V | 4000 | 0.00 ns | 100.202 µs | 100.562 µs | 1.08 µJ |
-| High | 230.4 | 910.00 ns | 31.980 µs | 32.340 µs | 16.01 µJ |
-| High | 250 | 910.00 ns | 29.930 µs | 30.290 µs | 16.01 µJ |
+| Low | 6250 | 0.00 ns | 160.158 µs | 160.518 µs | 8.01 µJ |
+| 1.2 V | 4000 | 0.00 ns | 100.202 µs | 100.562 µs | 1.13 µJ |
+| High | 230.4 | 910.00 ns | 31.980 µs | 32.340 µs | 16.09 µJ |
+| High | 250 | 910.00 ns | 29.930 µs | 30.290 µs | 16.09 µJ |
 | High | 500 | 5003.33 ns | 3 false trips, refuse | — | — |
 
-A persistent short to either level now trips after **5 µs of counted opposed drive**, however much
-agreement lies between. The blanked start of each bit is not counted, so total opposed drive before
-the latch is at most 40 µs at 160 ns dwell, 25 µs at 250 ns and 5 µs on the unblanked high stage.
-Tests down to 1/16 opposed bits confirm this. Wall time grows as the program drives the
-opposed level less often, but the energy before the trip does not. If it never drives that level
-there is no contention and no deadline.
+A persistent short trips within **500 unmasked opposed samples**. Integrate the actual opposed intervals
+from short onset through the detecting tick, including blanking. At 165 ns per alternating bit,
+250 opposed bits can conduct for **41.250 µs**. At 255 ns, 100 can conduct for **25.500 µs**.
+The tests shift the 10 ns sampling clock through both polarities and start shorts mid-bit.
+
+For minimum dwell D and blank B in ns, each full opposed interval supplies at least
+`n = floor((D − B)/10)` samples. Require n ≥ 1. Allow B plus one tick for phase per interval,
+including the last one, and one extra tick for a partial first interval if the short starts
+after blanking. Thus opposed time is bounded by `5000 + ceil(500/n) × (B + 10) + 10` ns.
+That gives **42.510 µs** at 160 ns minimum dwell, **26.010 µs** at 250 ns and **5.030 µs**
+on the unblanked high stage with ≥4,000 ns dwell. At other slow low-band settings allow up to
+**4.95 µJ** at 5.313 V. Tests include patterns down to 1/16 opposed bits. Wall time depends
+on how often the program drives that level. If it never does, there is no contention or deadline.
 
 This bounds a short to a fixed level only. Two driven contacts shorted together can agree at the
 same level often enough to clear a score. Require the [per-cell current trip](#foreign-voltage-and-shorts)
@@ -644,7 +664,35 @@ must independently pass. Use the exact integer divider, rounding rates here only
   The 1 Mbaud proposal misses 100 ns even at 5 V. The lower ceiling assumes matched endpoint
   rates and an image clockable at that rate.
 
-**SPI on Pmod or Header.** The [pinned programs](../firmware/emulator.sha) execute both
+#### Header UART startup
+
+Use a fixed, one-way map per image. For receive connect pin 21 to UI1 and leave TX
+disconnected through all UO result writes. For transmit use UO0 → cell UO0 → pin 19 only.
+Require the mark setting in the locked image profile. A direct route is unsafe because
+the [core resets UO0 low](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/rtl/protocol_core.v#L618-L633).
+The [50-cycle transmitter](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/8095fecfdb23d6aa564e96ae9c09ef3f31c05885/firmware/asm/uart_tx.asm#L52-L65)
+writes its first high on instruction two, 260 cycles before START.
+
+1. A peer listening before `connect` must provide its own idle bias. Count it in the load.
+   From `connect`, pull TX high through 4.7 kΩ and require the same 50 µs continuous idle
+   and load checks as SPI select. Require reset-low UO0 and TX high before confirmation.
+   **Refuse 1.2 V TX** for the same pull-current conflict as CS. Only RX qualifies there.
+2. At confirmation enable a high (mark) command in the router. Check TX still high, then
+   start the clock. Hold mark regardless of the pause or the initial low. Only a high UO0
+   observed with drive enabled can set the pass latch. Switch to UO0 while both are high.
+   Compare readback to the actual gated command. Keep this gate in the 10 ns logic budget.
+   If the high never comes, keep mark until stop or fault. Loss of drive opens the output
+   and clears the latch, including on reset or load.
+3. The [startup model](../hardware/sim/routed_front_end.py) replays the three pinned TX
+   images' logic levels through the first stop bit. At 25 MHz and 500 kbaud, with a 4 µs pause and
+   first clock edge half a cycle later, UO0 rises at 4.10 µs and START falls at 14.50 µs.
+   With direct UO0, a receiver triggered at confirmation samples **0x3E** with a valid
+   stop. With the mark latch its first falling edge is START and it gets **0x5A**.
+   These are ideal logic times. Verify glitch-free handoff and loaded levels on a fixture.
+
+#### SPI on Pmod or Header
+
+The [pinned programs](../firmware/emulator.sha) execute both
 bursts with the same core divider. Budget MOSI setup and hold against the shorter half
 period, two cycles for the first burst and five for the second. Count MISO time from
 the peripheral's launch edge to the emulator's IN instruction.
@@ -698,13 +746,15 @@ lines on a fixture from power-up to the first select. The route validator refuse
 without a hold. Refuse a program whose idle levels are unknown. A `UIO` direction strobe needs a low
 hold, which selects receive.
 
+#### Routed timing estimates
+
 SPI entries show **first MHz / setup spare ns**, then **second MHz / reply spare ns**
 for modes 0/2 and 1/3 respectively. JTAG gives **core MHz / setup, reply spare ns** and
 UART gives **Mbaud / spare ns**. Only the 3.3 V row uses the faster monitor.
 
 | Supply | SPI reply | Divider | SPI first | SPI second | JTAG | UART delay | UART |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 |
+| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 (RX only) |
 | 1.8 V | 218 ns | 21 | 1.786 / 152 | 0.714 / 622, 342 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
 | 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
 | 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
@@ -1087,7 +1137,8 @@ Cards use fixed runs only.
   answer until the next request or disarm. Hardware gates READY with actual drive permission. A program must stop on
   ERROR, loss of READY during a transfer or timeout.
 - **Unchanged programs** get no READY. The main RP checks the [held idle levels](#speed-of-each-protocol) and confirms the
-  start setting before it starts their clock, and stops the clock on any fault.
+  start setting before it starts their clock, and stops the clock on any fault. For
+  [Header TX](#header-uart-startup) confirmation enables mark until the first high.
 - **Main to I/O RP and back.** Use SPI mode 0 at 1 MHz. Each packet is `type run sequence length`, up to 128 data bytes,
   then CRC-16. INSTALL sends one mode: its number, 48 bytes of pin settings, the 4 run bytes,
   24 routes, four version and two port bytes, and one optional 16-byte
@@ -1166,7 +1217,7 @@ flip-flops. A low preset or clear overrides the clock (TI SCES794G Table 8-1):
   any arm edge. Loss of HOST_OK clears them and the power request asynchronously.
 - **Final confirmation** clears on loss of `connect`. Start the idle timer at `connect`,
   independently of bank feedback. Require 50 µs continuously good, including held pads and any
-  SPI select. Restart on mismatch until confirmed. Accept a fresh rising edge from the main RP
+  SPI select or Header TX. Restart on mismatch until confirmed. Accept a fresh rising edge from the main RP
   only after both idle and `SETTLED` have qualified on an earlier event. Discard an early,
   simultaneous or held command. Once driving, normal traffic can leave idle.
 
@@ -1266,8 +1317,13 @@ or either stage stuck on, require ≤100 pA injection and ≤1 µV at the dead r
 **both** shorted the rail rises above 4 V. These bounds test topology only. Actual switch
 leakage is not that small. Require a leakage budget and a safe rail decay test per target.
 
-[Event checks](../hardware/sim/routed_front_end.py) supplement the 10 µs source integration. They include
-18 M2 cold starts, nine faults on each sourcing card, with `MOD_OK` or a socket bank missing, early, mixed or lost.
+[Event checks](../hardware/sim/routed_front_end.py) supplement the 10 µs source integration.
+Inputs hold between events. Process intervening timer expiries in order, including qualification,
+power isolation and discharge. A change exactly at a check participates in that check. Good
+contacts from 17,021 µs therefore latch at 17,071 µs even without a sample there. Loss at
+17,072 µs trips the run. A missing `MOD_OK` due at 3,020 µs starts shutdown then and isolates
+power by 3,029.7 µs even without acknowledgement. The checks include 18 M2 cold starts,
+nine faults on each sourcing card, with `MOD_OK` or a socket bank missing, early, mixed or lost.
 From a local trip allow 50 ns latch, 20 ns gates, 80 ns extra for a sourcing card and
 210 ns switch opening. Even with one stuck stage that is **280 ns main, 360 ns card**.
 A remote host loss adds up to 300 ns after input bias crosses 1.7 V (SLLSER1H p20),
