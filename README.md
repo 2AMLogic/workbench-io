@@ -26,6 +26,7 @@ The [next board](docs/next-board.md#adapters) lists the adapter or port for each
 - [docs/next-board.md](docs/next-board.md): the next board: pins, headers, adapters, power, safety and what is not settled
 - [Contact maps](docs/contact-maps.md) trace the drawn adapters and list proposed peripheral contacts and missing prerequisites
 - [Field bus proposals](docs/planned-field.md) cover 20 vehicle, lighting, building bus and external equipment programs
+- [Parallel bus proposals](docs/planned-parallel.md) cover 13 GPIB, parallel port, LED panel, SD and smart card, floppy, IBM terminal and CAMAC programs
 - [USB, audio, timing and sensor maps](docs/planned-maps.md) cover 38 programs across eight more planned adapters
 - [docs/daughterboard.md](docs/daughterboard.md): contacts, shape and footprints of the emulator daughterboard
 - [firmware/](firmware/README.md): the main board's controller code, tested in simulation only

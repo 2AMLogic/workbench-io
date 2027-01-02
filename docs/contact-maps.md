@@ -4,8 +4,9 @@
 [next board](next-board.md) to numbered contacts on the target connector. The eight drawn adapters and the RJ45 cover
 52 programs plus six UART alternatives on RS-232. The [planned peripherals](#planned-peripherals) add 31 programs and
 two alternative plugs. The [field bus proposals](planned-field.md) cover another 20 programs and two alternatives.
+The [parallel bus proposals](planned-parallel.md) cover 13 programs and two alternatives.
 The [USB, audio, timing and sensor maps](planned-maps.md) cover 38 programs and five alternatives.
-That leaves 13 programs without a map.
+Every program in the inventory now has an entry.
 
 [The maps](../hardware/next-board/contact-maps.json) (written by hand) · [One row per signal](../hardware/next-board/contact-maps.csv) (generated) ·
 [Check](../hardware/next-board/contact_maps.py) · [Its tests](../hardware/test_contact_maps.py)
@@ -361,9 +362,9 @@ permission limit. Its `use` and `targets` give the narrower design choice. Each 
 
 Planned groups in `contact_maps.PERIPHERALS` keep an empty `set` in `adapters.csv`. Moving a design to the drawn
 set requires a schematic, an `adapters` entry and netlist checks in place of its proposal.
-In `planned/`, the [field bus maps](planned-field.md#format) describe builds and the
+In `planned/`, the [field bus](planned-field.md#format) and [parallel bus](planned-parallel.md#format) maps describe builds and the
 [USB, audio, timing and sensor maps](planned-maps.md#format) use shared variants.
-Both use `waiting` for a program that fits the loader. Each adapter group belongs to just one file.
+All use `waiting` for a program that fits the loader. Each adapter group belongs to just one file.
 
 ## Check
 

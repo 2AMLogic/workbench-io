@@ -4,7 +4,7 @@
   planned_maps.py           write planned/<batch>.csv and the tables in the batch's document
   planned_maps.py --check   exit 1 if a proposal is wrong or missing, or if a written file is out of date
 
-planned/<batch>.json is written by hand. Formats: docs/planned-field.md and docs/planned-maps.md. The check compares it with adapters.csv, docs/protocols.txt,
+planned/<batch>.json is written by hand. Formats: docs/planned-field.md, docs/planned-parallel.md and docs/planned-maps.md. The check compares it with adapters.csv, docs/protocols.txt,
 docs/protocols.md, design.py, routes.py and routes.csv. There is no schematic to compare with, so nothing here counts as a traced contact or a
 routed program. contact_maps.py runs this check separately from the drawn maps. routes.py keeps these programs waiting or refused.
 """
@@ -16,8 +16,9 @@ sys.path.insert(0, str(HERE))
 import contact_maps as cm, design as d, planned_variants as variants, routes  # noqa: E402
 
 ROOT = HERE.parents[1]
-# Field builds have fixed assignments. Other batches list their adapter groups in the map.
-BATCHES = {"field": ("Vehicle buses", "DMX lighting", "MIDI", "Building buses", "IO-Link", "HP-IL", "SpaceWire", "Outside equipment")}
+# Field and parallel builds have fixed assignments. Other batches list their adapter groups in the map.
+BATCHES = {"field": ("Vehicle buses", "DMX lighting", "MIDI", "Building buses", "IO-Link", "HP-IL", "SpaceWire", "Outside equipment"),
+          "parallel": ("GPIB", "Parallel printer", "LED panel", "SD card", "Smart card", "Floppy drives", "IBM terminals", "CAMAC")}
 WIDE_US = 6.25                                                  # shortest pulse of a wide pin: 160 kbit/s, docs/next-board.md
 TOP = ("format", "about", "inventory", "batch", "methods", "sources", "builds", "programs")
 BUILD = ("adapter", "headers", "ground", "grounded", "connectors", "parts", "channels", "rails", "returns", "open", "pulls", "termination", "isolation", "release", "sources")
@@ -74,11 +75,36 @@ def board_contacts(build):
     return {h: numbers(h, "GND") for h in build["headers"]}, {h: ids(h) for h in build["headers"]}
 
 
+def spread(pins, title):
+    """A name for each pin of a range: B/N1/S1/S2 for four pins, DIO1–8 or R1–8 for eight, A–D for four. One name for several pins gives none."""
+    if len(pins) == 1:
+        return [title]
+    words = title.split("/")
+    if len(words) == len(pins):
+        return [w.strip() for w in words]
+    m = re.fullmatch(r"(.*?)(\w)–(\w+)", title)
+    if m and len(m[3]) == len(m[2]) == 1 and m[2].isalpha() and m[3].isalpha():
+        seq = [chr(c) for c in range(ord(m[2]), ord(m[3]) + 1)]
+    elif m and m[2].isdigit() and m[3].isdigit():
+        seq = [m[1] + str(n) for n in range(int(m[2]), int(m[3]) + 1)]
+    else:
+        return []
+    return seq if len(seq) == len(pins) else []
+
+
 def labels():
-    """{program: {emulator signal: name}}, from the same column of docs/protocols.md as routes.signals()."""
+    """{program: {emulator signal: name}}, from the same column of docs/protocols.md as routes.signals(). A range of pins with as many names,
+    such as UO0–3 B/N1/S1/S2 or UI0–7 R1–8, names each pin. A range with one name, such as UIO0–7 data, names none. OD is a drive, not a name."""
     text = routes.DOC.read_text(encoding="utf-8")
     text = text[text.index("## README programs"):text.index("## Voltage references")]
-    return {cm.norm(name): dict(re.findall(r"[→←↔]((?:UIO|UO|UI)\d) ([^,|]+?)\s*(?=,|$)", lines)) for name, lines in re.findall(r"^\| `([\w.]+)` \|[^|]*\|[^|]*\| ([^|]*) \|", text, re.M)}
+    out = {}
+    for name, lines in re.findall(r"^\| `([\w.]+)` \|[^|]*\|[^|]*\| ([^|]*) \|", text, re.M):
+        names = {}
+        for bank, first, last, title in re.findall(r"[→←↔](UIO|UO|UI)(\d)(?:[–-](\d))? ([^,|]+)", lines):
+            pins = [f"{bank}{n}" for n in range(int(first), int(last or first) + 1)]
+            names.update(zip(pins, spread(pins, re.sub(r"\s*OD\b", "", title.strip()))))
+        out[cm.norm(name)] = names
+    return out
 
 
 def check_build(maps, name):
@@ -222,7 +248,7 @@ def check_path(maps, name, label, p, adapter, listed, route):
             way, drain = listed[s["signal"]]
             need(s["direction"] == way, f"signal {s['signal']}: direction {s['direction']}, and docs/protocols.md has {way}")
             need(s["drive"] == ("input" if way == "in" else "open-drain" if drain else "push-pull"), f"signal {s['signal']}: wrong drive {s['drive']}")
-            need(s["name"] == named.get(s["signal"]), f"signal {s['signal']} is called {s['name']}, and docs/protocols.md has {named.get(s['signal'])}")
+            need(s["signal"] not in named or s["name"] == named[s["signal"]], f"signal {s['signal']} is called {s['name']}, and docs/protocols.md has {named.get(s['signal'])}")
         elif s["signal"] == routes.ON:
             need(s["direction"] == "out" and s["drive"] == "push-pull" and not s.get("inverted"), f"{pin} must be held high")
         else:

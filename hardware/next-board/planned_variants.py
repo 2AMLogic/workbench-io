@@ -1,5 +1,5 @@
 """Checks and tables for planned adapters with shared variants. See docs/planned-maps.md.
-planned_maps.py runs these alongside the field bus proposals.
+planned_maps.py runs these alongside the field and parallel bus proposals.
 """
 import csv, io, re
 from pathlib import Path

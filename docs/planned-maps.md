@@ -178,7 +178,7 @@ That covers loading. Three things are open, for both readers:
 ## Format
 
 Each variant file in `hardware/next-board/planned/` covers whole adapters from [adapters.csv](../hardware/next-board/adapters.csv), named in `groups`.
-An adapter can be in one file only. The [field bus proposals](planned-field.md#format) use their own build format in `field.json`.
+An adapter can be in one file only. The [field bus](planned-field.md#format) and [parallel bus](planned-parallel.md#format) proposals use a build format in `field.json` and `parallel.json`.
 The [planned peripherals](contact-maps.md#planned-peripherals) already have entries in `contact-maps.json`.
 Paths, signals and sources follow the [contact map format](contact-maps.md#format) with these differences:
 
@@ -215,7 +215,7 @@ To add a batch: write its file, add a `<!-- planned name -->` marker pair here, 
 python3 hardware/next-board/planned_maps.py --check   # only the batches in planned/, no KiCad
 python3 hardware/next-board/contact_maps.py --check   # drawn and planned maps, needs KiCad 10
 python3 hardware/test_planned_variants.py             # variant, controller and supply checks
-python3 hardware/test_planned_maps.py                 # field bus checks
+python3 hardware/test_planned_maps.py                 # field and parallel bus checks
 ```
 
 It stops with exit status 1 if:

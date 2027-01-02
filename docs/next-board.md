@@ -233,6 +233,7 @@ Refused: `lin`, `spdif`, `wiegand26`, `wiegand34`, `ft12`, `biss_c`, `sd_1bit`, 
 [Contact maps](contact-maps.md) trace the 52 programs of the drawn adapters and the RJ45 and record proposed contacts or
 missing prerequisites for 31 [planned peripheral programs](contact-maps.md#planned-peripherals).
 [Field bus proposals](planned-field.md) cover another 20 programs for vehicle, lighting and building buses and outside equipment.
+[Parallel bus proposals](planned-parallel.md) cover 13 for GPIB, the parallel port, LED panels, SD and smart cards, floppy drives, IBM terminals and CAMAC.
 [USB, audio, timing and sensor maps](planned-maps.md) cover 38 programs across eight more planned adapters.
 
 "Outside equipment" means that the board supplies logic levels to a modem, coupler or transceiver that the user provides.

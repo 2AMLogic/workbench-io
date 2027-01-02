@@ -44,6 +44,8 @@ class Batch(unittest.TestCase):
             r = subprocess.run([sys.executable, str(NB / program), "--check"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("field: 20 of 20 planned programs, 2 alternatives", r.stdout)
+            self.assertIn("parallel: 13 of 13 planned programs, 2 alternatives", r.stdout)
+            self.assertIn("\n0 planned programs outside contact-maps.json and planned/", r.stdout)
             self.assertIn("38 programs (35 proposed, 3 unavailable) and 5 alternatives (0 proposed, 5 unavailable). Loader: 32 waiting, 6 refused", r.stdout)
             if program == "contact_maps.py":
                 self.assertIn("contact-maps.json: 83 programs, 91 paths", r.stdout)
@@ -53,13 +55,14 @@ class Batch(unittest.TestCase):
             self.assertEqual(pm.main(["--check", "--folder", t]), 1)
             self.assertIn("no planned maps", out.getvalue())
 
-    def test_both_batches_are_required(self):
-        # Normal checks must still notice a missing file when the other format is present.
-        for missing, keep in (("field", "usb-audio-timing"), ("usb-audio-timing", "field")):
+    def test_every_batch_is_required(self):
+        # Normal checks must still notice a missing file when the others are present.
+        batches = (*pm.BATCHES, "usb-audio-timing")
+        for missing in batches:
             with self.subTest(missing=missing), tempfile.TemporaryDirectory() as t:
                 folder = Path(t) / "planned"
                 folder.mkdir()
-                for path in pm.files(keep)[:2]:
+                for path in (f for keep in batches if keep != missing for f in pm.files(keep)[:2]):
                     shutil.copy(path, folder)
                 shutil.copy(NB / "routes.csv", t)
                 with patch.object(pm, "HERE", Path(t)):

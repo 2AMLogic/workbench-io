@@ -136,7 +136,7 @@ def signals(maps, path):
 
 def flows(sigs):
     """The map's signals in the form of routes.settings(): {(board pin, emulator signal, kind, enable, inverted)}"""
-    kind = lambda s: "in" if s["direction"] == "in" else "both" if s["drive"] == "open-drain" else "out"
+    kind = lambda s: "in" if s["direction"] == "in" else "both" if s["direction"] == "both" or s["drive"] == "open-drain" else "out"
     return {(s["pin"], s["signal"], kind(s), s.get("while"), bool(s.get("inverted"))) for s in sigs if s.get("pin")}
 
 

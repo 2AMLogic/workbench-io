@@ -1,0 +1,2925 @@
+{
+  "format": 1,
+  "about": "Proposals, written by hand. No adapter here is drawn. Format and findings: docs/planned-parallel.md. Check: planned_maps.py --check",
+  "inventory": "c018ba5e9cc9c000571c1055af5f2b76cdb8d38a",
+  "batch": "parallel",
+  "methods": {
+    "contacts": "A proposal. Board contacts come from design.py and connector contacts from the documents in sources. Two are scans or pages read by text recognition. No schematic exists",
+    "routing": "Logic simulation of router.v with the proposed settings, by planned_maps.py --check",
+    "electrical": "None for the adapters. The pin circuits alone: simple ngspice models in hardware/sim/next_pins.py",
+    "measurement": "None. Nothing has been built"
+  },
+  "sources": {
+    "gpib_src": {
+      "title": "Emulator source instruments.py",
+      "revision": "commit c018ba5",
+      "where": "Function _gpib and the entry of the program",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/instruments.py"
+    },
+    "ni371851c": {
+      "title": "NI GPIB-120B User Manual",
+      "revision": "371851C-01, February 2019",
+      "where": "Appendix A, Figure A-1, pA-4: connector and signal assignment; connector type and levels, pA-5",
+      "url": "https://download.ni.com/support/manuals/371851c.pdf"
+    },
+    "sn75160b": {
+      "title": "TI SN75160B",
+      "revision": "SLLS004B, October 1985, revised May 1995",
+      "where": "Function tables, p1; logic diagram and schematics, pp2-3; recommended operating conditions and electrical characteristics, p4",
+      "url": "https://www.ti.com/lit/ds/symlink/sn75160b.pdf"
+    },
+    "sn75161b": {
+      "title": "TI SN75161B and SN75162B",
+      "revision": "SLLS005B, October 1980, revised May 1995",
+      "where": "Pin diagram, p1: bus side 2 to 9, terminal side 12 to 19; function table, p2; logic diagram, p3",
+      "url": "https://www.ti.com/lit/ds/symlink/sn75161b.pdf"
+    },
+    "beyondlogic": {
+      "title": "BeyondLogic, Interfacing the Enhanced Parallel Port",
+      "revision": "undated web pages, archived copy",
+      "where": "Table 1, pin assignments for the enhanced parallel port connector (PDF p2); handshake and the four cycles (PDF pp2-4)",
+      "url": "https://users.utcluj.ro/~baruch/sie/labor/IEEE1284/epp.pdf"
+    },
+    "centronics": {
+      "title": "Centronics Models 101, 101A, 101AL, 102A and 306, Specifications and Interface Information",
+      "revision": "undated",
+      "where": "Parallel input levels, printed p5; parallel interface timing, printed p8 (PDF p10)",
+      "url": "https://vtda.org/docs/computing/Centronics/101_101A_101AL_102A_306_SpecificationsInterfaceInformation.pdf"
+    },
+    "parallel_src": {
+      "title": "Emulator source parallel.py",
+      "revision": "commit c018ba5",
+      "where": "Functions _centronics, _epp and _terminal, and the entries of the programs",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/parallel.py"
+    },
+    "hct245": {
+      "title": "TI SN74HCT245",
+      "revision": "SCLS020H, March 1984, revised December 2022",
+      "where": "5 pin configuration, p3; 6.3 recommended operating conditions, p4: 4.5 to 5.5 V, input high 2 V, low 0.8 V",
+      "url": "https://www.ti.com/lit/ds/symlink/sn74hct245.pdf"
+    },
+    "lvc1g04": {
+      "title": "TI SN74LVC1G04",
+      "revision": "SCES214AF, April 1999, revised October 2025",
+      "where": "Features, p1; 5.3 recommended operating conditions, p4",
+      "url": "https://www.ti.com/lit/ds/symlink/sn74lvc1g04.pdf"
+    },
+    "lvc1g86": {
+      "title": "TI SN74LVC1G86",
+      "revision": "SCES222R, April 1999, revised August 2026",
+      "where": "Features, p1; 5.3 recommended operating conditions, p4: input transition 10 ns/V or faster at 3.3 V; 5.6 switching characteristics, p6",
+      "url": "https://www.ti.com/lit/ds/symlink/sn74lvc1g86.pdf"
+    },
+    "lvc2g17": {
+      "title": "TI SN74LVC2G17",
+      "revision": "SCES381O, January 2002, revised November 2026",
+      "where": "4 pin configuration, p3; 5.5 electrical characteristics, p5: at 3 V, rising threshold 1.3 to 2.0 V, falling 0.8 to 1.3 V; input capacitance, p6",
+      "url": "https://www.ti.com/lit/ds/symlink/sn74lvc2g17.pdf"
+    },
+    "ninja_hub75": {
+      "title": "mbedded.ninja, LED matrix displays",
+      "revision": "web page, read 2027-01-02. The emulator program cites it",
+      "where": "HUB75 panels: the connector table, contacts 1 to 16",
+      "url": "https://blog.mbedded.ninja/electronics/components/displays/led-matrix-displays/"
+    },
+    "adafruit_hub75": {
+      "title": "Adafruit, 32x16 and 32x32 RGB LED Matrix guide",
+      "revision": "web page, read 2027-01-02",
+      "where": "Connections: input connector variants A, B and C; one panel swaps green and blue; separate power",
+      "url": "https://learn.adafruit.com/32x16-32x32-rgb-led-matrix/new-wiring"
+    },
+    "sm_hub75": {
+      "title": "SmartMatrix wiki, HUB75 panels",
+      "revision": "edited 4 June 2025",
+      "where": "Overview: no official standard; power through a separate connection",
+      "url": "https://github.com/pixelmatix/SmartMatrix/wiki/HUB75-Panels"
+    },
+    "hub75_src": {
+      "title": "Emulator source interfaces.py",
+      "revision": "commit c018ba5",
+      "where": "Functions hub75, inverse_atr and sd_block, and the entries of the programs",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/interfaces.py"
+    },
+    "wiki_sd": {
+      "title": "Wikipedia, SD card",
+      "revision": "web page, read 2027-01-02. An encyclopedia, not the specification",
+      "where": "Pinouts: the one-bit SD bus mode table; electrical interface: 3.3 V and contact 1 selects the bus",
+      "url": "https://en.wikipedia.org/wiki/SD_card"
+    },
+    "an1370": {
+      "title": "Microchip AN1370, Smart Card Communication Using PIC MCUs",
+      "revision": "DS01370A, 2011",
+      "where": "Figure 2 and Table 1, p2: contact order and signals; supply classes, p3; operating procedure, p4",
+      "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/OTH/ApplicationNotes/ApplicationNotes/01370A.pdf"
+    },
+    "fd235hf": {
+      "title": "TEAC FD-235HF-A529, A540 and A591 Micro Floppy Disk Drive Specification",
+      "revision": "Rev. B",
+      "where": "Table 1-2 pin assignment, p2; 8.2 receiver and driver, p16; 8.3.5 to 8.3.7 write gate, write data and side select, pp18-19; 8.3.10 read data, p20",
+      "url": "https://bitsavers.org/pdf/teac/floppy/FD235/FD-235HF-A529_A540_A591_Specification_Rev_B.pdf"
+    },
+    "sa455": {
+      "title": "Shugart 455/465 Flexible Disk Storage Drive Reference Manual",
+      "revision": "P/N 39409-1, second edition, October 1984",
+      "where": "1.6.1 to 1.6.9 operation and timing, pp1-6 to 1-10, with the write data pulse of 200 ns or more in Figure 1-8; 2.2 signal interface, pp2-2 to 2-6; 3.1.1 the 34-pin connector, p3-1",
+      "url": "https://bitsavers.org/pdf/shugart/SA455_465/39409-1_Shugart_455_465_Reference_Manual_198410.pdf"
+    },
+    "mame_floppy": {
+      "title": "MAME Documentation, The new floppy subsystem",
+      "revision": "0.289. The emulator program cites it",
+      "where": "2.2 floppy drive: pulses in both directions; 3.3.1 control signals",
+      "url": "https://docs.mamedev.org/techspecs/floppy.html"
+    },
+    "heritage_src": {
+      "title": "Emulator source heritage.py",
+      "revision": "commit c018ba5",
+      "where": "Functions _flux, disk_ii, commodore, mfm and fm, and the entries of the programs",
+      "url": "https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/heritage.py"
+    },
+    "ibm3270": {
+      "title": "IBM 3270 Connection Technical Reference",
+      "revision": "83X9705, first edition, April 1987",
+      "where": "Transmission formats and the quiesce sequence, pp1-4 to 1-5; driver/receiver states, p1-8. No line levels",
+      "url": "https://bitsavers.org/pdf/ibm/pc/3270/83X9705_IBM_3270_Connection_Technical_Reference_198704.pdf"
+    },
+    "ibm5250": {
+      "title": "IBM 5250 Information Display System to System/36, System/38 and Application System/400 System Units, Product Attachment Information",
+      "revision": "October 1989",
+      "where": "1.0 cabling and termination, pp1-2; 1.2 electrical interface, p4; 1.3 bit stream, p5; Figure 1 levels, p6; Figure 2 connector, p7",
+      "url": "https://bitsavers.org/pdf/ibm/5250_5251/5250_Information_Display_System_to_S36_S38_AS400_System_Units_Product_Attachment_Information_198910.pdf"
+    },
+    "camac_kek": {
+      "title": "KEK Internal 80-3, CAMAC Standard Modules for High Energy Physics Experiments at KEK",
+      "revision": "June 1980. A scan, read by text recognition. The emulator program cites it",
+      "where": "Appendix 1 timing, printed p148; Appendix 2 pin usage, p149; Appendix 3 normal station, p150; Appendix 4 control station, p151",
+      "url": "https://www.quark.kj.yamagata-u.ac.jp/report/etc/CAMAC.pdf"
+    },
+    "lecroy1434a": {
+      "title": "LeCroy High Power CAMAC Crate Model 1434A User's Manual",
+      "revision": "revised September 1985",
+      "where": "Section 1: stations and the 86-pin sockets; 2.4 common controls; 2.6 command operations; 2.10 digital signal standards",
+      "url": "https://archive.org/details/manualsplus_13871"
+    }
+  },
+  "builds": {
+    "GPIB talker": {
+      "adapter": "GPIB",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          41,
+          43,
+          47
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "24-pin IEEE 488 receptacle",
+          "view": "Facing the receptacle's contacts. Contact numbers are the moulded ones. 9 IFC, 10 SRQ, 11 ATN and 17 REN are the management lines, which this talker does not use",
+          "source": "ni371851c",
+          "contacts": [
+            "DIO1",
+            "DIO2",
+            "DIO3",
+            "DIO4",
+            "EOI",
+            "DAV",
+            "NRFD",
+            "NDAC",
+            "open",
+            "open",
+            "open",
+            "GND",
+            "DIO5",
+            "DIO6",
+            "DIO7",
+            "DIO8",
+            "open",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND"
+          ]
+        }
+      },
+      "parts": {
+        "U1": "SN75160B, data transceivers",
+        "U2": "SN75161B, handshake and management transceivers"
+      },
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "names": [
+            "DIO1"
+          ],
+          "line": "DIO1",
+          "conversion": "U1 D1 (19) to B1 (2). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.1": "+"
+          }
+        },
+        "UO1": {
+          "contact": 18,
+          "direction": "out",
+          "names": [
+            "DIO2"
+          ],
+          "line": "DIO2",
+          "conversion": "U1 D2 (18) to B2 (3). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.2": "+"
+          }
+        },
+        "UO2": {
+          "contact": 19,
+          "direction": "out",
+          "names": [
+            "DIO3"
+          ],
+          "line": "DIO3",
+          "conversion": "U1 D3 (17) to B3 (4). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.3": "+"
+          }
+        },
+        "UO3": {
+          "contact": 20,
+          "direction": "out",
+          "names": [
+            "DIO4"
+          ],
+          "line": "DIO4",
+          "conversion": "U1 D4 (16) to B4 (5). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.4": "+"
+          }
+        },
+        "UO4": {
+          "contact": 23,
+          "direction": "out",
+          "names": [
+            "DIO5"
+          ],
+          "line": "DIO5",
+          "conversion": "U1 D5 (15) to B5 (6). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.13": "+"
+          }
+        },
+        "UO5": {
+          "contact": 24,
+          "direction": "out",
+          "names": [
+            "DIO6"
+          ],
+          "line": "DIO6",
+          "conversion": "U1 D6 (14) to B6 (7). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.14": "+"
+          }
+        },
+        "UO6": {
+          "contact": 25,
+          "direction": "out",
+          "names": [
+            "DIO7"
+          ],
+          "line": "DIO7",
+          "conversion": "U1 D7 (13) to B7 (8). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.15": "+"
+          }
+        },
+        "UO7": {
+          "contact": 26,
+          "direction": "out",
+          "names": [
+            "DIO8"
+          ],
+          "line": "DIO8",
+          "conversion": "U1 D8 (12) to B8 (9). No inversion: the program sends complemented data because a low is a 1 on the bus",
+          "targets": {
+            "J2.16": "+"
+          }
+        },
+        "UI0": {
+          "contact": 29,
+          "direction": "in",
+          "names": [
+            "NRFD"
+          ],
+          "line": "NRFD",
+          "conversion": "U2 NRFD receiver: bus side (5) to terminal side (16). Non-inverting, so the program reads the bus level. Pulled up inside U2",
+          "targets": {
+            "J2.7": "+"
+          }
+        },
+        "UI1": {
+          "contact": 30,
+          "direction": "in",
+          "names": [
+            "NDAC"
+          ],
+          "line": "NDAC",
+          "conversion": "U2 NDAC receiver: bus side (4) to terminal side (17). Non-inverting. Pulled up inside U2",
+          "targets": {
+            "J2.8": "+"
+          }
+        },
+        "UIO0": {
+          "contact": 5,
+          "direction": "out",
+          "names": [
+            "DAV"
+          ],
+          "line": "DAV",
+          "conversion": "U2 DAV driver: terminal side (15) to bus side (6). Open drain at the emulator: a low pulls DAV low",
+          "targets": {
+            "J2.6": "+"
+          }
+        },
+        "UIO1": {
+          "contact": 6,
+          "direction": "out",
+          "names": [
+            "EOI"
+          ],
+          "line": "EOI",
+          "conversion": "U2 EOI driver: terminal side (14) to bus side (7). Open drain at the emulator: a low asserts EOI",
+          "targets": {
+            "J2.5": "+"
+          }
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "3.3 or 5 V. Set 5 V: U2's receivers give 5 V TTL levels to UI0 and UI1, and the D, TE and DC inputs of U1 and U2 take 2 V as high. The guard's reference"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "Feeds U1 and U2: 4.75 to 5.25 V"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.12",
+        "J2.18",
+        "J2.19",
+        "J2.20",
+        "J2.21",
+        "J2.22",
+        "J2.23",
+        "J2.24"
+      ],
+      "open": [
+        "J2.9",
+        "J2.10",
+        "J2.11",
+        "J2.17"
+      ],
+      "pulls": "On the terminal side, 10 kΩ each to 5V_SW: U1 D1 to D8 (19 to 12), U2 DAV (15) and U2 EOI (14), so every driver input is high while OUT_EN is low. U2 SRQ (12), TE (U1.1 and U2.1) and DC (U2.11) to 5V_SW, PE (U1.11) to ground: talker, single controller, passive pull-ups, SRQ released. U2 ATN (13), REN (19) and IFC (18) are receiver outputs here and stay open. On the bus side nothing is added: U1 and U2 have their own terminations, which also hold ATN, IFC and REN high",
+      "termination": "None fitted. U1 and U2 carry the specified pull-up on every bus line. The listener has its own",
+      "isolation": "None on the adapter. J2.12 is the cable shield and J2.18 to J2.24 the signal grounds: all target-side ground",
+      "release": "OUT_EN low: U1 and U2 stay fed and the 10 kΩ pull-ups hold their driver inputs high, so the data lines carry no 1 and DAV and EOI are released. 5V_SW off: U1 and U2 do not load the bus (SN75160B p1, SN75161B p2)",
+      "sources": [
+        "ni371851c",
+        "sn75160b",
+        "sn75161b"
+      ]
+    },
+    "Centronics host": {
+      "adapter": "Parallel printer",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          41,
+          44,
+          45
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "25-pin D socket, wired as a computer's parallel port",
+          "view": "Facing the socket's contacts. Contact numbers are the moulded ones. A standard printer cable joins it to the peripheral. 10 is nACK or Interrupt, 12 Paper Out, 13 Select, 14 nAUTOFEED or Data Strobe, 15 nERROR, 16 nINIT or Reset, 17 nSELECT IN or Address Strobe",
+          "source": "beyondlogic",
+          "contacts": [
+            "nSTROBE",
+            "Data 0",
+            "Data 1",
+            "Data 2",
+            "Data 3",
+            "Data 4",
+            "Data 5",
+            "Data 6",
+            "Data 7",
+            "nACK",
+            "BUSY",
+            "open",
+            "open",
+            "open",
+            "open",
+            "open",
+            "open",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND"
+          ]
+        }
+      },
+      "parts": {},
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "names": [
+            "D0"
+          ],
+          "line": "Data 0",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.2": "+"
+          }
+        },
+        "UO1": {
+          "contact": 18,
+          "direction": "out",
+          "names": [
+            "D1"
+          ],
+          "line": "Data 1",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.3": "+"
+          }
+        },
+        "UO2": {
+          "contact": 19,
+          "direction": "out",
+          "names": [
+            "D2"
+          ],
+          "line": "Data 2",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.4": "+"
+          }
+        },
+        "UO3": {
+          "contact": 20,
+          "direction": "out",
+          "names": [
+            "D3"
+          ],
+          "line": "Data 3",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.5": "+"
+          }
+        },
+        "UO4": {
+          "contact": 23,
+          "direction": "out",
+          "names": [
+            "D4"
+          ],
+          "line": "Data 4",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.6": "+"
+          }
+        },
+        "UO5": {
+          "contact": 24,
+          "direction": "out",
+          "names": [
+            "D5"
+          ],
+          "line": "Data 5",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.7": "+"
+          }
+        },
+        "UO6": {
+          "contact": 25,
+          "direction": "out",
+          "names": [
+            "D6"
+          ],
+          "line": "Data 6",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.8": "+"
+          }
+        },
+        "UO7": {
+          "contact": 26,
+          "direction": "out",
+          "names": [
+            "D7"
+          ],
+          "line": "Data 7",
+          "conversion": "None. Push-pull output at VCC_IO: 5 V for a TTL printer",
+          "targets": {
+            "J2.9": "+"
+          }
+        },
+        "UI0": {
+          "contact": 29,
+          "direction": "in",
+          "names": [
+            "BUSY"
+          ],
+          "line": "BUSY",
+          "conversion": "None. The board's 10 kΩ input pull-up is there for an open-collector BUSY",
+          "targets": {
+            "J2.11": "+"
+          }
+        },
+        "UI1": {
+          "contact": 30,
+          "direction": "in",
+          "names": [
+            "nACK"
+          ],
+          "line": "nACK",
+          "conversion": "None. The board's 10 kΩ input pull-up is there for an open-collector nACK",
+          "targets": {
+            "J2.10": "+"
+          }
+        },
+        "UIO0": {
+          "contact": 5,
+          "direction": "out",
+          "names": [
+            "nSTROBE"
+          ],
+          "line": "nSTROBE",
+          "conversion": "None. Open drain at the board pin with its 4.7 kΩ pull-up: low is the strobe",
+          "targets": {
+            "J2.1": "+"
+          }
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "5 V: the data lines are push-pull outputs for a TTL printer, and the guard's reference"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": false,
+          "use": "Not used and not allowed for this adapter"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.18",
+        "J2.19",
+        "J2.20",
+        "J2.21",
+        "J2.22",
+        "J2.23",
+        "J2.24",
+        "J2.25"
+      ],
+      "open": [
+        "J2.12",
+        "J2.13",
+        "J2.14",
+        "J2.15",
+        "J2.16",
+        "J2.17"
+      ],
+      "pulls": "nSTROBE 10 kΩ to VCC_IO, so it is inactive while the board is off. nAUTOFEED (14), nINIT (16) and nSELECT IN (17) 10 kΩ to VCC_IO: inactive, as on a computer",
+      "termination": "None. A printer cable of 2 m or less; the program waits 960 ns between data and strobe",
+      "isolation": "None on the adapter. J2.18 to J2.25 are target-side ground",
+      "release": "OUT_EN low: the data lines float and nSTROBE rises, so the printer sees no strobe",
+      "sources": [
+        "beyondlogic",
+        "centronics"
+      ]
+    },
+    "EPP host": {
+      "adapter": "Parallel printer",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          41,
+          44,
+          45
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "25-pin D socket, wired as a computer's parallel port",
+          "view": "Facing the socket's contacts. Contact numbers are the moulded ones. A standard printer cable joins it to the peripheral. 10 is nACK or Interrupt, 12 Paper Out, 13 Select, 14 nAUTOFEED or Data Strobe, 15 nERROR, 16 nINIT or Reset, 17 nSELECT IN or Address Strobe",
+          "source": "beyondlogic",
+          "contacts": [
+            "nWRITE",
+            "Data 0",
+            "Data 1",
+            "Data 2",
+            "Data 3",
+            "Data 4",
+            "Data 5",
+            "Data 6",
+            "Data 7",
+            "open",
+            "WAIT",
+            "open",
+            "open",
+            "nDATASTROBE",
+            "open",
+            "open",
+            "nADDRSTROBE",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND",
+            "GND"
+          ]
+        }
+      },
+      "parts": {
+        "U1": "SN74HCT245, the data bus transceiver",
+        "U2": "SN74LVC1G04, inverter for U1's direction"
+      },
+      "channels": {
+        "UIO0": {
+          "contact": 5,
+          "direction": "both",
+          "names": [
+            "D0"
+          ],
+          "line": "Data 0",
+          "conversion": "U1 A1 (2) to B1 (18). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.2": "+"
+          }
+        },
+        "UIO1": {
+          "contact": 6,
+          "direction": "both",
+          "names": [
+            "D1"
+          ],
+          "line": "Data 1",
+          "conversion": "U1 A2 (3) to B2 (17). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.3": "+"
+          }
+        },
+        "UIO2": {
+          "contact": 7,
+          "direction": "both",
+          "names": [
+            "D2"
+          ],
+          "line": "Data 2",
+          "conversion": "U1 A3 (4) to B3 (16). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.4": "+"
+          }
+        },
+        "UIO3": {
+          "contact": 8,
+          "direction": "both",
+          "names": [
+            "D3"
+          ],
+          "line": "Data 3",
+          "conversion": "U1 A4 (5) to B4 (15). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.5": "+"
+          }
+        },
+        "UIO4": {
+          "contact": 11,
+          "direction": "both",
+          "names": [
+            "D4"
+          ],
+          "line": "Data 4",
+          "conversion": "U1 A5 (6) to B5 (14). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.6": "+"
+          }
+        },
+        "UIO5": {
+          "contact": 12,
+          "direction": "both",
+          "names": [
+            "D5"
+          ],
+          "line": "Data 5",
+          "conversion": "U1 A6 (7) to B6 (13). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.7": "+"
+          }
+        },
+        "UIO6": {
+          "contact": 13,
+          "direction": "both",
+          "names": [
+            "D6"
+          ],
+          "line": "Data 6",
+          "conversion": "U1 A7 (8) to B7 (12). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.8": "+"
+          }
+        },
+        "UIO7": {
+          "contact": 14,
+          "direction": "both",
+          "names": [
+            "D7"
+          ],
+          "line": "Data 7",
+          "conversion": "U1 A8 (9) to B8 (11). Toward the cable while nWRITE is low, toward the board while it is high",
+          "targets": {
+            "J2.9": "+"
+          }
+        },
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "names": [
+            "nWrite"
+          ],
+          "line": "nWRITE",
+          "conversion": "None. Logic level of VCC_IO. U2 inverts it for U1's DIR (1)",
+          "targets": {
+            "J2.1": "+"
+          }
+        },
+        "UO1": {
+          "contact": 18,
+          "direction": "out",
+          "names": [
+            "nAddrStrobe"
+          ],
+          "line": "nADDRSTROBE",
+          "conversion": "None. Logic level of VCC_IO",
+          "targets": {
+            "J2.17": "+"
+          }
+        },
+        "UO2": {
+          "contact": 19,
+          "direction": "out",
+          "names": [
+            "nDataStrobe"
+          ],
+          "line": "nDATASTROBE",
+          "conversion": "None. Logic level of VCC_IO",
+          "targets": {
+            "J2.14": "+"
+          }
+        },
+        "UI0": {
+          "contact": 29,
+          "direction": "in",
+          "names": [
+            "WAIT"
+          ],
+          "line": "WAIT",
+          "conversion": "None. The peripheral's WAIT, with the board's 10 kΩ input pull-up",
+          "targets": {
+            "J2.11": "+"
+          }
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "5 V: the board's outputs reach U1 and U2, whose inputs take 2 V as high at 5 V. The guard's reference"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "Feeds U1: its A-side outputs are 5 V on board pins set to 5 V"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.18",
+        "J2.19",
+        "J2.20",
+        "J2.21",
+        "J2.22",
+        "J2.23",
+        "J2.24",
+        "J2.25"
+      ],
+      "open": [
+        "J2.10",
+        "J2.12",
+        "J2.13",
+        "J2.15",
+        "J2.16"
+      ],
+      "pulls": "nWRITE, nDATASTROBE, nADDRSTROBE and RESET (16) 10 kΩ to VCC_IO, so all four are inactive while the board is off. U1's /OE (19) to ground",
+      "termination": "None. A parallel cable of 2 m or less",
+      "isolation": "None on the adapter. J2.18 to J2.25 are target-side ground",
+      "release": "OUT_EN low: the strobes and nWRITE rise, so U1 turns toward the board and the data lines float",
+      "sources": [
+        "beyondlogic",
+        "hct245",
+        "lvc1g04"
+      ]
+    },
+    "LED panel": {
+      "adapter": "LED panel",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          41,
+          44,
+          46
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "HUB75 16-pin input socket",
+          "view": "Facing the panel's input socket. Contacts follow the emulator's reference, which puts A to D on 9 to 12 and CLK, LAT and OE on 13 to 15. There is no official standard",
+          "source": "ninja_hub75",
+          "contacts": [
+            "R1",
+            "G1",
+            "B1",
+            "GND",
+            "R2",
+            "G2",
+            "B2",
+            "GND",
+            "A",
+            "B",
+            "C",
+            "D",
+            "CLK",
+            "LAT",
+            "OE",
+            "GND"
+          ]
+        },
+        "J3": {
+          "name": "2 screw terminals for the panel's 5 V and ground",
+          "view": "Wires enter from the front, numbered from the left. Only the nOE pull-up current flows through them",
+          "source": "our choice",
+          "contacts": [
+            "external",
+            "GND"
+          ]
+        }
+      },
+      "parts": {},
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "names": [
+            "R1"
+          ],
+          "line": "R1",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.1": "+"
+          }
+        },
+        "UO1": {
+          "contact": 18,
+          "direction": "out",
+          "names": [
+            "G1"
+          ],
+          "line": "G1",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.2": "+"
+          }
+        },
+        "UO2": {
+          "contact": 19,
+          "direction": "out",
+          "names": [
+            "B1"
+          ],
+          "line": "B1",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.3": "+"
+          }
+        },
+        "UO5": {
+          "contact": 24,
+          "direction": "out",
+          "names": [
+            "R2"
+          ],
+          "line": "R2",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.5": "+"
+          }
+        },
+        "UO4": {
+          "contact": 23,
+          "direction": "out",
+          "names": [
+            "G2"
+          ],
+          "line": "G2",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.6": "+"
+          }
+        },
+        "UO3": {
+          "contact": 20,
+          "direction": "out",
+          "names": [
+            "B2"
+          ],
+          "line": "B2",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.7": "+"
+          }
+        },
+        "UIO0": {
+          "contact": 5,
+          "direction": "out",
+          "names": [
+            "A"
+          ],
+          "line": "A",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.9": "+"
+          }
+        },
+        "UIO1": {
+          "contact": 6,
+          "direction": "out",
+          "names": [
+            "B"
+          ],
+          "line": "B",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.10": "+"
+          }
+        },
+        "UIO2": {
+          "contact": 7,
+          "direction": "out",
+          "names": [
+            "C"
+          ],
+          "line": "C",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.11": "+"
+          }
+        },
+        "UIO3": {
+          "contact": 8,
+          "direction": "out",
+          "names": [
+            "D"
+          ],
+          "line": "D",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.12": "+"
+          }
+        },
+        "UO6": {
+          "contact": 25,
+          "direction": "out",
+          "names": [
+            "CLK"
+          ],
+          "line": "CLK",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.13": "+"
+          }
+        },
+        "UO7": {
+          "contact": 26,
+          "direction": "out",
+          "names": [
+            "LAT"
+          ],
+          "line": "LAT",
+          "conversion": "None. Push-pull output at VCC_IO, 5 V for the panel's logic",
+          "targets": {
+            "J2.14": "+"
+          }
+        },
+        "UIO4": {
+          "contact": 11,
+          "direction": "out",
+          "names": [
+            "nOE"
+          ],
+          "line": "OE",
+          "conversion": "None. Push-pull output at VCC_IO. 4.7 kΩ to the panel's 5 V on J3.1, so the panel is blanked while the board is off",
+          "targets": {
+            "J2.15": "+"
+          }
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "Set to 5 V. The panel's logic inputs are 5 V CMOS. The guard's reference"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": false,
+          "use": "Not used and not allowed for this adapter"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.4",
+        "J2.8",
+        "J2.16",
+        "J3.2"
+      ],
+      "feeds": {
+        "J3.1": "the panel's 5 V, for the nOE pull-up only"
+      },
+      "open": [],
+      "pulls": "nOE 4.7 kΩ to the panel's 5 V at J3.1",
+      "termination": "None",
+      "isolation": "None on the adapter. The panel's ground and J3.2 are target-side ground",
+      "release": "OUT_EN low: nOE rises through its pull-up and the panel is blanked",
+      "sources": [
+        "ninja_hub75",
+        "adafruit_hub75",
+        "sm_hub75"
+      ]
+    },
+    "SD card socket": {
+      "adapter": "SD card",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          41,
+          44,
+          47
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "Full-size SD card socket",
+          "view": "The card's nine contacts as the socket sees them, in the order of the reference: 1 CD/DAT3, 2 CMD, 3 VSS1, 4 VDD, 5 CLK, 6 VSS2, 7 DAT0, 8 DAT1, 9 DAT2. The three unused data contacts are pulled up and nothing more. Check contact 1 against the socket's drawing",
+          "source": "wiki_sd",
+          "contacts": [
+            "open",
+            "CMD",
+            "GND",
+            "VCC_IO",
+            "CLK",
+            "GND",
+            "DAT0",
+            "open",
+            "open"
+          ]
+        }
+      },
+      "parts": {},
+      "channels": {
+        "UIO2": {
+          "contact": 7,
+          "direction": "out",
+          "names": [
+            "CLK"
+          ],
+          "line": "CLK",
+          "conversion": "None. Push-pull output at 3.3 V",
+          "targets": {
+            "J2.5": "+"
+          }
+        },
+        "UIO1": {
+          "contact": 6,
+          "direction": "both",
+          "names": [
+            "CMD"
+          ],
+          "line": "CMD",
+          "conversion": "None. Open drain at the board pin: the high comes from the adapter's 10 kΩ and the board's 2.2 kΩ pull-up, which must be on",
+          "targets": {
+            "J2.2": "+"
+          }
+        },
+        "UIO0": {
+          "contact": 5,
+          "direction": "in",
+          "names": [
+            "DAT0"
+          ],
+          "line": "DAT0",
+          "conversion": "None. The card pushes DAT0; the board pin listens",
+          "targets": {
+            "J2.7": "+"
+          }
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [
+            "J2.4"
+          ],
+          "supply": true,
+          "use": "3.3 V only: the card's supply and the logic level"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": false,
+          "use": "Not used and not allowed for this adapter"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.3",
+        "J2.6"
+      ],
+      "open": [
+        "J2.1",
+        "J2.8",
+        "J2.9"
+      ],
+      "pulls": "CMD, DAT0, CD/DAT3, DAT1 and DAT2 10 kΩ to VCC_IO. CD/DAT3 high selects the SD bus and not SPI",
+      "termination": "None",
+      "isolation": "None on the adapter. J2.3 and J2.6 are target-side ground",
+      "release": "OUT_EN low: CLK and CMD float. The pull-ups hold CMD high and the card sees no clock",
+      "sources": [
+        "wiki_sd"
+      ]
+    },
+    "Smart card, card-shaped paddle": {
+      "adapter": "Smart card",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          41,
+          45,
+          46
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "ID-1 card-shaped paddle with the eight ISO 7816 contacts",
+          "view": "The contacts as a reader's socket sees them: two columns of four, counted down the left column then the right. C1 VCC, C2 RST, C3 CLK, C4 RFU, C5 GND, C6 VPP, C7 I/O, C8 RFU",
+          "source": "an1370",
+          "contacts": [
+            "external",
+            "open",
+            "open",
+            "open",
+            "GND",
+            "open",
+            "I/O",
+            "open"
+          ]
+        }
+      },
+      "parts": {},
+      "channels": {
+        "UIO0": {
+          "contact": 5,
+          "direction": "out",
+          "names": [
+            "I/O"
+          ],
+          "line": "I/O",
+          "conversion": "None. Open drain at the board pin: a low pulls I/O low and the reader's pull-up gives the high",
+          "targets": {
+            "J2.7": "+"
+          }
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "Logic reference only: nothing on the paddle takes power from the board"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": false,
+          "use": "Not used and not allowed for this adapter"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.5"
+      ],
+      "feeds": {
+        "J2.1": "the reader's VCC, class A, B or C. The paddle does not use it"
+      },
+      "open": [
+        "J2.2",
+        "J2.3",
+        "J2.4",
+        "J2.6",
+        "J2.8"
+      ],
+      "pulls": "None on the paddle. The reader pulls I/O up to VCC",
+      "termination": "None",
+      "isolation": "None on the paddle. The reader's ground is target-side ground",
+      "release": "OUT_EN low: I/O is released and the reader sees its idle high",
+      "sources": [
+        "an1370"
+      ]
+    },
+    "Floppy, 34-pin write": {
+      "adapter": "Floppy drives",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          42,
+          45,
+          46
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "34-pin ribbon socket for one floppy drive",
+          "view": "Facing the socket's contacts. Contact 1 is marked and odd contacts are ground. The even contacts follow the TEAC 3.5-inch drive: DRIVE SELECT 0 (10) is grounded by a jumper and MOTOR ON (16) by a switch. WRITE GATE (24) is grounded by a switch that the user closes before the run and opens after it",
+          "source": "fd235hf",
+          "contacts": [
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "GND",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "GND",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "WRITE DATA",
+            "GND",
+            "GND",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open"
+          ]
+        },
+        "J3": {
+          "name": "2 screw terminals for the zone jumpers",
+          "view": "Wires enter from the front, numbered from the left",
+          "source": "our choice",
+          "contacts": [
+            "zone 0",
+            "zone 1"
+          ]
+        }
+      },
+      "parts": {
+        "U1": "SN74LVC1G86, edge detector",
+        "U2": "SN74LVC2G17, two Schmitt-trigger buffers",
+        "Q1": "2N7002, open-drain sink for WRITE DATA"
+      },
+      "channels": {
+        "UO0": {
+          "contact": 17,
+          "direction": "out",
+          "names": [
+            "flux polarity"
+          ],
+          "line": "WRITE DATA",
+          "conversion": "U2 1A (1) to 1Y (6) squares UO0. U1 is the XOR of 1Y and its delayed copy: 6.8 kΩ and 68 pF into U2 2A (3), out at 2Y (4). U1 is low at rest and high for 0.23 to 0.76 µs (calculated) at every edge. It drives Q1's gate directly, so WRITE DATA is high at rest and pulses low. The drive writes a reversal per pulse, not per level (TEAC 8.3.6: 0.1 to 1.1 µs; Shugart Figure 1-8: 0.2 µs or more)",
+          "targets": {
+            "J2.22": "+"
+          }
+        },
+        "UI0": {
+          "contact": 29,
+          "direction": "in",
+          "names": [
+            "zone 0"
+          ],
+          "line": "zone 0",
+          "conversion": "A jumper to ground reads 0; the board's 10 kΩ input pull-up reads 1",
+          "targets": {
+            "J3.1": "+"
+          }
+        },
+        "UI1": {
+          "contact": 30,
+          "direction": "in",
+          "names": [
+            "zone 1"
+          ],
+          "line": "zone 1",
+          "conversion": "A jumper to ground reads 0; the board's 10 kΩ input pull-up reads 1",
+          "targets": {
+            "J3.2": "+"
+          }
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "3.3 V for U1 and U2. Q1's drain is pulled up inside the drive. The guard's reference"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": false,
+          "use": "Not used and not allowed for this adapter"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.1",
+        "J2.3",
+        "J2.5",
+        "J2.7",
+        "J2.9",
+        "J2.11",
+        "J2.13",
+        "J2.15",
+        "J2.17",
+        "J2.19",
+        "J2.21",
+        "J2.23",
+        "J2.25",
+        "J2.27",
+        "J2.29",
+        "J2.31",
+        "J2.33",
+        "J2.10",
+        "J2.16",
+        "J2.24"
+      ],
+      "open": [
+        "J2.2",
+        "J2.4",
+        "J2.6",
+        "J2.8",
+        "J2.12",
+        "J2.14",
+        "J2.18",
+        "J2.20",
+        "J2.26",
+        "J2.28",
+        "J2.30",
+        "J2.32",
+        "J2.34"
+      ],
+      "pulls": "UO0 100 kΩ to ground, so U2's input is low while OUT_EN is low. Q1 gate 100 kΩ to ground, so WRITE DATA is released while the board is off. Delay: 6.8 kΩ 1 % and 68 pF 10 % from U2 1Y (6) to U2 2A (3)",
+      "termination": "None. The drive terminates its inputs: 1 kΩ on the TEAC drive, 150 Ω on the Shugart 455 and 465",
+      "isolation": "None on the adapter. Odd contacts are target-side ground",
+      "release": "OUT_EN low: UO0 falls, which gives one last pulse if it was high. U1 then rests low, Q1 is off and WRITE DATA is high. WRITE GATE stays closed until the user opens its switch, and the drive writes a steady state meanwhile",
+      "sources": [
+        "fd235hf",
+        "sa455",
+        "lvc1g86",
+        "lvc2g17",
+        "mame_floppy"
+      ]
+    },
+    "Floppy, 34-pin read": {
+      "adapter": "Floppy drives",
+      "headers": [
+        "fast"
+      ],
+      "ground": {
+        "fast": [
+          3,
+          4,
+          9,
+          10,
+          15,
+          21,
+          22,
+          27,
+          28,
+          33,
+          34,
+          40,
+          48
+        ]
+      },
+      "grounded": {
+        "fast": [
+          42,
+          45,
+          46
+        ]
+      },
+      "connectors": {
+        "J2": {
+          "name": "34-pin ribbon socket for one floppy drive",
+          "view": "Facing the socket's contacts. Contact 1 is marked and odd contacts are ground. The even contacts follow the TEAC 3.5-inch drive: DRIVE SELECT 0 (10) is grounded by a jumper and MOTOR ON (16) by a switch. WRITE GATE (24) is left to the drive's pull-up",
+          "source": "fd235hf",
+          "contacts": [
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "GND",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "GND",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "open",
+            "GND",
+            "READ DATA",
+            "GND",
+            "open",
+            "GND",
+            "open"
+          ]
+        }
+      },
+      "parts": {},
+      "channels": {
+        "UI0": {
+          "contact": 29,
+          "direction": "in",
+          "names": [
+            "read pulses"
+          ],
+          "line": "READ DATA",
+          "conversion": "1.5 kΩ to 5V_SW on READ DATA (TEAC 8.2.2: 1 to 2.2 kΩ at the host). The drive gives negative pulses of 0.15 to 0.8 µs; the routing logic inverts, so a pulse reads high",
+          "targets": {
+            "J2.30": "+"
+          },
+          "inverts": [
+            "read pulses"
+          ]
+        }
+      },
+      "rails": {
+        "VCC_IO": {
+          "contacts": [
+            1,
+            49
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "3.3 or 5 V. The guard's reference"
+        },
+        "5V_SW": {
+          "contacts": [
+            2,
+            50
+          ],
+          "targets": [],
+          "supply": true,
+          "use": "The READ DATA pull-up"
+        },
+        "VREF": {
+          "contacts": [
+            39
+          ],
+          "targets": [],
+          "use": "Not connected. VCC_IO is the reference"
+        }
+      },
+      "returns": [
+        "J2.1",
+        "J2.3",
+        "J2.5",
+        "J2.7",
+        "J2.9",
+        "J2.11",
+        "J2.13",
+        "J2.15",
+        "J2.17",
+        "J2.19",
+        "J2.21",
+        "J2.23",
+        "J2.25",
+        "J2.27",
+        "J2.29",
+        "J2.31",
+        "J2.33",
+        "J2.10",
+        "J2.16"
+      ],
+      "open": [
+        "J2.2",
+        "J2.4",
+        "J2.6",
+        "J2.8",
+        "J2.12",
+        "J2.14",
+        "J2.18",
+        "J2.20",
+        "J2.22",
+        "J2.24",
+        "J2.26",
+        "J2.28",
+        "J2.32",
+        "J2.34"
+      ],
+      "pulls": "READ DATA 1.5 kΩ to 5V_SW",
+      "termination": "None beyond the pull-up",
+      "isolation": "None on the adapter. Odd contacts are target-side ground",
+      "release": "OUT_EN low: the input is disconnected. The drive keeps running while its switch is closed",
+      "sources": [
+        "fd235hf",
+        "sa455"
+      ]
+    }
+  },
+  "programs": {
+    "gpib": {
+      "primary": {
+        "adapter": "GPIB",
+        "words": 117,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "GPIB talker",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "DIO1",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO1",
+            "name": "DIO2",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO1",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO2",
+            "name": "DIO3",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO2",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO3",
+            "name": "DIO4",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO3",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO4",
+            "name": "DIO5",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO4",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO5",
+            "name": "DIO6",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO5",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO6",
+            "name": "DIO7",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO6",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO7",
+            "name": "DIO8",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO7",
+            "polarity": "Low is a 1, so the program sends the complemented byte",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UI0",
+            "name": "NRFD",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI0",
+            "polarity": "Low is not ready; the program waits for high",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI1",
+            "name": "NDAC",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI1",
+            "polarity": "Low is not accepted; the program waits for high",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UIO0",
+            "name": "DAV",
+            "direction": "out",
+            "drive": "open-drain",
+            "pin": "UIO0",
+            "polarity": "Low means the data is valid",
+            "release": "Pulled low and released until OUT_EN drops"
+          },
+          {
+            "signal": "UIO1",
+            "name": "EOI",
+            "direction": "out",
+            "drive": "open-drain",
+            "pin": "UIO1",
+            "polarity": "Low with the last byte",
+            "release": "Pulled low and released until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.18,
+        "extent": "Sends *IDN? and a line feed as an addressed talker: eight data lines active low, DAV low to validate each byte, waits for NDAC high, and EOI low with the last byte. It reads NRFD and NDAC and nothing else: no ATN, IFC or REN, no addressing, no receive",
+        "equipment": "One GPIB listener that is already addressed, such as an instrument in listen-only mode or a bus analyser, on J2 with its own cable. A private two-device bus with no controller. 5V_SW on and the pin level 5 V",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "5V_SW current: by the datasheet limits the two transceivers may take about 230 mA (8 channels of 72 mW each in each) before any pull-up current, and 5V_SW gives 500 mA",
+          "A listener that answers: the program waits for NRFD high and for NDAC low before every byte and never times out",
+          "The management lines: ATN, IFC and REN stay inactive only because nothing else is on the bus",
+          "The receptacle's moulded contact numbers against the actual part"
+        ],
+        "sources": [
+          "gpib_src",
+          "ni371851c",
+          "sn75160b",
+          "sn75161b"
+        ]
+      }
+    },
+    "centronics": {
+      "primary": {
+        "adapter": "Parallel printer",
+        "words": 78,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "Centronics host",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "D0",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO1",
+            "name": "D1",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO1",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO2",
+            "name": "D2",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO2",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO3",
+            "name": "D3",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO3",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO4",
+            "name": "D4",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO4",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO5",
+            "name": "D5",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO5",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO6",
+            "name": "D6",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO6",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO7",
+            "name": "D7",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO7",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UI0",
+            "name": "BUSY",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI0",
+            "polarity": "High while the printer cannot take a byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI1",
+            "name": "nACK",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI1",
+            "polarity": "Low pulse: the byte is taken",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UIO0",
+            "name": "nSTROBE",
+            "direction": "out",
+            "drive": "open-drain",
+            "pin": "UIO0",
+            "polarity": "Low for 960 ns latches the byte",
+            "release": "Pulled low and released until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.96,
+        "extent": "Prints OK, CR and LF: puts each byte on the data lines, waits 960 ns, pulls nSTROBE low for 960 ns, then waits for nACK to pulse and BUSY to drop. It drives no other control line",
+        "equipment": "A Centronics printer with a standard printer cable (36-way plug to 25-way socket) on J2. VCC_IO at 5 V",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "A printer that needs no nAUTOFEED, nINIT or nSELECT IN: the adapter pulls them up as a computer does",
+          "Pull-ups on BUSY and nACK: older printers have open-collector outputs, and the board's 10 kΩ may be the only pull-up",
+          "The strobe's high level: open drain through the board's 4.7 kΩ pull-up, a rise time to check against the printer's strobe width of 0.5 µs or more"
+        ],
+        "sources": [
+          "parallel_src",
+          "centronics",
+          "beyondlogic"
+        ]
+      }
+    },
+    "epp": {
+      "primary": {
+        "adapter": "Parallel printer",
+        "words": 51,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "EPP host",
+        "signals": [
+          {
+            "signal": "UIO0",
+            "name": "D0",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO0",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UIO1",
+            "name": "D1",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO1",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UIO2",
+            "name": "D2",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO2",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UIO3",
+            "name": "D3",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO3",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UIO4",
+            "name": "D4",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO4",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UIO5",
+            "name": "D5",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO5",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UIO6",
+            "name": "D6",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO6",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UIO7",
+            "name": "D7",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO7",
+            "polarity": "High is 1",
+            "release": "Push-pull from the emulator, open drain at the board pin; released for the read"
+          },
+          {
+            "signal": "UI0",
+            "name": "WAIT",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI0",
+            "polarity": "Low starts a cycle, high ends it",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UO0",
+            "name": "nWrite",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "Low is a write, high a read",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO1",
+            "name": "nAddrStrobe",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO1",
+            "polarity": "Low: an address cycle",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO2",
+            "name": "nDataStrobe",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO2",
+            "polarity": "Low: a data cycle",
+            "release": "Push-pull until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.04,
+        "extent": "One address write of 0x31 and one data read: waits for WAIT low, asserts nADDRSTROBE, waits for WAIT high, releases the bus and raises nWRITE, asserts nDATASTROBE, reads at WAIT high and shows the byte on UO3 to UO7. One cycle of each: no interrupt and no reset",
+        "equipment": "A verified EPP peripheral on J2 with a 2 m cable. VCC_IO at 5 V and 5V_SW on",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "Byte turnaround: the emulator releases the data bus about 40 ns before nWRITE rises; U1 must turn round without driving against the peripheral",
+          "Data setup and hold through the open-drain board pins and U1: the program gives about 100 ns from data to strobe and 40 ns from strobe to release",
+          "A peripheral that starts without a reset pulse on contact 16: the program gives none, and the adapter pulls RESET up",
+          "The read path: 5 V TTL from the peripheral, 5 V from U1 onto board pins set to 5 V"
+        ],
+        "sources": [
+          "parallel_src",
+          "beyondlogic",
+          "hct245",
+          "lvc1g04"
+        ]
+      }
+    },
+    "hub75": {
+      "primary": {
+        "adapter": "LED panel",
+        "words": 185,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "LED panel",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "R1",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO1",
+            "name": "G1",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO1",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO2",
+            "name": "B1",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO2",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO3",
+            "name": "B2",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO3",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO4",
+            "name": "G2",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO4",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO5",
+            "name": "R2",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO5",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO6",
+            "name": "CLK",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO6",
+            "polarity": "Shifts one pixel on each rising edge",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO7",
+            "name": "LAT",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO7",
+            "polarity": "A rising edge latches the row",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UIO0",
+            "name": "A",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UIO0",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UIO1",
+            "name": "B",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UIO1",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UIO2",
+            "name": "C",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UIO2",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UIO3",
+            "name": "D",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UIO3",
+            "polarity": "High is 1",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UIO4",
+            "name": "nOE",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UIO4",
+            "polarity": "High blanks the panel",
+            "release": "Push-pull until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.04,
+        "extent": "One 32 x 32 RGB bit-plane scan: 16 row pairs of 32 columns in vertical stripes, shifted at 10 MHz while nOE is high (blanked), latched, then lit for 5 µs with nOE low. One bit plane, then it halts",
+        "equipment": "A 32 x 32 HUB75 panel with its own 5 V supply (up to a few amperes: never from the board) on J2, and the panel's 5 V and ground also on J3 for the nOE pull-up. VCC_IO at 5 V",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "The panel's own contact order: there is no official standard, and this order comes from one web page. Adafruit's guide gives its order only in pictures, which were not compared, and says that its earliest 32x32 panels have two sockets with another layout. Read the labels on the panel",
+          "Some panels swap green and blue, and 1/32-scan panels use contact 8 for address E",
+          "Skew between CLK, the six data lines and LAT through the isolators, routing logic, pins and the adapter, against the 40 ns setup",
+          "Logic level: 74HC inputs at 5 V need a high of 3.5 V, so VCC_IO must be 5 V",
+          "Blanking at power-up and reset: nOE comes from the panel's supply through 4.7 kΩ and does not depend on the board",
+          "Which output is which colour: the emulator names UO0 to UO5 only as RGB1/2, and the program lights bit 0 with 5, 1 with 4 and 2 with 3. This map takes UO0 to UO2 as R1, G1, B1 and UO3 to UO5 as B2, G2, R2: confirm it against the source"
+        ],
+        "sources": [
+          "hub75_src",
+          "ninja_hub75",
+          "adafruit_hub75",
+          "sm_hub75"
+        ]
+      }
+    },
+    "sd_1bit": {
+      "primary": {
+        "adapter": "SD card",
+        "words": 704,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "SD card socket",
+        "reason": "704 words, and the loader takes 256",
+        "signals": [
+          {
+            "signal": "UIO2",
+            "name": "CLK",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UIO2",
+            "polarity": "5 MHz",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UIO1",
+            "name": "CMD",
+            "direction": "both",
+            "drive": "push-pull",
+            "pin": "UIO1",
+            "polarity": "High is 1",
+            "release": "Open drain at the board pin; released for the response"
+          },
+          {
+            "signal": "UIO0",
+            "name": "DAT0",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UIO0",
+            "polarity": "High is 1",
+            "release": "Input, never driven"
+          }
+        ],
+        "shortest_us": 0.1,
+        "extent": "One CMD17 block read on a card that is already initialised, selected and block-addressed: sends the command with CRC-7, checks the R1 index, takes 512 bytes and checks the CRC-16, and shows a status on UO. No initialisation and no card detection",
+        "equipment": "An SDHC or SDXC card that another host has brought to the transfer state and then released, in the socket. VCC_IO at 3.3 V",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "Contact numbers: the nine contacts come from an encyclopedia table. The SD Association's specification (version 7.10, as the emulator cites) was not read: its download asks for the terms to be accepted",
+          "Pull-up values, the card's own pull-ups and its supply current, from that specification",
+          "An initialised card: the program has no CMD0, CMD8, ACMD41, CMD2, CMD3 or CMD7, so another host must initialise the card and then let go of CMD and CLK",
+          "The CMD high level: open drain at the board pin, so the high rises through a pull-up. To reach half the supply in the 100 ns half period at 5 MHz (0.7 RC), 10 kΩ alone allows only 14 pF, which the card, socket and board pin are likely to exceed. With the board's 4.7 kΩ in parallel the limit is 45 pF, with its 2.2 kΩ 79 pF, before any setup time. Simulate it with the 2.2 kΩ one, and slow the clock if it fails",
+          "A shorter program"
+        ],
+        "sources": [
+          "hub75_src",
+          "wiki_sd"
+        ]
+      }
+    },
+    "iso7816": {
+      "primary": {
+        "adapter": "Smart card",
+        "words": 58,
+        "disposition": "waiting",
+        "contacts": "unavailable",
+        "electrical": "not established",
+        "reason": "the program sends the answer to reset as a card and has one signal: no clock, reset or supply for a real card in the socket",
+        "signals": [
+          {
+            "signal": "UIO0",
+            "name": "I/O",
+            "direction": "out",
+            "drive": "open-drain",
+            "pin": "UIO0",
+            "polarity": "Low is 0; the inverse convention, so TS is 0x3F",
+            "release": "Pulled low and released until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 104.2,
+        "extent": "Emits the card's answer to reset in the inverse convention at 9600 baud: TS 0x3F, T0 0x00 and the guard time. It never reads, and it gets no reset or clock",
+        "equipment": "None on a card socket: the program is the card",
+        "missing": [
+          "A reader-side circuit: VCC, CLK and RST outputs and a receive path, none of which the program or the board provides",
+          "Another image that reads: with a real card, the answer to reset would have to come in, and this one only sends"
+        ],
+        "sources": [
+          "hub75_src",
+          "an1370"
+        ]
+      },
+      "alternatives": [
+        {
+          "adapter": "Smart card",
+          "words": 58,
+          "disposition": "waiting",
+          "contacts": "proposed",
+          "electrical": "not established",
+          "build": "Smart card, card-shaped paddle",
+          "differs": "Connector: a card-shaped paddle that goes into a reader, instead of a card socket that takes a real card",
+          "signals": [
+            {
+              "signal": "UIO0",
+              "name": "I/O",
+              "direction": "out",
+              "drive": "open-drain",
+              "pin": "UIO0",
+              "polarity": "Low is 0; the inverse convention, so TS is 0x3F",
+              "release": "Pulled low and released until OUT_EN drops"
+            }
+          ],
+          "shortest_us": 104.2,
+          "extent": "As the primary path: the board answers a reset like a card",
+          "equipment": "An ISO 7816 reader on the paddle (J2) that resets the card, supplies the clock and reads the answer to reset. VCC_IO on for the reference; the board takes nothing from the reader",
+          "missing": [
+            "A schematic and a simulation of the paddle: an ID-1 board 0.76 mm thick with eight contacts at the ISO 7816-2 positions, which were not read",
+            "The reader's class (A 5 V, B 3 V, C 1.8 V) and its I/O pull-up: the paddle's low is the board's open drain through its series resistors, which must stay under the reader's low-level limit (ISO 7816-3, not read)",
+            "A reader that tolerates a card drawing no VCC current",
+            "The clock: the timing assumes 9600 baud, so a reader with another clock misreads the answer",
+            "A receive path for the reader's commands; the program has none"
+          ],
+          "sources": [
+            "hub75_src",
+            "an1370"
+          ]
+        }
+      ]
+    },
+    "mfm": {
+      "primary": {
+        "adapter": "Floppy drives",
+        "words": 184,
+        "disposition": "waiting",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "Floppy, 34-pin read",
+        "signals": [
+          {
+            "signal": "UI0",
+            "name": "read pulses",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI0",
+            "inverted": true,
+            "polarity": "A high is a flux reversal; the drive's pulse is negative, so the routing logic inverts",
+            "release": "Input, never driven"
+          }
+        ],
+        "shortest_us": 0.15,
+        "extent": "Reads raw MFM at 500 kbit/s (1 µs cells): waits for a pulse, re-phases on every reversal, decodes the 2T, 3T and 4T intervals, and shows each byte on UO with a strobe on UIO0. It never selects, spins or steps the drive",
+        "equipment": "A 3.5-inch high-density drive on J2 with a formatted MFM disk: DRIVE SELECT jumpered, MOTOR ON switched on and left on, the head on a track by the drive's own power-on recalibration or by hand. The drive has its own power connector. 5V_SW on for the READ DATA pull-up",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "Drive control: the program has no select, motor or step output, so the drive is selected by a jumper and started by a switch",
+          "Pulse width and rise: READ DATA pulses of 0.15 to 0.8 µs through 1.5 kΩ and the ribbon cable, and the program polls for a high",
+          "A 5.25-inch drive numbers contacts 10, 14 and 16 differently from the TEAC 3.5-inch drive; its jumpers must be set to suit",
+          "Track 0 only, unless the head is moved by other means"
+        ],
+        "sources": [
+          "heritage_src",
+          "fd235hf",
+          "sa455",
+          "mame_floppy"
+        ]
+      }
+    },
+    "disk_ii": {
+      "primary": {
+        "adapter": "Floppy drives",
+        "words": 363,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "Floppy, 34-pin write",
+        "reason": "363 words, and the loader takes 256",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "flux polarity",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "Toggles at every flux reversal",
+            "release": "Push-pull until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.23,
+        "extent": "Writes one 256-byte 6-and-2 GCR data field with self-sync, prologue and checksum at 4 µs cells on one track, once, then halts",
+        "equipment": "A 5.25-inch double-density drive at 300 rpm on J2 with a blank disk: DRIVE SELECT jumpered, MOTOR ON switched on, WRITE GATE switched on after the motor is up to speed and off after the run",
+        "missing": [
+          "The Apple Disk II drive has a 20-pin interface, not this 34-pin one. This path writes the same cells through a PC-type 5.25-inch drive",
+          "A schematic and a simulation of the adapter",
+          "WRITE GATE is a manual switch: the drive erases the track while it is closed, and the program has no output to release it. Use a blank disk",
+          "Drive control: select is a jumper, the motor a switch, and the head stays where the drive's power-on recalibration left it",
+          "The write data pulse: 0.23 to 0.76 µs by calculation, against 0.1 to 1.1 µs on the TEAC drive and 0.2 µs or more on a Shugart 455 or 465. Simulate it, with the drive's pull-up and the ribbon on Q1's drain",
+          "Q1's low level with 3.3 V on its gate, from a data sheet that gives it: none is cited here. A Shugart 455 or 465 input hangs from 150 Ω and needs 33 mA",
+          "A shorter program"
+        ],
+        "sources": [
+          "heritage_src",
+          "fd235hf",
+          "sa455",
+          "lvc1g86",
+          "lvc2g17",
+          "mame_floppy"
+        ]
+      },
+      "alternatives": [
+        {
+          "adapter": "Floppy drives",
+          "words": 363,
+          "disposition": "refused",
+          "contacts": "unavailable",
+          "electrical": "not established",
+          "reason": "363 words, and the loader takes 256; no connector document for the Apple Disk II drive's 20-pin interface was read",
+          "differs": "Connector: the Apple Disk II drive's own 20-pin ribbon, which the program was written for",
+          "signals": [
+            {
+              "signal": "UO0",
+              "name": "flux polarity",
+              "direction": "out",
+              "drive": "push-pull",
+              "pin": "UO0",
+              "polarity": "Toggles at every flux reversal",
+              "release": "Push-pull until OUT_EN drops"
+            }
+          ],
+          "shortest_us": 4.0,
+          "extent": "As the primary path",
+          "equipment": "An Apple Disk II drive",
+          "missing": [
+            "The 20-pin contact numbers and the drive's write data input: a level, as the program sends, or a pulse",
+            "Power (+12 V and +5 V) and the drive's own enable and step lines",
+            "A shorter program"
+          ],
+          "sources": [
+            "heritage_src",
+            "mame_floppy"
+          ]
+        }
+      ]
+    },
+    "c1541": {
+      "primary": {
+        "adapter": "Floppy drives",
+        "words": 945,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "Floppy, 34-pin write",
+        "reason": "945 words, and the loader takes 256",
+        "signals": [
+          {
+            "signal": "UI0",
+            "name": "zone 0",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI0",
+            "polarity": "Low on the jumper reads 0",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI1",
+            "name": "zone 1",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI1",
+            "polarity": "Low on the jumper reads 0",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UO0",
+            "name": "flux polarity",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "Toggles at every flux reversal",
+            "release": "Push-pull until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.23,
+        "extent": "Writes one 4-to-5 GCR sector header for one of four density zones, chosen by two jumpers, on one track at 300 rpm, once, then halts",
+        "equipment": "A 5.25-inch double-density drive at 300 rpm on J2 with a blank disk: DRIVE SELECT jumpered, MOTOR ON and WRITE GATE switched on as for a data field, and the zone on J3",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "WRITE GATE is a manual switch: the drive erases the track while it is closed, and the program has no output to release it. Use a blank disk",
+          "Drive control: select is a jumper, the motor a switch, and the head stays where the drive's power-on recalibration left it",
+          "The write data pulse: 0.23 to 0.76 µs by calculation, against 0.1 to 1.1 µs on the TEAC drive and 0.2 µs or more on a Shugart 455 or 465. Simulate it, with the drive's pull-up and the ribbon on Q1's drain",
+          "Q1's low level with 3.3 V on its gate, from a data sheet that gives it: none is cited here. A Shugart 455 or 465 input hangs from 150 Ω and needs 33 mA",
+          "A shorter program"
+        ],
+        "sources": [
+          "heritage_src",
+          "fd235hf",
+          "sa455",
+          "lvc1g86",
+          "lvc2g17"
+        ]
+      }
+    },
+    "fm": {
+      "primary": {
+        "adapter": "Floppy drives",
+        "words": 423,
+        "disposition": "refused",
+        "contacts": "proposed",
+        "electrical": "not established",
+        "build": "Floppy, 34-pin write",
+        "reason": "423 words, and the loader takes 256",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "flux polarity",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "Toggles at every flux reversal",
+            "release": "Push-pull until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.23,
+        "extent": "Writes an FM sync field, the missing-clock ID address mark 0xFE with track 3, head 0, sector 7, size 0 and CRC-16 at 4 µs cells (125 kbit/s), once",
+        "equipment": "A 5.25-inch double-density drive that still writes single density, at 300 rpm on J2 with a blank disk, switched as for a data field. An 8-inch drive turns faster and has another connector: not covered",
+        "missing": [
+          "A schematic and a simulation of the adapter",
+          "WRITE GATE is a manual switch: the drive erases the track while it is closed, and the program has no output to release it. Use a blank disk",
+          "Drive control: select is a jumper, the motor a switch, and the head stays where the drive's power-on recalibration left it",
+          "The write data pulse: 0.23 to 0.76 µs by calculation, against 0.1 to 1.1 µs on the TEAC drive and 0.2 µs or more on a Shugart 455 or 465. Simulate it, with the drive's pull-up and the ribbon on Q1's drain",
+          "Q1's low level with 3.3 V on its gate, from a data sheet that gives it: none is cited here. A Shugart 455 or 465 input hangs from 150 Ω and needs 33 mA",
+          "A shorter program",
+          "Single density: many 3.5-inch drives do not write FM; check the drive"
+        ],
+        "sources": [
+          "heritage_src",
+          "fd235hf",
+          "sa455",
+          "lvc1g86",
+          "lvc2g17"
+        ]
+      }
+    },
+    "ibm3270": {
+      "primary": {
+        "adapter": "IBM terminals",
+        "words": 111,
+        "disposition": "waiting",
+        "contacts": "unavailable",
+        "electrical": "not established",
+        "reason": "no coax driver has been chosen: the IBM document read describes the frames and not the line, and no document with the coax levels and the BNC's contact numbering was found",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "biphase",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "One is high then low",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO1",
+            "name": "enable",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO1",
+            "polarity": "High during the send",
+            "release": "Push-pull until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.2,
+        "extent": "Emits one TT/AR response: five quiesce ones, a code violation, a frame of even parity and the ending sequence at 2.3587 Mbit/s, with UO1 high during the send. Reads nothing",
+        "equipment": "An IBM 3274, 3276 or 3174 control unit line, or an analyser, on the BNC",
+        "missing": [
+          "A driver: a source for the 75 Ω coax at the display station's level. The IBM 3270 Connection Technical Reference (April 1987) gives the frames and a 5 µs response time, not the levels",
+          "The BNC's contact numbering from a connector drawing",
+          "A receiver for the control unit's commands and a program for the whole protocol: this is one response"
+        ],
+        "sources": [
+          "parallel_src",
+          "ibm3270"
+        ]
+      }
+    },
+    "ibm5250": {
+      "primary": {
+        "adapter": "IBM terminals",
+        "words": 120,
+        "disposition": "waiting",
+        "contacts": "unavailable",
+        "electrical": "not established",
+        "reason": "no twinax driver has been chosen: IBM gives 1.8 V and 0.32 V at the driver and a 54.9 Ω termination, and no part with a datasheet was found for them",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "biphase",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "A 1 is a positive then a negative half-bit",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO1",
+            "name": "enable",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO1",
+            "polarity": "High during the send",
+            "release": "Push-pull until OUT_EN drops"
+          }
+        ],
+        "shortest_us": 0.5,
+        "extent": "Emits one system-unit Poll to station 3: bit sync 1010101010, frame sync 111000, a 16-bit frame with even parity and the end sequence at 1 Mbit/s, with UO1 high during the send. Reads nothing",
+        "equipment": "An AS/400, System/36 or System/38 work station controller port, or an analyser, on the twinax pair",
+        "missing": [
+          "A driver for 1.8 V and 0.32 V on each conductor of the twinax pair, and 54.9 Ω from each conductor to the shield at the end of the line (IBM, October 1989, 1.0 and Figure 1)",
+          "The twinax plug: Figure 2 shows the female connector with A, B and shield, and no numbered plug drawing was found",
+          "Timing: the controller expects the response within its poll window, and the program sends once",
+          "A receiver for the controller's frames"
+        ],
+        "sources": [
+          "parallel_src",
+          "ibm5250"
+        ]
+      }
+    },
+    "camac": {
+      "primary": {
+        "adapter": "CAMAC",
+        "words": 52,
+        "disposition": "waiting",
+        "contacts": "unavailable",
+        "electrical": "not established",
+        "reason": "the Dataway's read lines end at the normal stations, and the control station carries the station-number and look-at-me lines instead: a controller that reads R1 to R8 must also occupy a normal station, and no such two-station edge board has been designed",
+        "signals": [
+          {
+            "signal": "UO0",
+            "name": "B",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO0",
+            "polarity": "Low is 1 on the Dataway; the program drives the Dataway polarity",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO1",
+            "name": "N1",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO1",
+            "polarity": "Low is 1 on the Dataway; the program drives the Dataway polarity",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO2",
+            "name": "S1",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO2",
+            "polarity": "Low is 1 on the Dataway; the program drives the Dataway polarity",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UO3",
+            "name": "S2",
+            "direction": "out",
+            "drive": "push-pull",
+            "pin": "UO3",
+            "polarity": "Low is 1 on the Dataway; the program drives the Dataway polarity",
+            "release": "Push-pull until OUT_EN drops"
+          },
+          {
+            "signal": "UI0",
+            "name": "R1",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI0",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI1",
+            "name": "R2",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI1",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI2",
+            "name": "R3",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI2",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI3",
+            "name": "R4",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI3",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI4",
+            "name": "R5",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI4",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI5",
+            "name": "R6",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI5",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI6",
+            "name": "R7",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI6",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          },
+          {
+            "signal": "UI7",
+            "name": "R8",
+            "direction": "in",
+            "drive": "input",
+            "pin": "UI7",
+            "polarity": "Low is 1; the program complements the byte",
+            "release": "Input, never driven"
+          }
+        ],
+        "shortest_us": 0.08,
+        "extent": "Three fixed reads of station 1, subaddress 0, function 0 at 1 Mtransfer/s: holds B and N1, pulses S1 and S2, reads R1 to R8 at S1 and shows the complemented byte on UIO. It does not drive A or F and never reads Q or X",
+        "equipment": "A CAMAC crate with a module in station 1 that answers N(1) A(0) F(0) on R1 to R8, and no crate controller driving the Dataway",
+        "missing": [
+          "A two-station edge board: the control station's contacts for B, N1, S1 and S2 and a normal station's for R1 to R8. The KEK tables give the order of the 86 contacts but do not print their numbers",
+          "Pull-up current for B, S1, S2, A, F and R1 to R8: the crate controller normally gives it (2.5 mA at 3.5 V per line, LeCroy 1434A manual 2.10), so this board must",
+          "A and F must read 0 at every module: tie them, or rely on an absent controller's terminations",
+          "Strobe widths: S1 lasts about 140 ns in the program and S2 about 200 ns; check them against the Dataway timing (KEK 80-3, Appendix 1)",
+          "Drivers with wired-OR outputs at the Dataway's negative logic, and receivers for UI0 to UI7"
+        ],
+        "sources": [
+          "gpib_src",
+          "camac_kek",
+          "lecroy1434a"
+        ]
+      }
+    }
+  }
+}
