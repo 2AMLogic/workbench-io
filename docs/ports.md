@@ -1,5 +1,7 @@
 # Ports of the next board
 
+> **Superseded by [the next board](next-board.md)** (2027-01-02). Kept as background. Where the two differ, that page is right.
+
 **Design proposal, 2027-01-02. Nothing here has been built, ordered or tested.** Every figure is a datasheet value, a
 calculation or a labelled estimate. The [first board](concept.md), its firmware, the emulator and the contest entry are
 unchanged. Ordering parts or boards still needs Robb's approval.

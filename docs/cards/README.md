@@ -1,5 +1,7 @@
 # Plug-in cards for the next board
 
+> **Superseded by [adapters](../next-board.md#adapters) on the next board** (2027-01-02). There is no M1/M2 card slot any more. The circuits on these sheets are still useful, but their connectors and pin numbers are not.
+
 **Unbuilt proposal A, 2027-01-02.** No purchases, layout, physical tests or compliance claims.
 Ordering needs Robb's approval. Only the design files and arithmetic have been checked.
 The [first board](../concept.md#safety-rules), controller, host, emulator and contest entry are unchanged.

@@ -1,0 +1,41 @@
+grounded,adapter,connector,header,supplies,volts,set,programs
+0,Labelled breakout,Pins and screw terminals,fast,VCC_IO 5V_SW,,in the box,uart_tx uart_tx_115200 uart_tx_9600 uart_rx uart_rx_115200 uart_rx_9600 ws2812 sent dshot600 wiegand26 wiegand34 quadrature mdio dht22 sdi12 quad_decode spi_monitor wwvb dcf77 msf pocsag ax25 track2 aiken
+1,RS-232,9-pin D,wide,,,in the box,ft12
+2,RS-485 and RS-422,"Screw terminals, two pairs",fast,VCC_IO 5V_SW,,in the box,modbus_rtu ssi biss_c nmea0183 endat bacnet
+3,CAN,9-pin D and terminals,fast,VCC_IO 5V_SW,,in the box,can_2a
+4,1-Wire,Terminals and iButton probe,fast,VCC_IO,,in the box,onewire_master teds ibutton microlan
+2 5 6,Pmod,12-pin Pmod socket,fast,VCC_IO,3.3,in the box,spi_mode0 spi_mode1 spi_mode2 spi_mode3 spi_mode0_burst3 i2s_tx
+3 4 5,Qwiic,4-pin Qwiic,fast,VCC_IO,3.3,in the box,i2c_std i2c_fast i2c_std_sr i2c_std_sr_poll i2c_fast_sr i2c_fast_sr_poll
+3 4 6,Arm debug,10-pin Cortex debug,fast,,,in the box,swd_probe jtag_probe
+5,Vehicle buses,Screw terminals,wide,VCC_HV,,,lin lin_sync psi5 vpw pwm kline
+6,PC keyboard and mouse,6-pin mini-DIN and 5-pin DIN,fast,VCC_IO 5V_SW,,,ps2_device ibm_xt ibm_at
+0 1 2,DMX lighting,5-pin XLR,fast,VCC_IO 5V_SW,,,dmx512_tx dmx512_rx
+0 1 3,MIDI,5-pin DIN,fast,VCC_IO 5V_SW,,,midi_tx
+0 1 4,USB low speed,USB-A,fast,VCC_IO 5V_SW,,,usb_ls_tx
+0 1 5,Infrared,LED and receiver module,fast,VCC_IO 5V_SW,,,nec_ir nec_ir_rx rc5 hp_ir
+0 1 6,Audio,3.5 mm jack,fast,VCC_IO 5V_SW,,,ltc rtty bell103 bell202 caller_id kansas bbc_tape spectrum
+0 2 3,Digital audio,Optical and coax,fast,VCC_IO 5V_SW,,,spdif
+0 2 4,Building buses,"Two-pin terminals, one version per bus",both,VCC_IO VCC_HV,,,dali_master knx mbus opentherm ebus
+0 2 5,IO-Link,M12,wide,VCC_HV,,,io_link
+0 2 6,GPIB,24-pin IEEE 488,fast,VCC_IO 5V_SW,,,gpib
+0 3 4,Parallel printer,25-pin D,fast,VCC_IO 5V_SW,,,centronics epp
+0 3 5,LED panel,HUB75 16-pin,fast,VCC_IO 5V_SW,,,hub75
+0 3 6,SD card,Card socket,fast,VCC_IO,3.3,,sd_1bit
+0 4 5,Smart card,Card socket,fast,VCC_IO 5V_SW,,,iso7816
+0 4 6,Timing and pulses,BNC,fast,VCC_IO 5V_SW,,,nim irig_b irig_a photon coincidence reciprocal pulse_width interval delay pulse_train geiger laser_sync lock_in manchester divider
+0 5 6,Isolated switch,Terminals and 2.5 mm jack,fast,VCC_IO,,,camera morse american_morse ita2 rotary
+1 2 3,Nintendo,Console plugs,fast,VCC_IO,,,nes snes n64_joybus gamecube wii_nunchuk
+1 2 4,9-pin controllers and mice,9-pin D,fast,VCC_IO 5V_SW,,,atari_joystick atari_paddles genesis3 genesis6 amiga_mouse atari_st_mouse
+1 2 5,Other consoles,Console plugs,fast,VCC_IO 5V_SW,,,saturn dreamcast_maple playstation pc_engine neo_geo three_do
+1 2 6,PC game port,15-pin D,fast,VCC_IO 5V_SW,,,pc_gameport
+1 3 4,Link cables,Handheld and 2.5 mm plugs,fast,VCC_IO,,,gameboy gameboy_color ti_link
+1 3 5,Vintage keyboards,Mixed plugs,both,VCC_IO 5V_SW,,,adb sun_type4 lk201 amiga_keyboard mac_m0110
+1 3 6,Commodore,6-pin DIN and edge connector,fast,VCC_IO 5V_SW,,,commodore_iec datasette
+1 4 5,Floppy drives,34-pin ribbon,fast,VCC_IO 5V_SW,,,disk_ii c1541 mfm fm
+1 4 6,IBM terminals,BNC and twinax,fast,VCC_IO 5V_SW,,,ibm3270 ibm5250
+1 5 6,Measuring tools,Gauge plugs,fast,VCC_IO,,,digimatic caliper
+2 3 4,Punched card and tape,Ribbon header,fast,VCC_IO 5V_SW,,,card paper
+2 3 5,HP-IL,HP-IL plugs,fast,VCC_IO 5V_SW,,,hpil
+2 3 6,SpaceWire,9-pin micro-D,fast,VCC_IO 5V_SW,,,spacewire
+2 4 5,CAMAC,Crate edge connector,fast,VCC_IO 5V_SW,,,camac
+2 4 6,Outside equipment,Terminals to a modem or coupler,fast,VCC_IO 5V_SW,,,hart x10 profibus

@@ -1,5 +1,7 @@
 # Main board and adapter parts
 
+This page covers the first board. The next board has [its own parts page](next-board-parts.md).
+
 **Design only as of 2027-01-01. No hardware has been built or tested.** Speeds are calculated or simulated.
 The parts tables cite datasheet revisions and PDF page numbers. Emulator facts are from commit
 [`267ac84`](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/tree/267ac84e199e9c166766bb65046255d6f75231f1).

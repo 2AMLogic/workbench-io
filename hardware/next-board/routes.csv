@@ -1,0 +1,161 @@
+program,adapter,words,status,reason,route
+uart_tx,Labelled breakout,34,routed,,UO0→UO0
+uart_tx,RS-232,34,routed,,"inverted UO0→W0, high→W2"
+uart_tx_115200,Labelled breakout,177,routed,,UO0→UO0
+uart_tx_115200,RS-232,177,routed,,"inverted UO0→W0, high→W2"
+uart_tx_9600,Labelled breakout,177,routed,,UO0→UO0
+uart_tx_9600,RS-232,177,routed,,"inverted UO0→W0, high→W2"
+uart_rx,Labelled breakout,132,routed,,UI1←UI1
+uart_rx,RS-232,132,routed,,"inverted UI1←W1, high→W2"
+uart_rx_115200,Labelled breakout,168,routed,,UI1←UI1
+uart_rx_115200,RS-232,168,routed,,"inverted UI1←W1, high→W2"
+uart_rx_9600,Labelled breakout,168,routed,,UI1←UI1
+uart_rx_9600,RS-232,168,routed,,"inverted UI1←W1, high→W2"
+spi_mode0,Pmod,142,routed,,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+spi_mode1,Pmod,141,routed,,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+spi_mode2,Pmod,142,routed,,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+spi_mode3,Pmod,141,routed,,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+spi_mode0_burst3,Pmod,113,routed,,"UIO0→UIO0, UIO1→UIO1, UIO2←UIO2, UIO3→UIO3"
+i2c_std,Qwiic,245,routed,,"UIO2↔UIO2, UIO3↔UIO3"
+i2c_fast,Qwiic,245,routed,,"UIO2↔UIO2, UIO3↔UIO3"
+i2c_std_sr,Qwiic,152,routed,,"UIO2↔UIO2, UIO3↔UIO3"
+i2c_std_sr_poll,Qwiic,192,routed,,"UIO2↔UIO2, UIO3↔UIO3"
+i2c_fast_sr,Qwiic,152,routed,,"UIO2↔UIO2, UIO3↔UIO3"
+i2c_fast_sr_poll,Qwiic,192,routed,,"UIO2↔UIO2, UIO3↔UIO3"
+ws2812,Labelled breakout,60,routed,,UO7→UO7
+ps2_device,PC keyboard and mouse,213,waiting,its adapter is not drawn yet,
+swd_probe,Arm debug,256,routed,,"UIO2→UIO5, UIO3↔UIO4"
+usb_ls_tx,USB low speed,247,waiting,its adapter is not drawn yet,
+can_2a,CAN,253,routed,,"UO0→UO0, UI0←UI0"
+onewire_master,1-Wire,252,routed,,UIO3↔UIO0
+modbus_rtu,RS-485 and RS-422,236,routed,,"UO0→UO0, UO1→UO1, UI1←UI0"
+dmx512_tx,DMX lighting,90,waiting,its adapter is not drawn yet,
+dmx512_rx,DMX lighting,158,waiting,its adapter is not drawn yet,
+dali_master,Building buses,230,waiting,its adapter is not drawn yet,
+midi_tx,MIDI,108,waiting,its adapter is not drawn yet,
+nec_ir,Infrared,164,waiting,its adapter is not drawn yet,
+nec_ir_rx,Infrared,139,waiting,its adapter is not drawn yet,
+i2s_tx,Pmod,256,routed,,"UO5→UIO0, UO7→UIO1, UO6→UIO3"
+jtag_probe,Arm debug,128,routed,,"UIO0→UIO4, UIO1→UO0, UIO2←UI0, UIO3→UIO5"
+eth_10bt_p,RJ45,216,routed,,"UO0→TXP, UIO0→TXN"
+eth_10bt_n,RJ45,209,routed,,"UO0→TXP, UIO0→TXN"
+lin,Vehicle buses,333,refused,"333 words, and the emulator holds 256",
+sent,Labelled breakout,133,routed,,UO0→UO0
+dshot600,Labelled breakout,96,routed,,UO0→UO0
+spdif,Digital audio,693,refused,"693 words, and the emulator holds 256",
+wiegand26,Labelled breakout,453,refused,"453 words, and the emulator holds 256",
+wiegand34,Labelled breakout,598,refused,"598 words, and the emulator holds 256",
+iso7816,Smart card,58,waiting,its adapter is not drawn yet,
+rc5,Infrared,227,waiting,its adapter is not drawn yet,
+ft12,RS-232,616,refused,"616 words, and the emulator holds 256",
+lin_sync,Vehicle buses,177,waiting,its adapter is not drawn yet,
+quadrature,Labelled breakout,77,routed,,"UI0←UI0, UI1←UI1"
+mdio,Labelled breakout,238,routed,,"UIO1→UIO1, UIO0↔UIO0"
+ssi,RS-485 and RS-422,183,routed,,"UIO1→UO0, high→UO1, UIO0←UI1"
+biss_c,RS-485 and RS-422,399,refused,"399 words, and the emulator holds 256",
+hub75,LED panel,185,waiting,its adapter is not drawn yet,
+sd_1bit,SD card,704,refused,"704 words, and the emulator holds 256",
+adb,Vintage keyboards,216,waiting,its adapter is not drawn yet,
+dht22,Labelled breakout,130,routed,,UIO0↔UIO0
+gpib,GPIB,117,waiting,its adapter is not drawn yet,
+hpil,HP-IL,231,waiting,its adapter is not drawn yet,
+digimatic,Measuring tools,71,waiting,its adapter is not drawn yet,
+spacewire,SpaceWire,25,waiting,its adapter is not drawn yet,
+caliper,Measuring tools,66,waiting,its adapter is not drawn yet,
+camac,CAMAC,52,waiting,its adapter is not drawn yet,
+nim,Timing and pulses,14,waiting,its adapter is not drawn yet,
+sdi12,Labelled breakout,185,routed,,"UO0→UIO0 while UO1, UI0←UIO0"
+hart,Outside equipment,282,refused,"282 words, and the emulator holds 256",
+nmea0183,RS-485 and RS-422,991,refused,"991 words, and the emulator holds 256",
+camera,Isolated switch,43,waiting,its adapter is not drawn yet,
+irig_b,Timing and pulses,43,waiting,its adapter is not drawn yet,
+irig_a,Timing and pulses,40,waiting,its adapter is not drawn yet,
+ltc,Audio,967,refused,"967 words, and the emulator holds 256",
+endat,RS-485 and RS-422,63,routed,,"UO0→UO0, high→UO1, UO1→UO2, UO2→UO3"
+teds,1-Wire,243,routed,,UIO0↔UIO0
+photon,Timing and pulses,12,waiting,its adapter is not drawn yet,
+coincidence,Timing and pulses,12,waiting,its adapter is not drawn yet,
+reciprocal,Timing and pulses,34,waiting,its adapter is not drawn yet,
+pulse_width,Timing and pulses,31,waiting,its adapter is not drawn yet,
+interval,Timing and pulses,32,waiting,its adapter is not drawn yet,
+delay,Timing and pulses,11,waiting,its adapter is not drawn yet,
+pulse_train,Timing and pulses,8,waiting,its adapter is not drawn yet,
+quad_decode,Labelled breakout,73,routed,,"UIO0←UIO0, UIO1←UIO1"
+geiger,Timing and pulses,13,waiting,its adapter is not drawn yet,
+laser_sync,Timing and pulses,11,waiting,its adapter is not drawn yet,
+lock_in,Timing and pulses,13,waiting,its adapter is not drawn yet,
+spi_monitor,Labelled breakout,139,routed,,"UIO0←UIO0, UIO1←UIO1, UIO2←UIO2"
+manchester,Timing and pulses,64,waiting,its adapter is not drawn yet,
+divider,Timing and pulses,14,waiting,its adapter is not drawn yet,
+atari_joystick,9-pin controllers and mice,6,waiting,its adapter is not drawn yet,
+atari_paddles,9-pin controllers and mice,30,waiting,its adapter is not drawn yet,
+nes,Nintendo,39,waiting,its adapter is not drawn yet,
+snes,Nintendo,63,waiting,its adapter is not drawn yet,
+n64_joybus,Nintendo,115,waiting,its adapter is not drawn yet,
+gamecube,Nintendo,251,waiting,its adapter is not drawn yet,
+genesis3,9-pin controllers and mice,35,waiting,its adapter is not drawn yet,
+genesis6,9-pin controllers and mice,119,waiting,its adapter is not drawn yet,
+saturn,Other consoles,63,waiting,its adapter is not drawn yet,
+dreamcast_maple,Other consoles,302,refused,"302 words, and the emulator holds 256",
+playstation,Other consoles,603,refused,"603 words, and the emulator holds 256",
+gameboy,Link cables,192,waiting,its adapter is not drawn yet,
+gameboy_color,Link cables,96,waiting,its adapter is not drawn yet,
+pc_engine,Other consoles,41,waiting,its adapter is not drawn yet,
+neo_geo,Other consoles,18,waiting,its adapter is not drawn yet,
+wii_nunchuk,Nintendo,254,waiting,its adapter is not drawn yet,
+amiga_mouse,9-pin controllers and mice,75,waiting,its adapter is not drawn yet,
+atari_st_mouse,9-pin controllers and mice,75,waiting,its adapter is not drawn yet,
+pc_gameport,PC game port,30,waiting,its adapter is not drawn yet,
+three_do,Other consoles,99,waiting,its adapter is not drawn yet,
+commodore_iec,Commodore,157,waiting,its adapter is not drawn yet,
+ibm_xt,PC keyboard and mouse,152,waiting,its adapter is not drawn yet,
+ibm_at,PC keyboard and mouse,425,refused,"425 words, and the emulator holds 256",
+sun_type4,Vintage keyboards,160,waiting,its adapter is not drawn yet,
+lk201,Vintage keyboards,208,waiting,its adapter is not drawn yet,
+amiga_keyboard,Vintage keyboards,147,waiting,its adapter is not drawn yet,
+mac_m0110,Vintage keyboards,214,waiting,its adapter is not drawn yet,
+centronics,Parallel printer,78,waiting,its adapter is not drawn yet,
+epp,Parallel printer,51,waiting,its adapter is not drawn yet,
+ti_link,Link cables,98,waiting,its adapter is not drawn yet,
+ibm3270,IBM terminals,111,waiting,its adapter is not drawn yet,
+ibm5250,IBM terminals,120,waiting,its adapter is not drawn yet,
+disk_ii,Floppy drives,363,refused,"363 words, and the emulator holds 256",
+c1541,Floppy drives,945,refused,"945 words, and the emulator holds 256",
+mfm,Floppy drives,184,waiting,its adapter is not drawn yet,
+fm,Floppy drives,423,refused,"423 words, and the emulator holds 256",
+hp_ir,Infrared,886,refused,"886 words, and the emulator holds 256",
+ibutton,1-Wire,178,routed,,UIO0↔UIO0
+morse,Isolated switch,216,waiting,its adapter is not drawn yet,
+american_morse,Isolated switch,41,waiting,its adapter is not drawn yet,
+ita2,Isolated switch,77,waiting,its adapter is not drawn yet,
+rtty,Audio,78,waiting,its adapter is not drawn yet,
+bell103,Audio,273,refused,"273 words, and the emulator holds 256",
+bell202,Audio,95,waiting,its adapter is not drawn yet,
+caller_id,Audio,299,refused,"299 words, and the emulator holds 256",
+kansas,Audio,302,refused,"302 words, and the emulator holds 256",
+bbc_tape,Audio,111,waiting,its adapter is not drawn yet,
+spectrum,Audio,197,waiting,its adapter is not drawn yet,
+datasette,Commodore,374,refused,"374 words, and the emulator holds 256",
+wwvb,Labelled breakout,30,routed,,UO0→UO0
+dcf77,Labelled breakout,30,routed,,UO0→UO0
+msf,Labelled breakout,29,routed,,UO0→UO0
+pocsag,Labelled breakout,211,routed,,UO0→UO0
+ax25,Labelled breakout,919,refused,"919 words, and the emulator holds 256",
+rotary,Isolated switch,63,waiting,its adapter is not drawn yet,
+card,Punched card and tape,18,waiting,its adapter is not drawn yet,
+paper,Punched card and tape,14,waiting,its adapter is not drawn yet,
+track2,Labelled breakout,522,refused,"522 words, and the emulator holds 256",
+aiken,Labelled breakout,111,routed,,UO0→UO0
+x10,Outside equipment,494,refused,"494 words, and the emulator holds 256",
+knx,Building buses,70,waiting,its adapter is not drawn yet,
+bacnet,RS-485 and RS-422,299,refused,"299 words, and the emulator holds 256",
+profibus,Outside equipment,143,waiting,its adapter is not drawn yet,
+io_link,IO-Link,38,waiting,its adapter is not drawn yet,
+mbus,Building buses,223,waiting,its adapter is not drawn yet,
+opentherm,Building buses,567,refused,"567 words, and the emulator holds 256",
+ebus,Building buses,74,waiting,its adapter is not drawn yet,
+microlan,1-Wire,119,routed,,UIO0↔UIO0
+psi5,Vehicle buses,60,waiting,its adapter is not drawn yet,
+vpw,Vehicle buses,455,refused,"455 words, and the emulator holds 256",
+pwm,Vehicle buses,499,refused,"499 words, and the emulator holds 256",
+kline,Vehicle buses,275,refused,"275 words, and the emulator holds 256",

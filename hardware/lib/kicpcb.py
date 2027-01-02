@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 import pcbnew
 
-PCB_LAYERS = {0: pcbnew.F_Cu, 1: pcbnew.B_Cu, 2: pcbnew.In1_Cu, 3: pcbnew.In2_Cu}
+PCB_LAYERS = {0: pcbnew.F_Cu, 1: pcbnew.B_Cu, 2: pcbnew.In1_Cu, 3: pcbnew.In2_Cu, 4: pcbnew.In3_Cu, 5: pcbnew.In4_Cu}
 
 
 def parse(text):
@@ -34,6 +34,10 @@ def field(item, key):
         if isinstance(it, list) and it[0] == key:
             return it[1]
     return None
+
+
+# Where KiCad installs its footprints on Linux and on a Mac
+FOOTPRINTS = ("/usr/share/kicad/footprints", "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
 
 
 class Netlist:
@@ -110,6 +114,9 @@ class Board:
         if rules.layers == 4:
             self.pcb.SetLayerName(pcbnew.In1_Cu, "In1.GND")
             self.pcb.SetLayerName(pcbnew.In2_Cu, "In2.PWR")
+        if rules.layers == 6:
+            self.pcb.SetLayerName(pcbnew.In1_Cu, "In1.GND")
+            self.pcb.SetLayerName(pcbnew.In4_Cu, "In4.PWR")
         self.parts, self.stitch_nets = {}, []
         ds = self.pcb.GetDesignSettings()
         ds.m_TrackMinWidth, ds.m_ViasMinSize, ds.m_ViasMinAnnularWidth = (pcbnew.FromMM(v) for v in (rules.track, rules.via_dia, 0.12))
@@ -128,7 +135,7 @@ class Board:
 
     def libdir(self, lib):
         if lib not in self.libdirs:
-            self.libdirs[lib] = f'{os.environ.get("KICAD_FOOTPRINT_DIR", "/usr/share/kicad/footprints")}/{lib}.pretty'
+            self.libdirs[lib] = f'{os.environ.get("KICAD_FOOTPRINT_DIR") or next((d for d in FOOTPRINTS if os.path.isdir(d)), FOOTPRINTS[0])}/{lib}.pretty'
         return self.libdirs[lib]
 
     def _identify(self, item, *key):

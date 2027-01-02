@@ -1,5 +1,7 @@
 # Target power on the next main board
 
+> **Superseded by [the next board](next-board.md)** (2027-01-02). Kept as background. Where the two differ, that page is right.
+
 **Proposal and simulation only, 2027-01-02.** A self-powered board remains the default. For a target that needs
 power, the user selects one port, voltage and current limit for one run. The proposed 500 mA load fits at both
 3.3 V and 5 V on the DC input. USB alone has a smaller budget. No output or safety limit has been measured.

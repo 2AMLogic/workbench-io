@@ -1,0 +1,162 @@
+(session b
+  (base_design b)
+  (placement
+    (resolution um 10)
+    (component "Connector_Dsub:DSUB-9_Pins_Horizontal_P2.77x2.84mm_EdgePinOffset7.70mm_Housed_MountingHolesOffset9.12mm"
+      (place J2 154600 -314600 front 0)
+    )
+    (component "Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical"
+      (place J1 323600 -80000 back 270)
+    )
+  )
+  (was_is
+  )
+  (routes 
+    (resolution um 10)
+    (parser
+      (host_cad "KiCad's Pcbnew")
+      (host_version "10.0.9")
+    )
+    (library_out 
+      (padstack "Via[0-1]_600:300_um"
+        (shape
+          (circle F.Cu 6000 0 0)
+        )
+        (shape
+          (circle B.Cu 6000 0 0)
+        )
+        (attach off)
+      )
+    )
+    (network_out 
+      (net W1
+        (wire
+          (path F.Cu 3000
+            180626 -128212
+            199188 -128212
+            247400 -80000
+          )
+        )
+        (via "Via[0-1]_600:300_um" 180626 -128212
+        )
+        (wire
+          (path B.Cu 3000
+            182300 -314600
+            180626 -312926
+            180626 -128212
+          )
+        )
+      )
+      (net W0
+        (wire
+          (path B.Cu 3000
+            210000 -314600
+            210000 -345437
+            219080 -354517
+            228621 -354517
+            235367 -347771
+            235367 -340156
+            251550 -323973
+            251550 -101250
+            272800 -80000
+          )
+        )
+      )
+      (net GND
+        (wire
+          (path F.Cu 3000
+            171200 -66618
+            209982 -66618
+            222000 -54600
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            95000 -54600
+            107018 -66618
+            171200 -66618
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            171200 -66618
+            171200 -54600
+          )
+        )
+        (wire
+          (path B.Cu 3000
+            298200 -80000
+            298200 -54600
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            298200 -54600
+            323600 -54600
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            272800 -54600
+            298200 -54600
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            247400 -54600
+            272800 -54600
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            222000 -54600
+            247400 -54600
+          )
+        )
+        (wire
+          (path B.Cu 3000
+            265400 -314600
+            265400 -112800
+            298200 -80000
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            85000 -328800
+            251200 -328800
+            265400 -314600
+          )
+        )
+        (wire
+          (path F.Cu 3000
+            335000 -328800
+            279600 -328800
+            265400 -314600
+          )
+        )
+      )
+      (net W2
+        (wire
+          (path B.Cu 3000
+            196150 -343000
+            196150 -96544
+            184583 -84977
+            184583 -75023
+            191623 -67983
+            209983 -67983
+            222000 -80000
+          )
+        )
+      )
+      (net W3
+        (wire
+          (path B.Cu 3000
+            223850 -343000
+            223850 -107250
+            196600 -80000
+          )
+        )
+      )
+    )
+  )
+)
