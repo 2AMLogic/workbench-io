@@ -8,6 +8,11 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
+if __package__:
+    from .sim import ports, routed_front_end, target_power
+else:
+    from sim import ports, routed_front_end, target_power
+
 CARDS = Path(__file__).resolve().parent / "cards"
 DOCS = CARDS.parents[1] / "docs/cards"
 G, L, V = "GND_I", "3V3_I", "5V_M"
@@ -66,6 +71,8 @@ class CardDesigns(unittest.TestCase):
             "Sense loop out", "Sense loop return"])
         self.assertEqual([i for i in m1 if m1[i] == "OPEN"], [55, 56])
         self.assertEqual(list(m1.values()).count(G), 16)
+        self.assertEqual([(r.cell, r.mode, r.feedback) for r in routed_front_end.PS2],
+                         [(m1[31], "drain", m1[7]), (m1[32], "drain", m1[8])])
         signals = {f"{bus}{i}" for bus in ("UI", "UO", "UIO") for i in range(8)}
         self.assertEqual({m1[i] for i in range(3, 39)} - {G}, signals)
         for code, circuit, used in ((1, self.can, {"UI0", "UO0"}),
@@ -130,6 +137,11 @@ class CardDesigns(unittest.TestCase):
         loop_ns = 2*(18.5 + 10 + 5) + 50 + 85 + 175 + 50 + 300 + 55 + 50
         self.assertLess(loop_ns, 1000)
         self.assertIn(f"**{loop_ns:g} ns**", (DOCS / "can.md").read_text(encoding="utf-8"))
+        routed = loop_ns - 67 + 2 * (ports.CROSS + 10) + ports.APART
+        self.assertAlmostEqual(ports.can_loop(50), routed)
+        self.assertLess(routed, 1000)
+        self.assertGreater(ports.can_loop(200), 1000)
+        self.assertIn(f"Total {routed:.1f} ns", (DOCS.parent / "front-end.md").read_text(encoding="utf-8"))
 
     def test_rs485_independent_enables(self):
         self.assertEqual(self.rs["J1"][1], (G, "I_N", "I_P", "II_N", "II_P"))
@@ -159,8 +171,12 @@ class CardDesigns(unittest.TestCase):
                 self.assertGreater(five + high, 0)
                 watts = (345 * logic + 560 * five + 2520 * high) / 100000
                 target = Decimal("1.008") if code in ("5", "6") else 0
-                at_jack = (Decimal("1.45") + watts + target) / Decimal("0.8")
+                base = Decimal(str(target_power.base_power(full=True)[1]))
+                at_jack = (base + watts + target) / Decimal("0.8")
                 self.assertEqual(card, watts.quantize(Decimal(".001"), rounding=ROUND_CEILING))
+                if code in ("5", "6"):
+                    port = "ps2" if code == "5" else "usb-a"
+                    self.assertEqual(float(card), target_power.CARD_MIN[port])
                 self.assertEqual(dc, round(at_jack, 3))
                 self.assertLess(at_jack, Decimal("25.08"))
                 if code in ("1", "2"):

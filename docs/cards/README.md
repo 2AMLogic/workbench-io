@@ -16,13 +16,15 @@ Isolate the fixture from mains, earth and any second computer ground. No hazardo
 
 ## Route before numbering
 
-Use the [port proposal's barrier](../ports.md#sources-and-assumptions) pending #75. On a fixed run
+Use the [front end's barrier](../front-end.md#what-connects-to-what). On a fixed run
 the emulator and main controller are on the USB side. Pad detectors, weak return sinks and loading
 switches stay there. Separate default-deny digital channels cross to and from the router, I/O controller,
 interlock and card on `GND_I`. **Only 3.3 V signaling on M1**, never raw bus pins.
-Allow 18.5 ns per isolation crossing ([ISO7761 SLLSER1H p20](../ports.md#loading-and-timing)),
-10 ns per router pass and 5 ns for the M1 switch and stub per direction (last two estimates).
-Add pad detection, card and cable delays separately. Requalify after routing or barrier changes.
+The printed sheets assume 18.5 ns per crossing, 10 ns per router pass and 5 ns per M1 path.
+Use the [routed budget](../front-end.md#speed-of-each-protocol) for grants. Allow 34.4 ns
+per crossing including distortion and routing, 10 ns per M1 path and 18.4 ns differential
+uncertainty per loop. Add pad detection, card and cable delays separately. The CAN sheet's
+832 ns becomes 872.2 ns. Requalify every other path before use.
 
 The hardest fit is [GPIB](gpib.md). The existing talker needs UO0–7 out, UI0/1 in and UIO0/1
 low detectors out, **not** eight reversing data pins. A new listener can instead return data to
@@ -166,17 +168,23 @@ both drawings. Use hardwired comparisons and dominant asynchronous clear outside
 2. **Prepare.** Load with contacts open. Verify ID, capture one grant with ARM low and read back
    the fixed map. Check supply margins and lock both port codes before allowing switched module
    rails. Check the peer independently. Source a target only by the separate procedure, with EN low.
-   Require stable bias, both valid voltage paths where fitted and no trip for 50 ms. MOD_OK must
-   already be high before signal connection. It does not depend on a bank being on.
+   Require stable bias, both valid voltage paths where fitted and MOD_OK high for 50 ms before
+   signal arm. MOD_OK is independent of the signal banks. For a sourcing card, start the
+   [assertion deadline](power.md#target-branch) after target verification. For other runs
+   check MOD_OK once the requested bias and peer are present, with the power branch open.
+   Loss after assertion ends either run immediately.
 3. **Connect.** After SUPPLY, allow ≥15 ms for JOIN and ≥50 µs of good contact checks.
    Hold the emulator clock stopped after reset release with UO low. The controller's load drivers
    are now disconnected. Use the [socket equations](../ports.md#socket-interlock) exactly. A and
    B separately qualify SOCK_A/B with connect and validity. Both selections are necessary for EN
    and SEL[M1]. Each coil gate needs its own bank permit and that path's locked use bit.
    X1 waits for both actual banks and a full settling interval before raising SETTLED.
+   For types 5 and 6 that is 50 µs with both returns on, within 1 ms of `connect`. Relay
+   builds allow 10 ms of motion. Both are proposed limits to qualify.
    `NORMAL = EN & SETTLED` admits receivers and only the requested termination. Allow another
    settling interval for termination. No output until both feedback channels confirm the profile.
-4. **Run.** A separate final arm edge allows DRIVE. `GO = NORMAL & DRIVE` is the last hardware
+4. **Run.** A separate final arm edge, later than SETTLED, allows DRIVE. Discard an earlier or
+   simultaneous edge, and one held from before. `GO = NORMAL & DRIVE` is the last hardware
    qualification on every output, including fixed sends, OD, loop and pull sources. Require idle
    direction and driver readback before starting the clock. Gate transmitters with invalid reset
    data to their idle state until the first valid symbol. If the board cannot separate reset

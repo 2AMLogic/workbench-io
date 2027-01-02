@@ -1,6 +1,6 @@
 # Ports of the next board
 
-**Design proposal, 2027-01-01. Nothing here has been built, ordered or tested.** Every figure is a datasheet value, a
+**Design proposal, 2027-01-02. Nothing here has been built, ordered or tested.** Every figure is a datasheet value, a
 calculation or a labelled estimate. The [first board](concept.md), its firmware, the emulator and the contest entry are
 unchanged. Ordering parts or boards still needs Robb's approval.
 
@@ -15,9 +15,9 @@ connected.
 
 | Taken from | What |
 |---|---|
-| [Front-end proposal](front-end.md) (#63, merged from PR #64) | The [pin cell](front-end.md#the-pin-cell), its 24 identical copies, the `M1` connector, the DC input and the [lock-out](front-end.md#hardware-interlock) |
+| [Front-end proposal](front-end.md) (#63 and #75) | The [pin cell](front-end.md#the-pin-cell), its 24 identical copies, the `M1` connector, the DC input and the [lock-out](front-end.md#hardware-interlock) |
 | [Target supply proposal](target-power.md) (#72, merged from PR #73) | Which ports may supply a target, the limits, the two switches in each branch and the [sequence](target-power.md#hardware-sequence) |
-| [Robb's barrier direction](https://github.com/2AMLogic/workbench-io/pull/64#issuecomment-8288721553), to be worked in #75 | USB, the main controller and the emulator on the computer side. The pin cells, I/O controller, logic chip, DC input, target supply and cards on the isolated side, ground `GND_I`. The front-end proposal still isolates at USB, so this is an **assumption** |
+| [Robb's barrier direction](https://github.com/2AMLogic/workbench-io/pull/64#issuecomment-8288721553) | USB, the main controller and the emulator on the computer side. The pin cells, I/O controller, logic chip, DC input, target supply and cards on the isolated side, ground `GND_I`. [Channel budget](front-end.md#channel-and-pin-budget) |
 | [Robb's logic-chip decision](https://github.com/2AMLogic/workbench-io/pull/64#issuecomment-8289177790) | A programmable logic chip on the target side routes any emulator signal to any pin cell or card signal. It is off until configured, and the lock-out overrides it |
 | [Robb's port-power decision](https://github.com/2AMLogic/workbench-io/issues/66#issuecomment-8288763532) | The next board may power targets under #72. The first board keeps safety rule 5 |
 | [The PoE study](poe.md) | The optional RJ45 power section and the unresolved reversed source |
@@ -36,15 +36,22 @@ main RP2350B ─ grant, ARM ══════════ hardware lock-out    
                                ║                           │                                ├─ Pmod (8)
                                ║                           │                                └─ Terminals (4)
                                ║                           └─ 24 bus switches ─ M1 ─ one card, one target connector
-emulator UO0, UIO0 ─ own isolator ══ three-state driver ─ relay ─ transformer ─ RJ45
+emulator UO0, UIO0 ─ own isolator ══ 3.3→5 V translator, three-state driver ─ relay ─ transformer ─ RJ45
                                ║     24 V jack ─► rails ─► target supply (off by default)
 ```
 
 - **Cells.** A cell is named here by the emulator pin it serves when no logic chip is fitted: cell `UIO3` is the one
   wired to `UIO3`. Every path that can drive a cell's contact passes through a transistor that is off unless the
   lock-out lets it conduct.
-- **Routing.** With the logic chip, any emulator signal can use any cell. Without it, each cell serves its own pin. The
+- **Routing.** Require the logic chip for every run. Any compatible emulator signal can use any exposed cell.
+  References below to operation without routing describe the physical pin map only. A blank or absent FPGA inhibits drive. The
   routing is written only while outputs are off, and is read back and compared with the grant before arming.
+- **Contact roles.** The grant checks the physical contact even when the pad changes.
+  Header UI0/1 receive only and UO0/1 send only. Header and Pmod UIO cells take
+  their mode from the grant. Qwiic requires two-way open drain. On Arm, contact 6
+  receives only, 4 and 8 send only, and 2 takes either the split SWDIO path or a
+  TMS output. Terminals 4–6 can receive or use a low-only sink with readback.
+  Reject push-pull on all three, including direction-controlled turns.
 - **Signal isolation.** Each contact, inputs included, has **two** normally open channels in series, in separate
   [TMUX7412F](https://www.ti.com/lit/ds/symlink/tmux7412f.pdf) packages. From the connector go through ground-return
   ESD protection, then S→D of B, then S→D of A, then the common cell node. The cell's 220 Ω or limited sink is on a
@@ -56,7 +63,7 @@ emulator UO0, UIO0 ─ own isolator ══ three-state driver ─ relay ─ tran
 
 ### Two-way signals at the barrier
 
-For #75, keep the analog part that observes the emulator **on the computer side**, beside each UIO pad. In two-way
+Keep the analog part that observes the emulator **on the computer side**, beside each UIO pad. In two-way
 mode the local 2.2 kΩ goes to the pad's 3.3 V rail and the 430 Ω return switch goes to its ground. Only digital
 decisions cross, using separate default-low channels in opposite directions.
 
@@ -67,11 +74,11 @@ pad ← 430 Ω sink   ← isolator ║ ← inverse route ← contact comparator 
 
 Use the [front-end assumptions](front-end.md#two-way-pins-without-a-direction-signal) on this local supply. An
 emulator low of about 0.15 V trips the 0.34 ±0.04 V detector. When a target holds SCL low, the returned weak low
-(0.50–0.58 V) still reads low at the emulator but, on release by the emulator, lets the detector turn the forward
+(0.50–0.59 V) still reads low at the emulator but, on release by the emulator, lets the detector turn the forward
 sink off. Stretch ends when the contact comparator releases the return. The isolator never has to distinguish two
 logic lows. Freeze both routes together, disable the raw push-pull path in this mode and gate both sinks off on
-loss of either bias or permit. SWDIO and a PS/2 card need the same split. The earlier simulation did not include
-these crossings. Verify the local low levels, return timing and release without oscillation before claiming stretching.
+loss of either bias or permit. SWDIO and a PS/2 card need the same split. The [routed simulations](front-end.md#two-way-pins-without-a-direction-signal)
+include both crossings. Verify pad levels, timing and release on the fixture before enabling stretching.
 
 ### What each candidate becomes
 
@@ -106,10 +113,10 @@ in a row mean no port here can carry it; the row says why.
 |---|---|---|---:|---|---|---|---|
 | `RJ45` | Main | 2 of 8 | Isolated by the transformer | Only through the optional PoE section (#68) | Floating transformer, unused pins open, relay and three-state driver | Driver and transformer. The emulator sends Manchester | `eth_10bt_p`, `eth_10bt_n` |
 | `Qwiic` | Main | 2 | 3.3 V logic, following pin 2 | Yes, 3.3 V at 50 or 100 mA | ESD array, two switches, cell's 22–35 mA sink limit | None | `i2c_*`, `wii_nunchuk` by routing |
-| `Arm debug` | Main | 4 | 1.2 to 5 V, following pin 1 | No. Pin 1 is sense only | ESD array, two switches, 220 Ω in the cell | None | `swd_probe`, `jtag_probe` by routing |
-| `Pmod` | Main | 8 | 1.2 to 5 V, following the supply pins | Yes, 3.3 V at 50, 100 or 250 mA | ESD array, two switches, 220 Ω in the cell | None | `spi_mode*`, `jtag_probe`, `i2s_tx` by routing and an adapter |
-| `Terminals` | Main | 4 | 1.2 to 5 V, following contact 2 | Yes, 3.3 or 5 V at 50 to 500 mA on a separate keyed plug | TVS, ESD array, two switches, 220 Ω in the cell | None in this proposal | `onewire_master`, `wiegand*`, `lin_sync`, `dht22`, `teds`, `ibutton` |
-| `Header` | Main | 12 | 1.2 to 5 V, following pin 1 | No. Pin 1 is sense only | ESD array, two switches, 220 Ω in the cell | None | `uart_*`, the `Logic` and `Drain` rows |
+| `Arm debug` | Main | 4 | 1.2 to 5 V, referenced to pin 1 | No. Pin 1 is sense only | ESD array, two switches, 220 Ω in the cell | None | `swd_probe`, `jtag_probe` by routing |
+| `Pmod` | Main | 8 | 1.2 to 5 V, referenced to the supply pins | Yes, 3.3 V at 50, 100 or 250 mA | ESD array, two switches, 220 Ω in the cell | None | `spi_mode*`, `jtag_probe`, `i2s_tx` by routing and an adapter |
+| `Terminals` | Main | 4 | 1.2 to 5 V, referenced to contact 2 | Yes, 3.3 or 5 V at 50 to 500 mA on a separate keyed plug | TVS, ESD array, two switches, 220 Ω in the cell | None in this proposal | `onewire_master`, `wiegand*`, `lin_sync`, `dht22`, `teds`, `ibutton` |
+| `Header` | Main | 12 | 1.2 to 5 V, referenced to pin 1 | No. Pin 1 is sense only | ESD array, two switches, 220 Ω in the cell | None | `uart_*`, the `Logic` and `Drain` rows |
 | `CAN card` | Card | 2 bus wires | CANH and CANL from the transceiver | No. The target powers the transceiver | Two relay banks on both wires, TVS | TCAN1042H transceiver | `can_2a` |
 | `RS-485 card` | Card | 1 or 2 differential pairs | RS-485 levels | No | TVS, current-limited drivers, optional termination | One THVD1450 per pair | `modbus_rtu`, `dmx512_*`, `ssi`, `biss_c`, `endat`, `nmea0183`, `bacnet` |
 | `PS/2 card` | Card | 2 | 5 V | Yes, 5 V at 50 or 100 mA | ESD array, series resistors, two switches and a diode in the supply | Open-drain 3.3 to 5 V | `ps2_device`, `ibm_xt`, `ibm_at` |
@@ -149,7 +156,9 @@ goes in only one way. See J2 and J4 in the
 - **Voltage.** 3.3 V only. A self-powered supply outside 3.0 to 3.6 V is refused in hardware.
 - **Two-way lines** require the [local low detector and return](#two-way-signals-at-the-barrier) on both SCL and SDA.
   Only a program that polls SCL can wait for stretching. The fixed-clock images still need non-stretching targets.
-- **Without the logic chip,** every `i2c_*` image fits: SCL is `UIO2` and SDA is `UIO3`. **`wii_nunchuk` does not.** It
+- **Pin assignment.** The `i2c_*` images put SCL on `UIO2` and SDA on `UIO3`. The
+  [polling template fails data hold](front-end.md#i2c-pull-ups) at every tested load.
+  **`wii_nunchuk` needs a remap.** It
   has SDA on `UIO0` and SCL on `UIO1`
   ([source](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/controllers.py#L455-L458)).
   The logic chip must route `UIO0` to cell `UIO3` and `UIO1` to cell `UIO2`. Without it, this program reaches no Qwiic
@@ -174,7 +183,7 @@ a dot and the word `DEBUG`. Contact 7 is the key: that pin is left out.
 | 9 | GNDDetect | not connected | Nothing | | |
 | 10 | nRESET | not connected | Nothing. No shipped program drives it | | |
 
-- **Voltage.** 1.2 to 5 V, following contact 1. **The board never drives contact 1.**
+- **Voltage.** 1.2 to 5 V, referenced to contact 1. **The board never drives contact 1.**
 - **SWO is not supported.** The emulator has no SWO program.
 - **Without the logic chip,** SWD fits as it is. JTAG does not fit here and uses [Pmod](#pmod) contacts 1 to 4. See
   [conflict 1](#conflicts).
@@ -221,7 +230,8 @@ sends word select, bit clock and data, and no master clock. Route them to the Pm
 [TI PCM5102A](https://www.ti.com/lit/ds/symlink/pcm5102a.pdf) (SLAS859C). With `SCK` held at ground it starts a PLL from
 BCK after 16 LRCK periods (p25). Strap `FMT`, `FLT` and `DEMP` low and `XSMT` high (p5). At 50 MHz (150 MHz divided by 3)
 the image sends 64 BCK per frame: BCLK 3.125 MHz and 48.83 kHz. TI lists 3.072 MHz for 48 kHz (Table 11), so the clock
-is 1.7% fast. TI states no tolerance there. Check that the PLL locks before relying on it.
+is 1.7% fast. TI states no tolerance there. The [monitor timing](front-end.md#speed-of-each-protocol) also
+rejects this rate. Divider 4 gives 197.4 ns minimum pulse but changes the sample rate. Leave disabled.
 
 ## Terminals
 
@@ -240,12 +250,11 @@ left, seen from outside the case, and the numbers are printed on the board and t
 | S1 | `OUT+` | out | The Terminals branch of the target supply, 3.3 or 5 V |
 | S2 | `OUT−` | return | `GND_I`, with its own Kelvin sense |
 
-- **Voltage.** 1.2 to 5 V, following contact 2. **The cells' 12 V and 24 V modes reach no port in this proposal.** LIN,
-  K-line, IO-Link and 24 V sensors stay at logic levels or need an external transceiver until #75 gives those modes
-  their own disconnect.
+- **Voltage.** 1.2 to 5 V, referenced to contact 2. **The cells' 12 V and 24 V modes reach no port in this proposal.** LIN,
+  K-line, IO-Link and 24 V sensors stay at logic levels or need an external transceiver because no high-voltage disconnect is fitted.
 - **Without the logic chip,** 1-Wire, Wiegand, DHT22, TEDS, iButton, MicroLAN and every single-wire send on `UO0` fit.
   `lin_sync` listens on `UIO0`, contact 4 ([conflict 5](#conflicts)). For `sdi12`, use `UO1` as the cell's
-  [direction signal](front-end.md#the-pin-cell) to release `UO0` on contact 3. Check polarity and line levels
+  [output enable](front-end.md#routing-a-run) to release `UO0` on contact 3. Check polarity and line levels
   before connecting a sensor.
 
 ## Header
@@ -264,8 +273,10 @@ word `GPIO`.
 | 11 | `UIO4` | 25 | `UI0` (spare input) |
 | 13 | `UIO5` | | |
 
-- **Voltage.** 1.2 to 5 V, following pin 1, which is sense only.
-- **Programs.** UART uses pins 19 and 21 as on the first board. With routing, up to twelve `Logic` or `Drain`
+- **Voltage.** 1.2 to 5 V, referenced to pin 1, which is sense only.
+- **Programs.** UART uses pin 19 for TX or pin 21 for RX, one direction per run.
+  Require the [TX mark latch](front-end.md#header-uart-startup) and 4.7 kΩ idle pull.
+  At 1.2 V the pull exceeds the load allowance, so permit RX only. With routing, up to twelve `Logic` or `Drain`
   signals can reach this header. Loader, voltage and timing limits still apply. Without routing it carries
   the first board's `J3` digital set plus `UI0`.
 - **Pin 25** replaces the first board's analog output. The front-end proposal omits the DAC and trigger.
@@ -286,8 +297,8 @@ channel of an [SN74CBTLV3125](https://www.ti.com/lit/ds/symlink/sn74cbtlv3125.pd
 
 **Each card has exactly one target connector.** PS/2 and USB-A are therefore two cards, and so are MIDI and audio. The
 RS-485 card is built with the XLR or with terminals, never both. This removes the choice between two sockets, which
-would have needed its own selector. [target-power.md](target-power.md#port-assumptions) describes one keyboard card with
-both sockets, of which only one may be powered. Two cards keep that rule by construction.
+would have needed its own selector. [target-power.md](target-power.md#port-assumptions)
+limits the powered builds to PS/2 and USB-A.
 
 - **Identity.** A hard-wired type code on the card names its one connector and must match both the identity memory and
   the grant. A wrong type is refused as `WRONG_HW`, and no card as `NO_HW`. There is no code for a card with two
@@ -303,7 +314,7 @@ bias and the card's hardware checks, drive the pins as follows. Pull all permits
 
 ```text
 EN      = A[7] AND B[7] AND VALID AND connect
-DRIVE   = EN AND drive
+DRIVE   = EN AND drive                     drive needs both bank returns settled
 SEL[M1] = A[7] AND B[7] AND VALID AND JOIN
 SOCK_A  = A[7] AND VALID AND connect       independent gate to first bank
 SOCK_B  = B[7] AND VALID AND connect       independent gate to second bank
@@ -330,7 +341,9 @@ non-sourcing cards. An open feedback line denies permission.
 On the card, check the physical type, presence and circuitry before the power grant. Route 13 through **both**
 [branch pairs and the blocking diode](target-power.md#where-the-power-goes) to just PS/2 pin 4 or USB pin 1.
 Use the independent power latch for 15/16, with the two decoders locked to this same socket. Power can rise with
-`EN` low. Both voltage checks must then pass for `MOD_OK` and signal enable. Self-powered PS/2 skips the branch.
+`EN` low. The power latch checks identity, presence, bias and power faults independently of
+signal `VALID`. Follow the [card qualification sequence](cards/power.md#target-branch) before enabling
+signals. Self-powered PS/2 skips the power branch.
 
 - **Every card.** Put **two series banks** between the socket signal contacts and *all* receivers, drivers, pull-ups, bias and
   termination. Only local protection is outside. Gate bank A with `SOCK_A`, bank B with `SOCK_B`.
@@ -339,7 +352,8 @@ Use the independent power latch for 15/16, with the two decoders locked to this 
   lacks a disable input. Never rely on floating M1 inputs. Return actual bank states on M2 pins 3/4,
   including the last gate in each path. Use distinct feedback levels for all-off, all-on and mismatch.
   Treat a mixed bank, open feedback wire or local driver or termination mismatch as invalid. Compare on
-  the board against the original requests. An unqualified card, including a bare user breakout, stays off.
+  the board against the original requests. `connect` only requests these banks. Accept final confirmation as a
+  [fresh edge after both have settled](front-end.md#hardware-interlock), never on the same event. An unqualified card, including a bare user breakout, stays off.
 - **PS/2 and USB.** Use the [main board's two TMUX stages](#cells-and-ports) with the same
   [blocked feeds and clamps](#losing-the-switch-bias). Derive held-up 12 V switch
   bias locally from `24V_M`, so these builds require DC. Power contact-side electronics from the checked
@@ -347,7 +361,13 @@ Use the independent power latch for 15/16, with the two decoders locked to this 
   [fast release timing](#signals-first-then-power) even if one stage sticks. For PS/2 carry the two
   detector outputs on M1 `UIO2/3` and the corresponding comparator returns on otherwise unused M1
   `UI2/3`. In this fixed run take the latter to the pads' weak return gates instead of emulator UI inputs.
-  Swap both routes together for the IBM images.
+  The [locked pairs](front-end.md#routing-a-run) take clock and data from emulator pads
+  `UIO2` and `UIO3` for `ps2_device`. For the IBM mapping use pad `UIO0` ↔ M1
+  (`UIO2`, `UI2`) for clock and pad `UIO7` ↔ M1 (`UIO3`, `UI3`) for data. Reserve
+  all four positions. Authorize AT and XT with separate
+  [locked profiles](front-end.md#routing-a-run). Keep both sends inhibited for receive-only XT, even if
+  a low detector asserts. This wiring does
+  not remove the [program size and setup limits](protocols.md).
 - **Other cards.** Use normally open, non-latching relay contacts in both banks. Each coil needs its own
   bank permit. Check contact ratings, insulation and driver disable timing against each sheet before granting.
   Allow 10 ms per relay change including bounce as in [the CAN proposal](front-end.md#the-first-module-classic-can).
@@ -375,7 +395,7 @@ The following are bench connections. Ground and shield contacts do not count as 
 | `CAN card` | Keyed four-way C1 | 1 target 5 V **in**, 2 `GND_I`, 3 CANH, 4 CANL, both bidirectional | `UO0` TXD, `UI0` RXD |
 | `RS-485 card`, XLR build | One 5-pin XLR, socket for TX or plug for RX | 1 common, 2 data −, 3 data +. 4 and 5 open | DMX TX on `UO0` or RX to `UI1`. Direction locked per image |
 | `RS-485 card`, terminal build | Keyed 5-way terminal | 1 common, 2/3 pair I −/+, 4/5 pair II −/+ | See below |
-| `PS/2 card` | 6-pin mini-DIN socket | 1 DATA, 3 `GND_I`, 4 +5 V out or in, 5 CLK. 2 and 6 open | `UIO2` CLK, `UIO3` DATA, both open-drain. `ibm_*` use `UIO0` and `UIO7`, by routing |
+| `PS/2 card` | 6-pin mini-DIN socket | 1 DATA, 3 `GND_I`, 4 +5 V out or in, 5 CLK. 2 and 6 open | CLK `UIO2` out and `UI2` back, DATA `UIO3` out and `UI3` back. Both open-drain |
 | `USB card` | USB-A receptacle | 1 VBUS out, 2 D−, 3 D+, 4 `GND_I` | `UO0` D+, `UO1` D−, both out |
 | `MIDI card` | 5-pin DIN socket, output | 4 loop source, 5 loop sink, 2 shield. 1 and 3 open | `UO0` TX |
 | `Audio card` | 3.5 mm TRS jack | 1 tip signal out, 2 ring open, 3 sleeve `GND_I` (our cable numbering) | `UO0` |
@@ -427,7 +447,7 @@ An XLR build carries only one pair. The program table's loader limits still appl
 | 2 | The pin cell looks too slow for 10BASE-T | The RJ45 has **its own path** with no cell ([RJ45](#rj45)) | No | The same |
 | 3 | 10BASE-T needs two engines and 60 MHz | A **dedicated 60 MHz oscillator** is selected for these runs. Both engines are the emulator's. No link pulses are sent | No | The same. The first board still cannot make 60 MHz |
 | 4 | Many programs share `UO0` | One program runs at a time, and only the selected port is connected. `lin` (333 words) and `kline` (275) still do not load | No | The same. `UO0` reaches Header, Terminals, the cards and the RJ45 |
-| 5 | `lin` sends on `UO0` and `lin_sync` listens on `UIO0` | They are two images in two runs. At logic level an external LIN transceiver's TXD goes to Terminals contact 3 and its RXD to contact 4. A direct single-wire LIN contact waits for #75 | No | The same |
+| 5 | `lin` sends on `UO0` and `lin_sync` listens on `UIO0` | They are two images in two runs. At logic level an external LIN transceiver's TXD goes to Terminals contact 3 and its RXD to contact 4. No direct LIN contact | No | The same |
 | 6 | I²S uses `UO5–7`, which no first-board header carries | `UO5`, `UO6` and `UO7` are routed to Pmod contacts 1, 4 and 2. No image makes MCLK, so the codec needs a [3-wire adapter](#3-wire-audio-adapter) | **Yes** | I²S reaches no port |
 | 7 | A reversed source on the RJ45 | Without the PoE section no DC path exists. With it, a **two-way clamp and a normally open relay** block the loop before power is on. **A source swapped onto a live port is still a limit** ([trace](#with-the-optional-poe-section)) | No | The same |
 
@@ -491,8 +511,8 @@ pp1–2: 0.41 V at 1 mA, 0.1 µA at 50 V, 2 pF at 0 V, all maxima at 25 °C). No
 - **The state can last for ever.** It does not depend on hold-up. The target supplies one package's own current, budgeted
   at TI's 0.5 mA maximum (p14, 13.2 V, no figure below 8 V). The rail it lifts is at most about 4.9 V, below the lowest
   5.1 V rising lockout (p6), and the selects are low as well.
-- **Cost when healthy.** The feed leaves 10.99 V from a 12 V −5% rail. Trip that rail no lower than 11.25 V, so each package
-  keeps the 10.8 V its timing needs until release. That leaves the supervisor 0.15 V below the −5% corner. The clamp adds
+- **Cost when healthy.** The feed leaves 10.99 V from a 12 V −5% rail. Trip that rail no lower than 11.30 V, so each package
+  keeps the 10.8 V its timing needs until release. That leaves the supervisor 0.10 V below the −5% corner. The clamp adds
   3 pF to a selected path, and the 1 MΩ up to 4 µA on Qwiic. Both are in [the timing](#loading-and-timing). Verify that
   hot clamp leakage leaves the middle node below 0.5 V when off.
 - **Remaining limit.** Plugging a live target into an **unpowered** board that already has a shorted B charges 0.1 µF, about
@@ -509,7 +529,7 @@ their rail is off. Check target supply gates separately, since they can be on wh
 | State | Hardware check | Failure |
 |---|---|---|
 | Disarmed, after release | `ANY_ON` low, cell nodes below 0.5 V, target supply off checks pass | Inhibit loading and grants, latch `STUCK` or `DISCHARGE` |
-| Armed | Each gate agrees with its stage request within 2 µs. Use the longer relay settling interval for mechanical motion only | Trip and latch `FAULT_SEEN` |
+| Armed | Each gate agrees with its stage request within 2 µs. With drive blocked, allow the [socket deadline](front-end.md#hardware-interlock) for encoded M2 returns turning on, and the longer relay settling interval for mechanical motion only | Trip and latch `FAULT_SEEN` |
 
 **Single fault during a Qwiic run.** Trace Pmod 4 → B₃ → A₃ → shared `UIO3` → A₁ → B₁ → Qwiic 3.
 If B₃ shorts internally or its enable sticks high, A₃ is still open, even when Pmod drives low and passes
@@ -519,6 +539,10 @@ A short inside a package may be invisible. Test each stage independently on a fi
 shorts or a copper bridge around both stages are outside this single-fault argument.
 
 ### Voltage references
+
+Default to following the selected supply. For self-powered Header, Arm debug, Pmod and Terminals
+only, [the survey and confirmation rules](front-end.md#survey-and-user-selected-levels) allow
+different low-band signal rails. Always qualify the port itself. Qwiic stays at 3.3 V.
 
 Put two independent [sense dividers](target-power.md#where-the-power-goes) at each contact before any
 switch. Select only buffered measurements. For power to the pin cells, put **two independent back-to-back
@@ -544,6 +568,13 @@ require separate isolation.
   | Arm debug, Pmod, Terminals, Header | 1.20 to 5.10 V | 1.14 and 5.26 V |
   | Any of them when the board supplies it | In the [target supply window](target-power.md#voltage-and-current) | 96.5 and 103.5% |
 
+  For self-powered ports the setup limits apply to the **entire possible voltage range**.
+  With [both sense errors included](front-end.md#joined-contact-and-short-detection) this
+  requires readings within **3.041–3.556 V** on Qwiic and **1.232–5.0485 V** on the other
+  logic ports. A nominal 1.2 V signal setting still needs a qualified reference. Require
+  50 ms continuously valid before signal arm. Keep the locked limits active throughout
+  the run in addition to the hardware trips.
+
 - **A 12 V or 24 V reference cannot qualify any port.** The high band of the front end (10.9 to 25.2 V) has no enable from
   these ports, so it reads as `RANGE`. Keep each device below 30 V including transients.
   The [target sense inputs](target-power.md#voltage-and-current) are for 0–5.5 V only. Protect each
@@ -563,12 +594,12 @@ connection. The table shows settled states. `SUPPLY` refers to the pin cells onl
 | 2 | **Stop, or a trip.** Clear the signal permits together. Signals are released first, then any target supply opens ([timing](#signals-first-then-power)) | 0 | 0 | 0 | 0 | 0 | 0 |
 | 3 | **Everything disconnected.** `ANY_ON` is low, every branch gate is off, node `X` is below 150 mV, and the pin supplies and cell contacts are below 0.5 V | 0 | 0 | 0 | 0 | 0 | 0 |
 | 4 | The register and cell settings for Qwiic are written, then read back by the main controller. A new user grant is given | 0 | 0 | 0 | 0 | 0 | 0 |
-| 5a | **Self-powered:** the converter, `K`, all branches and the bleed are held off. Contact 2 must read 3.0 to 3.6 V for 50 ms | 0 | 0 | 0 | 0 | 0 | 0 |
+| 5a | **Self-powered** with the converter, `K`, all branches and the bleed off. Contact 2 must read 3.041 to 3.556 V for 50 ms continuously | 0 | 0 | 0 | 0 | 0 | 0 |
 | 5b | **Sourcing:** contact 2 must read below 150 mV on both paths at the power arm edge, or the result is `LIVE` and nothing closes. Then the branch rises at 25 mA. Require in-window voltage and under 10 mA within 40 ms. Change to the user's limit and hold 3.135 to 3.465 V for 1 ms | 0 | 0 | 0 | 0 | 0 | 0 |
 | 6 | One `ARM_CLK` pulse. Both Qwiic reference pairs close and the pin supplies ramp over 10 ms. Contacts are still isolated | 1 | 0 | 0 | 0 | 0 | 0 |
-| 7 | After 15 ms request both banks. Wait 1 µs for them to close before starting the 50 µs check. The cells put only their dividers on the contacts | 1 | 1 | 0 | 0 | 0 | **1** |
-| 8 | Both contacts stay below the too-high limit for 50 µs. Pull-ups and receivers turn on. If not done 25 ms after step 6, the run ends | 1 | 1 | 1 | 0 | 0 | 1 |
-| 9 | Both lines idle high. The main controller confirms, and the program starts | 1 | 1 | 1 | 1 | 0 | 1 |
+| 7 | After 15 ms request both banks. Wait at least 1 µs and require both gate returns on. Trip if either misses 2 µs from JOIN or drops out | 1 | 1 | 0 | 0 | 0 | **1** |
+| 8 | Both contacts stay below the too-high limit for 50 µs with only dividers connected. Retry voltage checks until 25 ms after step 6. On success, latch the pull-ups and receivers on | 1 | 1 | 1 | 0 | 0 | 1 |
+| 9 | Both lines idle high for another 50 µs. The main controller confirms on a later edge, then starts the program | 1 | 1 | 1 | 1 | 0 | 1 |
 
 From the end of release in step 2 through step 6 all signal paths are open. No pull-up connects before
 voltage verification. Use the same all-off interval for every change. On cards, follow the
@@ -588,7 +619,7 @@ feedback. A low gate acknowledges a command only. It says nothing about a channe
 | ≤150 ns | Both PS/2 or USB socket commands low, allowing 80 ns more for connector, local logic and fan-out |
 | ≤280 ns main, ≤360 ns card | Add 210 ns to the last gate transition. The two banks open concurrently |
 | **500 ns earliest** | Release the power latch only after this guard **and** all expected signal gate off acknowledgements. This starts opening `K`, `A[p]` and `B[p]` |
-| 6 µs latest | Force the opening command even if a gate still reads on. Allow 4 µs for the FETs to open by the 10 µs deadline. Missing acknowledgement also locks out rearming |
+| 5.6 µs latest | Reserve 400 ns for detection and remote delay. Force the opening command even if a gate still reads on. Allow 4 µs for the FETs to open by the 10 µs deadline. Missing acknowledgement also locks out rearming |
 
 These are design budgets. SCDS404B p14 tests at 8 V, 300 Ω and 12 pF. Prove the 500 ns guard at the
 actual loads and temperature, including timer tolerance. The [power switch calculation](target-power.md#path-and-timing)
@@ -632,24 +663,50 @@ in this lumped model. There are **60 channels for 30 contacts**. No timing claim
 | `UO0` (UART TX) | Header, Terminals | 1 | 129 pF |
 | `UO1`, `UI0`, `UI1` (UART RX) | Header | 0 | 113 pF |
 
-At 3.3 V use the [front-end model](front-end.md#speed-of-each-protocol) with 230 + 2 × 15 = 260 Ω
-for a push-pull edge, 18.5 ns per isolation crossing
-([TI SLLSER1H p20](https://www.ti.com/lit/ds/symlink/iso7761.pdf#page=20)) and an assumed 10 ns per
-logic pass. Use the physical clock cell for each reply. Rates are rounded from integer dividers of 150 MHz.
+Use the [complete routed timing budget](front-end.md#speed-of-each-protocol) including distortion,
+skew, the short monitor and the program's shortest setup and sampling intervals. The rates in
+the first table below are reproduced by [ports.py](../hardware/sim/ports.py). The estimates
+assume 35 pF external and the same nominal logic and reference levels. Read each rate / margin
+as MHz / ns except UART (Mbaud / ns). JTAG lists core MHz and setup, reply margins for the slower
+of the two physical TCK cells. These rates supersede the propagation-only 175 ns example.
+
+Use one divider for both bursts of the [pinned SPI modes](front-end.md#speed-of-each-protocol).
+The first column of rates gives send MHz / setup spare ns. The second gives MHz / MISO
+spare ns for modes 0/2 and 1/3. Only the second burst keeps a reply, after six or four
+core cycles respectively. At 3.3 V even divider 17 gives modes 1/3 just one cycle in
+the first burst (first IN spare -96.4 ns, discarded). Do not claim 2.206 MHz replies.
+
+**Refuse 1.2 V SPI on both Pmod and Header.** To [hold CS high](front-end.md#speed-of-each-protocol)
+the target pull must be at most 15 kΩ. Even an ideal pull then draws at least 56 µA
+when low, exceeding the 45 µA allowance. The reply delay alone cannot qualify either burst.
+
+| Supply | SPI reply | Divider | SPI first | SPI second | JTAG | UART delay | UART |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1.2 V | 275 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 113, 845 | 156 ns | 0.5 / 44 (RX only) |
+| 1.8 V | 218 ns | 21 | 1.786 / 152 | 0.714 / 622, 342 | 3.571 / 152, 902 | 117 ns | 0.5 / 83 |
+| 2.5 V | 211 ns | 21 | 1.786 / 156 | 0.714 / 629, 349 | 3.571 / 156, 909 | 113 ns | 0.5 / 87 |
+| 3.3 V | 210 ns | 14 | 2.679 / 64 | 1.071 / 350, 164 | 5.357 / 64, 537 | 112 ns | 0.5 / 88 |
+| 5 V | 208 ns | 21 | 1.786 / 158 | 0.714 / 632, 352 | 3.571 / 158, 912 | 111 ns | 0.5 / 89 |
+| 1.2 V board | 285 ns | — | Refuse (CS) | Refuse (CS) | 3.571 / 102, 835 | 164 ns | 0.5 / 36 (RX only) |
+| 1.8 V board | 222 ns | 21 | 1.786 / 147 | 0.714 / 618, 338 | 3.571 / 147, 898 | 120 ns | 0.5 / 80 |
+| 2.5 V board | 215 ns | 21 | 1.786 / 152 | 0.714 / 625, 345 | 3.571 / 152, 905 | 116 ns | 0.5 / 84 |
+| 3.3 V board | 214 ns | 14 | 2.679 / 60 | 1.071 / 346, 160 | 5.357 / 60, 533 | 115 ns | 0.5 / 85 |
+| 5 V board | 211 ns | 21 | 1.786 / 155 | 0.714 / 629, 349 | 3.571 / 155, 909 | 114 ns | 0.5 / 86 |
+
+Plain rows follow the target's reference. "Board" rows use the independent rail at its
+[lowest against the highest target](front-end.md#speed-of-each-protocol). Both cover only the reading windows listed there.
 
 | Port and use | Timing estimate | Result | External load per line |
 |---|---|---|---:|
-| Pmod or Header, SPI with replies | 175 ns round trip in two cycles | **2.7 MHz** | 35 pF |
-| Pmod or Header, SPI send only | Edge, skew and setup need 86 ns in all | **5.36 MHz** (divide by 7, then 4) | 35 pF |
-| Arm debug, SWD | SWDIO needs 613 ns before SWCLK, including the pull-up from zero | **0.34 MHz** SWCLK, 0.77 MHz in line reset, fixed probe only | 35 pF |
-| Arm debug, JTAG | `UIO2` cell, 170 ns reply in four cycles | Emulator clock **21.4 MHz** | 35 pF |
-| Pmod, JTAG | `UIO3` cell, 175 ns reply in four cycles | Emulator clock **21.4 MHz** | 35 pF |
-| Pmod, I²S to the adapter | 99 ns setup and 94 ns hold around the BCLK edge, `UIO0`, `UIO1` and `UIO3` cells | BCLK **3.125 MHz** | 35 pF |
-| Header, UART | 82 ns edge delay | 1 Mbaud | 35 pF |
-| Qwiic, Fast-mode | Rise 299.4 ns at 5 pF outside, 301.5 ns at 6 pF | 400 kHz rise limit only | **5 pF** |
-| Qwiic, Standard-mode | Rise 697 ns with 200 pF outside | Start at 100 kHz | 200 pF |
-| `M1` | Isolator, logic, bus switch, card electronics and both socket banks | Budget separately for each card, CAN loop below 1 µs | No blanket grant |
-| RJ45 | Separate driver, relay and transformer | See [RJ45](#rj45) | Matched 100 Ω line |
+| Pmod or Header SPI | UIO3 clock, UIO2 reply | At 3.3 V send at 2.679 MHz, keep replies at 1.071 MHz. 5 MHz send fails the shortest dwell | 35 pF |
+| Arm debug SWD at 3.3 V | 753 ns setup, 356 ns ACK. [Both images and all voltages](front-end.md#speed-of-each-protocol) | Fixed probe 0.278 MHz request, 0.625 MHz reset. Host 0.079 and 0.315 MHz | 35 pF |
+| JTAG on Arm debug / Pmod | Arm UIO2 205 ns, Pmod UIO3 210 ns at 3.3 V. One-cycle high | Core clock above, not TCK rate | 35 pF |
+| Pmod, I²S to the adapter | 62 ns setup and 57 ns hold around BCLK, UIO0, UIO1 and UIO3 | BCLK **3.125 MHz** refused, 144.1 ns pulse below 160 ns | 35 pF |
+| Header, UART | Budget the slower direction. Require TX mark at startup | 1 Mbaud misses the 100 ns limit | 35 pF |
+| Qwiic, Fast-mode | Rise 299.4 ns at 5 pF outside, 301.5 ns at 6 pF | 400 kHz rise limit only. Reject at 50 MHz core on low time | **5 pF** |
+| Qwiic, Standard-mode | Rise 697 ns with 200 pF outside | Refuse `i2c_txn` at 10 MHz core. Hold and repeated START fail | 200 pF |
+| M1 | Include isolation, route, switch, card and both banks | CAN loop 872.2 ns, spare 127.8 ns at 125 kbit/s. See [card limits](cards/README.md#route-before-numbering) | CAN test load only |
+| RJ45 | Dedicated translator, driver, relay and transformer | See [RJ45](#rj45) | Matched 100 Ω line |
 
 **Qwiic example.** Use the [feed drop and leakage model](front-end.md#i2c-pull-ups) at 3.0 V with only
 the cell's 2.2 kΩ pull-up. Conservatively charge the whole load through both switch resistances. With
@@ -658,6 +715,13 @@ SDA has 142 pF internally. At 35 pF outside it misses 300 ns. The 300 and 1000 n
 [NXP UM10204 rev. 7.0 p44, Table 11](https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44).
 At 3.6 V, 2178 Ω draws at most 1.68 mA including leakage. At 3 mA the 80 Ω sink plus 30 Ω loses
 0.33 V. Include existing resistors, leakage, fall time, minimum rise and actual sink ratings in every grant.
+
+The [paired timing study](front-end.md#i2c-pull-ups) also checks when SDA changes relative
+to SCL. With independent worst-case delay bounds at a 10 MHz core, the polling image has
+6800 ns low, 4200 ns high and 2600 ns ACK spare. Allowing an immediate SDA transition
+and the earliest possible SCL read gives hold -200 ns and repeated START setup 2100 ns.
+The simulation also fails both checks with matched delays. A slower clock cannot separate
+simultaneous outputs. Keep this image disabled at all three tested loads.
 
 No guaranteed maximum is given for switch capacitance. Measure loads and repeat the timing checks with
 the actual logic, isolation, routed returns and card before setting speeds. The table predicts edge and
@@ -677,7 +741,7 @@ reply budgets only. It does not establish protocol throughput.
 | A stuck enable | `ANY_ON`, a failed [RJ45 qualification](#enable-feedback), or a mismatch while armed | `FAULT` stays asserted, lockout `STUCK` |
 | USB lost | Isolator outputs default low ("F" versions, SLLSER1H p1). `USB_LOSS` | Reconnect, enumerate, measure and grant again |
 | DC lost during a run that needs it | `DC_LOSS` | A new grant on a budget that is present |
-| 12 V rail low | Trip at 11.25 V or above, so each package keeps 10.8 V through release. Without power the switches stay off, even with [one stage shorted](#losing-the-switch-bias) | `FAULT_SEEN` |
+| 12 V rail low | Trip at 11.30 V or above, so each package keeps 10.8 V through release. Without power the switches stay off, even with [one stage shorted](#losing-the-switch-bias) | `FAULT_SEEN` |
 | Invalid target voltage | The port's window trips: `NO_TARGET`, `RANGE` or `VOLTAGE` | Restore the supply, 50 ms stable, new grant |
 | Foreign voltage on a contact | The cell's trip. Above the 12 V rail the switch also opens itself within 0.7 µs (p14) and its fault flag sets `FAULT`. It would close again by itself (p14), so the latch matters | `FAULT_SEEN` |
 | Failed logic chip or I/O controller | Neither can close a switch. A changed setting while armed sets `FAULT_SEEN` | New run |
@@ -716,7 +780,9 @@ revision B4, receptacle face). A4/A9/B4/B9 take VBUS in, A1/A12/B1/B12 return, A
 A6/B6 and A7/B7 carry D+ and D− both ways. Leave A8/B8 open. The first board's resettable fuse F1
 holds only 0.75 A ([parts.md](parts.md)). As in the
 [front-end proposal](front-end.md#usb-and-power), replace it with a fuse rated to hold at least 1.5 A when hot and a
-soft-start switch limited to 1.0–1.25 A, closed only when the port offers 1.5 A or more.
+staged soft-start limiter. Reserve 25 mA upstream, limit the main controller alone to
+70–75 mA until enumeration, then select 430–475 mA with default 500 mA permission or
+1.0–1.25 A with a confirmed 1.5 A or higher offer.
 
 **Barrel jack, centre positive**, marked `24V ⎓`. Candidate
 [Same Sky PJ-002AH](https://www.sameskydevices.com/product/resource/pj-002ah.pdf): 24 V DC, 5 A, 2.0 mm pin (sheet of
@@ -726,16 +792,16 @@ of a nominal 24 V supply exceeds this connector and plug rating. A downstream cu
 
 | DC load | Current at 22.8 V | From |
 |---|---:|---|
-| Every rail and module, target supply at 0.5 A, no PoE | 1.09 A | 24.8 W ([target-power.md](target-power.md#power-budget)) |
-| RJ45 with Type 1 PoE only | 0.98 A | 22.3 W (the same table) |
+| Full stress sum, target supply at 5 V 0.5 A, no PoE | 1.15 A | 26.25 W, refused ([target-power.md](target-power.md#power-budget)) |
+| Full RJ45 with Type 1 PoE only | 1.08 A | 24.55 W nominal only. Not granted (the same table) |
 | Low-voltage pins, a 5 V 0.5 A target and Type 1 PoE at its overload threshold | 1.42 A | 32.4 W ([poe.md](poe.md#power)). Over the 25.1 W budget, so refused |
 | Every rail granted, Type 2 PoE at its overload threshold | 2.95 A | 67.2 W ([poe.md](poe.md#power)). Refused too. The jack's 5 A rating would cover it |
 
 | Case | USB path | DC path | What runs |
 |---|---|---|---|
-| **USB alone** | Fuse, limiter and isolated converter make `3V3_I` | None. The ideal diode keeps the boost's 24 V out of the jack | Controllers and cells that follow the target, from a 1.5 A port. Target supply only as [below](#usb-alone-is-limited-by-the-measured-voltage) |
-| **DC alone** | None | Every rail is made | Nothing can be granted without the computer. The converter and reverse block keep power out of USB |
-| **Both** | The computer side only. The USB power crossing is off | Every rail | Everything within the budget. No live change between inputs |
+| **USB alone** | Fuse, limiter and isolated converter make `3V3_I` | None. The ideal diode keeps the boost's 24 V out of the jack | Limited profile only, from a 1.5 A port. Target supply only as [below](#usb-alone-is-limited-by-the-measured-voltage) |
+| **DC alone** | None | Secondary bias only | Nothing can be granted without the computer. The converter and reverse block keep power out of USB |
+| **Both** | The computer side only. The USB power crossing is off | Secondary rails by grant | Default USB still limits the host. Full needs a 1.5 A offer. No live change between inputs |
 
 **Each input is protected from the other** by the barrier, the reverse block on each feed to `3V3_I`, and the ideal diode
 in front of the 24 V bus. Keep `5V_M` and `24V_M` switched off unless DC is present and the card is granted.
@@ -764,20 +830,18 @@ separately qualify contact 2 at the requested logic level. Never strap S1 to tha
 
 ### USB alone is limited by the measured voltage
 
-The limiter guarantees only its **low** end, 1.0 A. So the power that may be granted is 1.0 A times the measured input
-voltage, not the 1.25 A that [target-power.md](target-power.md#power-budget) assumes. With that document's formulas:
+Use only **1.0 A** behind the high-current limiter and the [combined loads](target-power.md#power-budget).
+Compare against the lower bound on measured voltage. Round requirements up to 10 mV.
 
-| Grade on USB alone, no card | Input needed | Measured voltage needed at 1.0 A |
+| Limited profile, no card | Input needed | Minimum at 1 A |
 |---|---:|---:|
-| 3.3 V, 50 mA | 4.757 W | 4.76 V |
-| 5 V, 50 mA | 5.000 W | 5.00 V |
-| 3.3 V, 100 mA | 5.346 W (1.188 A at 4.5 V) | 5.35 V |
+| 3.3 V, 50 mA | 5.230 W | 5.23 V |
+| 5 V, 50 mA | 5.473 W | 5.48 V |
+| 3.3 V, 100 mA | 5.819 W | 5.82 V |
 
-**At the 4.5 V worst case, USB alone can supply no target.** Refuse a grade whose product of current and measured voltage
-is too low, and name the DC input as what is missing. A limiter that guarantees 1.19 A and stays below the port's 1.5 A
-would cover that example. None is chosen. Include the extra switch bias, readback and control loads in
-the final budget. Refuse grants until they fit the assumed allowances. All card builds above require
-DC for either the local switch supply or relay coils. The 500 mA target grade always needs DC.
+**At 4.5 V, USB alone cannot supply a target.** Only 3.3 V at 50 mA can fit at the very top
+of the 5.25 V range, with ≤20 mW to spare. Withhold pending measurement. 3.3 V at 100 mA also
+exceeds the converter's 3 W ceiling. Require DC for all card builds, RJ45 and larger grades.
 
 ## RJ45
 
@@ -800,9 +864,9 @@ The receive pair of a hub or switch port sees pair 1 through a straight cable. A
 automatically may not do so without link pulses. That is untested.
 
 ```text
-UO0  ─ isolator ─ buffer ─ 56 Ω ─ NO pole 1 ─┐ 1:1 ┌─ 1 TD+ ┐
+UO0  ─ isolator ─ 3.3→5 ─ buffer ─ 56 Ω ─ NO pole 1 ─┐ 1:1 ┌─ 1 TD+ ┐
                                              ) ║ (          100 Ω line
-UIO0 ─ isolator ─ buffer ─ 56 Ω ─ NO pole 2 ─┘     └─ 2 TD− ┘
+UIO0 ─ isolator ─ 3.3→5 ─ buffer ─ 56 Ω ─ NO pole 2 ─┘     └─ 2 TD− ┘
 
 5 V ─ reverse-blocking switch ─┬─ VCC_TX, local bypass and 1 kΩ bleed
                               ├─ 330 Ω ─ OE1# ─ open drain ─ GND_I
@@ -881,10 +945,12 @@ A hard short across the reservoir invalidates the timing estimate.
   path above the matched load and below 32 mA, and qualify the fault transient before use.
 - **Edges.** TI's 4.4 ns channel skew covers outputs that switch in the **same** direction (SLLSER1H p20 note 2). `TD+` and
   `TD−` switch in opposite directions, so add the 5.9 ns pulse distortion: 10.3 ns. The buffers add up to 2.7 ns (p7, 1.0
-  to 3.7 ns at 5 V) and the emulator 4.5 ns (`DR 0029`). Up to **17.5 ns** of the 50 ns half bit can have no valid
-  differential level. Whether a receiver accepts that is unknown. Measure it first.
-- **Isolator.** Two forward channels of a package of their own, with the output side on the 5.0 V rail because the
-  buffer's input high level scales with its supply. TI tabulates equal supplies only, so the 3.3 V figures are used.
+  to 3.7 ns at 5 V), the post-isolation translator 5 ns (assumed mismatch) and the emulator 4.5 ns
+  (`DR 0029`). Up to **22.5 ns** of the 50 ns half bit can have no valid differential level. Measure it.
+- **Isolator.** Both sides run at 3.3 V. Add a matched, powered-off protected translator pair
+  to VCC_TX **after** the isolator. Require propagation ≤12 ns, mismatch and distortion combined
+  ≤5 ns, input loading within 15 pF and output high ≥0.7 VCC_TX. Qualify both rails before enabling.
+  Neither translator nor transformer is covered by the digital simulation. Do not grant TX yet.
 - **Transformer.** Candidate
   [HALO TG110-E050N5LF](https://www.haloelectronics.com/pdf/discrete-ultra-100baset.pdf) (revised 07/2024): two 1:1
   windings with centre taps, 1500 Vrms, 1.0 Ω, −40 to 85 °C (pp1–2). It gives no rating for DC through a winding.

@@ -18,20 +18,43 @@ DT = 10
 DEAD = 1_000
 RISE = 40_000
 VERIFY = 1_000
+DISCHARGE = 100
+BLEED = 1_000
 
 
-def headroom(rail, grade, *, usb_w, dc_w=0, pins_w=0.2, card_w=0, poe_w=0):
+# Guaranteed downstream of the input limiter. Upstream housekeeping
+# has a separate 25 mA reservation. Limit estimates to the qualified range.
+DEFAULT_USB = 4.5 * 0.43
+HIGH_USB = 4.5 * 1.0
+MAX_USB = 5.25 * 1.0
+DC = 22.8 * 1.10
+PINS = 0.15
+CARD_MIN = {"ps2": 1.072, "usb-a": 1.055}  # docs/cards/power.md, including switch bias
+
+
+def base_power(full=False):
+    # 10 ISO7763F packages, mA per side. Round allocations up to 10 mW.
+    iso = 10 * (22 if full else 9)
+    host = (100 + 300 if full else 60 + 150) + 50 + iso
+    secondary = (450 + 210 + 600 + 200 + 180 + math.ceil(3.45 * iso)) / 1000
+    return math.ceil(host * 3.45 / 0.85 / 10) / 100, math.ceil(secondary * 100) / 100
+
+
+def headroom(rail, grade, *, usb_w, dc_w=0, pins_w=PINS, card_w=0, poe_w=0, full=False):
     """Remaining input watts after reservations. Zero dc_w selects USB alone."""
     target = PRE[rail] * RESERVE[grade] / 1000
-    base = 1.25 + pins_w + card_w
+    host, base = base_power(full)
+    base += pins_w + card_w
+    usb_w = min(usb_w, MAX_USB)
+    dc_w = min(dc_w, DC)
     if poe_w and grade:
         raise ValueError("only one target port")
     if dc_w:
-        return (usb_w - 1.90, dc_w - (base + target) / 0.80 - poe_w / 0.75)
+        return (usb_w - host, dc_w - (base + target) / 0.80 - poe_w / 0.75)
     if poe_w:
         raise ValueError("PoE requires DC")
     secondary = base + target / 0.80
-    return (usb_w - 1.90 - secondary / 0.70, 3.0 - secondary)
+    return (usb_w - host - secondary / 0.70, 3.0 - secondary)
 
 
 def offer(port, rail, grade, *, usb_w, dc_w=0, card_w=0):
@@ -40,14 +63,46 @@ def offer(port, rail, grade, *, usb_w, dc_w=0, card_w=0):
     if (rail not in rails or grade not in RESERVE
             or not all(math.isfinite(w) and w >= 0 for w in (usb_w, dc_w, card_w))):
         return 0
-    if port in ("ps2", "usb-a") and card_w < 0.345:
+    if port in CARD_MIN and (card_w < CARD_MIN[port] or not dc_w):
         return 0
-    if not dc_w and card_w > 0.345:
+    if card_w > 9.445 or (not dc_w and card_w):
         return 0
+    pins = 0 if port in CARD_MIN else PINS  # card runs disable every cell feed
     for option in reversed(RESERVE):
-        if option <= min(grade, maximum) and min(headroom(rail, option, usb_w=usb_w, dc_w=dc_w, card_w=card_w)) >= 0:
+        if option <= min(grade, maximum) and min(headroom(
+                rail, option, usb_w=usb_w, dc_w=dc_w, card_w=card_w, pins_w=pins)) >= 0:
             return option
     return 0
+
+
+def budgets():
+    """Watts. Include intentionally unaffordable combinations as controls."""
+    cases = [
+        ("USB", 3.3, 50, PINS, 0, 0, False),
+        ("USB", 3.3, 100, PINS, 0, 0, False),
+        ("USB", 5, 50, PINS, 0, 0, False),
+        ("USB", 5, 100, PINS, 0, 0, False),
+        ("USB", 3.3, 500, PINS, 0, 0, False),
+        ("USB", 5, 500, PINS, 0, 0, False),
+        ("DC", 3.3, 500, PINS, 0, 0, True),
+        ("DC", 5, 500, PINS, 0, 0, True),
+        ("DC card", 5, 100, 0, 9.445, 0, True),
+        ("DC stress", 3.3, 500, 4.62, 9.445, 0, True),
+        ("DC stress", 5, 500, 4.62, 9.445, 0, False),
+        ("DC RJ45", 5, 0, 0.81, 0, 15.4, True),
+        ("DC RJ45", 5, 0, 0.81, 0, 30, False),
+    ]
+    for name, rail, grade, pins, card, poe, expected in cases:
+        dc = name != "USB"
+        host, other = headroom(rail, grade, usb_w=HIGH_USB, dc_w=DC if dc else 0,
+                               pins_w=pins, card_w=card, poe_w=poe, full=dc)
+        if (min(host, other) >= 0) != expected:
+            raise ValueError(f"budget decision changed: {name}, {rail} V, {grade} mA")
+        margin = other if dc else host
+        used = (DC if dc else HIGH_USB) - margin
+        target = PRE[rail] * RESERVE[grade] / 1000
+        yield (f"| {name} | {rail:g} V × {grade} mA | {pins:g} | {card:g} | {target:.3f} | "
+               f"{poe:g} | {used:.3f} | {margin:.3f} |")
 
 
 def trip(grade):
@@ -64,16 +119,45 @@ class Interlock:
     reason: str = ""  # first fault, kept until a new grant is accepted
     lockouts: tuple = ()  # failed off checks since then, in order
     ready: bool = False
+    isolate_at: float = -DT  # a fixture starting in BLEED was isolated one tick ago
+    bleed_at: float = 0
 
     def enter(self, phase, t):
         self.phase, self.since = phase, t
 
+    def deadlines(self):
+        """Hardware events for the routed model while the current inputs hold."""
+        if self.phase == "CHECK":
+            yield self.since + DEAD
+        elif self.phase == "RAMP":
+            yield self.since + RISE
+        elif self.phase == "VERIFY":
+            yield self.since + VERIFY
+        elif self.phase == "OPEN":
+            yield self.isolate_at
+        elif self.phase == "ISOLATED":
+            yield self.bleed_at
+        elif self.phase == "BLEED":
+            yield self.isolate_at + DISCHARGE
+            yield self.since + BLEED
+
+    def trip(self, t, reason):
+        """Asynchronous veto. Further faults cannot restart the opening timer."""
+        self.reason = self.reason or reason
+        self.ready = False
+        if self.phase in ("OFF", "CHECK"):
+            self.enter("OFF", t)
+        elif self.phase in ("RAMP", "VERIFY", "DRIVE"):
+            self.enter("OPEN", t)
+            # The routed model refines the one-tick bound with switch delays.
+            self.isolate_at = t + DT
+            self.bleed_at = t + 2 * DT
+
     def step(self, t, *, arm, inhibit, valid, volts, current, reverse, local=0., pass_feedback=False):
         """A low then a new user edge is required, even after power returns."""
-        age = t - self.since
         checking = self.phase in ("OFF", "CHECK")
-        # The 100 us deadline runs from isolation, one tick before BLEED.
-        discharge_due = checking or (self.phase == "BLEED" and age >= 100 - DT)
+        # The 100 us deadline runs from physical isolation.
+        discharge_due = checking or (self.phase == "BLEED" and t >= self.isolate_at + DISCHARGE)
         failures = []
         if pass_feedback and not self.power:
             failures.append("STUCK")
@@ -85,15 +169,15 @@ class Interlock:
             self.lockouts += tuple(f for f in failures if f not in self.lockouts)
 
         if self.phase == "OPEN":
-            if age >= DT:
+            if t >= self.isolate_at:
                 self.enter("ISOLATED", t)
             return
         if self.phase == "ISOLATED":
-            if age >= DT:
+            if t >= self.bleed_at:
                 self.enter("BLEED", t)
             return
         if self.phase == "BLEED":
-            if age >= 1_000:
+            if t >= self.since + BLEED:
                 self.enter("OFF", t)
             return
         if self.phase == "OFF":
@@ -119,28 +203,26 @@ class Interlock:
             fault = "OVERLOAD"
         elif volts > 1.035 * self.rail or (running and volts < 0.965 * self.rail):
             fault = "VOLTAGE"
-        elif self.phase == "RAMP" and age >= RISE:
+        elif self.phase == "RAMP" and t >= self.since + RISE:
             fault = "RISE"
         else:
             fault = ""
 
         if fault:
-            self.reason = self.reason or fault
-            self.enter("OFF" if checking else "OPEN", t)
-            self.ready = False
+            self.trip(t, fault)
         elif self.phase == "OFF":
             self.reason, self.lockouts = "", ()
             self.enter("CHECK", t)
-        elif self.phase == "CHECK" and age >= DEAD:
+        elif self.phase == "CHECK" and t >= self.since + DEAD:
             self.enter("RAMP", t)
         elif self.phase == "RAMP" and volts >= 0.965 * self.rail and current < 10:
             self.enter("VERIFY", t)
-        elif self.phase == "VERIFY" and age >= VERIFY:
+        elif self.phase == "VERIFY" and t >= self.since + VERIFY:
             self.enter("DRIVE", t)
 
     @property
     def power(self):
-        # Physical cut-off trails the asynchronous signal kill by one tick.
+        # Physical cut-off trails the asynchronous signal kill by at most one tick.
         return self.phase in ("RAMP", "VERIFY", "DRIVE", "OPEN")
 
 
@@ -180,7 +262,7 @@ EVENT = 34_000
 
 def simulate(case):
     """Hold ARM high after a single edge and request signal drive throughout."""
-    allowed = offer("terminals", case.rail, case.grade, usb_w=5.625, dc_w=25.08 if case.dc else 0)
+    allowed = offer("terminals", case.rail, case.grade, usb_w=MAX_USB, dc_w=DC if case.dc else 0)
     control = Interlock(case.rail, case.grade)
     limit, load = case.start, case.idle
     port, local, ma = case.initial, 0., 0.
@@ -242,7 +324,7 @@ def simulate(case):
 CASES = (
     (Case("3V3", 3.3), "STOP"),
     (Case("5V"), "STOP"),
-    (Case("USB only", grade=50, dc=False), "STOP"),
+    (Case("USB only", rail=3.3, grade=50, dc=False), "STOP"),
     (Case("low clamp", start=22), "STOP"),
     (Case("high clamp", start=28), "STOP"),
     (Case("short", short=True, event=""), "RISE"),
@@ -258,7 +340,7 @@ CASES = (
     (Case("reverse", 3.3, event="BACKFEED"), "REVERSE"),
     (Case("USB loss", event="USB_LOSS"), "USB_LOSS"),
     (Case("DC loss", event="DC_LOSS"), "DC_LOSS"),
-    (Case("USB only loss", grade=50, dc=False, event="USB_LOSS"), "USB_LOSS"),
+    (Case("USB only loss", rail=3.3, grade=50, dc=False, event="USB_LOSS"), "USB_LOSS"),
     (Case("stuck enable", stuck=True), "STOP", "STUCK"),
     (Case("stuck overload", event="OVERLOAD", stuck=True), "OVERLOAD", "STUCK"),
     (Case("reset", event="RESET"), "RESET"),
@@ -345,6 +427,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit nonzero on any failed limit")
     args = parser.parse_args()
+    budget_rows = list(budgets())
+    if len(budget_rows) != 13 or not CASES:
+        raise ValueError("missing budget or supply cases")
+    print(*budget_rows, sep="\n")
     failed = 0
     print("case           power ms      drive ms      port peak V  start/peak mA   first status + lockouts")
     for case, expected, *lockouts in CASES:

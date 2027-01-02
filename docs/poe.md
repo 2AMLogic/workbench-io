@@ -62,8 +62,7 @@ None of these is settled, and none is built.
   2027-01-01](https://github.com/2AMLogic/workbench-io/pull/64#issuecomment-8288721553): the isolation barrier sits
   between the emulator and the pin circuits. The computer, main controller and emulator are on one side. The 24 pin
   circuits, the I/O controller, all ports and cards and the 24 V input share one isolated ground on the other, called
-  `GND_I` in [PR #64](https://github.com/2AMLogic/workbench-io/pull/64). That pull request, read at `f90e921`, still
-  draws the barrier at USB. Both put the DC input and every target pin on `GND_I`, and this study depends only on that.
+  `GND_I` in the [front-end proposal](front-end.md#what-connects-to-what).
 - **DC input.** Robb's [power direction](https://github.com/2AMLogic/workbench-io/pull/64#issuecomment-8288437278): 24 V
   enters on the isolated side through a fuse, reverse-polarity protection and a current limiter, from an adapter whose
   output is not connected to mains earth. With USB alone, a boost converter makes a low-power 24 V rail.
@@ -210,8 +209,9 @@ mA plus 5%. Size the converter, the input path and the cooling for that row.
 | 85% | 19.1 W | 36.9 W |
 | 90% | 18.0 W | 34.8 W |
 
-**The whole box.** The PoE load is kept apart from the load without PoE, so #72 can add its own. Both base loads come
-from the unmerged front-end proposal at `f90e921` and are assumptions here. The first is its 0.8 A on the 3.3 V rail at
+**The whole box, historical comparison only.** Both base loads use the earlier front-end proposal
+at `f90e921`. See the [current budget](target-power.md#power-budget) for the isolated pins and one-port
+restriction. These simultaneous loads cannot be granted. The first is its 0.8 A on the 3.3 V rail at
 up to 3.45 V plus a 5 V, 0.5 A target supply, at 80% conversion. The second is its own total with every rail and module
 granted. Both loads share the jack and its fuse, so the loss there is worked out from the total current. That makes each
 total slightly more than the sum of its parts.
@@ -434,7 +434,7 @@ device that powers up and ignores the frame is a result. If no frame arrives, ch
    the blocking diode.
 5. **Reversed polarity at the RJ45 unresolved.** The port fuse does not protect against it.
 6. **No thermal check** of 3.4 to 8.3 W more in the case.
-7. **Base load unsettled.** It comes from an unmerged proposal, and #72 has no budget yet.
+7. **Base load unmeasured.** Repeat the overload study with the final TX and logic loads before considering PoE.
 8. **Frame acceptance unknown.** No PoE device has been shown to accept frames without link pulses.
 
 ## Decision

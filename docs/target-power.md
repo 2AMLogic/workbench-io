@@ -1,6 +1,6 @@
 # Target power on the next main board
 
-**Proposal and simulation only, 2027-01-01.** A self-powered board remains the default. For a target that needs
+**Proposal and simulation only, 2027-01-02.** A self-powered board remains the default. For a target that needs
 power, the user selects one port, voltage and current limit for one run. The proposed 500 mA load fits at both
 3.3 V and 5 V on the DC input. USB alone has a smaller budget. No output or safety limit has been measured.
 
@@ -73,15 +73,15 @@ devices before enabling any grade. All ports start off. The budget below can red
 | Qwiic VCC | 3.3 V | 50, 100 | No 5 V select in this decoder |
 | Pmod supply | 3.3 V | 50, 100, 250 | Both supply pins in one branch. Reject split rails |
 | Keyed low-voltage screw terminal + | 3.3 or 5 V | 50, 100, 250, 500 | Separate plug from high-voltage buses |
-| M1 keyboard card, PS/2 | 5 V | 50, 100 | Only this socket or USB-A |
-| M1 keyboard card, USB-A VBUS | 5 V | 50, 100 | Bench load only. No enumeration or USB host claim |
+| M1 PS/2 card | 5 V | 50, 100 | Reserve 8 mA inside the grade. At most 42 or 92 mA external |
+| M1 USB card, USB-A VBUS | 5 V | 50, 100 | Reserve 20 mA inside the grade. At most 30 or 80 mA external. Bench only, no enumeration or host claim |
 | Arm debug VTref, general header, other cards | None | 0 | Sense only |
 | RJ45 | None here | 0 | Separate optional PoE path below |
 
 The card's own switched `3V3_I`, `5V_M` and `24V_M` feed card electronics only. Do not wire them to VBUS, PS/2 or a
-reference. Reserve separate protected power, Kelvin, return and interlock contacts, or a keyed companion connector
-if [M1](https://github.com/2AMLogic/workbench-io/pull/64) has no room. Put the two branch switches and diode for each
-socket on the card. Check the hard-wired type against its ID, presence loop and `MOD_OK`. No live insertion. Cards
+reference. Use the [M2 protected power, Kelvin, return and interlock contacts](ports.md#socket-interlock) on sourcing cards only. Put the two branch switches and diode for each
+socket on the card. Check the hard-wired type against its ID and both presence loops continuously.
+For a sourcing card [qualify `MOD_OK` after voltage verification](cards/power.md#target-branch). No live insertion. Cards
 without the extra contacts cannot source a target. On a connector with one supply pin, sense that pin locally.
 A separate target reference, where present, must independently qualify before drive. Never strap an output to VTref.
 
@@ -100,7 +100,8 @@ check until the next accepted grant. Check gate feedback (`STUCK`) and discharge
 If both fail, record both lockouts beside the first fault. Each blocks grants until its check passes.
 
 1. **Check with everything open.** Check the sample on the arm edge before accepting the grant and starting
-   the 1 ms timer. A refused edge acknowledges nothing. Any veto consumes the edge and requires a new one.
+   the 1 ms timer. A refused edge acknowledges nothing and starts no timer. Any veto consumes the edge and
+   requires a new one. Require continuous all-off feedback through the sample that closes the branch.
    Require fresh, valid readings in [0, 150 mV) on both voltage paths from that edge through connection.
    Keep the independent comparator veto active throughout. Verify `X` below 150 mV too. No test current into
    the target. Residual charge and a live supply face the same thresholds. The polarity, reverse and startup
@@ -115,7 +116,8 @@ If both fail, record both lockouts beside the first fault. Each blocks grants un
    `RISE` (possible short). The current check prevents stepping up the limit while still charging.
 3. **Verify.** Switch to the user's limit. Require 1 ms continuously in range at the actual connector, including
    a fresh ADC reading after switching. Check the corresponding signal reference and pin profile independently.
-   Monitor shunt current and connector voltage for the whole run. Use continuous analog trips, a new ADC pair at
+   For M2, start the card's readiness timer only after this verification. Monitor shunt current
+   and connector voltage for the whole run. Use continuous analog trips, a new ADC pair at
    least every 100 µs and a hardware stale-data timer. Require both windows and agreement within the sum of the
    two error bounds. No firmware debounce on a hardware trip.
 4. **Drive.** The signal gates require final arm confirmation, valid measured references and hardware permission
@@ -243,56 +245,57 @@ model. Allow 40 ms for rise and current settling. A target drawing its run curre
 
 ## Power budget
 
-**Estimates only.** The isolation position changes the split from the [#64 draft at f90e921](https://github.com/2AMLogic/workbench-io/blob/f90e921506fa6c82ce37cc91d8bbeecd8abf8277/docs/front-end.md#usb-and-power).
-Use these explicit allowances until the boards and cards can be measured. Include regulator quiescent loads and
-gate bias in the base. All figures below are watts.
+Use the [actual barrier split and staged startup](front-end.md#usb-and-power) for **all**
+port decisions. These are reservations for an unbuilt design. USB input and converter output
+are separate limits. The 1.25 A upper trip cannot guarantee 1.25 A delivery.
 
-| Load | Reservation and assumptions |
-|---|---|
-| USB side | 1.90 input, including 1.05 daughterboard, 0.45 controller and lights, 0.40 isolation, input controls and local losses |
-| Target side base | 1.25, including 0.45 for 24 idle cells and 0.80 for I/O controller, isolators, monitors and interlock |
-| Pin rails | 0.20 in the low-voltage examples. Stress sum 4.62 = 3.50 high rails + 5.6 V × 0.20 A low |
-| One M1 | 0.345 = 3.45 V × 0.10 A. DC may add 5.6 V × 0.50 A and 25.2 V × 0.25 A, total 9.445. Includes last linear drops |
-| Target | Reserve T = maximum preregulator voltage × worst clamp current. Includes linear path loss and transient allowance |
-| Optional PoE | 15.4 or 30 **at the source**, with 75% overall DC-to-PSE efficiency assumed |
+- Measure after protection. Take the smaller of authorized and guaranteed current, multiplying by
+  the **lower** voltage bound with sense error deducted. At 4.5 V with 500 mA authorized the
+  limiter guarantees 0.43 A (1.935 W). A 1.5 A or 3 A offer gives 1.0 A (4.500 W).
+  Exclude the separate 25 mA upstream. No source while attaching, suspended or without permission.
+- Limited and Full reserve respectively 1.43 and 2.72 W host input and 1.96 and 2.40 W
+  secondary base, counting isolators on both sides, logic, cells, switches and control.
+  Pin rails here reserve 0.15 W including local losses. Stress sums 3.50 W hypothetical
+  high rails and 5.6 V × 0.20 A low. M1 reserves up to 0.345 + 2.8 + 6.30 = 9.445 W,
+  separate from any load at the target. On M1 disable the cell feeds and reserve the
+  [card load](cards/power.md#module-reservations), at least 1.072 W for PS/2 or 1.055 W for
+  USB-A including switch bias. Only one port can run. No grant follows from a
+  stress or PoE row.
+- Target cost T includes CC and linear losses. Multiply maximum preregulator voltage
+  (5.5 or 7.2 V) by worst clamp reservation (80, 140, 325 or 630 mA). The 28 mA startup
+  corner fits inside each. Count the pin-feed current, dividers, card socket electronics
+  and target together against the continuous grade and the <10 mA rise exit test.
+- **USB alone.** Use Limited. Require `S = 1.96 + pins + T/0.80 ≤ 3 W` and
+  `1.43 + S/0.70 ≤ USB budget`. Require DC for cards and RJ45. Full fails even without
+  a target. With DC disconnected and at 4.5 V, refuse every target grade. Only at
+  ≥5.23 V after losses could a measured 1 A budget cover 3.3 V 50 mA. At the 5.25 V
+  ceiling just 20 mW remains. Withhold until verified. Never promise a grade on CC alone.
+- **USB plus DC.** Disable the crossing. USB must independently meet the host reservation.
+  Default permits Limited, higher current permits Full. Use Full for the DC rows below.
+  Require `(2.40 + pins + card + T)/0.80 + PSE/0.75 ≤ 25.08 W` at 22.8 V and 1.10 A
+  guaranteed. For Limited substitute 1.96. Use the measured lower bound if smaller.
+  Check costs again before granting. Decrease a request only with fresh permission.
+  A drop below the locked budget during a run trips immediately. DC alone cannot grant.
 
-Measure both inputs after protection. Use the lower voltage and current bounds after subtracting sense uncertainty.
-For USB use the smaller of the authorized current and hardware limit. Read CC with a
-[TUSB320LAI](https://www.ti.com/lit/ds/symlink/tusb320lai.pdf#page=12) (TI SLLSEQ8D Table 3, p12). Assume a
-1.5 or 3 A offer allows a conservative 1.25 A budget at 4.5 V = 5.625 W. At default current assume **only after
-configuration and permission** 0.45 A at 4.5 V = 2.025 W. Before permission, during suspend or on an unknown offer
-keep target power off. Verify attach and enumeration separately. For the floating 24 V input assume at least
-22.8 V after protection and 1.10 A available = 25.08 W. Limit by adapter rating and hardware limiter too.
-A voltage reading alone cannot establish a supply's current capacity.
+| Input | Output grade | Pins or TX | M1 | T | PSE | Input used | Spare |
+|---|---|---:|---:|---:|---:|---:|---:|
+| USB | 3.3 V × 50 mA | 0.15 | 0 | 0.440 | 0 | 5.230 | -0.730 |
+| USB | 3.3 V × 100 mA | 0.15 | 0 | 0.770 | 0 | 5.819 | -1.319 |
+| USB | 5 V × 50 mA | 0.15 | 0 | 0.576 | 0 | 5.473 | -0.973 |
+| USB | 5 V × 100 mA | 0.15 | 0 | 1.008 | 0 | 6.244 | -1.744 |
+| USB | 3.3 V × 500 mA | 0.15 | 0 | 3.465 | 0 | 10.632 | -6.132 |
+| USB | 5 V × 500 mA | 0.15 | 0 | 4.536 | 0 | 12.544 | -8.044 |
+| DC | 3.3 V × 500 mA | 0.15 | 0 | 3.465 | 0 | 7.519 | 17.561 |
+| DC | 5 V × 500 mA | 0.15 | 0 | 4.536 | 0 | 8.857 | 16.223 |
+| DC card | 5 V × 100 mA | 0 | 9.445 | 1.008 | 0 | 16.066 | 9.014 |
+| DC stress | 3.3 V × 500 mA | 4.62 | 9.445 | 3.465 | 0 | 24.912 | 0.168 |
+| DC stress | 5 V × 500 mA | 4.62 | 9.445 | 4.536 | 0 | 26.251 | -1.171 |
+| DC RJ45 | 5 V × 0 mA | 0.81 | 0 | 0.000 | 15.4 | 24.546 | 0.534 |
+| DC RJ45 | 5 V × 0 mA | 0.81 | 0 | 0.000 | 30 | 44.013 | -18.932 |
 
-- **USB alone.** With 70% isolated conversion and 80% conversion to the target preregulator, require
-  `S = 1.25 + pins + card + T/0.80 ≤ 3.0` at the secondary and `1.90 + S/0.70 ≤ USB budget`.
-  Pin and card allowances here include their local conversion. No auxiliary card rails or PoE.
-- **USB plus DC.** USB carries 1.90 only (0.125 spare at default). Disable the USB power crossing.
-  Require `(1.25 + pins + card + T)/0.80 + PSE/0.75 ≤ DC budget`. Model 80% for the DC paths including
-  distribution. Only the selected port may drive or supply a target. The stress rows over-reserve all rails
-  simultaneously to check headroom. They confer no additional port permission.
-
-| Source and load | Pins | Card | Target delivered | T | PSE | Input used | Spare on that input |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Default USB alone, base and pins | 0.20 | 0 | 0 | 0 | 0 | 3.971 | −1.946, refuse |
-| USB, 3.3 V 100 mA | 0.20 | 0 | 0.330 | 0.770 | 0 | 5.346 | 0.279 |
-| USB, 5 V 50 mA and card logic | 0.20 | 0.345 | 0.250 | 0.576 | 0 | 5.493 | 0.132 |
-| USB, 5 V 100 mA | 0.20 | 0 | 0.500 | 1.008 | 0 | 5.771 | −0.146, refuse |
-| USB, 3.3 V 500 mA | 0.20 | 0 | 1.650 | 3.465 | 0 | 10.159 | −4.534, refuse |
-| USB, 5 V 500 mA | 0.20 | 0 | 2.500 | 4.536 | 0 | 12.071 | −6.446, refuse |
-| DC, 3.3 V 500 mA terminals | 0.20 | 0 | 1.650 | 3.465 | 0 | 6.144 | 18.936 |
-| DC, 5 V 500 mA terminals | 0.20 | 0 | 2.500 | 4.536 | 0 | 7.483 | 17.598 |
-| DC, 3.3 V stress | 4.62 | 9.445 | 1.650 | 3.465 | 0 | 23.475 | 1.605 |
-| DC, 5 V stress | 4.62 | 9.445 | 2.500 | 4.536 | 0 | 24.814 | 0.266 |
-| DC, RJ45 only | 0.20 | 0 | 0 | 0 | 15.4 | 22.346 | 2.734 |
-| DC, RJ45 only | 0.20 | 0 | 0 | 0 | 30 | 41.813 | −16.733, refuse |
-
-Recompute with the **greater** of measured peak and reserved base loads, including converter losses. Check all
-rail limits and hardware budget comparators before accepting the exact request. For example, reducing available
-USB input to 5.0 W cuts the 3.3 V offer from 100 to 50 mA. At 4.9 W even 5 V 50 mA without a card fails.
-Offer the lower grade for explicit approval, otherwise refuse. Never downshift a live run. Continuously compare
-both input voltages and currents to the locked bounds. Any loss of margin trips the run.
+Negative spare refuses that combination. Even a positive result must pass branch, regulator,
+temperature and port limits. The [PoE study](poe.md#power) uses a separate earlier stress
+baseline. Its overload and reversed-source limitations still apply. Keep PoE unfitted.
 
 For [#68](https://github.com/2AMLogic/workbench-io/issues/68) reserve a separate isolated DC-only source.
 [TI SSZT530 Table 1, p2](https://www.ti.com/lit/ta/sszt530/sszt530.pdf#page=2) gives 12.95 and 25.5 W available
@@ -319,6 +322,11 @@ as a 10 nF RC on shutdown. With the switch open, the target capacitor discharges
 (20 kΩ each, 10 kΩ together). This applies both to residual charge at startup (`initial`) and after cut-off.
 A stiff supply (`external`) holds the connector voltage instead.
 
+Here “drive” is the **supply permit** to start the separate signal sequence.
+The [pin ramp and final confirmation](front-end.md#independent-power-and-signal-gates)
+still have to complete. The [fast event checks](../hardware/sim/routed_front_end.py)
+bound signal release and physical cut-off inside the 10 µs shutdown tick.
+
 Reset and load inhibit the first 0.50 ms. Present a user edge at 1 ms and hold it high, requesting drive even
 during startup. At 34 ms stop or inject a fault. Remove temporary faults at 36 ms, including restoring USB and DC
 in separate runs. The reverse test keeps the external supply connected. The stuck-enable tests hold the pass
@@ -329,7 +337,7 @@ failed-rise cases run to timeout.
 |---|---:|---:|---|---|---|
 | 3.3 V, DC present | 3.300 | 500 | 2.00–34.01 | 18.73–34.00 | STOP |
 | 5 V, DC present | 5.000 | 500 | 2.00–34.01 | 26.82–34.00 | STOP |
-| 5 V, USB only | 5.000 | 50 | 2.00–34.01 | 26.82–34.00 | STOP |
+| 3.3 V, USB only at 5.25 V | 3.300 | 50 | 2.00–34.01 | 18.73–34.00 | STOP |
 | 5 V into short | 0 | 25 | 2.00–42.01 | off | RISE |
 | 5 V into 2,200 µF, nominal clamp and load | 0.382 | 25 | 2.00–42.01 | off | RISE |
 | 5 V into 2,200 µF, high clamp | 0.436 | 28 | 2.00–42.01 | off | RISE |

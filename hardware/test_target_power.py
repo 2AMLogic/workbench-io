@@ -246,23 +246,39 @@ class BudgetTest(unittest.TestCase):
                                      ("pmod", 5, 0), ("ps2", 5, 100), ("usb-a", 5, 100),
                                      ("arm", 3.3, 0), ("terminals", 24, 0), ("unknown", 5, 0)):
             with self.subTest(port=port, rail=rail):
-                self.assertEqual(sim.offer(port, rail, 500, usb_w=2.025, dc_w=25.08, card_w=0.345), expected)
+                card = sim.CARD_MIN.get(port, 0)
+                self.assertEqual(sim.offer(port, rail, 500, usb_w=sim.DEFAULT_USB, dc_w=25.08, card_w=card), expected)
+                if card:
+                    self.assertEqual(sim.offer(port, rail, 500, usb_w=sim.DEFAULT_USB, dc_w=25.08, card_w=card-0.001), 0)
 
     def test_usb_derating_and_refusal(self):
-        for rail, watts, expected in ((3.3, 5.625, 100), (5, 5.625, 50), (3.3, 5, 50),
+        for rail, watts, expected in ((3.3, 5.625, 50), (5, 5.625, 0), (3.3, 5, 0),
+                                       (3.3, 5.23, 50), (3.3, 5.22, 0), (3.3, 4.5, 0),
                                        (5, 4.9, 0), (3.3, 2.025, 0), (5, float("nan"), 0)):
             self.assertEqual(sim.offer("terminals", rail, 500, usb_w=watts), expected)
-        self.assertEqual(sim.offer("usb-a", 5, 100, usb_w=5.625, card_w=0.345), 50)
+        self.assertEqual(sim.offer("usb-a", 5, 100, usb_w=5.625, card_w=0.345), 0)
         self.assertEqual(sim.offer("usb-a", 5, 100, usb_w=5.625, card_w=3.145), 0)
         for request in (0, 500):
             self.assertFalse(any(s.power for s in sim.simulate(sim.Case("denied", dc=False, grade=request))))
 
+    def test_combined_budget_table(self):
+        from pathlib import Path
+        rows = list(sim.budgets())
+        text = (Path(__file__).resolve().parents[1] / "docs/target-power.md").read_text()
+        self.assertEqual(len(rows), 13)
+        for row in rows:
+            self.assertIn(row, text)
+        self.assertEqual(sim.base_power(), (1.43, 1.96))
+        self.assertEqual(sim.base_power(True), (2.72, 2.40))
+        self.assertEqual(sim.offer("terminals", 5, 50, usb_w=0, dc_w=sim.DC), 0)
+        self.assertEqual(sim.offer("ps2", 5, 100, usb_w=4.5, dc_w=sim.DC, card_w=9.446), 0)
+
     def test_dc_and_poe_reservations(self):
-        both = dict(usb_w=2.025, dc_w=25.08)
-        for rail, spare in ((3.3, 1.605), (5, 0.26625)):
+        both = dict(usb_w=sim.DEFAULT_USB, dc_w=25.08)
+        for rail, spare in ((3.3, 0.7175), (5, -0.62125)):
             self.assertEqual(sim.offer("terminals", rail, 500, **both), 500)
             usb, dc = sim.headroom(rail, 500, pins_w=4.62, card_w=9.445, **both)
-            self.assertAlmostEqual(usb, 0.125)
+            self.assertAlmostEqual(usb, 0.505)
             self.assertAlmostEqual(dc, spare)
         self.assertGreater(sim.headroom(5, 0, poe_w=15.4, **both)[1], 0)
         self.assertLess(sim.headroom(5, 0, poe_w=30, **both)[1], 0)

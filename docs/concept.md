@@ -15,7 +15,7 @@ Part names are candidates. Check every one against its full datasheet before usi
 | Host link | USB-C |
 
 On this first board USB and target share ground. The controller selects the bus before starting the program.
-A [future front-end proposal](front-end.md) explores USB isolation, one configurable circuit for
+A [future front-end proposal](front-end.md) explores isolation between the emulator and its pins, one configurable circuit for
 every pin and plug-in modules on a later board.
 
 Open tools such as the Bus Pirate and Glasgow already work in this area. What is different here is the engine: every
@@ -91,6 +91,13 @@ Neither the supply nor the first board has been built or measured.
   samples per second, and the real rate will be lower.
 
 ### Next board
+
+The [proposed front end](front-end.md) leaves USB, the main controller and the emulator on
+computer ground. A separate I/O controller, routing and protection FPGA, 24 identical cells,
+cards and the target supply share one isolated return. A voltage survey advises the user, who
+sets levels and confirms any above-reference choice for one run within hardware limits.
+Only 1.2–5 V logic reaches the cell ports. Default USB needs DC to run. At 4.5 V a 1.5 A
+offer permits a limited profile with a self-powered target. All estimates await measurement.
 
 The connectors of a later board are a [proposal](ports.md), planned and untested. It would add an RJ45 for 10BASE-T
 transmit only, Qwiic, the Arm debug connector, a Pmod, screw terminals, a 26-way header and plug-in cards, with only

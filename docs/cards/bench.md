@@ -58,7 +58,7 @@ C1 voltage, VC, TXD, RXD, STB, SEEN_H, UO0, UI0, all UIO selects and H−L.
 2. At 125 kbit/s require 8.00 ±0.08 µs bits, driver dominant 1.5–3 V, recessive
    |H−L| ≤0.12 V after settling. Time both directions from the **emulator UO0** edge
    to valid **emulator UI0** with a quiet peer, including barrier, cable and return.
-   Require **<1 µs** at both edges ([832 ns estimate](can.md)). Verify correct
+   Require **<1 µs** at both edges ([872.2 ns routed estimate](../front-end.md#speed-of-each-protocol)). Verify correct
    level at 6 µs. A transceiver-only loop is insufficient.
 3. Decode standard ID 0x5A5, DLC 3, payload 11 1F 22 hex, CRC and stuffing.
    Expect local status 41 with ACK, 61 without (hex, TXD remains high). Send a good
