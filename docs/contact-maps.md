@@ -1,40 +1,56 @@
 # Contact maps
 
-**Design only. Nothing has been built or tested.** A contact map follows one emulator program from its signals, through the
-[next board](next-board.md), to numbered contacts on the connector that a target plugs into. There are maps for the eight drawn
-adapters and the RJ45: 52 programs, and six more paths for the UART programs on RS-232. The other 102 programs wait for an
-adapter drawing.
+**Design only. Nothing has been built or measured.** A contact map follows one emulator program through the
+[next board](next-board.md) to numbered contacts on the target connector. The eight drawn adapters and the RJ45 cover
+52 programs plus six UART alternatives on RS-232. The [planned peripherals](#planned-peripherals) add 31 programs and
+two alternative plugs. The remaining 71 programs have no map here.
 
 [The maps](../hardware/next-board/contact-maps.json) (written by hand) · [One row per signal](../hardware/next-board/contact-maps.csv) (generated) ·
 [Check](../hardware/next-board/contact_maps.py) · [Its tests](../hardware/test_contact_maps.py)
 
-[What was found](#what-was-found) · [Results](#results) · [Format](#format) · [Check](#check) · [Evidence](#evidence)
+[Results](#results) · [Planned peripherals](#planned-peripherals) · [Drawings](#what-was-found) · [Format](#format) · [Check](#check) · [Evidence](#evidence)
 
 ## Results
 
 Each path has three separate results. None of them implies another.
 
-- **Contacts.** *Traced*: every signal reaches numbered contacts in the schematics. *Partial*: something is missing, and the map says what.
+- **Contacts.** Drawings are *traced* or *partial*. A planned path is *proposed* when it has a design for every signal, or *unavailable* with a named gap. Both leave the adapter planned.
 - **Loader.** The program fits in 256 words, or is refused. A refused program still has a map, as a proposal.
 - **Electrical.** *Not established*: no result for this path. *Blocked*: a known limit stops it. No path is qualified.
 
 A contact such as J2.3 is contact 3 of connector J2 on that adapter. "Inverted" after a contact means that it moves against the board pin.
+The first table counts planned primaries only. Waiting and refused come from the [route inventory](../hardware/next-board/routes.csv).
+All their route fields remain empty. The second table includes alternatives.
 
 <!-- maps -->
+| Planned group | Primary keys | Waiting | Loader refused | Proposed | Unavailable |
+|---|---|---:|---:|---:|---:|
+| PC keyboard and mouse | `ps2_device`, `ibm_xt`, `ibm_at` | 2 | 1 | 3 | 0 |
+| Nintendo | `nes`, `snes`, `n64_joybus`, `gamecube`, `wii_nunchuk` | 5 | 0 | 5 | 0 |
+| 9-pin controllers and mice | `atari_joystick`, `atari_paddles`, `genesis3`, `genesis6`, `amiga_mouse`, `atari_st_mouse` | 6 | 0 | 6 | 0 |
+| Other consoles | `saturn`, `dreamcast_maple`, `playstation`, `pc_engine`, `neo_geo`, `three_do` | 4 | 2 | 5 | 1 |
+| PC game port | `pc_gameport` | 1 | 0 | 1 | 0 |
+| Link cables | `gameboy`, `gameboy_color`, `ti_link` | 3 | 0 | 3 | 0 |
+| Vintage keyboards | `adb`, `sun_type4`, `lk201`, `amiga_keyboard`, `mac_m0110` | 5 | 0 | 4 | 1 |
+| Commodore | `commodore_iec`, `datasette` | 1 | 1 | 1 | 1 |
+| Total | 31 | 27 | 4 | 28 | 3 |
+
+The loader refuses `ibm_at` (425 words), `dreamcast_maple` (302 words), `playstation` (603 words), `datasette` (374 words).
+
 | Program | Path | Emulator signal, header contact, target contacts | Contacts | Loader | Electrical |
 |---|---|---|---|---|---|
 | `uart_tx.asm` | Labelled breakout | UO0 TXD → fast 17 → J3.1, J5.4 | traced | fits | not established |
-| `uart_tx.asm` | RS-232 | UO0 TXD inverted → wide 5 → J2.3<br>high RTS → wide 9 → J2.7 | traced | fits | blocked |
+| `uart_tx.asm` | RS-232 (alternative) | UO0 TXD inverted → wide 5 → J2.3<br>high RTS → wide 9 → J2.7 | traced | fits | blocked |
 | `uart_tx_115200.asm` | Labelled breakout | UO0 TXD → fast 17 → J3.1, J5.4 | traced | fits | not established |
-| `uart_tx_115200.asm` | RS-232 | UO0 TXD inverted → wide 5 → J2.3<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
+| `uart_tx_115200.asm` | RS-232 (alternative) | UO0 TXD inverted → wide 5 → J2.3<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
 | `uart_tx_9600.asm` | Labelled breakout | UO0 TXD → fast 17 → J3.1, J5.4 | traced | fits | not established |
-| `uart_tx_9600.asm` | RS-232 | UO0 TXD inverted → wide 5 → J2.3<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
+| `uart_tx_9600.asm` | RS-232 (alternative) | UO0 TXD inverted → wide 5 → J2.3<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
 | `uart_rx.asm` | Labelled breakout | UI1 RXD ← fast 30 ← J4.3 | traced | fits | not established |
-| `uart_rx.asm` | RS-232 | UI1 RXD inverted ← wide 7 ← J2.2<br>high RTS → wide 9 → J2.7 | traced | fits | blocked |
+| `uart_rx.asm` | RS-232 (alternative) | UI1 RXD inverted ← wide 7 ← J2.2<br>high RTS → wide 9 → J2.7 | traced | fits | blocked |
 | `uart_rx_115200.asm` | Labelled breakout | UI1 RXD ← fast 30 ← J4.3 | traced | fits | not established |
-| `uart_rx_115200.asm` | RS-232 | UI1 RXD inverted ← wide 7 ← J2.2<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
+| `uart_rx_115200.asm` | RS-232 (alternative) | UI1 RXD inverted ← wide 7 ← J2.2<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
 | `uart_rx_9600.asm` | Labelled breakout | UI1 RXD ← fast 30 ← J4.3 | traced | fits | not established |
-| `uart_rx_9600.asm` | RS-232 | UI1 RXD inverted ← wide 7 ← J2.2<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
+| `uart_rx_9600.asm` | RS-232 (alternative) | UI1 RXD inverted ← wide 7 ← J2.2<br>high RTS → wide 9 → J2.7 | traced | fits | not established |
 | `spi_mode0.asm` | Pmod | UIO0 CS → fast 5 → J2.1<br>UIO1 MOSI → fast 6 → J2.2<br>UIO2 MISO ← fast 7 ← J2.3<br>UIO3 SCLK → fast 8 → J2.4 | traced | fits | not established |
 | `spi_mode1.asm` | Pmod | UIO0 CS → fast 5 → J2.1<br>UIO1 MOSI → fast 6 → J2.2<br>UIO2 MISO ← fast 7 ← J2.3<br>UIO3 SCLK → fast 8 → J2.4 | traced | fits | not established |
 | `spi_mode2.asm` | Pmod | UIO0 CS → fast 5 → J2.1<br>UIO1 MOSI → fast 6 → J2.2<br>UIO2 MISO ← fast 7 ← J2.3<br>UIO3 SCLK → fast 8 → J2.4 | traced | fits | not established |
@@ -47,6 +63,7 @@ A contact such as J2.3 is contact 3 of connector J2 on that adapter. "Inverted" 
 | `i2c_fast_sr.asm` | Qwiic | UIO2 SCL → fast 7 → J2.4<br>UIO3 SDA ↔ fast 8 ↔ J2.3 | traced | fits | not established |
 | `i2c_fast_sr_poll.asm` | Qwiic | UIO2 SCL ↔ fast 7 ↔ J2.4<br>UIO3 SDA ↔ fast 8 ↔ J2.3 | traced | fits | not established |
 | `ws2812.asm` | Labelled breakout | UO7 DIN → fast 26 → J3.15 | traced | fits | not established |
+| `ps2_device.asm` | PS/2 device | UIO2 CLK ↔ fast 7 ↔ J2.5<br>UIO3 DATA ↔ fast 8 ↔ J2.1 | proposed | fits | not established |
 | `swd_probe.asm` | Arm debug | UIO2 SWCLK → fast 12 → J2.4<br>UIO3 SWDIO ↔ fast 11 ↔ J2.2 | traced | fits | not established |
 | `can_2a.asm` | CAN | UO0 TXD → fast 17 → J2.7 inverted, J2.2, J4.1 inverted, J4.3<br>UI0 RXD ← fast 29 ← J2.7 inverted, J2.2, J4.1 inverted, J4.3 | traced | fits | not established |
 | `onewire_master.asm` | 1-Wire | UIO3 DQ ↔ fast 5 ↔ J2.3, J3.2 | traced | fits | not established |
@@ -64,6 +81,7 @@ A contact such as J2.3 is contact 3 of connector J2 on that adapter. "Inverted" 
 | `mdio` | Labelled breakout | UIO1 MDC → fast 6 → J2.3, J5.3<br>UIO0 MDIO ↔ fast 5 ↔ J2.1, J5.2 | traced | fits | not established |
 | `ssi` | RS-485 and RS-422 | UIO1 CLK → fast 17 → J4.1, J4.2 inverted<br>high DE, pair 1 → fast 18 → U1.3<br>UIO0 DATA ← fast 30 ← J4.4, J4.5 inverted | traced | fits | not established |
 | `biss_c` | RS-485 and RS-422 | UIO1 MA → fast 17 → J4.1, J4.2 inverted<br>high DE, pair 1 → fast 18 → U1.3<br>UIO0 SLO ← fast 30 ← J4.4, J4.5 inverted | traced | refused, 399 words | not established |
+| `adb` | ADB | UIO0 DATA ↔ fast 5 ↔ J2.1 | proposed | fits | not established |
 | `dht22` | Labelled breakout | UIO0 DATA ↔ fast 5 ↔ J2.1, J5.2 | traced | fits | not established |
 | `sdi12` | Labelled breakout | UO0 DATA → fast 5 → J2.1, J5.2<br>UO1 enable<br>UI0 DATA monitor ← fast 5 ← J2.1, J5.2 | traced | fits | not established |
 | `nmea0183` | RS-485 and RS-422 | UO0 data → fast 17 → J4.1, J4.2 inverted<br>UO1 DE → fast 18 → U1.3 | traced | refused, 991 words | not established |
@@ -71,7 +89,38 @@ A contact such as J2.3 is contact 3 of connector J2 on that adapter. "Inverted" 
 | `teds` | 1-Wire | UIO0 DQ ↔ fast 5 ↔ J2.3, J3.2 | traced | fits | not established |
 | `quad_decode` | Labelled breakout | UIO0 A ← fast 5 ← J2.1, J5.2<br>UIO1 B ← fast 6 ← J2.3, J5.3 | traced | fits | not established |
 | `spi_monitor` | Labelled breakout | UIO0 SCK ← fast 5 ← J2.1, J5.2<br>UIO1 MOSI ← fast 6 ← J2.3, J5.3<br>UIO2 CS ← fast 7 ← J2.5 | traced | fits | not established |
+| `atari_joystick` | Atari switches | UIO0 Up ← fast 5 ← J2.1<br>UIO1 Down ← fast 6 ← J2.2<br>UIO2 Left ← fast 7 ← J2.3<br>UIO3 Right ← fast 8 ← J2.4<br>UIO4 Fire ← fast 11 ← J2.6 | proposed | fits | not established |
+| `atari_paddles` | Atari paddles | UO7 Dump → fast 26 → J3.1<br>UI0 Pot-A ← fast 29 ← J2.5<br>UI1 Pot-B ← fast 30 ← J2.9 | proposed | fits | not established |
+| `nes` | NES pad | UO0 CLK → fast 17 → J2.2<br>UO1 LATCH → fast 18 → J2.3<br>UI0 DATA ← fast 29 ← J2.4 | proposed | fits | not established |
+| `snes` | SNES pad | UO0 CLK → fast 17 → J2.2<br>UO1 LATCH → fast 18 → J2.3<br>UI0 DATA ← fast 29 ← J2.4 | proposed | fits | not established |
+| `n64_joybus` | N64 Joybus | UIO0 DATA ↔ fast 5 ↔ J2.2 | proposed | fits | not established |
+| `gamecube` | GameCube wired | UIO0 DATA ↔ fast 5 ↔ J2.2 | proposed | fits | not established |
+| `genesis3` | Genesis 3-button | UO0 SEL → fast 17 → J2.7<br>UI0 D0 ← fast 29 ← J2.1<br>UI1 D1 ← fast 30 ← J2.2<br>UI2 D2 ← fast 31 ← J2.3<br>UI3 D3 ← fast 32 ← J2.4<br>UI4 D4 ← fast 35 ← J2.6<br>UI5 D5 ← fast 36 ← J2.9 | proposed | fits | not established |
+| `genesis6` | Genesis 6-button | UO0 SEL → fast 17 → J2.7<br>UI0 D0 ← fast 29 ← J2.1<br>UI1 D1 ← fast 30 ← J2.2<br>UI2 D2 ← fast 31 ← J2.3<br>UI3 D3 ← fast 32 ← J2.4<br>UI4 D4 ← fast 35 ← J2.6<br>UI5 D5 ← fast 36 ← J2.9 | proposed | fits | not established |
+| `saturn` | Saturn digital | UO0 S0 → fast 17 → J2.4<br>UO1 S1 → fast 18 → J2.5<br>UI0 D0 ← fast 29 ← J2.3<br>UI1 D1 ← fast 30 ← J2.2<br>UI2 D2 ← fast 31 ← J2.8<br>UI3 D3 ← fast 32 ← J2.7 | proposed | fits | not established |
+| `dreamcast_maple` | Maple request | UO0 SDCKA → fast 17 → J2.1<br>UO1 SDCKB → fast 18 → J2.5 | unavailable | refused, 302 words | not established |
+| `playstation` | PlayStation digital | UO0 CLK → fast 17 → J2.7<br>UO1 CMD → fast 18 → J2.2<br>UO2 ATT → fast 19 → J2.6<br>UI7 DAT ← fast 38 ← J2.1<br>UI0 ACK ← fast 29 ← J2.9 | proposed | refused, 603 words | not established |
+| `gameboy` | Game Boy DMG | UO0 SCK → fast 17 → J2.5<br>UO1 SIN → fast 18 → J2.3<br>UI0 SOUT ← fast 29 ← J2.2 | proposed | fits | not established |
+| `gameboy_color` | Game Boy Color | UO0 SCK → fast 17 → J2.5<br>UO1 SIN → fast 18 → J2.3<br>UI0 SOUT ← fast 29 ← J2.2 | proposed | fits | not established |
+| `pc_engine` | PC Engine | UO0 SEL → fast 17 → J2.6<br>UO1 CLR → fast 18 → J2.7<br>UI0 D0 ← fast 29 ← J2.2<br>UI1 D1 ← fast 30 ← J2.3<br>UI2 D2 ← fast 31 ← J2.4<br>UI3 D3 ← fast 32 ← J2.5 | proposed | fits | not established |
+| `pc_engine` | TurboGrafx-16 (alternative) | UO0 SEL → fast 17 → J2.6<br>UO1 CLR → fast 18 → J2.7<br>UI0 D0 ← fast 29 ← J2.2<br>UI1 D1 ← fast 30 ← J2.3<br>UI2 D2 ← fast 31 ← J2.4<br>UI3 D3 ← fast 32 ← J2.5 | proposed | fits | not established |
+| `neo_geo` | Neo Geo AES | UI0 Up ← fast 29 ← J2.15<br>UI1 Down ← fast 30 ← J2.7<br>UI2 Left ← fast 31 ← J2.14<br>UI3 Right ← fast 32 ← J2.6<br>UI4 A ← fast 35 ← J2.13<br>UI5 B ← fast 36 ← J2.5<br>UI6 C ← fast 37 ← J2.12<br>UI7 D ← fast 38 ← J2.4<br>UIO0 Start ← fast 5 ← J2.11<br>UIO1 Select ← fast 6 ← J2.3 | proposed | fits | not established |
+| `wii_nunchuk` | Wii extension | UIO0 SDA ↔ fast 5 ↔ J2.5<br>UIO1 SCL → fast 6 → J2.2 | proposed | fits | not established |
+| `amiga_mouse` | Amiga mouse | UO0 YB → fast 17 → J2.1<br>UO1 XA → fast 18 → J2.2<br>UO2 YA → fast 19 → J2.3<br>UO3 XB → fast 20 → J2.4<br>UO4 Left → fast 23 → J2.6<br>UO5 Right → fast 24 → J2.9 | proposed | fits | not established |
+| `atari_st_mouse` | Atari ST mouse | UO0 XB → fast 17 → J2.1<br>UO1 XA → fast 18 → J2.2<br>UO2 YA → fast 19 → J2.3<br>UO3 YB → fast 20 → J2.4<br>UO4 Left → fast 23 → J2.6<br>UO5 Right → fast 24 → J2.9 | proposed | fits | not established |
+| `pc_gameport` | PC analogue | UO7 Trigger → fast 26 → J3.1<br>UI0 X1 ← fast 29 ← J2.3 inverted<br>UI1 Y1 ← fast 30 ← J2.6 inverted<br>UI2 X2 ← fast 31 ← J2.11 inverted<br>UI3 Y2 ← fast 32 ← J2.13 inverted | proposed | fits | not established |
+| `three_do` | 3DO chain | UO0 CLK → fast 17 → J2.7<br>UI0 DIN ← fast 29 ← J2.9 | proposed | fits | not established |
+| `commodore_iec` | IEC listener | UIO0 CLK ← fast 5 ← J2.4<br>UIO7 DATA ↔ fast 14 ↔ J2.5 | proposed | fits | not established |
+| `ibm_xt` | XT Type 2 | UIO0 CLK ← fast 5 ← J2.1<br>UIO7 DATA ← fast 14 ← J2.2 | proposed | fits | not established |
+| `ibm_at` | AT keyboard | UIO0 CLK ↔ fast 5 ↔ J2.1<br>UIO7 DATA ↔ fast 14 ↔ J2.2 | proposed | refused, 425 words | not established |
+| `sun_type4` | Sun Type 4 | UO0 TX → fast 17 → J2.6<br>UI7 RX ← fast 38 ← J2.5 | proposed | fits | not established |
+| `lk201` | LK201 lamps | UI0 Wait ← fast 29 ← J3.1<br>UI1 Compose ← fast 30 ← J3.2<br>UI2 Lock ← fast 31 ← J3.3<br>UI3 Hold ← fast 32 ← J3.4<br>UO0 TX → fast 17 → J2.1 inverted | unavailable | fits | not established |
+| `amiga_keyboard` | Amiga A2000/A3000 | UIO7 KCLK ← fast 14 ← J2.1<br>UIO0 KDAT ↔ fast 5 ↔ J2.2 | proposed | fits | not established |
+| `amiga_keyboard` | Amiga A4000 (alternative) | UIO7 KCLK ← fast 14 ← J2.5<br>UIO0 KDAT ↔ fast 5 ↔ J2.1 | proposed | fits | not established |
+| `mac_m0110` | Macintosh M0110 | UIO7 CLK ← fast 14 ← J2.2<br>UIO0 DATA ↔ fast 5 ↔ J2.3 | proposed | fits | not established |
+| `ti_link` | TI DBus | UIO0 Tip ↔ fast 5 ↔ J2.1<br>UIO1 Ring ↔ fast 6 ↔ J2.2 | proposed | fits | not established |
 | `ibutton` | 1-Wire | UIO0 DQ ↔ fast 5 ↔ J2.3, J3.2 | partial | fits | not established |
+| `datasette` | C64 cassette write | UO0 WRITE → fast 17 → J2.5 | unavailable | refused, 374 words | not established |
 | `wwvb` | Labelled breakout | UO0 signal → fast 17 → J3.1, J5.4 | traced | fits | not established |
 | `dcf77` | Labelled breakout | UO0 signal → fast 17 → J3.1, J5.4 | traced | fits | not established |
 | `msf` | Labelled breakout | UO0 signal → fast 17 → J3.1, J5.4 | traced | fits | not established |
@@ -82,6 +131,83 @@ A contact such as J2.3 is contact 3 of connector J2 on that adapter. "Inverted" 
 | `bacnet` | RS-485 and RS-422 | UO0 TX → fast 17 → J4.1, J4.2 inverted | partial | refused, 299 words | not established |
 | `microlan` | 1-Wire | UIO0 DQ ↔ fast 5 ↔ J2.3, J3.2 | traced | fits | not established |
 <!-- end -->
+
+## Planned peripherals
+
+Each variant describes **one** plug or lead. The [map file](../hardware/next-board/contact-maps.json) gives its mating
+view, returns, power, pulls, conversion and sources. Look up the program for the transaction and equipment. Look up its
+`variant` for wiring. The numbered contact lists follow the named references, including their viewing side. A plug seen
+from its solder side will be mirrored. Check pin 1, keying, cable continuity, shell, clearance and orientation against the
+actual parts before accepting any of these for the [mating audit](https://github.com/2AMLogic/workbench-io/issues/103).
+
+All 33 allocations use **fast J7 alone**, including the five Vintage keyboards programs. In the
+[board view](next-board.md#headers), pin 1 is at the left of the near row. The mating socket must block position 16.
+J7.40 carries the common return. The `grounded` list gives actual contact numbers within J7.41–47, with the rest open.
+Vintage keyboards grounds 42, 44 and 46 (fast ID 0x2A). The wide header stays empty (ID 0x00). The group's `both`
+assignment permits a choice of header in the current ID table. It establishes no pairing.
+
+These maps **grant no drive or power**. The [grant policy](https://github.com/2AMLogic/workbench-io/issues/98) must
+distinguish plug and program, check directions, supply, reference, adapter and target loads, and require a fresh grant.
+Group ID alone cannot distinguish even the 3.3 V and 5 V Nintendo plugs. Keep ambiguous variants disabled. Any later
+two-header solution needs a distinguishable pair before use.
+
+- Set the common fast level VL to the indicated logic voltage. An internally referenced design selects switched VCC_IO
+  (J7.1 and 49) in the board's reference selector. On passive switches this rail can serve as reference without reaching the plug.
+- For powered peers, sense the listed logic supply at J7.39 against 40 and keep both board supply switches off.
+  The GameCube fixture supplies both logic and motor rails separately. Only the logic rail reaches the sense input.
+  No design here uses 5V_SW (2 and 50) or the wide supply. The board's supply contacts lack 24 V protection.
+- Board outputs and switched pulls require OUT_EN. Open drain drives only low and listens after release.
+  External bias can remain present on disarm. Check combined pull current, low-level margin through the board's
+  series resistance, rise time and backfeed separately. No cable terminators are proposed.
+
+### Similar plugs and incompatible assignments
+
+| Variants | Distinction at the mating face |
+|---|---|
+| XT, AT and Amiga | DIN-5 clock 1 and data 2 look alike. XT Type 2 is receive only. Type 1 reset on 3 is excluded. AT drives both lines. Amiga A2000/A3000 acknowledges on data. Exclude the A1000 pinout. The A4000 alternative uses mini-DIN-6 like PS/2, with a different transaction and host role. |
+| ADB, Sun, M0110 and LK201 | ADB leaves the power key open. Sun TX/RX are relative to the host and the program already inverts the serial levels. The Macintosh and DEC modular leads have different power contacts and voltages. Verify end-to-end roles before connection. |
+| NES and SNES | Use the [BlueRetro console views](https://github.com/darthcloud/BlueRetro/wiki/BlueRetro-Cables-Build-Instructions). On NES the 5 V position at the top of the short column is numbered 5 here. [PinoutGuide](https://pinoutguide.com/Game/nes_controller_pinout.shtml) calls the feed 7. On SNES, 1 is power and 7 is ground. |
+| N64, GameCube and Wii | Each has a different plug. GameCube uses the console socket numbers, including shield 7, independent of internal J1. Wii uses BlueRetro mating numbers. Adafruit's U1 pads 1/3/4/5 correspond to mating 6/2/1/5 (ground/clock/power/data). |
+| DE-9 | Atari switches use no supply. Paddles take 5 V on 7. Genesis drives select on 7 and supplies 5. Mouse leads sense host power on 7. The ST program already swaps the phases on 1 and 4 relative to Amiga. 3DO uses 2 and 5 for power and 9 for data into the console. |
+| DA-15 | PC game port and Neo Geo AES disagree even on ground. [GameSX](https://gamesx.com/wiki/doku.php?id=controls:neo_geo_controller) reports active-low D on 4 and 9, whereas the [older account](https://www.infania.net/misc/hardwarebook/connector/userinput/neogeojoystick.html) says active high. Require a passive stick verified to close to 1. Sense 4 only and leave 8 and 9 open. |
+| Saturn, PC Engine, TurboGrafx-16 | Saturn digital banks use two selects. Leave 6 disconnected, since the pad reference labels it 5 V in and the cable reference calls it TL. The two NEC variants use the same logical numbering on different sizes and arrangements of DIN-8. Neither mates as a Sun keyboard. |
+| Game Boy links | Large DMG and small Color plugs both use handheld socket numbers. TX from here reaches SIN 3. RX hears SOUT 2. A second crossing in the cable would undo this. |
+
+### Fixture contacts and timing circuits
+
+Proposal 1 uses local terminals J3, numbered from the left facing the wire entries. They are additional fixture
+contacts, separate from the peripheral plug J2. TI DBus and Commodore IEC have no logic supply on their plugs.
+They require access to the peer pull rail at J3.1 with return on J3.2. The TRS numbers count from tip to sleeve.
+
+For Atari paddles and the PC game port, J3.1 carries the 5 µs start pulse from J7.26 and J3.2 is return.
+The pulse goes to a bank of discharge gates. **No joystick contact receives this pulse directly.** The fixture
+uses the same switched 5 V and common as J2. Each pot charges its own capacitor through a series resistor. A
+2N7002L across each capacitor discharges it while J3.1 is high. A 100 kΩ pull-down holds the common gates low
+when released. Compare against half supply (two equal 10 kΩ resistors) with LM339B open-collector outputs and
+the board's 10 kΩ input pulls. The proposed values and threshold are design choices.
+
+| Fixture | Axis contacts | Series R and C per axis | Comparator sense |
+|---|---|---|---|
+| Paddle | 5 and 9 | 4.7 kΩ and 3.3 nF | Capacitor on +. Rising edge at threshold, as in the Stella guide §12.1 |
+| Game port | 3, 6, 11 and 13 | 2.2 kΩ and 10 nF | Capacitor on −. High during charge, then falling, as required by the program and the Game Port Status Register |
+
+The game port uses the pinout reference for the pot connections only. Its prose describes the opposite output
+sense. Both programs sample every 10 µs for 255 ticks. Calibration, comparator timing and usable resistance
+range remain open. The component references in the map describe parts, with no simulation of either fixture.
+
+### Unavailable paths
+
+- **LK201** needs all five signals simultaneously. J3.1–4 are independent Wait, Compose, Lock and Hold switches
+  on J7.29–32, pulled up separately and cleared to J3.5. J3.6 supplies the fixture's 5 V sense to J7.39.
+  UO0 on J7.17 is positive-logic TX for an external inverting RS-423 driver. With the
+  [DECstation socket](https://netbsd.org/docs/Hardware/Machines/DEC/lk201.html) facing us and latch down, count
+  TX, ground, keyboard power and unused RX from the left. The keyboard needs a separate 11.8 V supply.
+  The board's wide negative level is −14 V. Select a driver for the specified ±5 V swing, demonstrate fail-off
+  on disarm and establish supply sequencing. UO1 is local completion only.
+- **Maple** sends a request, then leaves both outputs high. A reply needs timed release on both lines. There is no
+  driver-enable signal for this turnaround in the program. The sense contact cannot provide it.
+- **Datasette** has a WRITE envelope only. Edge pairs 1/A through 6/F share numbers in the map. Verify the recorder's
+  WRITE input polarity and provide separate motor power and record interlocking. Leave the motor supply off J7.
 
 ## What was found
 
@@ -173,7 +299,8 @@ The adapter list assigns RS-232, and this map follows it.
 
 ## Format
 
-`contact-maps.json` has these parts. Free text is for a person. Programs, lengths, pins, contacts, directions and parts are checked.
+`contact-maps.json` uses format 2. Free text is for a person. The checker compares programs, lengths, pins, contacts
+and directions and checks parts on the drawn adapters.
 
 | Part | Contents |
 |---|---|
@@ -181,16 +308,20 @@ The adapter list assigns RS-232, and this map follows it.
 | `methods` | How each kind of evidence was made |
 | `sources` | Each document once, with `title`, `revision`, `where` (section or page) and `url` |
 | `adapters` | What is the same for every program on an adapter |
+| `variants` | One physical design per planned path, keyed by the name in the report |
 | `bindings` | Named lists of signals that several programs share |
 | `programs` | One entry for each program |
 
-**A program** is keyed by its exact name in the inventory. The ending `.asm` may be left out. It has one `primary` path, and `alternatives` only where `routes.ALSO` declares them.
+**A program** is keyed by its exact name in the inventory. The ending `.asm` may be left out. Each program has
+one `primary` path. Drawn alternatives must appear in `routes.ALSO`. Planned alternatives require a separate variant
+declared in `contact_maps.VARIANT_ALSO`.
 
 | Field of a path | Meaning |
 |---|---|
 | `adapter`, `words` | As in the adapter list and the inventory |
+| `variant` | Required for a planned path. The named design records its normalized `program` |
 | `disposition` | `available`, or `refused` if the program is too long |
-| `contacts`, `missing` | `traced`, or `partial` with what is missing |
+| `contacts`, `missing` | Drawn paths use `traced` or `partial`. Planned paths use `proposed` or `unavailable`. Partial and unavailable paths must record the gap |
 | `electrical` | `not established` or `blocked` |
 | `reason` | Why a path is refused or blocked |
 | `signals` | A list of signals, or the name of a binding |
@@ -220,7 +351,14 @@ The adapter list assigns RS-232, and this map follows it.
 J2.1 is mating contact 1. J2:1 is footprint pad 1. Signal targets use mating numbers. Where a connector has a `pads`
 table, every mating number needs an explicit entry. For example, J9:8 is a grounded pad on the board. J9.8 would mean cable contact 8.
 
-To add an adapter: draw it, set `set` in `adapters.csv`, add its `adapters` entry, and add a path for each of its programs. The check then asks for what is missing.
+**A planned variant** uses the same channel and rail fields. Its `header` names the header actually used. `ground`
+and `grounded` give the return and ID positions respectively. A rail's `supply` flag repeats the group's upper
+permission limit. Its `use` and `targets` give the narrower design choice. Each connector names a `source` and lists
+`contacts` starting at 1 in that source's numbering. A role matches the signal's `name`, a rail, `GND`, `external`
+(separately powered) or `open` (unused here). The list describes the mating contacts, independent of pad numbers.
+
+Planned groups in `contact_maps.PERIPHERALS` keep an empty `set` in `adapters.csv`. Moving a design to the drawn
+set requires a schematic, an `adapters` entry and netlist checks in place of its proposal.
 
 ## Check
 
@@ -233,7 +371,8 @@ python3 hardware/test_contact_maps.py                 # the same, with faults pu
 The check exports netlists from the saved schematics each time, so a changed drawing is found. It compares:
 
 - program names, lengths and signal directions with the inventory and [protocols.md](protocols.md), and routing with [routes.py](../hardware/next-board/routes.py)
-- each channel with the netlists: from the routing chip to the header, across to the adapter, and through resistors and converters to every connector contact, with its sense
+- each channel with the board netlist from the routing chip to the header, then through the drawn adapters to each connector contact with its sense
+- planned fast contacts and ID positions with [design.py](../hardware/next-board/design.py) and the adapter groups, and each target role with the cited mating list
 - the drive modes of proposed paths with the settings the router would use, even when the loader refuses the program
 - the fast and wide output enables, the TX_EN latch and inverter, all four buffer enables and both 78.7 Ω branches per Ethernet leg
 - the supply permissions with the adapter list, the rail contacts with the headers and the RS-485 data and enable pairs with each transceiver
@@ -247,9 +386,10 @@ It does not follow signals between the emulator slot and the routing chip. `chec
 
 | Question | Method | Result |
 |---|---|---|
-| Which contact is a signal on? | Schematic netlists, compared by program | Checked for all 58 paths |
-| Which way round is a connector or a converter? | Makers' documents, listed in `sources` with page numbers | Read for this page, except the three 1-Wire device sheets, which are cited from [protocols.md](protocols.md#voltage-references) |
-| Does the routing logic pass each signal? | Logic simulation, `routes.py --check` | Passes for the 50 available paths. The 8 refused ones are checked for valid settings only |
+| Which contact is a signal on? | KiCad exports, compared by program | All 58 drawn/direct paths. For 33 planned variants, the schematic evidence ends at J7 |
+| Which way round is a connector or a converter? | Manuals, device sheets and community diagrams in `sources` with revision and section or page | Planned contacts are design transcriptions. The checker cannot verify a transcription against a web page or a physical cable. Three 1-Wire sheets are cited from [protocols.md](protocols.md#voltage-references) |
+| Does the routing logic pass each signal? | Logic simulation, `routes.py --check` | Passes for 50 routed paths. Eight drawn refusals have settings checks only |
+| Can the router carry the planned signals? | `test_contact_maps.py` runs the same Verilog bench with temporary settings | 26 proposed primaries that fit and both planned alternatives pass. Remaining proposed and unavailable paths have settings checks only. No protocol, grant or timing simulation here |
 | Can the guard enable the Ethernet buffers? | DC calculation above, then [guard and router logic simulation](../hardware/next-board/gateware/test_guard.v) with both IDs zero, no supplies requested and WINDOW_OK supplied by the test | With the route sealed, GO alone leaves OUT_EN low. A valid window and a fresh arm enable the latch. The analog reference circuit is outside this simulation |
 | Do levels and edges work on a path? | No simulation of any adapter. The board's pin circuits have simple models in [next_pins.py](../hardware/sim/next_pins.py) | Not established |
 | Does it work? | No measurement | Nothing has been built |
