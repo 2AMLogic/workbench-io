@@ -34,8 +34,15 @@ def keys(what, have, want, may=()):
 
 
 def members(batch):
-    """{program: adapter} of the batch, from adapters.csv."""
-    return {p: a["adapter"] for a in d.adapters() if a["adapter"] in BATCHES[batch] for p in a["programs"].split()}
+    """Keep every assignment of a batch program, even one on another adapter or a board port."""
+    owners = collections.defaultdict(list)
+    for a in d.adapters():
+        for key in a["programs"].split():
+            owners[cm.norm(key)].append(a["adapter"])
+    for port, programs in d.PORTS.items():
+        for key in programs.split():
+            owners[cm.norm(key)].append(port)
+    return {p: names for p, names in owners.items() if any(a in BATCHES[batch] for a in names)}
 
 
 def beyond(build):
@@ -46,7 +53,7 @@ def beyond(build):
 
 def check_build(maps, name):
     b, at = maps["builds"][name], f"build {name}"
-    bad = keys(at, b, BUILD, ("feeds",))
+    bad = keys(at, b, BUILD, ("feeds", "switched", "shared", "terminated"))
     if bad:
         return bad
     need = lambda ok, text: None if ok else bad.append(f"{at}: {text}")
@@ -62,6 +69,8 @@ def check_build(maps, name):
         bad += keys(f"{at}, {ref}", c, ("name", "view", "contacts"))
         every |= {f"{ref}.{i}" for i in range(1, int(c.get("contacts", 0)) + 1)}
     need(every, "no connector")
+    roles = collections.defaultdict(list)
+    controls = {}
     order = {n for h in b["headers"] for n in cm.HEADERS[h][1]}
     for pin, c in b["channels"].items():
         what = f"{at}, channel {pin}"
@@ -71,27 +80,54 @@ def check_build(maps, name):
         need(c.get("direction") in ("in", "out", "both") and way in (c.get("direction"), "both"), f"channel {pin}: direction {c.get('direction')}, and the board has {way}")
         need(c.get("targets") or c.get("controls"), f"channel {pin}: no target contact")
         need(all(s in ("+", "-") for s in c.get("targets", {}).values()), f"channel {pin}: a target needs + or -")
-        need("enable" not in c or c["enable"] in b["channels"], f"channel {pin}: no channel {c.get('enable')}")
-        need(all(x.split(".")[0] in b["parts"] for x in c.get("controls", {})), f"channel {pin}: controls an unknown part")
+        for target in c.get("targets", {}):
+            roles[target].append(c.get("direction"))
+        for contact in c.get("controls", {}):
+            need(contact.split(".")[0] in b["parts"], f"channel {pin}: controls an unknown part")
+            need(c.get("direction") == "out", f"channel {pin}: a control must be an output")
+            need(contact not in controls, f"channel {pin}: {contact} already controlled by {controls.get(contact)}")
+            controls[contact] = pin
+    for pin, c in b["channels"].items():
+        if "enable" in c:
+            need(c["enable"] in controls.values(), f"channel {pin}: no control output {c['enable']}")
+    for target, feed in b.get("switched", {}).items():
+        bad += keys(f"{at}, {target}", feed, ("from", "enable", "control"))
+        need(feed.get("from") in b.get("feeds", {}), f"{target}: no feed {feed.get('from')}")
+        pin = controls.get(feed.get("control"))
+        need(pin and pin == feed.get("enable"), f"{target}: no control output {feed.get('enable')} for {feed.get('control')}")
     rails = order & cm.RAILS - {"GND"}
     need(set(b["rails"]) == rails, f"rails must cover {sorted(rails)}")
     for rail, r in b["rails"].items():
         bad += keys(f"{at}, {rail}", r, ("contacts", "targets", "use"), ("supply",))
         need(any(r.get("contacts") == numbers(h, rail) for h in b["headers"]), f"{rail}: wrong header contacts {r.get('contacts')}")
         need(r.get("supply") or not r.get("targets"), f"{rail}: reaches a target contact without the supply permission")
+        for target in r.get("targets", []):
+            roles[target].append(rail)
     need(any(b["rails"].get(r, {}).get("supply") for r in ("VCC_IO", "VCC_HV")), "the guard has no reference")
-    # Each connector contact has one role. Signals may share a contact, such as both directions of a bus
-    lines = {t for c in b["channels"].values() for t in c.get("targets", {})}
-    roles = [*lines, *(t for r in b["rails"].values() for t in r.get("targets", [])), *b["returns"], *b["open"], *(t for t in b.get("feeds", {}) if t not in lines)]
+    for role in ("returns", "open", "feeds", "switched"):
+        for target in b.get(role, []):
+            roles[target].append(role)
+    for pair in b.get("terminated", []):
+        if not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(t, str) for t in pair):
+            bad.append(f"{at}: terminated contacts must be pairs")
+            continue
+        for target in pair:
+            roles[target].append("terminated")
+    # Only a declared bus contact may combine two roles, one in each direction.
+    shared = b.get("shared", [])
+    for target in shared:
+        uses = roles.get(target, [])
+        need(len(uses) == 2 and set(uses) == {"in", "out"}, f"{target}: sharing needs one input and one output")
+    clashes = sorted(t for t, uses in roles.items() if len(uses) > 1 and t not in shared)
     need(b["returns"], "no return contact")
     need(set(roles) <= every, f"no such contact: {sorted(set(roles) - every)}")
     need(every <= set(roles), f"contacts without an entry: {sorted(every - set(roles))}")
-    need(len(roles) == len(set(roles)), f"contacts with two roles: {sorted({x for x in roles if roles.count(x) > 1})}")
+    need(not clashes, f"contacts with two roles: {clashes}")
     return bad
 
 
-def check_path(maps, name, label, p, adapter, listed, status):
-    """Problems of one path. listed: the program's signals in docs/protocols.md. status: its result in routes.csv."""
+def check_path(maps, name, label, p, adapter, listed, route):
+    """Problems of one path. listed: the program's signals in docs/protocols.md. route: its primary row in routes.py."""
     exact, words = cm.inventory()[1][name]
     at = f"{exact}, {label}"
     bad = keys(at, p, PATH, ("build", "reason") + ("differs", "permission") * (label == "alternative"))
@@ -102,7 +138,9 @@ def check_path(maps, name, label, p, adapter, listed, status):
     need(p["words"] == words, f"{p['words']} words, and the inventory has {words}")
     want = "waiting" if words <= routes.LOADER else "refused"
     need(p["disposition"] == want, f"disposition {p['disposition']!r}, and {words} words give {want!r}")
-    need(p["disposition"] == status, f"disposition {p['disposition']!r}, and routes.py has {status!r}")
+    need(p["adapter"] == route["adapter"], f"adapter {p['adapter']}, and routes.py has {route['adapter']}")
+    need(p["words"] == route["words"], f"{p['words']} words, and routes.py has {route['words']} words")
+    need(p["disposition"] == route["status"], f"disposition {p['disposition']!r}, and routes.py has {route['status']!r}")
     need(want == "waiting" or f"{words} words" in p.get("reason", ""), "a refused path needs its word count as the reason")
     need(p["contacts"] in ("proposed", "unavailable"), f"contacts {p['contacts']!r}: a planned path is proposed or unavailable, because it has no schematic")
     need(p["electrical"] in ("not established", "blocked"), "electrical must be 'not established' or 'blocked'")
@@ -118,13 +156,21 @@ def check_path(maps, name, label, p, adapter, listed, status):
     if bad:
         return bad
     sigs = p["signals"]
+    pins = {}
     for s in sigs:
+        pin = s["pin"]
+        need(pin not in pins, f"duplicate pin {pin}")
+        pins[pin] = s
         if s["signal"] in listed:
             way, drain = listed[s["signal"]]
             need(s["direction"] == way, f"signal {s['signal']}: direction {s['direction']}, and docs/protocols.md has {way}")
             need(s["drive"] == ("input" if way == "in" else "open-drain" if drain else "push-pull"), f"signal {s['signal']}: wrong drive {s['drive']}")
+        elif s["signal"] == routes.ON:
+            need(s["direction"] == "out" and s["drive"] == "push-pull" and not s.get("inverted"), f"{pin} must be held high")
         else:
-            need(s["signal"] == routes.ON, f"signal {s['signal']} is not in docs/protocols.md for this program")
+            bad.append(f"{at}: signal {s['signal']} is not in docs/protocols.md for this program")
+    if bad:
+        return bad
     try:
         _, flows = routes.settings(routes.pad_modes(listed), cm.where(sigs))
         need(set(flows) == cm.flows(sigs), "the routing logic would do something else")
@@ -147,7 +193,10 @@ def check_path(maps, name, label, p, adapter, listed, status):
         need(c, f"signal {s['signal']}: build {p['build']} has no channel {s['pin']}")
         if c:
             need(c["direction"] in (s["direction"], "both"), f"signal {s['signal']}: direction {s['direction']}, and channel {s['pin']} is {c['direction']}")
-            need("enable" not in c or any(x["pin"] == c["enable"] for x in sigs), f"signal {s['signal']}: nothing controls {c.get('enable')}, which enables this channel")
+            need("enable" not in c or c["enable"] in pins, f"signal {s['signal']}: nothing controls {c.get('enable')}, which enables this channel")
+    for target, feed in b.get("switched", {}).items():
+        pin = feed["enable"]
+        need(pins.get(pin, {}).get("signal") == routes.ON, f"{target}: nothing controls {pin} to hold the supply on")
     return bad
 
 
@@ -160,6 +209,11 @@ def problems(maps, batch):
         bad.append(f"the map is for batch {maps['batch']!r}, not {batch!r}")
     if maps["inventory"] != commit:
         bad.append(f"the map is for emulator {maps['inventory']}, and docs/protocols.txt has {commit}")
+    for name, owners in want.items():
+        if len(owners) != 1:
+            bad.append(f"{name}: duplicate assignment to {', '.join(owners)}")
+        if name not in known:
+            bad.append(f"{name}: assigned but absent from docs/protocols.txt")
     bad += [f"adapter {a} is not a planned one in adapters.csv" for a in BATCHES[batch] if a not in set(planned.values())]
     if bad:
         return bad
@@ -168,7 +222,14 @@ def problems(maps, batch):
         bad += check_build(maps, name)
     if bad:
         return bad
-    status = {r["program"]: r for r, _, _ in routes.routes()}
+    # routes.py emits the primary first. Never let a later alternative replace it.
+    rows = collections.defaultdict(list)
+    try:
+        generated = routes.routes()
+    except KeyError as e:
+        return [f"routes.py cannot resolve {e} from the assignments"]
+    for r, _, _ in generated:
+        rows[r["program"]].append(r)
     traced = {cm.norm(k) for k in cm.load(cm.MAPS.read_text(encoding="utf-8"))["programs"]}
     listed, seen = routes.signals(), set()
     for key, entry in maps["programs"].items():
@@ -181,13 +242,15 @@ def problems(maps, batch):
             bad.append(f"extra key {key}: {f'{drawn[name]} is drawn' if name in drawn else f'{planned[name]} is outside this batch'}")
         elif key != known[name][0]:
             bad.append(f"{key}: the inventory calls it {known[name][0]}")
-        elif name in traced or status[name]["status"] == "routed" or status[name]["route"]:
+        elif not rows[name]:
+            bad.append(f"{key}: no primary in routes.py")
+        elif name in traced or any(r["status"] == "routed" or r["route"] for r in rows[name]):
             bad.append(f"{key}: also counted as a drawn program")
         elif keys(key, entry, ("primary",), ("alternatives",)):
             bad += keys(key, entry, ("primary",), ("alternatives",))
         else:
             for label, p in paths(entry):
-                bad += check_path(maps, name, label, p, want[name], listed[name][1], status[name]["status"])
+                bad += check_path(maps, name, label, p, want[name][0], listed[name][1], rows[name][0])
         seen.add(name)
     bad += [f"missing key {known[n][0]}" for n in want if n not in seen]
     if not bad:

@@ -62,6 +62,37 @@ class Batch(unittest.TestCase):
         self.refused(self.path("knx", adapter="Vehicle buses"), "the adapter is Building buses, not Vehicle buses")
         self.refused(self.path("knx", build="MIDI"), "build MIDI belongs to MIDI")
 
+    def test_missing_assignment(self):
+        rows = pm.d.adapters()
+        vehicle = next(a for a in rows if a["adapter"] == "Vehicle buses")
+        vehicle["programs"] = vehicle["programs"].replace("lin ", "")
+        with mock.patch.object(pm.d, "adapters", return_value=rows):
+            self.refused(None, "routes.py cannot resolve 'lin'")
+
+    def test_duplicate_assignment(self):
+        for adapter, key in (("PC keyboard and mouse", "lin"), ("Vehicle buses", "lin"), ("Labelled breakout", "lin.asm")):
+            rows = pm.d.adapters()
+            next(a for a in rows if a["adapter"] == adapter)["programs"] += " " + key
+            with self.subTest(adapter=adapter), mock.patch.object(pm.d, "adapters", return_value=rows):
+                self.refused(None, "lin: duplicate assignment")
+        with mock.patch.dict(pm.d.PORTS, {"RJ45": "eth_10bt_p eth_10bt_n lin"}):
+            self.refused(None, "lin: duplicate assignment")
+
+    def test_primary_route_must_agree(self):
+        # Both counts exceed the loader limit. Checking only the status would miss this.
+        listed = routes.signals()
+        listed["lin"] = 334, listed["lin"][1]
+        with mock.patch.object(routes, "signals", return_value=listed):
+            self.refused(None, "lin.*routes.py has 334 words")
+            del listed["lin"]
+            self.refused(None, "lin: no primary in routes.py")
+        rows = routes.routes()
+        primary = next(r for r, _, _ in rows if r["program"] == "lin")
+        rows.append((primary.copy(), {}, []))  # a later row cannot hide a wrong primary
+        primary["adapter"] = "PC keyboard and mouse"
+        with mock.patch.object(routes, "routes", return_value=rows):
+            self.refused(None, "lin.*routes.py has PC keyboard and mouse")
+
     def test_loader_result(self):
         for name in REFUSED:
             with self.subTest(program=name):
@@ -135,6 +166,33 @@ class Batch(unittest.TestCase):
         self.refused(lambda m: b(m)["rails"]["VCC_IO"].update(contacts=[1]), "VCC_IO: wrong header contacts")
         self.refused(lambda m: b(m)["rails"]["VCC_IO"].pop("supply"), "the guard has no reference")
         self.refused(lambda m: b(m).update(release=""), "release is empty")
+
+    def test_contact_roles(self):
+        def short_outputs(m):
+            channels = m["builds"]["SpaceWire"]["channels"]
+            channels["UO1"]["targets"].update(channels["UO0"]["targets"])
+
+        self.refused(lambda m: m["builds"]["IO-Link, fast header"]["feeds"].update({"J2.4": "+24 V in"}),
+                     r"contacts with two roles: \['J2.4'\]")
+        self.refused(short_outputs, r"contacts with two roles: \['J2.5', 'J2.9'\]")
+        self.refused(lambda m: m["builds"]["SpaceWire"]["open"].append("J2.6"), "contacts with two roles.*J2.6")
+        self.refused(lambda m: m["builds"]["SpaceWire"]["terminated"][0].pop(), "terminated.*pair")
+        self.refused(lambda m: m["builds"]["DALI"].pop("shared"), "contacts with two roles.*J2.1")
+        self.refused(lambda m: m["builds"]["LIN"]["channels"]["W1"].update(direction="out"), "J2.1.*one input and one output")
+
+    def test_switched_supply_enable(self):
+        signals = lambda m: m["programs"]["io_link"]["alternatives"][0]["signals"]
+        self.refused(lambda m: signals(m).pop(), r"J2.1.*nothing controls UO2")
+        self.refused(lambda m: signals(m).append(signals(m)[-1]), "duplicate pin UO2")
+        self.refused(lambda m: signals(m)[-1].update(pin="UO1"), "duplicate pin UO1")
+        self.refused(lambda m: signals(m)[-1].update(inverted=True), "UO2.*held high")
+        feed = lambda m: m["builds"]["IO-Link, fast header"]["switched"]["J2.1"]
+        self.refused(lambda m: feed(m).pop("enable"), "J2.1.*enable is missing")
+        self.refused(lambda m: feed(m).update(enable="UO3"), "J2.1.*no control output UO3")
+        self.refused(lambda m: feed(m).update(enable="UO1"), "J2.1.*no control output UO1 for U1.13")
+        self.refused(lambda m: feed(m).update({"from": "J3.2"}), "J2.1.*no feed J3.2")
+        self.refused(lambda m: m["builds"]["IO-Link, fast header"]["channels"]["UO1"]["controls"].update({"U1.13": "high"}),
+                     "U1.13 already controlled")
 
     def test_written_files(self):
         bad, _ = pm.run("field", csv_text=pm.table(GOOD).replace("fast 17", "fast 18", 1))

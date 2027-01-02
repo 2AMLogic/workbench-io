@@ -20,7 +20,7 @@
     "lin22a": {"title": "LIN Specification Package", "revision": "2.2A, 31 December 2010", "where": "6.5.4, Tables 6.6 and 6.7, pp121-122; Table 6.11, p125", "url": "https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/16-bit/18786/3/LIN_Specification_Package_2.2A.pdf"},
     "tlin1029": {"title": "TI TLIN1029-Q1", "revision": "SLLSEY5F, May 2022", "where": "Table 6-1, p4; 7.1, p5; 7.5 and 7.6, pp6-7; Figure 10-1, p27", "url": "https://www.ti.com/lit/ds/symlink/tlin1029-q1.pdf"},
     "l9637": {"title": "ST L9637", "revision": "Doc ID 1765 Rev 8, September 2013", "where": "Table 2, p3; Tables 3 and 5, pp4-5", "url": "https://www.st.com/resource/en/datasheet/l9637.pdf"},
-    "mc33390": {"title": "Freescale MC33390", "revision": "Rev 7.0, 11/2006, archived copy", "where": "Table 1, p3; Tables 2 and 3, pp4-6; p11", "url": "https://web.archive.org/web/2018id_/https://www.nxp.com/docs/en/data-sheet/MC33390.pdf"},
+    "mc33390": {"title": "Freescale MC33390", "revision": "Rev 7.0, 11/2006", "where": "Tables 1 to 3, pp3-6. Table 4 and Figure 7, pp7-8. Class B and Figure 10, p9. LOAD, p11", "url": "https://www.nxp.com/docs/en/data-sheet/MC33390.pdf"},
     "an1731": {"title": "Motorola AN1731, VPW J1850", "revision": "undated, archived copy", "where": "Table 2 and bus states, p5; pulse widths, p6", "url": "https://web.archive.org/web/2018id_/https://www.nxp.com/docs/en/application-note/AN1731.pdf"},
     "elm327": {"title": "Elm Electronics ELM327", "revision": "ELM327DSJ", "where": "J1850 circuit, p79; Figure 9, p80", "url": "https://www.elmelectronics.com/wp-content/uploads/2016/07/ELM327DS.pdf"},
     "psi5": {"title": "PSI5 Technical Specification", "revision": "V2.1, 8 October 2012, archived copy", "where": "3.1 and 3.1.1, printed p15; 6.1, printed pp34-35", "url": "https://web.archive.org/web/2018id_/http://psi5.org/fileadmin/user_upload/01_psi5.org/04_Specification/Specifications_PDFs/psi5_spec_v2d1_base.pdf"},
@@ -50,14 +50,15 @@
     "LIN": {
       "adapter": "Vehicle buses",
       "headers": ["wide"],
-      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 LIN, 2 GND, 3 +12 V out", "contacts": 3}},
+      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 LIN, 2 GND, 3 VCC_HV out (12 V required, 24 V possible)", "contacts": 3}},
       "parts": {"U1": "TLIN1029-Q1", "U2": "5 V regulator for at least 24 V input, such as TPS7A16"},
       "channels": {
         "W0": {"contact": 5, "direction": "out", "enable": "W2", "conversion": "U1 TXD (4), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}},
         "W1": {"contact": 7, "direction": "in", "enable": "W2", "conversion": "U1 RXD (1), open drain, 4.7 kΩ to 5 V. Board threshold about 2.5 V", "targets": {"J2.1": "+"}},
         "W2": {"contact": 9, "direction": "out", "conversion": "U1 EN (2), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "controls": {"U1.2": "high is normal mode"}}
       },
-      "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "12 V. Feeds U1 and U2 through a diode, and contact 3. Divided on the board, it is also the guard's reference"}},
+      "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "Requires a charger and HV_24=0 for 12 V. Feeds J2.3 directly and U1 and U2 through a diode. The board divides it for the guard's reference"}},
+      "shared": ["J2.1"],
       "returns": ["J2.2"],
       "open": [],
       "pulls": "TXD 10 kΩ to 5 V, because U1 pulls it low inside. EN 10 kΩ to ground. LIN 1 kΩ and a series diode to the 12 V side, on a jumper",
@@ -69,10 +70,10 @@
     "K-line": {
       "adapter": "Vehicle buses",
       "headers": ["wide"],
-      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 K, 2 GND, 3 +12 V out", "contacts": 3}},
+      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 K, 2 GND, 3 VCC_HV out (12 V required, 24 V possible)", "contacts": 3}},
       "parts": {"U1": "L9637", "U2": "5 V regulator for at least 24 V input, such as TPS7A16"},
       "channels": {"W0": {"contact": 5, "direction": "out", "conversion": "U1 TX (4), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}}},
-      "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "12 V. Feeds U1 VS (7) and U2, and contact 3. Divided on the board, it is also the guard's reference"}},
+      "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "Requires a charger and HV_24=0 for 12 V. Feeds J2.3 directly, U1 VS (7) and U2. The board divides it for the guard's reference"}},
       "returns": ["J2.2"],
       "open": [],
       "pulls": "TX has 10 to 40 kΩ to VCC inside U1. K 510 Ω to the 12 V side, for a tester",
@@ -84,17 +85,17 @@
     "J1850 VPW": {
       "adapter": "Vehicle buses",
       "headers": ["wide"],
-      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 BUS, 2 GND, 3 +12 V out", "contacts": 3}},
+      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 BUS, 2 GND, 3 VCC_HV out (12 V required, 24 V possible)", "contacts": 3}},
       "parts": {"U1": "MC33390", "U2": "5 V regulator for at least 24 V input, such as TPS7A16"},
       "channels": {
         "W0": {"contact": 5, "direction": "out", "enable": "W2", "conversion": "U1 TX (7), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}},
         "W2": {"contact": 9, "direction": "out", "conversion": "U1 SLEEP (1), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "controls": {"U1.1": "high is on"}}
       },
-      "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "12 V. Feeds U1 VBAT (5) through a diode, and contact 3. Divided on the board, it is also the guard's reference"}},
+      "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "Requires a charger and HV_24=0 for 12 V. Feeds J2.3 directly and U1 VBAT (5) and U2 through a diode. The board divides it for the guard's reference"}},
       "returns": ["J2.2"],
       "open": [],
-      "pulls": "TX has 40 kΩ to ground inside U1. SLEEP 10 kΩ to ground. BUS 1.5 kΩ to LOAD (3). 4X/LOOP (6) to ground",
-      "termination": "The 1.5 kΩ pull-down. The bus needs it to fall",
+      "pulls": "TX has 40 kΩ to ground inside U1. SLEEP 10 kΩ to ground. 4X/LOOP (6) to ground",
+      "termination": "Two nodes. The MC33390 is the secondary with 10.6 kΩ from BUS (4) to LOAD (3) and 470 pF from BUS to ground. The primary peer needs 1.5 kΩ and 3.3 nF to ground. Resistors ±5%, capacitors ±10%",
       "isolation": "None on the adapter. J2.2 is target-side ground",
       "release": "OUT_EN low: TX and SLEEP fall, and the pull-down holds the bus passive",
       "sources": ["mc33390", "an1731"]
@@ -179,6 +180,7 @@
       },
       "returns": ["J2.2"],
       "open": [],
+      "shared": ["J2.1"],
       "pulls": "U1 input 10 kΩ to VCC_IO",
       "termination": "None",
       "isolation": "U1. J2.2 is the other wire of the pair, not target-side ground. The bus side is fed from the bus",
@@ -262,7 +264,8 @@
       },
       "returns": ["J2.3", "J3.2"],
       "open": ["J2.2", "J2.5"],
-      "feeds": {"J3.1": "+24 V in from an external supply", "J2.1": "L+ out, switched by U1"},
+      "feeds": {"J3.1": "+24 V in from an external supply"},
+      "switched": {"J2.1": {"from": "J3.1", "enable": "UO2", "control": "U1.13"}},
       "pulls": "EN C/Q and EN L+ 10 kΩ to ground",
       "termination": "None",
       "isolation": "None on the adapter. The external supply's 0 V joins target-side ground",
@@ -281,7 +284,8 @@
         "VREF": {"contacts": [39], "targets": [], "use": "Not connected. VCC_IO is the reference"}
       },
       "returns": ["J2.3"],
-      "open": ["J2.1", "J2.2", "J2.6", "J2.7"],
+      "open": [],
+      "terminated": [["J2.1", "J2.6"], ["J2.2", "J2.7"]],
       "pulls": "U1 and U2 inputs 10 kΩ to ground",
       "termination": "100 Ω across J2.1 and J2.6 (Din), and across J2.2 and J2.7 (Sin). No receiver is fitted, because the program reads nothing. The far end terminates Dout and Sout",
       "isolation": "None on the adapter. J2.3 is target-side ground",
@@ -397,8 +401,8 @@
         ],
         "shortest_us": 52.1,
         "extent": "Sends one commander frame: break, sync, ID 0x12, two bytes and enhanced checksum, 19200 baud. Does not listen",
-        "equipment": "A LIN responder that takes its 12 V from J2.3, or has its own supply. Never connect a vehicle battery to J2.3. Fit the 1 kΩ jumper",
-        "missing": ["A schematic and a simulation of the adapter", "A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V", "A shorter program"],
+        "equipment": "A LIN responder with its own supply or powered from J2.3. Fit the 1 kΩ jumper. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0)",
+        "missing": ["A schematic and a simulation of the adapter", "Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV", "Logic input protection against a 24 V high and a negative low. The guard checks neither level", "A shorter program"],
         "sources": ["interfaces", "lin22a", "tlin1029"]
       }
     },
@@ -416,8 +420,8 @@
         ],
         "shortest_us": 52.1,
         "extent": "Reads one header: checks the break, measures the bit time from the sync byte and samples the ID. Shows the count, then the ID, on emulator UO0-7. Checks no parity, data or checksum",
-        "equipment": "A LIN commander. Remove the 1 kΩ jumper if the commander has its own. Never connect a vehicle battery to J2.3",
-        "missing": ["A schematic and a simulation of the adapter", "A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V", "Bench proof that the board's reading threshold follows RXD at 19200 baud"],
+        "equipment": "A LIN commander. Remove the 1 kΩ jumper if the commander has its own. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0)",
+        "missing": ["A schematic and a simulation of the adapter", "Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV", "Logic input protection against a 24 V high and a negative low. The guard checks neither level", "Bench proof that the board's reading threshold follows RXD at 19200 baud"],
         "sources": ["interfaces", "lin22a", "tlin1029"]
       }
     },
@@ -668,8 +672,8 @@
         ],
         "shortest_us": 64,
         "extent": "Sends one diagnostic request with CRC, 10.4 kbit/s. Does not listen, so it cannot give way to another sender or read a reply",
-        "equipment": "A J1850 VPW node on a private bus, supplied from J2.3 or its own supply. Never connect a vehicle battery to J2.3",
-        "missing": ["A schematic and a simulation of the adapter", "A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V", "Availability of the MC33390: only an archived data sheet of 2006 was found", "A shorter program"],
+        "equipment": "One primary J1850 VPW node with 1.5 kΩ and 3.3 nF on a private bus, powered separately or from J2.3. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0)",
+        "missing": ["A schematic and a simulation of the adapter", "Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV", "Logic input protection against a 24 V high and a negative low. The guard checks neither level", "A start sequence that holds TX low while SLEEP (W2) is high for at least 80 µs before the first TX pulse. The program starts active and the router gives no setup delay", "Confirmation that the MC33390 is available", "A shorter program"],
         "sources": ["industrial", "mc33390", "an1731"]
       }
     },
@@ -701,8 +705,8 @@
         "signals": [{"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "W0", "polarity": "High is mark (idle), low is start and 0. Low pulls K down", "release": "Driven both ways until OUT_EN drops"}],
         "shortest_us": 96.2,
         "extent": "Sends one request for supported PIDs, 10400 baud, with 5.77 ms between bytes. It assumes that the link is already initialized. Does not read the answer",
-        "equipment": "An ISO 9141-2 simulator, supplied from J2.3 or its own supply. Never connect a vehicle battery to J2.3",
-        "missing": ["A schematic and a simulation of the adapter", "A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V", "The slow initialization and a receive path. A real control unit does not answer without them", "A shorter program"],
+        "equipment": "An ISO 9141-2 simulator powered separately or from J2.3. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0)",
+        "missing": ["A schematic and a simulation of the adapter", "Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV", "Check the clamp at a 24 V high and the input network at a negative low. L9637 TX itself accepts lows down to −24 V", "The slow initialization and a receive path. A real control unit does not answer without them", "A shorter program"],
         "sources": ["industrial", "l9637"]
       }
     }

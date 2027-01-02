@@ -21,17 +21,38 @@ The programs with drawn adapters are in [contact maps](contact-maps.md).
 - **J1850 PWM has no transceiver, and HP-IL has no numbered plug.** No part or document with the needed limits was found. SAE J1850 was not read.
 - **The other four building buses do not need the wide header or VCC_HV.** Each bus brings its own supply, because the board's is at the wrong voltage,
   lacks the KNX choke or has too high a current limit. The fast header and VCC_IO are enough.
-- **The LIN, K-line and J1850 VPW transceivers need 5 V logic, and the guard does not check that.** A wide pin's high level can be set up to 24 V. Each
-  input therefore has a resistor and a clamp, and both must be proven at 24 V.
+- **J2.3 on LIN, K-line and J1850 VPW can reach 24 V.** These builds require 12 V and ground-referenced 5 V logic.
+  The guard can grant power with the wrong settings.
 - **A wide pin alone is not a LIN or K-line driver.** In a simple simulation it pulls 12 V through 1 kΩ down to 0.86 V. But it has no series diode, which LIN requires, and it
   drives high as well as low.
 - **The HART data enable must be inverted.** The program's enable is high to send, and the AD5700 sends while RTS is low. With the inversion it is also off at rest.
 - **Seven programs do not fit in the emulator:** `lin`, `vpw`, `pwm`, `kline`, `opentherm`, `hart` and `x10`. A contact proposal does not change that.
 
+### Vehicle power and start-up
+
+The three wide-header builds need a [9 to 15 V USB-C charger](next-board.md#power) even when the peer supplies itself.
+Select 12 V for VCC_HV (`HV_24=0`), set VWH to 5 V and select ground for the wide pins' low level (`VWL_NEG=0`).
+The [guard](../hardware/next-board/gateware/guard.v) checks the charger and the adapter's permission for VCC_HV.
+It accepts either value of both [selector bits](../hardware/next-board/design.py) and does not check VWH.
+
+- J2.3 is wired straight to VCC_HV. The 5 V clamps on the logic inputs cannot protect the peer or the adapter's 12 V circuits.
+  Before use, enforce the voltage selection or protect both against 24 V.
+- The proposed series resistors and high clamps still need checking at a 24 V high. LIN and VPW need separate protection or an interlock against a negative low.
+  The minimum absolute rating is −0.3 V for TXD and EN on the [TLIN1029-Q1, §7.1](https://www.ti.com/lit/ds/symlink/tlin1029-q1.pdf#page=5)
+  and for TX and SLEEP on the [MC33390, Table 2](https://www.nxp.com/docs/en/data-sheet/MC33390.pdf#page=4).
+  K-line uses the same ground setting. The [L9637, Table 5](https://www.st.com/resource/en/datasheet/l9637.pdf#page=5) allows TX lows down to −24 V.
+
+For the two-node VPW proposal the adapter carries the secondary load and the peer carries the primary load
+([MC33390, Figure 10](https://www.nxp.com/docs/en/data-sheet/MC33390.pdf#page=9)).
+SLEEP must rise at least 80 µs before TX rises ([Table 4 and Figure 7](https://www.nxp.com/docs/en/data-sheet/MC33390.pdf#page=7)).
+The [program generator](https://github.com/2AMLogic/sg13cmos5l-protocol-emulator/blob/c018ba5e9cc9c000571c1055af5f2b76cdb8d38a/firmware/examples/protocols/industrial.py#L109-L121)
+starts with an active pulse. W2 and W0 share OUT_EN, so holding W2 high during the run alone does not establish this delay.
+The start sequence remains unresolved.
+
 ### Never connect
 
 - **Mains.** The X-10 and DALI programs are for low-voltage test equipment only.
-- **A vehicle battery to the "+12 V out" contact** of the vehicle adapters. It is an output of the board. Battery tests need an input with
+- **A vehicle battery to J2.3** of the vehicle adapters. It is an output of the board. Battery tests need an input with
   protection, which these builds do not have.
 - **VCC_HV to a KNX, DALI or eBUS line.**
 
@@ -80,9 +101,9 @@ A build is one version of an adapter. J2.3 is contact 3 of connector J2. The con
 <!-- builds -->
 | Build | Connector, and the view of its contacts | Supplies | Pulls and termination | Isolation | Released |
 |---|---|---|---|---|---|
-| LIN | J2: 3 screw terminals. Wires enter from the front. From the left: 1 LIN, 2 GND, 3 +12 V out | VCC_HV | TXD 10 kΩ to 5 V, because U1 pulls it low inside. EN 10 kΩ to ground. LIN 1 kΩ and a series diode to the 12 V side, on a jumper. Termination: None beyond the 1 kΩ. Fit its jumper only if this board is the commander | None on the adapter. J2.2 is target-side ground | OUT_EN low: TXD rises, EN falls, and U1 lets go of the bus |
-| K-line | J2: 3 screw terminals. Wires enter from the front. From the left: 1 K, 2 GND, 3 +12 V out | VCC_HV | TX has 10 to 40 kΩ to VCC inside U1. K 510 Ω to the 12 V side, for a tester. Termination: None beyond the 510 Ω | None on the adapter. J2.2 is target-side ground | OUT_EN low: TX rises, and U1 turns K off |
-| J1850 VPW | J2: 3 screw terminals. Wires enter from the front. From the left: 1 BUS, 2 GND, 3 +12 V out | VCC_HV | TX has 40 kΩ to ground inside U1. SLEEP 10 kΩ to ground. BUS 1.5 kΩ to LOAD (3). 4X/LOOP (6) to ground. Termination: The 1.5 kΩ pull-down. The bus needs it to fall | None on the adapter. J2.2 is target-side ground | OUT_EN low: TX and SLEEP fall, and the pull-down holds the bus passive |
+| LIN | J2: 3 screw terminals. Wires enter from the front. From the left: 1 LIN, 2 GND, 3 VCC_HV out (12 V required, 24 V possible) | VCC_HV | TXD 10 kΩ to 5 V, because U1 pulls it low inside. EN 10 kΩ to ground. LIN 1 kΩ and a series diode to the 12 V side, on a jumper. Termination: None beyond the 1 kΩ. Fit its jumper only if this board is the commander | None on the adapter. J2.2 is target-side ground | OUT_EN low: TXD rises, EN falls, and U1 lets go of the bus |
+| K-line | J2: 3 screw terminals. Wires enter from the front. From the left: 1 K, 2 GND, 3 VCC_HV out (12 V required, 24 V possible) | VCC_HV | TX has 10 to 40 kΩ to VCC inside U1. K 510 Ω to the 12 V side, for a tester. Termination: None beyond the 510 Ω | None on the adapter. J2.2 is target-side ground | OUT_EN low: TX rises, and U1 turns K off |
+| J1850 VPW | J2: 3 screw terminals. Wires enter from the front. From the left: 1 BUS, 2 GND, 3 VCC_HV out (12 V required, 24 V possible) | VCC_HV | TX has 40 kΩ to ground inside U1. SLEEP 10 kΩ to ground. 4X/LOOP (6) to ground. Termination: Two nodes. The MC33390 is the secondary with 10.6 kΩ from BUS (4) to LOAD (3) and 470 pF from BUS to ground. The primary peer needs 1.5 kΩ and 3.3 nF to ground. Resistors ±5%, capacitors ±10% | None on the adapter. J2.2 is target-side ground | OUT_EN low: TX and SLEEP fall, and the pull-down holds the bus passive |
 | PSI5 sensor, fast header | J2: 2 screw terminals. Wires enter from the front. From the left: 1 sensor line +, 2 sensor line − | VCC_IO | Q1 input 10 kΩ to ground. Termination: In the ECU | None. J2.2 joins the ECU's sensor return to target-side ground | OUT_EN low: only the steady current flows |
 | DMX | J2: 5-pin XLR socket, sends. Facing the socket. Contact numbers are the moulded ones<br>J3: 5-pin XLR plug, receives. Facing the plug's pins. Contact numbers are the moulded ones | VCC_IO | U1 DE 10 kΩ to ground. Termination: 120 Ω across J3.2 and J3.3 on a jumper, only at the end of the cable. None at J2 | None on the adapter. Both commons are target-side ground | OUT_EN low: DE falls and the J2 pair floats |
 | MIDI | J2: 5-pin DIN socket, 180°, MIDI OUT. Facing the socket. Contact numbers are the moulded ones | VCC_IO, 5V_SW | U1 input 10 kΩ to VCC_IO. Termination: None. The peer has 220 Ω and an LED in series | In the peer's optocoupler. J2.2 is the cable shield, grounded at this end only | OUT_EN low: the input rises and the loop current stops |
@@ -106,8 +127,8 @@ A build is one version of an adapter. J2.3 is contact 3 of connector J2. The con
 | `dmx512_rx.asm` | Receives without end. Shows channels 1 to 3 on emulator UO0-7 with strobes on UIO5-7, which stay on the board. Ignores packets with another start code | A DMX512 sender on J3. Fit the 120 Ω jumper if this is the end of the cable |  | A schematic and a simulation of the adapter<br>Isolation: E1.11 prefers an isolated receiver. The computer side is isolated here, but other target-side cables are not |
 | `dali_master.asm` | One control gear at short address 0: sets level 0x54 once, then asks for the actual level without end. A valid answer appears on emulator UO0-7. No addressing, no other masters | One DALI gear and a separate DALI bus supply: 12 to 20.5 V at the output, limited to 250 mA. VCC_HV offers 12 or 24 V and cannot be that supply |  | A schematic and a simulation of the adapter<br>Switch and bridge rated for the supply's full 250 mA, with a low of 4.5 V or less at the bus<br>An insulation requirement: DALI wiring may run beside mains, and the board's barrier has no safety rating |
 | `midi_tx.asm` | Sends three messages on channel 3: note on, modulation and note off, 31250 baud. Receives nothing | One MIDI IN with an optocoupler. 5V_SW and VCC_IO on |  | A schematic and a simulation of the adapter<br>Loop current with the lowest 5V_SW and the peer's largest LED voltage |
-| `lin` | Sends one commander frame: break, sync, ID 0x12, two bytes and enhanced checksum, 19200 baud. Does not listen | A LIN responder that takes its 12 V from J2.3, or has its own supply. Never connect a vehicle battery to J2.3. Fit the 1 kΩ jumper | 333 words, and the loader takes 256 | A schematic and a simulation of the adapter<br>A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V<br>A shorter program |
-| `lin_sync` | Reads one header: checks the break, measures the bit time from the sync byte and samples the ID. Shows the count, then the ID, on emulator UO0-7. Checks no parity, data or checksum | A LIN commander. Remove the 1 kΩ jumper if the commander has its own. Never connect a vehicle battery to J2.3 |  | A schematic and a simulation of the adapter<br>A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V<br>Bench proof that the board's reading threshold follows RXD at 19200 baud |
+| `lin` | Sends one commander frame: break, sync, ID 0x12, two bytes and enhanced checksum, 19200 baud. Does not listen | A LIN responder with its own supply or powered from J2.3. Fit the 1 kΩ jumper. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0) | 333 words, and the loader takes 256 | A schematic and a simulation of the adapter<br>Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV<br>Logic input protection against a 24 V high and a negative low. The guard checks neither level<br>A shorter program |
+| `lin_sync` | Reads one header: checks the break, measures the bit time from the sync byte and samples the ID. Shows the count, then the ID, on emulator UO0-7. Checks no parity, data or checksum | A LIN commander. Remove the 1 kΩ jumper if the commander has its own. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0) |  | A schematic and a simulation of the adapter<br>Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV<br>Logic input protection against a 24 V high and a negative low. The guard checks neither level<br>Bench proof that the board's reading threshold follows RXD at 19200 baud |
 | `hpil` | Sends two frames once: Interface Clear and a data frame. Does not read the frames that come back round the loop | An HP-IL device with its IN on our OUT and its OUT back to our IN | No plug with numbered contacts has been identified, and no driver has been chosen for the three levels | A source and contact numbers for the HP-IL plugs: the manual shows HP's own two-wire connector and gives no part number or contact numbers<br>A pulse transformer and three-level driver that stay in the window of Figure 3-3: 1.35 to 2.2 V, edges of 30 to 120 ns, and the impedance of Figure 3-4<br>A receiver and a program for the returning frame. Every loop device passes frames on and expects the sender to take them back |
 | `spacewire` | Sends NULLs at 10 Mbit/s until reset. Reads nothing, so no link can start | A SpaceWire analyser or receiver that reports NULLs. A cable of type A crosses the pairs: our contact 9 is the far contact 1 |  | A schematic and a simulation of the adapter<br>Skew between data and strobe through the isolators, routing logic, pins and drivers, against the 100 ns bit<br>A receiver and another program for a real link |
 | `hart` | Sends one request for the unique ID to address 0, with five preambles, 8O1 at 1200 baud. Does not read the answer | An external HART modem such as the AD5700 (TXD on J2.1, RTS on J2.2, IOVCC on J2.4), its coupling, and a 4-20 mA loop with its own supply and 230 to 600 Ω | 282 words, and the loader takes 256 | A choice of modem. Without the inversion a modem with an active-high enable would send at rest<br>Coupling and isolation between modem and loop<br>A shorter program |
@@ -121,9 +142,9 @@ A build is one version of an adapter. J2.3 is contact 3 of connector J2. The con
 | `ebus` | Sends one SYN symbol, 0xAA, 2400 baud. No arbitration, so do not use it on a bus that has a master | An eBUS supply of 15 to 24 V, limited to 50 to 100 mA, and a decoder. VCC_HV has a higher current limit and must not feed the bus |  | A schematic and a simulation of the adapter<br>A low level of 8 to 10 V at the largest bus current, and a falling edge within 10 µs |
 | `psi5` | Sends one 10-bit sensor word with start bits and parity, 125 kbit/s. Does not watch for the ECU's sync pulse | A PSI5 receiver (ECU) that supplies the sensor line | A wide pin takes pulses of 6.25 µs or more (the board's estimate of 160 kbit/s). Half a bit lasts 4 µs. This adapter has only the wide header | The alternative below, or a wide pin that takes 4 µs pulses |
 | `psi5`, alternative | As for the primary path | A PSI5 receiver that supplies the line with 5.5 to 11 V. VCC_IO on. No board supply may reach J2 | A fast pin switches the current sink, so the wide pin's limit does not apply. adapters.csv allows this adapter only the wide header and VCC_HV | A schematic and a simulation of the adapter<br>A current sink of 22 to 30 mA that is accurate from 4 to 16.5 V, with controlled edges<br>An adapter-list change: fast header, VCC_IO allowed, and this adapter's ID on that header |
-| `vpw` | Sends one diagnostic request with CRC, 10.4 kbit/s. Does not listen, so it cannot give way to another sender or read a reply | A J1850 VPW node on a private bus, supplied from J2.3 or its own supply. Never connect a vehicle battery to J2.3 | 455 words, and the loader takes 256 | A schematic and a simulation of the adapter<br>A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V<br>Availability of the MC33390: only an archived data sheet of 2006 was found<br>A shorter program |
+| `vpw` | Sends one diagnostic request with CRC, 10.4 kbit/s. Does not listen, so it cannot give way to another sender or read a reply | One primary J1850 VPW node with 1.5 kΩ and 3.3 nF on a private bus, powered separately or from J2.3. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0) | 455 words, and the loader takes 256 | A schematic and a simulation of the adapter<br>Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV<br>Logic input protection against a 24 V high and a negative low. The guard checks neither level<br>A start sequence that holds TX low while SLEEP (W2) is high for at least 80 µs before the first TX pulse. The program starts active and the router gives no setup delay<br>Confirmation that the MC33390 is available<br>A shorter program |
 | `pwm` | Sends one diagnostic request with CRC, 41.6 kbit/s. Does not listen | A J1850 PWM node on a private bus | 499 words, and the loader takes 256; no transceiver or specification with limits for the two-wire bus has been identified. A wide pin alone cannot drive high and then let go | SAE J1850 itself, for the levels, edges and loads of the pair. It was not read<br>A transceiver, or a checked discrete circuit: BUS+ needs a switch to about 5 V that lets go when passive, and BUS− one to ground. The ELM327 data sheet shows a circuit but gives no limits for the bus<br>A check of the wide pin's heat budget: pulses of 8 µs are only 1.3 times the shortest it takes<br>A shorter program |
-| `kline` | Sends one request for supported PIDs, 10400 baud, with 5.77 ms between bytes. It assumes that the link is already initialized. Does not read the answer | An ISO 9141-2 simulator, supplied from J2.3 or its own supply. Never connect a vehicle battery to J2.3 | 275 words, and the loader takes 256 | A schematic and a simulation of the adapter<br>A fixed limit on the input voltage: the guard does not check the wide pins' high level, so the clamps must hold at 24 V<br>The slow initialization and a receive path. A real control unit does not answer without them<br>A shorter program |
+| `kline` | Sends one request for supported PIDs, 10400 baud, with 5.77 ms between bytes. It assumes that the link is already initialized. Does not read the answer | An ISO 9141-2 simulator powered separately or from J2.3. Never connect a vehicle battery to J2.3. A 9 to 15 V USB-C charger is required even for a self-powered peer. Select 12 V (HV_24=0), 5 V high and ground low (VWL_NEG=0) | 275 words, and the loader takes 256 | A schematic and a simulation of the adapter<br>Enforcement or protection at J2.3 and the 12 V circuits. The guard allows 24 V on VCC_HV<br>Check the clamp at a 24 V high and the input network at a negative low. L9637 TX itself accepts lows down to −24 V<br>The slow initialization and a receive path. A real control unit does not answer without them<br>A shorter program |
 <!-- end -->
 
 ## Hand-off to the capacity and mating check
@@ -133,11 +154,14 @@ For [#103](https://github.com/2AMLogic/workbench-io/issues/103). Paths, contacts
 | Point | Programs |
 |---|---|
 | Allow the fast header and VCC_IO for "Vehicle buses" and "IO-Link", and give each an ID that is free on the fast header. Or drop these programs | `psi5`, `io_link` |
+| Count three fast outputs for IO-Link. UO0 sends data, UO1 enables C/Q and UO2 must hold L+ on at J2.1 from J3.1 | `io_link` |
 | "Building buses" can go to the fast header alone, without VCC_HV, unless M-Bus finds a way to use them | `dali_master`, `knx`, `opentherm`, `ebus`, `mbus` |
 | "Vehicle buses" needs three builds on the wide header, or one board with three transceivers. One ID covers them all, so the software cannot tell which is fitted | `lin`, `lin_sync`, `kline`, `vpw` |
 | The four building-bus builds also share one ID | `dali_master`, `knx`, `opentherm`, `ebus` |
 | The DMX adapter has two XLR connectors. Check that they fit on the adapter's edge | `dmx512_tx`, `dmx512_rx` |
 | Current from VCC_HV for the transceiver, the regulator and the target on J2.3. VCC_HV gives about 100 mA | `lin`, `lin_sync`, `kline`, `vpw` |
+| Require the charger, 12 V on J2.3 and 5 V high with ground low. Resolve the [missing enforcement or protection](#vehicle-power-and-start-up) against 24 V and negative drive | `lin`, `lin_sync`, `kline`, `vpw` |
+| Check the two loads and how W2 can wake the transceiver at least 80 µs before the first W0 pulse | `vpw` |
 | Programs longer than 256 words | `lin`, `vpw`, `pwm`, `kline`, `opentherm`, `hart`, `x10` |
 | Programs that send a request and never read the reply | `lin`, `kline`, `vpw`, `pwm`, `opentherm`, `hart`, `mbus`, `io_link` |
 | Equipment outside the board: modem, loop and supply; isolated simulator; fieldbus transceiver, supply and terminators | `hart`, `x10`, `profibus` |
@@ -150,6 +174,9 @@ For [#103](https://github.com/2AMLogic/workbench-io/issues/103). Paths, contacts
 `planned/field.json` has these parts. Free text is for a person.
 
 - `builds`: connectors with a mating view, `channels` (board pin, header contact, converter, target contacts with + or −), rails, returns, open contacts, pulls, termination, isolation and release.
+- A contact in `shared` carries exactly one input and one output, as on LIN and DALI. Each pair in `terminated` has a termination only, as on SpaceWire's unused inputs.
+- `feeds` lists external supply inputs. Each `switched` output names its input in `from`, the board pin in `enable` and the switch input in `control`.
+  Every path on this build must hold that board pin high. For IO-Link, UO2 drives EN L+ on [L6360 pin 13](https://www.st.com/resource/en/datasheet/l6360.pdf#page=3).
 - `programs`: a key is the exact name in [protocols.txt](protocols.txt). Each has one `primary` path, and `alternatives` where the connector, converter or permissions differ.
 - Each path: `disposition` (`waiting` or `refused`), `contacts` (`proposed` or `unavailable`), `electrical`, its signals, the shortest pulse in µs, `extent`, `equipment`, `missing` and `sources`.
 - `permission`: what an alternative needs beyond adapters.csv. A primary path cannot have one.
@@ -165,11 +192,12 @@ python3 hardware/test_planned_maps.py                 # the same, with faults pu
 
 It fails when:
 
-- a program is missing, extra, unknown or there twice, or has the wrong adapter
-- the word count, or the waiting or refused result, differs from protocols.txt or routes.py
+- a program is missing, extra, unknown or there twice, or another adapter or port also claims it
+- the adapter, word count or loader result disagrees with the primary row in routes.py, the assignment in adapters.csv or the inventory in protocols.txt
 - a path claims to be traced, available or routed, or has a field that belongs to a drawn adapter
 - a signal's direction differs from [protocols.md](protocols.md), or the routing logic cannot make the path
 - a header contact is wrong, a connector contact has no role or two, or a supply or header is not allowed
+- two signals use the same board pin, or a switched supply lacks its enable
 - a wide pin would have to send a pulse shorter than 6.25 µs, and the path is not blocked
 - a reason, source or prerequisite is missing, or a written file is out of date
 
