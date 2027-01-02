@@ -35,8 +35,8 @@
     "mbus": {"title": "M-Bus user group, Wired M-Bus Specification", "revision": "web page, read 2027-01-02. It says: for information only", "where": "4.1, 4.2 and 4.4", "url": "https://m-bus.com/documentation-wired/04-physical-layer"},
     "opentherm": {"title": "OpenTherm Protocol Specification", "revision": "v2.2, 7 February 2003", "where": "3.1 and 3.2, pp12-14; 3.3, p15; 3.4, p16", "url": "https://ihormelnyk.com/Content/Pages/opentherm_library/Opentherm%20Protocol%20v2-2.pdf"},
     "ebus": {"title": "eBUS Specification, layers 1 and 2", "revision": "V1.3.1, March 2007", "where": "Section 2, p4; 10.2 and 10.3, pp21-22; 10.4, p23", "url": "https://www.stroimdom.com.ua/applications/core/interface/file/attachment.php?id=418506"},
-    "iolink": {"title": "IO-Link Interface and System Specification", "revision": "1.1.4, June 2024", "where": "Table 6, p47; coding, p49; Table 10, p52; Table 12, p54; Figure 26, p55", "url": "https://io-link.com/fileadmin/user_upload/Downloads/Package_2024/IOL-Interface-Spec_10002_V114_Jun24.pdf"},
-    "l6360": {"title": "ST L6360", "revision": "DS8900 Rev 9", "where": "Table 1, p3; supply, pp6-7; delays, p8; input levels, p9; configuration register, pp21-22", "url": "https://www.st.com/resource/en/datasheet/l6360.pdf"},
+    "iolink": {"title": "IO-Link Interface and System Specification", "revision": "1.1.4, June 2024", "where": "Table 6, p47; Table 8 and coding, p49; Table 10, p52; Table 12, p54; Figure 26, p55", "url": "https://io-link.com/fileadmin/user_upload/Downloads/Package_2024/IOL-Interface-Spec_10002_V114_Jun24.pdf"},
+    "l6360": {"title": "ST L6360", "revision": "DS8900 Rev 9", "where": "Table 1, p3; supply, pp6-7; delays, p8; input levels, p9; configuration register and L+ switch, pp21-23", "url": "https://www.st.com/resource/en/datasheet/l6360.pdf"},
     "hpil": {"title": "HP 82166 HP-IL Interface Specification", "revision": "82166-90017, November 1982", "where": "1.4, PDF pp16-17; 3.1 to 3.3, PDF pp85-89; chapter 4, PDF pp107-109", "url": "https://literature.hpcalc.org/community/hp82166-is-en.pdf"},
     "spacewire": {"title": "ECSS SpaceWire", "revision": "ECSS-E-ST-50-12C Rev.1, 15 May 2019", "where": "5.3.3, p42; Table 5-7 and Figure 5-3, pp44-45; Table 5-8, p48", "url": "https://ecss.nl/wp-content/uploads/2019/05/ECSS-E-ST-50-12C-Rev.1%2815May2019%29.pdf"},
     "lvds1": {"title": "TI SN65LVDS1", "revision": "SLLS373M, March 2024", "where": "6.1 and 6.3, p4; 6.5, p5", "url": "https://www.ti.com/lit/ds/symlink/sn65lvds1.pdf"},
@@ -50,12 +50,14 @@
     "LIN": {
       "adapter": "Vehicle buses",
       "headers": ["wide"],
-      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 LIN, 2 GND, 3 VCC_HV out (12 V required, 24 V possible)", "contacts": 3}},
+      "ground": {"wide": [2, 3, 4, 6, 8, 10, 20]},
+      "grounded": {"wide": [18]},
+      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front, numbered from the left. Contact 3 gives VCC_HV: 12 V required, 24 V possible", "source": "our choice", "contacts": ["LIN", "GND", "VCC_HV"]}},
       "parts": {"U1": "TLIN1029-Q1", "U2": "5 V regulator for at least 24 V input, such as TPS7A16"},
       "channels": {
-        "W0": {"contact": 5, "direction": "out", "enable": "W2", "conversion": "U1 TXD (4), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}},
-        "W1": {"contact": 7, "direction": "in", "enable": "W2", "conversion": "U1 RXD (1), open drain, 4.7 kΩ to 5 V. Board threshold about 2.5 V", "targets": {"J2.1": "+"}},
-        "W2": {"contact": 9, "direction": "out", "conversion": "U1 EN (2), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "controls": {"U1.2": "high is normal mode"}}
+        "W0": {"contact": 5, "direction": "out", "names": ["TX"], "line": "LIN", "enable": "W2", "conversion": "U1 TXD (4), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}},
+        "W1": {"contact": 7, "direction": "in", "names": ["RX"], "line": "LIN", "enable": "W2", "conversion": "U1 RXD (1), open drain, 4.7 kΩ to 5 V. Board threshold about 2.5 V", "targets": {"J2.1": "+"}},
+        "W2": {"contact": 9, "direction": "out", "names": ["transceiver on"], "conversion": "U1 EN (2), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "controls": {"U1.2": "high is normal mode"}}
       },
       "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "Requires a charger and HV_24=0 for 12 V. Feeds J2.3 directly and U1 and U2 through a diode. The board divides it for the guard's reference"}},
       "shared": ["J2.1"],
@@ -70,9 +72,11 @@
     "K-line": {
       "adapter": "Vehicle buses",
       "headers": ["wide"],
-      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 K, 2 GND, 3 VCC_HV out (12 V required, 24 V possible)", "contacts": 3}},
+      "ground": {"wide": [2, 3, 4, 6, 8, 10, 20]},
+      "grounded": {"wide": [18]},
+      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front, numbered from the left. Contact 3 gives VCC_HV: 12 V required, 24 V possible", "source": "our choice", "contacts": ["K", "GND", "VCC_HV"]}},
       "parts": {"U1": "L9637", "U2": "5 V regulator for at least 24 V input, such as TPS7A16"},
-      "channels": {"W0": {"contact": 5, "direction": "out", "conversion": "U1 TX (4), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}}},
+      "channels": {"W0": {"contact": 5, "direction": "out", "names": ["TX"], "line": "K", "conversion": "U1 TX (4), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}}},
       "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "Requires a charger and HV_24=0 for 12 V. Feeds J2.3 directly, U1 VS (7) and U2. The board divides it for the guard's reference"}},
       "returns": ["J2.2"],
       "open": [],
@@ -85,11 +89,13 @@
     "J1850 VPW": {
       "adapter": "Vehicle buses",
       "headers": ["wide"],
-      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front. From the left: 1 BUS, 2 GND, 3 VCC_HV out (12 V required, 24 V possible)", "contacts": 3}},
+      "ground": {"wide": [2, 3, 4, 6, 8, 10, 20]},
+      "grounded": {"wide": [18]},
+      "connectors": {"J2": {"name": "3 screw terminals", "view": "Wires enter from the front, numbered from the left. Contact 3 gives VCC_HV: 12 V required, 24 V possible", "source": "our choice", "contacts": ["BUS", "GND", "VCC_HV"]}},
       "parts": {"U1": "MC33390", "U2": "5 V regulator for at least 24 V input, such as TPS7A16"},
       "channels": {
-        "W0": {"contact": 5, "direction": "out", "enable": "W2", "conversion": "U1 TX (7), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}},
-        "W2": {"contact": 9, "direction": "out", "conversion": "U1 SLEEP (1), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "controls": {"U1.1": "high is on"}}
+        "W0": {"contact": 5, "direction": "out", "names": ["TX"], "line": "BUS", "enable": "W2", "conversion": "U1 TX (7), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "targets": {"J2.1": "+"}},
+        "W2": {"contact": 9, "direction": "out", "names": ["transceiver on"], "conversion": "U1 SLEEP (1), 1 kΩ in series and a clamp to 5 V. Board high level set to 5 V", "controls": {"U1.1": "high is on"}}
       },
       "rails": {"VCC_HV": {"contacts": [1], "targets": ["J2.3"], "supply": true, "use": "Requires a charger and HV_24=0 for 12 V. Feeds J2.3 directly and U1 VBAT (5) and U2 through a diode. The board divides it for the guard's reference"}},
       "returns": ["J2.2"],
@@ -103,9 +109,11 @@
     "PSI5 sensor, fast header": {
       "adapter": "Vehicle buses",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front. From the left: 1 sensor line +, 2 sensor line −", "contacts": 2}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": "undecided"},
+      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front, numbered from the left", "source": "our choice", "contacts": ["sensor line", "GND"]}},
       "parts": {"Q1": "Switched current sink, 26 mA", "Q2": "Steady current sink, 4 to 19 mA"},
-      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "Q1: high adds 26 mA to the line current. The voltage belongs to the ECU", "targets": {"J2.1": "+"}}},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "names": ["TX"], "line": "sensor line", "conversion": "Q1: high adds 26 mA to the line current. The voltage belongs to the ECU", "targets": {"J2.1": "+"}}},
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference"},
         "5V_SW": {"contacts": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
@@ -122,15 +130,17 @@
     "DMX": {
       "adapter": "DMX lighting",
       "headers": ["fast"],
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [41, 42, 43]},
       "connectors": {
-        "J2": {"name": "5-pin XLR socket, sends", "view": "Facing the socket. Contact numbers are the moulded ones", "contacts": 5},
-        "J3": {"name": "5-pin XLR plug, receives", "view": "Facing the plug's pins. Contact numbers are the moulded ones", "contacts": 5}
+        "J2": {"name": "5-pin XLR socket, sends", "view": "Facing the socket. Contact numbers are the moulded ones", "source": "e111", "contacts": ["GND", "Data 1 out-", "Data 1 out+", "open", "open"]},
+        "J3": {"name": "5-pin XLR plug, receives", "view": "Facing the plug's pins. Contact numbers are the moulded ones", "source": "e111", "contacts": ["GND", "Data 1 in-", "Data 1 in+", "open", "open"]}
       },
       "parts": {"U1": "THVD1450, sends", "U2": "THVD1450, receives"},
       "channels": {
-        "UO0": {"contact": 17, "direction": "out", "enable": "UO1", "conversion": "U1 D (4) to A (6) and B (7)", "targets": {"J2.3": "+", "J2.2": "-"}},
-        "UO1": {"contact": 18, "direction": "out", "conversion": "U1 DE (3)", "controls": {"U1.3": "high drives the pair"}},
-        "UI0": {"contact": 29, "direction": "in", "conversion": "U2 A (6) and B (7) to R (1). U2 DE (3) and /RE (2) are wired to ground", "targets": {"J3.3": "+", "J3.2": "-"}}
+        "UO0": {"contact": 17, "direction": "out", "names": ["TX"], "line": "Data 1 out", "enable": "UO1", "conversion": "U1 D (4) to A (6) and B (7)", "targets": {"J2.3": "+", "J2.2": "-"}},
+        "UO1": {"contact": 18, "direction": "out", "names": ["driver enable"], "conversion": "U1 DE (3)", "controls": {"U1.3": "high drives the pair"}},
+        "UI0": {"contact": 29, "direction": "in", "names": ["RX"], "line": "Data 1 in", "conversion": "U2 A (6) and B (7) to R (1). U2 DE (3) and /RE (2) are wired to ground", "targets": {"J3.3": "+", "J3.2": "-"}}
       },
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference. Feeds U1 and U2"},
@@ -148,9 +158,11 @@
     "MIDI": {
       "adapter": "MIDI",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "5-pin DIN socket, 180°, MIDI OUT", "view": "Facing the socket. Contact numbers are the moulded ones", "contacts": 5}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [41, 42, 44]},
+      "connectors": {"J2": {"name": "5-pin DIN socket, 180°, MIDI OUT", "view": "Facing the socket. Contact numbers are the moulded ones", "source": "ca033", "contacts": ["open", "GND", "open", "5V_SW", "current sink"]}},
       "parts": {"U1": "SN74LVC1G07, supplied from VCC_IO"},
-      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "U1, open drain, then 220 Ω. Low lets about 5 mA flow from contact 4 through the peer to contact 5", "targets": {"J2.5": "+"}}},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "names": ["TX"], "line": "current sink", "conversion": "U1, open drain, then 220 Ω. Low lets about 5 mA flow from contact 4 through the peer to contact 5", "targets": {"J2.5": "+"}}},
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference. Feeds U1"},
         "5V_SW": {"contacts": [2, 50], "targets": ["J2.4"], "supply": true, "use": "Current source, through 220 Ω to contact 4"},
@@ -167,11 +179,13 @@
     "DALI": {
       "adapter": "Building buses",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front. From the left: 1 DA, 2 DA, either way round", "contacts": 2}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [41, 43, 45]},
+      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front, numbered from the left. Either way round", "source": "our choice", "contacts": ["DA", "return"]}},
       "parts": {"U1": "ISO7721, default output high", "Q1": "Bus switch behind a bridge rectifier", "U2": "Comparator, about 7 V at the bus"},
       "channels": {
-        "UO0": {"contact": 17, "direction": "out", "conversion": "U1, then Q1: low shorts the pair, high lets go", "targets": {"J2.1": "+"}},
-        "UI0": {"contact": 29, "direction": "in", "conversion": "U2, then U1: reads high while the pair has its voltage", "targets": {"J2.1": "+"}}
+        "UO0": {"contact": 17, "direction": "out", "names": ["TX"], "line": "DA", "conversion": "U1, then Q1: low shorts the pair, high lets go", "targets": {"J2.1": "+"}},
+        "UI0": {"contact": 29, "direction": "in", "names": ["RX"], "line": "DA", "conversion": "U2, then U1: reads high while the pair has its voltage", "targets": {"J2.1": "+"}}
       },
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference"},
@@ -190,9 +204,11 @@
     "KNX": {
       "adapter": "Building buses",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front. From the left: 1 KNX+, 2 KNX−", "contacts": 2}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [41, 43, 45]},
+      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front, numbered from the left. Contact 2 is KNX−", "source": "our choice", "contacts": ["KNX+", "return"]}},
       "parts": {"U1": "ISO7721F, default output low", "U2": "STKNX with the parts of its application circuit"},
-      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "U1, then U2 KNX_TX (24): high pulls the bus down by 6 to 9 V", "targets": {"J2.1": "-"}}},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "names": ["pulses"], "line": "KNX+", "conversion": "U1, then U2 KNX_TX (24): high pulls the bus down by 6 to 9 V", "targets": {"J2.1": "-"}}},
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference"},
         "5V_SW": {"contacts": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
@@ -209,9 +225,11 @@
     "OpenTherm": {
       "adapter": "Building buses",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front. From the left: 1 OT, 2 OT, either way round", "contacts": 2}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [41, 43, 45]},
+      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front, numbered from the left. Either way round", "source": "our choice", "contacts": ["OT", "return"]}},
       "parts": {"U1": "ISO7721F, default output low", "Q1": "Shunt regulator behind a bridge rectifier, two levels"},
-      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "U1, then Q1: low holds the pair at 7 V or less, high at 15 to 18 V", "targets": {"J2.1": "+"}}},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "names": ["Manchester"], "line": "OT", "conversion": "U1, then Q1: low holds the pair at 7 V or less, high at 15 to 18 V", "targets": {"J2.1": "+"}}},
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference"},
         "5V_SW": {"contacts": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
@@ -228,9 +246,11 @@
     "eBUS": {
       "adapter": "Building buses",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front. From the left: 1 eBUS +, 2 eBUS −", "contacts": 2}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [41, 43, 45]},
+      "connectors": {"J2": {"name": "2 screw terminals", "view": "Wires enter from the front, numbered from the left. Contact 2 is eBUS −", "source": "our choice", "contacts": ["eBUS+", "return"]}},
       "parts": {"U1": "ISO7721, default output high", "Q1": "Current-limited switch in series with a 9 V reference"},
-      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "U1, then Q1: low pulls the pair to about 9 V, high lets go", "targets": {"J2.1": "+"}}},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "names": ["TX"], "line": "eBUS+", "conversion": "U1, then Q1: low pulls the pair to about 9 V, high lets go", "targets": {"J2.1": "+"}}},
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference"},
         "5V_SW": {"contacts": [2, 50], "targets": [], "use": "Not used and not allowed for this adapter"},
@@ -247,15 +267,17 @@
     "IO-Link, fast header": {
       "adapter": "IO-Link",
       "headers": ["fast"],
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": "undecided"},
       "connectors": {
-        "J2": {"name": "M12 socket, 5-pin, A-coded, port class A", "view": "Facing the socket: 1 left, 2 top, 3 right, 4 bottom, 5 in the middle", "contacts": 5},
-        "J3": {"name": "2 screw terminals for an external supply", "view": "Wires enter from the front. From the left: 1 +24 V in, 2 0 V", "contacts": 2}
+        "J2": {"name": "M12 socket, 5-pin, A-coded, port class A", "view": "Facing the socket: 1 left, 2 top, 3 right, 4 bottom, 5 in the middle", "source": "iolink", "contacts": ["L+", "open", "GND", "C/Q", "open"]},
+        "J3": {"name": "2 screw terminals for an external supply", "view": "Wires enter from the front, numbered from the left. Contact 1 takes +24 V, contact 2 is its 0 V", "source": "our choice", "contacts": ["external", "GND"]}
       },
       "parts": {"U1": "L6360, supplied from J3.1"},
       "channels": {
-        "UO0": {"contact": 17, "direction": "out", "enable": "UO1", "conversion": "U1 IN C/Q (10) to C/QO. U1 inverts", "targets": {"J2.4": "-"}},
-        "UO1": {"contact": 18, "direction": "out", "conversion": "U1 EN C/Q (9)", "controls": {"U1.9": "high drives C/Q"}},
-        "UO2": {"contact": 19, "direction": "out", "conversion": "U1 EN L+ (13)", "controls": {"U1.13": "high feeds J2.1 from J3.1"}}
+        "UO0": {"contact": 17, "direction": "out", "names": ["TX"], "line": "C/Q", "enable": "UO1", "conversion": "U1 IN C/Q (10) to C/QO. U1 inverts", "targets": {"J2.4": "-"}},
+        "UO1": {"contact": 18, "direction": "out", "names": ["C/Q driver on"], "conversion": "U1 EN C/Q (9)", "controls": {"U1.9": "high drives C/Q"}},
+        "UO2": {"contact": 19, "direction": "out", "names": ["L+ on"], "conversion": "U1 EN L+ (13)", "controls": {"U1.13": "high feeds J2.1 from J3.1"}}
       },
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "3.3 or 5 V. Logic side of the converter and the guard's reference"},
@@ -265,19 +287,21 @@
       "returns": ["J2.3", "J3.2"],
       "open": ["J2.2", "J2.5"],
       "feeds": {"J3.1": "+24 V in from an external supply"},
-      "switched": {"J2.1": {"from": "J3.1", "enable": "UO2", "control": "U1.13"}},
+      "switched": {"J2.1": {"line": "L+", "from": "J3.1", "enable": "UO2", "control": "U1.13"}},
       "pulls": "EN C/Q and EN L+ 10 kΩ to ground",
       "termination": "None",
       "isolation": "None on the adapter. The external supply's 0 V joins target-side ground",
-      "release": "OUT_EN low: both enables fall, C/Q floats and L+ is off",
+      "release": "OUT_EN low: both enables fall together, C/Q floats and L+ is off. Nothing here releases C/Q alone",
       "sources": ["iolink", "l6360"]
     },
     "SpaceWire": {
       "adapter": "SpaceWire",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "9-contact micro-D socket, type A", "view": "Facing the socket: 5 to 1 from left to right in the longer row, 9 to 6 below. Figure 5-3 shows it from behind", "contacts": 9}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [43, 44, 47]},
+      "connectors": {"J2": {"name": "9-contact micro-D socket, type A", "view": "Facing the socket: 5 to 1 from left to right in the longer row, 9 to 6 below. Figure 5-3 shows it from behind", "source": "spacewire", "contacts": ["Din+", "Sin+", "GND", "Sout-", "Dout-", "Din-", "Sin-", "Sout+", "Dout+"]}},
       "parts": {"U1": "SN65LVDS1, data", "U2": "SN65LVDS1, strobe", "U3": "3.3 V regulator from 5V_SW"},
-      "channels": {"UO0": {"contact": 17, "direction": "out", "conversion": "U1 to Dout", "targets": {"J2.9": "+", "J2.5": "-"}}, "UO1": {"contact": 18, "direction": "out", "conversion": "U2 to Sout", "targets": {"J2.8": "+", "J2.4": "-"}}},
+      "channels": {"UO0": {"contact": 17, "direction": "out", "names": ["data"], "line": "Dout", "conversion": "U1 to Dout", "targets": {"J2.9": "+", "J2.5": "-"}}, "UO1": {"contact": 18, "direction": "out", "names": ["strobe"], "line": "Sout", "conversion": "U2 to Sout", "targets": {"J2.8": "+", "J2.4": "-"}}},
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": [], "supply": true, "use": "Set to 3.3 V. Logic level and the guard's reference. At 5 V the inputs of U1 and U2 are at their limit"},
         "5V_SW": {"contacts": [2, 50], "targets": [], "supply": true, "use": "Feeds U3, so that a wrong VCC_IO cannot put more than 3.6 V on the supply of U1 and U2"},
@@ -295,11 +319,13 @@
     "Outside equipment": {
       "adapter": "Outside equipment",
       "headers": ["fast"],
-      "connectors": {"J2": {"name": "5 screw terminals", "view": "Wires enter from the front. From the left: 1 DATA, 2 ENABLE, 3 GND, 4 VCC_IO out, 5 5V_SW out", "contacts": 5}},
+      "ground": {"fast": [3, 4, 9, 10, 15, 21, 22, 27, 28, 33, 34, 40, 48]},
+      "grounded": {"fast": [43, 45, 47]},
+      "connectors": {"J2": {"name": "5 screw terminals", "view": "Wires enter from the front, numbered from the left", "source": "our choice", "contacts": ["DATA", "ENABLE", "GND", "VCC_IO", "5V_SW"]}},
       "parts": {},
       "channels": {
-        "UO0": {"contact": 17, "direction": "out", "conversion": "None. Logic level of VCC_IO", "targets": {"J2.1": "+"}},
-        "UO1": {"contact": 18, "direction": "out", "conversion": "None. Logic level of VCC_IO", "targets": {"J2.2": "+"}}
+        "UO0": {"contact": 17, "direction": "out", "names": ["data", "gate", "Manchester"], "line": "DATA", "conversion": "None. Logic level of VCC_IO", "targets": {"J2.1": "+"}},
+        "UO1": {"contact": 18, "direction": "out", "names": ["enable"], "line": "ENABLE", "inverts": ["enable"], "conversion": "None. Logic level of VCC_IO", "targets": {"J2.2": "+"}}
       },
       "rails": {
         "VCC_IO": {"contacts": [1, 49], "targets": ["J2.4"], "supply": true, "use": "3.3 or 5 V. Logic supply of the equipment and the guard's reference"},
@@ -396,7 +422,7 @@
         "build": "LIN",
         "reason": "333 words, and the loader takes 256",
         "signals": [
-          {"signal": "UO0", "name": "TXD", "direction": "out", "drive": "push-pull", "pin": "W0", "polarity": "High is mark (idle), low is start and 0. Low is dominant", "release": "Driven both ways until OUT_EN drops"},
+          {"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "W0", "polarity": "High is mark (idle), low is start and 0. Low is dominant", "release": "Driven both ways until OUT_EN drops"},
           {"signal": "1", "name": "transceiver on", "direction": "out", "drive": "push-pull", "pin": "W2", "polarity": "Held high during the run", "release": "Off with OUT_EN"}
         ],
         "shortest_us": 52.1,
@@ -415,7 +441,7 @@
         "electrical": "not established",
         "build": "LIN",
         "signals": [
-          {"signal": "UIO0", "name": "RXD", "direction": "in", "drive": "input", "pin": "W1", "polarity": "High is mark (idle), low is start and 0. Low is dominant", "release": "Input, never driven"},
+          {"signal": "UIO0", "name": "RX", "direction": "in", "drive": "input", "pin": "W1", "polarity": "High is mark (idle), low is start and 0. Low is dominant", "release": "Input, never driven"},
           {"signal": "1", "name": "transceiver on", "direction": "out", "drive": "push-pull", "pin": "W2", "polarity": "Held high during the run", "release": "Off with OUT_EN"}
         ],
         "shortest_us": 52.1,
@@ -434,8 +460,8 @@
         "electrical": "not established",
         "reason": "no plug with numbered contacts has been identified, and no driver has been chosen for the three levels",
         "signals": [
-          {"signal": "UO0", "name": "positive pulse", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High asks for +1.5 V", "release": "Driven both ways until OUT_EN drops"},
-          {"signal": "UO1", "name": "negative pulse", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "High asks for −1.5 V. Both low is 0 V", "release": "Driven both ways until OUT_EN drops"}
+          {"signal": "UO0", "name": "positive", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High asks for +1.5 V", "release": "Driven both ways until OUT_EN drops"},
+          {"signal": "UO1", "name": "negative", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "High asks for −1.5 V. Both low is 0 V", "release": "Driven both ways until OUT_EN drops"}
         ],
         "shortest_us": 1,
         "extent": "Sends two frames once: Interface Clear and a data frame. Does not read the frames that come back round the loop",
@@ -474,7 +500,7 @@
         "reason": "282 words, and the loader takes 256",
         "signals": [
           {"signal": "UO0", "name": "data", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High is mark (idle), low is start and 0", "release": "Driven both ways until OUT_EN drops"},
-          {"signal": "UO1", "name": "send enable", "direction": "out", "drive": "push-pull", "pin": "UO1", "inverted": true, "polarity": "Emulator high sends. The board inverts it, so J2.2 low sends", "release": "Driven both ways until OUT_EN drops"}
+          {"signal": "UO1", "name": "enable", "direction": "out", "drive": "push-pull", "pin": "UO1", "inverted": true, "polarity": "Emulator high sends. The board inverts it, so J2.2 low sends", "release": "Driven both ways until OUT_EN drops"}
         ],
         "shortest_us": 833.3,
         "extent": "Sends one request for the unique ID to address 0, with five preambles, 8O1 at 1200 baud. Does not read the answer",
@@ -492,7 +518,7 @@
         "electrical": "not established",
         "build": "Outside equipment",
         "reason": "494 words, and the loader takes 256",
-        "signals": [{"signal": "UO0", "name": "burst gate", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High asks for the 120 kHz carrier", "release": "Driven both ways until OUT_EN drops"}],
+        "signals": [{"signal": "UO0", "name": "gate", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High asks for the 120 kHz carrier", "release": "Driven both ways until OUT_EN drops"}],
         "shortest_us": 1000,
         "extent": "Sends the address A1 twice as 1 ms gates, timed from a made-up 60 Hz clock. Makes no carrier and does not see the mains",
         "equipment": "A test simulator with an isolated logic input, its own 120 kHz source and a low-voltage zero-crossing signal. **Never connect mains**",
@@ -508,7 +534,7 @@
         "contacts": "proposed",
         "electrical": "not established",
         "build": "KNX",
-        "signals": [{"signal": "UO0", "name": "pulse", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High for 35 µs is a 0, steady low is a 1", "release": "Driven both ways until OUT_EN drops"}],
+        "signals": [{"signal": "UO0", "name": "pulses", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High for 35 µs is a 0, steady low is a 1", "release": "Driven both ways until OUT_EN drops"}],
         "shortest_us": 35,
         "extent": "Sends one octet, 0xBC with even parity, 9600 bit/s. No telegram, no collision check and no acknowledge",
         "equipment": "A KNX power supply with its choke, and a bus monitor. VCC_HV must not feed the bus: it has no choke",
@@ -556,16 +582,16 @@
           "electrical": "not established",
           "build": "IO-Link, fast header",
           "differs": "A fast pin carries the logic signal and an L6360 drives C/Q, so the wide pin's 160 kbit/s limit does not apply. The 24 V comes from outside",
-          "permission": "adapters.csv allows this adapter only the wide header and VCC_HV",
+          "permission": {"headers": ["fast"], "supplies": ["VCC_IO"]},
           "signals": [
             {"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High is 1, which is 0 V on C/Q. The transceiver inverts", "release": "Driven both ways until OUT_EN drops"},
             {"signal": "1", "name": "C/Q driver on", "direction": "out", "drive": "push-pull", "pin": "UO1", "polarity": "Held high during the run", "release": "Off with OUT_EN"},
             {"signal": "1", "name": "L+ on", "direction": "out", "drive": "push-pull", "pin": "UO2", "polarity": "Held high during the run", "release": "Off with OUT_EN"}
           ],
           "shortest_us": 4.34,
-          "extent": "As for the primary path. Without a wake-up pulse a device in its standard mode does not answer",
+          "extent": "Transmit only, as for the primary path. Without a wake-up pulse a device in its standard mode does not answer, and C/Q is never released for a reply",
           "equipment": "An IO-Link device on J2 and a 24 V supply of at least 400 mA on J3",
-          "missing": ["A schematic and a simulation of the adapter", "Settings for the L6360. It starts with C/Q off and needs an I2C write, which neither the program nor the board does", "A wake-up pulse of 75 to 85 µs and a receive path in a new program", "An adapter-list change: fast header, VCC_IO allowed, and this adapter's ID on that header", "Input levels of the L6360 against the board's level"],
+          "missing": ["A schematic and a simulation of the adapter", "Settings for the L6360. It starts with C/Q off and needs an I2C write, which neither the program nor the board does", "Control of EN C/Q (UO1) by a new program, separate from EN L+ (UO2). Both are held high here and fall together with OUT_EN. EN C/Q high turns the receiver off, and dropping both cuts the device's supply", "A start sequence with L+ held on throughout: C/Q released for up to 300 ms until the device is ready, a wake-up pulse of 75 to 85 µs, C/Q released again, then the request", "A receive path from OUTC/Q (11), with C/Q released for each reply", "An adapter-list change: fast header, VCC_IO allowed, and this adapter's ID on that header", "Input levels of the L6360 against the board's level"],
           "sources": ["industrial", "iolink", "l6360"]
         }
       ]
@@ -647,7 +673,7 @@
           "electrical": "not established",
           "build": "PSI5 sensor, fast header",
           "differs": "A fast pin switches the current sink, so the wide pin's limit does not apply",
-          "permission": "adapters.csv allows this adapter only the wide header and VCC_HV",
+          "permission": {"headers": ["fast"], "supplies": ["VCC_IO"]},
           "signals": [{"signal": "UO0", "name": "TX", "direction": "out", "drive": "push-pull", "pin": "UO0", "polarity": "High is the larger current", "release": "Driven both ways until OUT_EN drops"}],
           "shortest_us": 4,
           "extent": "As for the primary path",

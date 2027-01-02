@@ -11,6 +11,12 @@ TEXT = pm.files("field")[0].read_text(encoding="utf-8")
 GOOD = cm.load(TEXT)
 KEYS = """lin lin_sync psi5 vpw pwm kline dmx512_tx.asm dmx512_rx.asm midi_tx.asm dali_master.asm knx mbus opentherm ebus
           io_link hpil spacewire hart x10 profibus""".split()
+# Each contact in order, from the documents in field.json's sources. Kept apart from the map, so that a wrong copy there shows up
+STANDARD = {("DMX", "J2"): "GND|Data 1 out-|Data 1 out+|open|open",                 # ANSI E1.11, Table 3
+            ("DMX", "J3"): "GND|Data 1 in-|Data 1 in+|open|open",
+            ("MIDI", "J2"): "open|GND|open|5V_SW|current sink",                     # CA-033, Figure 1
+            ("IO-Link, fast header", "J2"): "L+|open|GND|C/Q|open",                 # IO-Link 1.1.4, Table 12, port class A
+            ("SpaceWire", "J2"): "Din+|Sin+|GND|Sout-|Dout-|Din-|Sin-|Sout+|Dout+"}  # ECSS-E-ST-50-12C Rev.1, Table 5-7
 REFUSED = {"lin": 333, "vpw": 455, "pwm": 499, "kline": 275, "opentherm": 567, "hart": 282, "x10": 494}
 
 
@@ -151,6 +157,12 @@ class Batch(unittest.TestCase):
 
     def test_permissions(self):
         self.refused(lambda m: m["programs"]["psi5"]["alternatives"][0].pop("permission"), "fast header, VCC_IO goes beyond adapters.csv")
+        # An exception covers what it names and nothing else
+        for name, build in (("io_link", "IO-Link, fast header"), ("psi5", "PSI5 sensor, fast header")):
+            with self.subTest(program=name):
+                self.refused(lambda m: m["builds"][build]["rails"]["5V_SW"].update(supply=True), "fast header, VCC_IO, 5V_SW goes beyond adapters.csv")
+                for wrong in ({"headers": ["fast"], "supplies": ["VCC_IO", "5V_SW"]}, {"headers": [], "supplies": ["VCC_IO"]}, {"headers": ["fast"]}, "the fast header"):
+                    self.refused(self.path(name, "alternative", permission=wrong), "must name exactly that")
         self.refused(lambda m: m["programs"]["psi5"].update(primary=m["programs"]["psi5"]["alternatives"][0]), "primary: unknown field differs")
         self.refused(lambda m: m["builds"]["KNX"]["rails"]["5V_SW"].update(supply=True), "5V_SW goes beyond adapters.csv")
 
@@ -186,6 +198,86 @@ class Batch(unittest.TestCase):
         self.refused(lambda m: m["builds"]["SpaceWire"]["terminated"][0].pop(), "terminated.*pair")
         self.refused(lambda m: m["builds"]["DALI"].pop("shared"), "contacts with two roles.*J2.1")
         self.refused(lambda m: m["builds"]["LIN"]["channels"]["W1"].update(direction="out"), "J2.1.*one input and one output")
+
+    def test_mating_view(self):
+        for (build, ref), roles in STANDARD.items():
+            self.assertEqual(GOOD["builds"][build]["connectors"][ref]["contacts"], roles.split("|"))
+        link = lambda m: m["builds"]["IO-Link, fast header"]
+
+        def move_supply(m):
+            link(m)["switched"]["J2.5"] = link(m)["switched"].pop("J2.1")
+            link(m)["open"] = ["J2.1", "J2.2"]
+
+        def move_feed(m):
+            link(m)["feeds"] = {"J3.2": "+24 V in"}
+            link(m)["switched"]["J2.1"]["from"] = "J3.2"
+            link(m)["returns"] = ["J2.3", "J3.1"]
+
+        def move_return(m):
+            link(m).update(returns=["J2.2", "J3.2"], open=["J2.3", "J2.5"])
+
+        def move_signal(m):
+            link(m)["channels"]["UO0"]["targets"] = {"J2.2": "-"}
+            link(m)["open"] = ["J2.4", "J2.5"]
+
+        def move_rail(m):
+            m["builds"]["MIDI"]["rails"]["5V_SW"]["targets"] = ["J2.1"]
+            m["builds"]["MIDI"]["open"] = ["J2.3", "J2.4"]
+
+        self.refused(move_supply, r"J2.5 is open in the mating view, not L\+")
+        self.refused(move_feed, "J3.2 is GND in the mating view, not external")
+        self.refused(move_return, "J2.2 is open in the mating view, not GND or return")
+        self.refused(move_signal, "J2.2 is open in the mating view, not C/Q")
+        self.refused(move_rail, "J2.1 is open in the mating view, not 5V_SW")
+        self.refused(lambda m: m["builds"]["DMX"]["channels"]["UO0"].update(targets={"J2.2": "+", "J2.3": "-"}), r"J2.2 is Data 1 out- in the mating view, not Data 1 out\+")
+        self.refused(lambda m: m["builds"]["SpaceWire"].update(terminated=[["J2.1", "J2.7"], ["J2.2", "J2.6"]]), "J2.1 and J2.7 are not")
+        self.refused(lambda m: link(m)["connectors"]["J2"].update(source="our choice"), "J2: no connector evidence")
+        self.refused(lambda m: link(m)["connectors"]["J2"].update(contacts=5), "J2: contacts must list the role")
+
+    def test_header_ground_and_id(self):
+        builds = GOOD["builds"]
+        self.assertEqual(builds["DMX"]["grounded"], {"fast": [41, 42, 43]})
+        self.assertEqual(builds["LIN"]["grounded"], {"wide": [18]})
+        self.assertEqual([n for n, b in builds.items() if "undecided" in b["grounded"].values()], ["PSI5 sensor, fast header", "IO-Link, fast header"])
+        self.assertIn(40, builds["DMX"]["ground"]["fast"])          # the return beside VREF
+        self.refused(lambda m: m["builds"]["DMX"]["ground"]["fast"].remove(40), "the header ground contacts are")
+        self.refused(lambda m: m["builds"]["DMX"].update(grounded={"fast": [41, 42, 44]}), "the grounded ID contacts are")
+        self.refused(lambda m: m["builds"]["DMX"].update(grounded={"fast": "undecided"}), "the grounded ID contacts are")
+        self.refused(lambda m: m["builds"]["IO-Link, fast header"].update(grounded={"fast": [41, 43, 46]}), "the grounded ID contacts are.*undecided")
+
+    def test_control_sources(self):
+        signals = lambda m, name="dmx512_tx.asm", label="primary": m["programs"][name][label]["signals"]
+
+        def swap(key, name, label="primary"):
+            def change(m):
+                p = m["programs"][name][label]
+                a, b = (p if label == "primary" else p[0])["signals"][:2]
+                a[key], b[key] = b[key], a[key]
+            return change
+
+        # Data on a driver's enable would let go of the pair on every zero
+        self.refused(lambda m: signals(m)[1].update(signal="UO0"), "signal UO0 is there twice")
+        self.refused(lambda m: m["programs"]["dmx512_tx.asm"]["primary"].update(signals=[dict(signals(m)[0], pin="UO1")]), "UO1 is a control and must be held high, not follow UO0")
+        self.refused(lambda m: signals(m).append(dict(signals(m)[0], pin="UO2")), "signal UO0 is there twice")
+        for name, label in (("dmx512_tx.asm", "primary"), ("lin", "primary"), ("vpw", "primary"), ("io_link", "alternatives")):
+            with self.subTest(program=name):
+                self.refused(swap("pin", name, label), "is a control and must be held high")
+                self.refused(swap("signal", name, label), "signal UO0 is called .*, and docs/protocols.md has TX")
+
+        def swap_enables(m):
+            first, second = m["programs"]["io_link"]["alternatives"][0]["signals"][1:]
+            first["pin"], second["pin"] = second["pin"], first["pin"]
+
+        self.refused(swap_enables, r"UO2 carries L\+ on, not C/Q driver on")
+        for name in ("spacewire", "hart"):
+            self.refused(swap("pin", name), "UO0 carries .*data.*, not (strobe|enable)")
+            self.refused(swap("signal", name), "is called .*, and docs/protocols.md has")
+        self.refused(lambda m: signals(m)[1].update(name="L+ on"), "UO1 carries driver enable, not L. on")
+        self.refused(lambda m: signals(m)[0].update(inverted=True), "does not take an inverted TX")
+        self.refused(lambda m: signals(m, "hart")[1].pop("inverted"), "needs an inverted enable")
+        channels = lambda m: m["builds"]["DMX"]["channels"]
+        self.refused(lambda m: channels(m)["UO0"].pop("enable"), r"no channel or switched supply names the control outputs \['UO1'\]")
+        self.refused(lambda m: channels(m)["UO1"].update(targets={"J2.4": "+"}), "needs either target contacts or a control")
 
     def test_switched_supply_enable(self):
         signals = lambda m: m["programs"]["io_link"]["alternatives"][0]["signals"]

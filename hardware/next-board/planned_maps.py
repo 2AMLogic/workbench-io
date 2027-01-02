@@ -20,10 +20,11 @@ ROOT = HERE.parents[1]
 BATCHES = {"field": ("Vehicle buses", "DMX lighting", "MIDI", "Building buses", "IO-Link", "HP-IL", "SpaceWire", "Outside equipment")}
 WIDE_US = 6.25                                                  # shortest pulse of a wide pin: 160 kbit/s, docs/next-board.md
 TOP = ("format", "about", "inventory", "batch", "methods", "sources", "builds", "programs")
-BUILD = ("adapter", "headers", "connectors", "parts", "channels", "rails", "returns", "open", "pulls", "termination", "isolation", "release", "sources")
+BUILD = ("adapter", "headers", "ground", "grounded", "connectors", "parts", "channels", "rails", "returns", "open", "pulls", "termination", "isolation", "release", "sources")
+OWN = "our choice"                                              # connector source for screw terminals, which no standard numbers
 PATH = ("adapter", "words", "disposition", "contacts", "electrical", "signals", "shortest_us", "extent", "equipment", "missing", "sources")
 COLUMNS = ["program", "path", "adapter", "build", "words", "disposition", "contacts", "electrical", "signal", "name", "direction", "drive", "inverted", "polarity", "board_pin",
-           "header_contact", "conversion", "target_contacts", "release", "supplies", "returns", "shortest_us", "reason", "missing"]
+           "header_contact", "conversion", "target_contacts", "release", "supplies", "returns", "header_ground", "id_contacts", "shortest_us", "reason", "missing"]
 files = lambda batch: (HERE / f"planned/{batch}.json", HERE / f"planned/{batch}.csv", ROOT / f"docs/planned-{batch}.md")
 paths = lambda entry: [("primary", entry.get("primary") or {})] + [("alternative", p) for p in entry.get("alternatives", [])]
 numbers = lambda header, net: [i for i, n in enumerate(cm.HEADERS[header][1], 1) if n == net]
@@ -45,10 +46,34 @@ def members(batch):
     return {p: names for p, names in owners.items() if any(a in BATCHES[batch] for a in names)}
 
 
+def allocation(adapter):
+    return next(a for a in d.adapters() if a["adapter"] == adapter)
+
+
 def beyond(build):
-    """What the build uses that adapters.csv does not allow its adapter."""
-    row = next(a for a in d.adapters() if a["adapter"] == build["adapter"])
-    return [f"{h} header" for h in build["headers"] if row["header"] not in (h, "both")] + [r for r, v in build["rails"].items() if v.get("supply") and r not in row["supplies"].split()]
+    """Exactly what the build uses that adapters.csv does not allow its adapter, in the form of a path's permission."""
+    row = allocation(build["adapter"])
+    return {"headers": [h for h in build["headers"] if row["header"] not in (h, "both")],
+            "supplies": [r for r, v in build["rails"].items() if v.get("supply") and r not in row["supplies"].split()]}
+
+
+def spoken(permission):
+    """A permission in words."""
+    return ", ".join([f"{h} header" for h in permission["headers"]] + permission["supplies"]) or "nothing"
+
+
+def board_contacts(build):
+    """(ground contacts, grounded ID contacts) on each header. The ID is open where adapters.csv does not give the adapter that header."""
+    row = allocation(build["adapter"])
+    ids = lambda h: [numbers(h, "ID" + n)[0] for n in row["grounded"].split()] if row["header"] in (h, "both") else "undecided"
+    return {h: numbers(h, "GND") for h in build["headers"]}, {h: ids(h) for h in build["headers"]}
+
+
+def labels():
+    """{program: {emulator signal: name}}, from the same column of docs/protocols.md as routes.signals()."""
+    text = routes.DOC.read_text(encoding="utf-8")
+    text = text[text.index("## README programs"):text.index("## Voltage references")]
+    return {cm.norm(name): dict(re.findall(r"[→←↔]((?:UIO|UO|UI)\d) ([^,|]+?)\s*(?=,|$)", lines)) for name, lines in re.findall(r"^\| `([\w.]+)` \|[^|]*\|[^|]*\| ([^|]*) \|", text, re.M)}
 
 
 def check_build(maps, name):
@@ -64,24 +89,38 @@ def check_build(maps, name):
     for k in ("pulls", "termination", "isolation", "release", "sources"):
         need(b[k], f"{k} is empty")
     bad += [f"{at}: unknown source {s!r}" for s in b["sources"] if s not in maps["sources"]]
-    every = set()
+    ground, ids = board_contacts(b)
+    need(b["ground"] == ground, f"the header ground contacts are {ground}")
+    need(b["grounded"] == ids, f"the grounded ID contacts are {ids}")
     for ref, c in b["connectors"].items():
-        bad += keys(f"{at}, {ref}", c, ("name", "view", "contacts"))
-        every |= {f"{ref}.{i}" for i in range(1, int(c.get("contacts", 0)) + 1)}
+        bad += keys(f"{at}, {ref}", c, ("name", "view", "source", "contacts"))
+        need(isinstance(c.get("contacts"), list) and c["contacts"] and all(isinstance(r, str) and r for r in c["contacts"]), f"{ref}: contacts must list the role of each contact in order")
+        need(c.get("source") in b["sources"] or (c.get("source") == OWN and "screw terminals" in c.get("name", "")), f"{ref}: no connector evidence {c.get('source')!r}")
+    if bad:
+        return bad
+    # The mating view says what each contact is. Everything below must agree with it.
+    mating = cm.mating_roles(b)
+    every, fixed = set(mating), {"GND", "return", "open", "external", *cm.RAILS}
+    def expect(target, *names):
+        if target in mating:                                    # a contact that does not exist is reported below
+            need(mating[target] in names, f"{target} is {mating[target]} in the mating view, not {' or '.join(names)}")
     need(every, "no connector")
     roles = collections.defaultdict(list)
     controls = {}
     order = {n for h in b["headers"] for n in cm.HEADERS[h][1]}
     for pin, c in b["channels"].items():
         what = f"{at}, channel {pin}"
-        bad += keys(what, c, ("contact", "direction", "conversion"), ("targets", "controls", "enable"))
+        bad += keys(what, c, ("contact", "direction", "names", "conversion"), ("line", "inverts", "targets", "controls", "enable"))
         need(any(numbers(h, pin) == [c.get("contact")] for h in b["headers"]), f"channel {pin}: header contact {c.get('contact')} does not carry it")
         way = cm.WAY.get(pin.rstrip("0123456789"))
         need(c.get("direction") in ("in", "out", "both") and way in (c.get("direction"), "both"), f"channel {pin}: direction {c.get('direction')}, and the board has {way}")
-        need(c.get("targets") or c.get("controls"), f"channel {pin}: no target contact")
+        need(bool(c.get("targets")) != bool(c.get("controls")), f"channel {pin}: needs either target contacts or a control")
+        need(bool(c.get("targets")) == bool(c.get("line")) and c.get("line") not in fixed, f"channel {pin}: a channel with target contacts, and only that, names its line")
+        need(c.get("names") and set(c.get("inverts", [])) <= set(c["names"]), f"channel {pin}: names no signal, or inverts another one")
         need(all(s in ("+", "-") for s in c.get("targets", {}).values()), f"channel {pin}: a target needs + or -")
-        for target in c.get("targets", {}):
+        for target, sense in c.get("targets", {}).items():
             roles[target].append(c.get("direction"))
+            expect(target, f"{c.get('line')}{sense if len(c['targets']) > 1 else ''}")
         for contact in c.get("controls", {}):
             need(contact.split(".")[0] in b["parts"], f"channel {pin}: controls an unknown part")
             need(c.get("direction") == "out", f"channel {pin}: a control must be an output")
@@ -90,8 +129,14 @@ def check_build(maps, name):
     for pin, c in b["channels"].items():
         if "enable" in c:
             need(c["enable"] in controls.values(), f"channel {pin}: no control output {c['enable']}")
+    given = [n for c in b["channels"].values() for n in c.get("names", [])]
+    need(len(given) == len(set(given)), "two channels carry the same signal name")
+    idle = set(controls.values()) - {c.get("enable") for c in (*b["channels"].values(), *b.get("switched", {}).values())}
+    need(not idle, f"no channel or switched supply names the control outputs {sorted(idle)}")
     for target, feed in b.get("switched", {}).items():
-        bad += keys(f"{at}, {target}", feed, ("from", "enable", "control"))
+        bad += keys(f"{at}, {target}", feed, ("line", "from", "enable", "control"))
+        need(feed.get("line") not in fixed, f"{target}: a switched supply needs a line of its own")
+        expect(target, feed.get("line"))
         need(feed.get("from") in b.get("feeds", {}), f"{target}: no feed {feed.get('from')}")
         pin = controls.get(feed.get("control"))
         need(pin and pin == feed.get("enable"), f"{target}: no control output {feed.get('enable')} for {feed.get('control')}")
@@ -103,16 +148,21 @@ def check_build(maps, name):
         need(r.get("supply") or not r.get("targets"), f"{rail}: reaches a target contact without the supply permission")
         for target in r.get("targets", []):
             roles[target].append(rail)
+            expect(target, rail)
     need(any(b["rails"].get(r, {}).get("supply") for r in ("VCC_IO", "VCC_HV")), "the guard has no reference")
-    for role in ("returns", "open", "feeds", "switched"):
+    for role, names in (("returns", ("GND", "return")), ("open", ("open",)), ("feeds", ("external",)), ("switched", ())):
         for target in b.get(role, []):
             roles[target].append(role)
+            if names:
+                expect(target, *names)
     for pair in b.get("terminated", []):
         if not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(t, str) for t in pair):
             bad.append(f"{at}: terminated contacts must be pairs")
             continue
         for target in pair:
             roles[target].append("terminated")
+        ends = [mating.get(target, "") for target in pair]
+        need([e[-1:] for e in ends] == ["+", "-"] and ends[0][:-1] == ends[1][:-1], f"{' and '.join(pair)} are not + and - of one pair in the mating view")
     # Only a declared bus contact may combine two roles, one in each direction.
     shared = b.get("shared", [])
     for target in shared:
@@ -155,16 +205,19 @@ def check_path(maps, name, label, p, adapter, listed, route):
         bad += keys(what, s, ("signal", "name", "direction", "drive", "pin", "polarity", "release"), ("inverted",))
     if bad:
         return bad
-    sigs = p["signals"]
-    pins = {}
+    sigs, named = p["signals"], labels()[name]
+    pins, used = {}, set()
     for s in sigs:
         pin = s["pin"]
         need(pin not in pins, f"duplicate pin {pin}")
         pins[pin] = s
+        need(s["signal"] == routes.ON or s["signal"] not in used, f"signal {s['signal']} is there twice")
+        used.add(s["signal"])
         if s["signal"] in listed:
             way, drain = listed[s["signal"]]
             need(s["direction"] == way, f"signal {s['signal']}: direction {s['direction']}, and docs/protocols.md has {way}")
             need(s["drive"] == ("input" if way == "in" else "open-drain" if drain else "push-pull"), f"signal {s['signal']}: wrong drive {s['drive']}")
+            need(s["name"] == named.get(s["signal"]), f"signal {s['signal']} is called {s['name']}, and docs/protocols.md has {named.get(s['signal'])}")
         elif s["signal"] == routes.ON:
             need(s["direction"] == "out" and s["drive"] == "push-pull" and not s.get("inverted"), f"{pin} must be held high")
         else:
@@ -187,13 +240,17 @@ def check_path(maps, name, label, p, adapter, listed, route):
         return bad + [f"{at}: no build {p['build']!r}"]
     need(b["adapter"] == adapter, f"build {p['build']} belongs to {b['adapter']}")
     more = beyond(b)
-    need(bool(more) == bool(p.get("permission")), f"{', '.join(more) or 'nothing'} goes beyond adapters.csv, and " + ("only an alternative that names the permission may do that" if more else "a permission is named"))
+    need(p.get("permission", {"headers": [], "supplies": []}) == more, f"{spoken(more)} goes beyond adapters.csv, and the path's permission must name exactly that")
     for s in sigs:
         c = b["channels"].get(s["pin"])
         need(c, f"signal {s['signal']}: build {p['build']} has no channel {s['pin']}")
         if c:
             need(c["direction"] in (s["direction"], "both"), f"signal {s['signal']}: direction {s['direction']}, and channel {s['pin']} is {c['direction']}")
             need("enable" not in c or c["enable"] in pins, f"signal {s['signal']}: nothing controls {c.get('enable')}, which enables this channel")
+            # A control is a constant, and a line carries data. What may go where is fixed by the build.
+            need((s["signal"] == routes.ON) == bool(c.get("controls")), f"{s['pin']} " + ("is a control and must be held high, not follow " + s["signal"] if c.get("controls") else "carries a line and cannot be held high"))
+            need(s["name"] in c["names"], f"{s['pin']} carries {' or '.join(c['names'])}, not {s['name']}")
+            need(bool(s.get("inverted")) == (s["name"] in c.get("inverts", [])), f"signal {s['signal']}: the build {'needs' if s['name'] in c.get('inverts', []) else 'does not take'} an inverted {s['name']}")
     for target, feed in b.get("switched", {}).items():
         pin = feed["enable"]
         need(pins.get(pin, {}).get("signal") == routes.ON, f"{target}: nothing controls {pin} to hold the supply on")
@@ -282,12 +339,17 @@ def simulate(maps):
 
 # --- written files
 
+def listing(contacts):
+    """{"fast": [3, 4]} as text."""
+    return "; ".join(f"{h} {v if isinstance(v, str) else ' '.join(map(str, v))}" for h, v in contacts.items())
+
+
 def rows(maps):
     """One row for each signal of each path, in the order of the inventory."""
     known, given = cm.inventory()[1], {cm.norm(k): v for k, v in maps["programs"].items()}
     for name in (n for n in known if n in given):
         for label, p in paths(given[name]):
-            b = maps["builds"].get(p.get("build"), {"headers": [], "channels": {}, "rails": {}, "returns": []})
+            b = maps["builds"].get(p.get("build"), {"headers": [], "channels": {}, "rails": {}, "returns": [], "ground": {}, "grounded": {}})
             for s in p["signals"]:
                 c = b["channels"].get(s["pin"], {})
                 header = next((h for h in cm.HEADERS if numbers(h, s["pin"])), "")
@@ -295,7 +357,8 @@ def rows(maps):
                        **{k: s[k] for k in ("signal", "name", "direction", "drive", "polarity", "release")}, "inverted": "yes" if s.get("inverted") else "", "board_pin": s["pin"],
                        "header_contact": f"{header} {numbers(header, s['pin'])[0]}", "conversion": c.get("conversion", ""),
                        "target_contacts": " ".join([f"{t}{sense}" for t, sense in c.get("targets", {}).items()] + list(c.get("controls", {}))),
-                       "supplies": " ".join(r for r, v in b["rails"].items() if v.get("supply")), "returns": " ".join(b["returns"]), "reason": p.get("reason", ""), "missing": "; ".join(p["missing"])}
+                       "supplies": " ".join(r for r, v in b["rails"].items() if v.get("supply")), "returns": " ".join(b["returns"]), "header_ground": listing(b["ground"]), "id_contacts": listing(b["grounded"]),
+                       "reason": p.get("reason", ""), "missing": "; ".join(p["missing"])}
 
 
 def table(maps):
@@ -309,7 +372,7 @@ def table(maps):
 def tables(maps):
     """{marker: table} for the document."""
     out = {"paths": ["| Program | Path | Emulator signal, header contact, target contacts | Contacts | Loader | Electrical |", "|---|---|---|---|---|---|"],
-           "builds": ["| Build | Connector, and the view of its contacts | Supplies | Pulls and termination | Isolation | Released |", "|---|---|---|---|---|---|"],
+           "builds": ["| Build | Connector, and the view of its contacts | Supplies | Header ground; ID contacts | Pulls and termination | Isolation | Released |", "|---|---|---|---|---|---|---|"],
            "needs": ["| Program | What it does | Equipment | Why not, or how it differs | Still missing |", "|---|---|---|---|---|"]}
     cells = collections.defaultdict(list)
     for r in rows(maps):
@@ -321,12 +384,12 @@ def tables(maps):
             f"{'high' if r['signal'] == routes.ON else r['signal']} {r['name']}{' inverted' * bool(r['inverted'])} {sign} {r['header_contact']} {sign} {targets}")
     out["paths"] += [f"| {p} | {a} | {'<br>'.join(s)} | {c} | {fit} | {e} |" for (p, a, c, fit, e), s in cells.items()]
     for name, b in maps["builds"].items():
-        seen = "<br>".join(f"{ref}: {c['name']}. {c['view']}" for ref, c in b["connectors"].items())
-        out["builds"].append(f"| {name} | {seen} | {', '.join(r for r, v in b['rails'].items() if v.get('supply'))} | {b['pulls']}. Termination: {b['termination']} | {b['isolation']} | {b['release']} |")
+        seen = "<br>".join(f"{ref}: {c['name']}. {c['view']}. Contacts: {', '.join(f'{i} {r}' for i, r in enumerate(c['contacts'], 1))}" for ref, c in b["connectors"].items())
+        out["builds"].append(f"| {name} | {seen} | {', '.join(r for r, v in b['rails'].items() if v.get('supply'))} | {listing(b['ground'])}; ID {listing(b['grounded'])} | {b['pulls']}. Termination: {b['termination']} | {b['isolation']} | {b['release']} |")
     known, given = cm.inventory()[1], {cm.norm(k): v for k, v in maps["programs"].items()}
     for name in (n for n in known if n in given):
         for label, p in paths(given[name]):
-            why = ". ".join(p[k] for k in ("reason", "differs", "permission") if p.get(k))
+            why = ". ".join([p[k] for k in ("reason", "differs") if p.get(k)] + ([f"adapters.csv would also have to allow: {spoken(p['permission'])}"] if "permission" in p else []))
             out["needs"].append(f"| `{known[name][0]}`{', alternative' * (label == 'alternative')} | {p['extent']} | {p['equipment']} | {why[:1].upper() + why[1:]} | {'<br>'.join(p['missing'])} |")
     return {k: "\n".join(v) for k, v in out.items()}
 
